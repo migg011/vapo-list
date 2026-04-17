@@ -4,6 +4,7 @@ import { guessCategory } from '../utils/guessCategory';
 import { validateItemName } from '../utils/validateItemName';
 import { getCurrentMonthKey } from '../utils/dateUtils';
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from '../constants/categories';
+import { Item, Category } from '../types';
 
 const uid = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID
@@ -19,12 +20,12 @@ const normalizeName = (s) =>
     .trim();
 
 export function useShoppingList() {
-  const [items, setItems] = useState(() => storage.get('ITEMS', []));
-  const [categories, setCategories] = useState(() =>
+  const [items, setItems] = useState<Item[]>(() => storage.get('ITEMS', []));
+  const [categories, setCategories] = useState<Category[]>(() =>
     storage.get('CATEGORIES', DEFAULT_CATEGORIES),
   );
   const [monthChanged, setMonthChanged] = useState(false);
-  const [highlightedId, setHighlightedId] = useState(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   // Persistência
   useEffect(() => storage.set('ITEMS', items), [items]);
@@ -43,7 +44,8 @@ export function useShoppingList() {
 
   const acknowledgeMonthChange = useCallback((shouldClearBought) => {
     if (shouldClearBought) {
-      setItems((prev) => prev.filter((it) => it.status !== ITEM_STATUS.BOUGHT));
+      // Reset ALL items to PENDING status, keep quantities intact
+      setItems((prev) => prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
     }
     storage.set('MONTH', getCurrentMonthKey());
     setMonthChanged(false);
@@ -213,5 +215,5 @@ export function useShoppingList() {
     toggleSkip,
     resetAll,
     addCategory,
-  };
+  } as const;
 }
