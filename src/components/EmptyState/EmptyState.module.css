@@ -9,11 +9,11 @@
 .title {
   font-size: 18px;
   font-weight: 800;
-  color: var(--text);
+  color: var(--app-text);
   margin-bottom: 8px;
 }
 .sub {
   font-size: 14px;
-  color: var(--text-muted);
+  color: var(--app-text-muted);
   line-height: 1.6;
 }

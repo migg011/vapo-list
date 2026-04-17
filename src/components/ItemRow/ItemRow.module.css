@@ -3,7 +3,7 @@
   align-items: center;
   padding: 12px 14px;
   gap: 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--app-border);
   transition: background 0.15s;
 }
 .row:last-child {
@@ -13,7 +13,7 @@
   background: #fafaf8;
 }
 .skip {
-  background: var(--skip-bg);
+  background: var(--app-skip-bg);
 }
 
 .cbWrap {
@@ -33,7 +33,7 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  border: 2.5px solid var(--border);
+  border: 2.5px solid var(--app-border);
   background: white;
   display: flex;
   align-items: center;
@@ -41,8 +41,8 @@
   transition: all 0.15s;
 }
 .cbWrap input:checked ~ .cbBox {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--app-accent);
+  border-color: var(--app-accent);
 }
 .cbWrap input:checked ~ .cbBox::after {
   content: '';
@@ -64,7 +64,7 @@
   flex: 1;
   font-size: 15px;
   font-weight: 500;
-  color: var(--text);
+  color: var(--app-text);
   transition: all 0.2s;
   min-width: 0;
   overflow: hidden;
@@ -73,11 +73,11 @@
 }
 .bought .name {
   text-decoration: line-through;
-  color: var(--bought-color);
+  color: var(--app-bought-color);
   font-weight: 400;
 }
 .skip .name {
-  color: var(--skip-color);
+  color: var(--app-skip-color);
   font-style: italic;
 }
 
@@ -86,7 +86,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--skip-color);
+  color: var(--app-skip-color);
   background: #ede8e2;
   padding: 3px 7px;
   border-radius: 6px;
@@ -97,7 +97,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--surface-2);
+  background: var(--app-surface-2);
   border-radius: 10px;
   padding: 2px;
   flex-shrink: 0;
@@ -110,7 +110,7 @@
   background: transparent;
   font-size: 16px;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--app-text-muted);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -118,15 +118,15 @@
   transition: background 0.12s;
 }
 .qty button:active {
-  background: var(--surface);
-  color: var(--accent);
+  background: var(--app-surface);
+  color: var(--app-accent);
 }
 .qty span {
   min-width: 20px;
   text-align: center;
   font-size: 14px;
   font-weight: 700;
-  color: var(--text);
+  color: var(--app-text);
 }
 
 .actions {
@@ -154,9 +154,9 @@
 .skipAct.on,
 .skip .skipAct {
   background: #ede8e2;
-  color: var(--skip-color);
+  color: var(--app-skip-color);
 }
 .delAct:active {
-  background: var(--danger-light);
-  color: var(--danger);
+  background: var(--app-danger-light);
+  color: var(--app-danger);
 }
