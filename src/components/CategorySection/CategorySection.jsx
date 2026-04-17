@@ -1,7 +1,7 @@
 import styles from './CategorySection.module.css';
 import ItemRow from '../ItemRow/ItemRow';
 
-export default function CategorySection({ category, items, handlers }) {
+export default function CategorySection({ category, items, handlers, highlightedId }) {
   return (
     <section className={styles.section}>
       <div className={styles.head}>
@@ -11,7 +11,12 @@ export default function CategorySection({ category, items, handlers }) {
       </div>
       <div className={styles.list}>
         {items.map((it) => (
-          <ItemRow key={it.id} item={it} {...handlers} />
+          <ItemRow
+            key={it.id}
+            item={it}
+            highlighted={it.id === highlightedId}
+            {...handlers}
+          />
         ))}
       </div>
     </section>
