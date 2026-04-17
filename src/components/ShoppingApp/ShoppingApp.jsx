@@ -18,23 +18,33 @@ export default function ShoppingApp() {
   const [resetOpen, setResetOpen] = useState(false);
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
+  const [removeTarget, setRemoveTarget] = useState(null);
 
   const handlers = {
     onToggleBought: list.toggleBought,
     onToggleSkip: list.toggleSkip,
     onUpdateQty: list.updateQty,
     onRemove: list.removeItem,
+    onRequestRemove: (item) => setRemoveTarget(item),
   };
 
   const handleAdd = (name, fallback) => {
     const r = list.addItem(name, fallback);
-    if (!r) return;
+    if (!r || r.error) return r;
+
     const cat = list.categories.find((c) => c.id === r.categoryId);
-    showToast(
-      r.autoDetected
-        ? `Adicionado em "${cat?.name ?? r.categoryId}" (auto)`
-        : `Adicionado em "${cat?.name ?? r.categoryId}"`,
-    );
+    const catName = cat?.name ?? r.categoryId;
+
+    if (r.merged) {
+      showToast(`Quantidade de "${r.item.name}" atualizada (${r.item.qty})`);
+    } else if (r.added) {
+      showToast(
+        r.autoDetected
+          ? `Adicionado em "${catName}" (auto)`
+          : `Adicionado em "${catName}"`,
+      );
+    }
+    return r;
   };
 
   const handleConfirmReset = () => {
@@ -50,6 +60,14 @@ export default function ShoppingApp() {
       setNewCatOpen(false);
       showToast('Categoria criada');
     }
+  };
+
+  const handleConfirmRemove = () => {
+    if (removeTarget) {
+      list.removeItem(removeTarget.id);
+      showToast(`"${removeTarget.name}" removido`);
+    }
+    setRemoveTarget(null);
   };
 
   return (
@@ -72,6 +90,7 @@ export default function ShoppingApp() {
               category={category}
               items={items}
               handlers={handlers}
+              highlightedId={list.highlightedId}
             />
           ))
         )}
@@ -151,6 +170,27 @@ export default function ShoppingApp() {
           onChange={(e) => setNewCatName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleCreateCategory()}
         />
+      </Modal>
+
+      {/* Modal — Confirmar remoção (qty=1 e clica no -) */}
+      <Modal
+        open={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        icon="❓"
+        title="Remover item?"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => setRemoveTarget(null)}>
+              Cancelar
+            </Modal.Button>
+            <Modal.Button variant="destructive" onClick={handleConfirmRemove}>
+              Remover
+            </Modal.Button>
+          </>
+        }
+      >
+        A quantidade de <strong>{removeTarget?.name}</strong> já está em 1.
+        Deseja remover este item da lista?
       </Modal>
 
       <Toast message={toast} />

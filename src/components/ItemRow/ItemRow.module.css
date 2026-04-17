@@ -16,6 +16,15 @@
   background: var(--app-skip-bg);
 }
 
+@keyframes itemFlash {
+  0%   { background: var(--app-accent-light); }
+  60%  { background: var(--app-accent-light); }
+  100% { background: transparent; }
+}
+.highlight {
+  animation: itemFlash 1.2s ease-out;
+}
+
 .cbWrap {
   width: 30px;
   height: 30px;

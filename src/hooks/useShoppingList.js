@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { storage } from '../utils/storage';
 import { guessCategory } from '../utils/guessCategory';
+import { validateItemName } from '../utils/validateItemName';
 import { getCurrentMonthKey } from '../utils/dateUtils';
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from '../constants/categories';
 
@@ -9,12 +10,21 @@ const uid = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`);
 
+const normalizeName = (s) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export function useShoppingList() {
   const [items, setItems] = useState(() => storage.get('ITEMS', []));
   const [categories, setCategories] = useState(() =>
     storage.get('CATEGORIES', DEFAULT_CATEGORIES),
   );
   const [monthChanged, setMonthChanged] = useState(false);
+  const [highlightedId, setHighlightedId] = useState(null);
 
   // Persistência
   useEffect(() => storage.set('ITEMS', items), [items]);
@@ -40,30 +50,76 @@ export function useShoppingList() {
   }, []);
 
   // ── CRUD ────────────────────────────────────────────
+  /**
+   * Adiciona item com:
+   *  - validação estrita (retorna { error } se inválido)
+   *  - smart merge (soma qty se já existe, case-insensitive)
+   *  - auto-categorização
+   * Retorna:
+   *   { error: string }                                   → inválido
+   *   { merged: true, item, categoryId }                  → somou em existente
+   *   { added: true, item, categoryId, autoDetected }     → adicionado novo
+   */
   const addItem = useCallback((name, fallbackCategoryId) => {
-    const trimmed = (name ?? '').trim();
-    if (!trimmed) return null;
-    const guessed = guessCategory(trimmed);
-    const categoryId = guessed ?? fallbackCategoryId ?? 'outros';
+    const validation = validateItemName(name);
+    if (!validation.valid) return { error: validation.error };
 
-    setItems((prev) => [
-      ...prev,
-      {
+    const cleanName = validation.value;
+    const key = normalizeName(cleanName);
+
+    let result;
+    setItems((prev) => {
+      const existingIdx = prev.findIndex((it) => normalizeName(it.name) === key);
+      if (existingIdx !== -1) {
+        const existing = prev[existingIdx];
+        const updated = {
+          ...existing,
+          qty: existing.qty + 1,
+          // se estava marcado como comprado/skip, volta pra pending
+          status: ITEM_STATUS.PENDING,
+        };
+        result = { merged: true, item: updated, categoryId: existing.categoryId };
+        const next = [...prev];
+        next[existingIdx] = updated;
+        return next;
+      }
+
+      const guessed = guessCategory(cleanName);
+      const categoryId = guessed ?? fallbackCategoryId ?? 'outros';
+      const newItem = {
         id: uid(),
-        name: trimmed,
+        name: cleanName,
         categoryId,
         qty: 1,
         status: ITEM_STATUS.PENDING,
         createdAt: Date.now(),
-      },
-    ]);
-    return { categoryId, autoDetected: Boolean(guessed) };
+      };
+      result = {
+        added: true,
+        item: newItem,
+        categoryId,
+        autoDetected: Boolean(guessed),
+      };
+      return [...prev, newItem];
+    });
+
+    // dispara highlight (para a animação de "piscar")
+    if (result?.item?.id) {
+      setHighlightedId(result.item.id);
+      setTimeout(() => setHighlightedId(null), 1200);
+    }
+
+    return result;
   }, []);
 
   const removeItem = useCallback((id) => {
     setItems((prev) => prev.filter((it) => it.id !== id));
   }, []);
 
+  /**
+   * Atualiza quantidade. Mantém piso em 1.
+   * Use removeItem para excluir; este método nunca remove.
+   */
   const updateQty = useCallback((id, delta) => {
     setItems((prev) =>
       prev.map((it) =>
@@ -99,11 +155,6 @@ export function useShoppingList() {
     );
   }, []);
 
-  /**
-   * Zerar lista manualmente:
-   * TODOS os itens (inclusive "skip") voltam para PENDING.
-   * Nenhum item é excluído.
-   */
   const resetAll = useCallback(() => {
     setItems((prev) => prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
   }, []);
@@ -153,6 +204,7 @@ export function useShoppingList() {
     stats,
     itemsByCategory,
     monthChanged,
+    highlightedId,
     acknowledgeMonthChange,
     addItem,
     removeItem,

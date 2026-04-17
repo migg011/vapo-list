@@ -38,6 +38,23 @@
 .input::placeholder {
   color: #c4bdb2;
 }
+.inputError,
+.inputError:focus {
+  border-color: var(--app-danger, #e35a5a);
+  background: var(--app-danger-light, #fdecec);
+  animation: shake 0.35s ease-in-out;
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-4px); }
+  75%      { transform: translateX(4px); }
+}
+.errorMsg {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-danger, #e35a5a);
+  margin: -4px 0 10px;
+}
 .addBtn {
   background: var(--app-accent);
   color: white;
