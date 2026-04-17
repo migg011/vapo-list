@@ -1,5 +1,5 @@
 .header {
-  background: var(--accent);
+  background: var(--app-accent);
   padding: 20px;
   position: sticky;
   top: 0;

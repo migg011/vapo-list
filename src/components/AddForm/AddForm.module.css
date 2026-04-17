@@ -1,16 +1,16 @@
 .form {
-  background: var(--surface);
+  background: var(--app-surface);
   margin: 16px 16px 0;
-  border-radius: var(--radius);
+  border-radius: var(--app-radius);
   padding: 16px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--app-shadow);
 }
 .label {
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: var(--text-muted);
+  color: var(--app-text-muted);
   margin-bottom: 10px;
 }
 .inputRow {
@@ -20,29 +20,29 @@
 }
 .input {
   flex: 1;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 2px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
   padding: 13px 14px;
   font-family: inherit;
   font-size: 16px;
   font-weight: 500;
-  color: var(--text);
-  background: var(--bg);
+  color: var(--app-text);
+  background: var(--app-bg);
   outline: none;
   transition: border-color 0.2s;
   min-width: 0;
 }
 .input:focus {
-  border-color: var(--accent);
+  border-color: var(--app-accent);
 }
 .input::placeholder {
   color: #c4bdb2;
 }
 .addBtn {
-  background: var(--accent);
+  background: var(--app-accent);
   color: white;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--app-radius-sm);
   width: 52px;
   height: 52px;
   font-size: 28px;
@@ -77,16 +77,16 @@
   border: 2px solid transparent;
   cursor: pointer;
   transition: all 0.15s;
-  background: var(--surface-2);
-  color: var(--text-muted);
+  background: var(--app-surface-2);
+  color: var(--app-text-muted);
   user-select: none;
 }
 .selected {
-  background: var(--accent-light);
-  color: var(--accent);
-  border-color: var(--accent);
+  background: var(--app-accent-light);
+  color: var(--app-accent);
+  border-color: var(--app-accent);
 }
 .newChip {
-  border: 2px dashed var(--border);
+  border: 2px dashed var(--app-border);
   background: transparent;
 }

@@ -19,22 +19,22 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.9px;
-  color: var(--text-muted);
+  color: var(--app-text-muted);
   flex: 1;
 }
 .count {
   font-size: 11px;
   font-weight: 700;
-  color: var(--text-muted);
-  background: var(--surface-2);
+  color: var(--app-text-muted);
+  background: var(--app-surface-2);
   padding: 2px 8px;
   border-radius: 10px;
 }
 .list {
-  background: var(--surface);
-  border-radius: var(--radius);
+  background: var(--app-surface);
+  border-radius: var(--app-radius);
   overflow: hidden;
-  box-shadow: var(--shadow);
+  box-shadow: var(--app-shadow);
 }
 
 @keyframes slideIn {
