@@ -1,0 +1,162 @@
+.row {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+.row:last-child {
+  border-bottom: none;
+}
+.bought {
+  background: #fafaf8;
+}
+.skip {
+  background: var(--skip-bg);
+}
+
+.cbWrap {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  cursor: pointer;
+  position: relative;
+}
+.cbWrap input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.cbBox {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 2.5px solid var(--border);
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.cbWrap input:checked ~ .cbBox {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.cbWrap input:checked ~ .cbBox::after {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 12px;
+  border: 2.5px solid white;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg) translateY(-1px);
+}
+.skip .cbBox {
+  border-color: #d5cac0;
+  background: #ede8e2;
+  cursor: not-allowed;
+}
+
+.name {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  transition: all 0.2s;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bought .name {
+  text-decoration: line-through;
+  color: var(--bought-color);
+  font-weight: 400;
+}
+.skip .name {
+  color: var(--skip-color);
+  font-style: italic;
+}
+
+.skipBadge {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--skip-color);
+  background: #ede8e2;
+  padding: 3px 7px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.qty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+.qty button {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s;
+}
+.qty button:active {
+  background: var(--surface);
+  color: var(--accent);
+}
+.qty span {
+  min-width: 20px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.actBtn {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  transition: all 0.12s;
+  background: transparent;
+  color: #d0c8bf;
+}
+.actBtn:active {
+  transform: scale(0.85);
+}
+.skipAct.on,
+.skip .skipAct {
+  background: #ede8e2;
+  color: var(--skip-color);
+}
+.delAct:active {
+  background: var(--danger-light);
+  color: var(--danger);
+}

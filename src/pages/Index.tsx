@@ -1,16 +1,31 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useEffect } from 'react';
+import ShoppingApp from '@/components/ShoppingApp/ShoppingApp';
+import '@/styles/global.css';
 
-// IMPORTANT: Fully REPLACE this with your own code
-const PlaceholderIndex = () => {
-  // PLACEHOLDER: Replace this entire return statement with the user's app.
-  // The inline background color is intentionally not part of the design system.
-  return (
-    <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: '#fcfbf8' }}>
-      <img data-lovable-blank-page-placeholder="REMOVE_THIS" src="/placeholder.svg" alt="Your app will live here!" />
-    </div>
-  );
+const Index = () => {
+  // Garante que NENHUM service worker antigo persista no preview do Lovable
+  // (PWA real só ativa em build de produção via vite-plugin-pwa).
+  useEffect(() => {
+    const isInIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+    const isPreviewHost =
+      window.location.hostname.includes('id-preview--') ||
+      window.location.hostname.includes('lovableproject.com') ||
+      window.location.hostname.includes('lovable.app');
+
+    if ((isPreviewHost || isInIframe) && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister());
+      });
+    }
+  }, []);
+
+  return <ShoppingApp />;
 };
-
-const Index = PlaceholderIndex;
 
 export default Index;

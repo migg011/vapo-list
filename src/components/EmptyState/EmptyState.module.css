@@ -1,0 +1,19 @@
+.empty {
+  text-align: center;
+  padding: 56px 24px;
+}
+.icon {
+  font-size: 52px;
+  margin-bottom: 14px;
+}
+.title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}

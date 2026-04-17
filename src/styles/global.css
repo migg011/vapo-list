@@ -1,0 +1,47 @@
+/* Design tokens — mantidos do projeto original */
+:root {
+  --bg: #F5F2EC;
+  --surface: #FFFFFF;
+  --surface-2: #EEEAE1;
+  --text: #1C1C1E;
+  --text-muted: #8A867C;
+  --accent: #2D7D52;
+  --accent-light: #E5F2EC;
+  --danger: #C0392B;
+  --danger-light: #FDECEA;
+  --skip-color: #A89880;
+  --skip-bg: #F5F0EB;
+  --bought-color: #BCBCBC;
+  --border: #E4DED3;
+  --shadow: 0 2px 16px rgba(0, 0, 0, 0.07);
+  --radius: 18px;
+  --radius-sm: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+body {
+  max-width: 480px;
+  margin: 0 auto;
+  padding-bottom: 140px;
+}
+
+button {
+  font-family: inherit;
+}
