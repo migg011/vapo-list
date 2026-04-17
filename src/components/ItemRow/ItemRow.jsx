@@ -3,17 +3,30 @@ import { ITEM_STATUS } from '../../constants/categories';
 
 export default function ItemRow({
   item,
+  highlighted,
   onToggleBought,
   onToggleSkip,
   onUpdateQty,
   onRemove,
+  onRequestRemove,
 }) {
   const isBought = item.status === ITEM_STATUS.BOUGHT;
   const isSkip = item.status === ITEM_STATUS.SKIP;
   const stateClass = isBought ? styles.bought : isSkip ? styles.skip : '';
 
+  const handleDecrement = () => {
+    if (item.qty <= 1) {
+      // pede confirmação para remover
+      onRequestRemove?.(item);
+      return;
+    }
+    onUpdateQty(item.id, -1);
+  };
+
   return (
-    <div className={`${styles.row} ${stateClass}`}>
+    <div
+      className={`${styles.row} ${stateClass} ${highlighted ? styles.highlight : ''}`}
+    >
       <label className={styles.cbWrap}>
         <input
           type="checkbox"
@@ -32,9 +45,8 @@ export default function ItemRow({
       <div className={styles.qty}>
         <button
           type="button"
-          onClick={() => onUpdateQty(item.id, -1)}
-          aria-label="Diminuir quantidade"
-          disabled={item.qty <= 1}
+          onClick={handleDecrement}
+          aria-label={item.qty <= 1 ? 'Remover item' : 'Diminuir quantidade'}
         >
           −
         </button>
