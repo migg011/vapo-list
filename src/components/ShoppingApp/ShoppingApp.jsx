@@ -1,0 +1,159 @@
+import { useState } from 'react';
+import Header from '../Header/Header';
+import AddForm from '../AddForm/AddForm';
+import CategorySection from '../CategorySection/CategorySection';
+import BottomBar from '../BottomBar/BottomBar';
+import EmptyState from '../EmptyState/EmptyState';
+import Modal from '../Modal/Modal';
+import Toast from '../Toast/Toast';
+import { useShoppingList } from '../../hooks/useShoppingList';
+import { useToast } from '../../hooks/useToast';
+import { formatMonth } from '../../utils/dateUtils';
+import styles from './ShoppingApp.module.css';
+
+export default function ShoppingApp() {
+  const list = useShoppingList();
+  const { toast, showToast } = useToast();
+
+  const [resetOpen, setResetOpen] = useState(false);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+
+  const handlers = {
+    onToggleBought: list.toggleBought,
+    onToggleSkip: list.toggleSkip,
+    onUpdateQty: list.updateQty,
+    onRemove: list.removeItem,
+  };
+
+  const handleAdd = (name, fallback) => {
+    const r = list.addItem(name, fallback);
+    if (!r) return;
+    const cat = list.categories.find((c) => c.id === r.categoryId);
+    showToast(
+      r.autoDetected
+        ? `Adicionado em "${cat?.name ?? r.categoryId}" (auto)`
+        : `Adicionado em "${cat?.name ?? r.categoryId}"`,
+    );
+  };
+
+  const handleConfirmReset = () => {
+    list.resetAll();
+    setResetOpen(false);
+    showToast('Lista zerada');
+  };
+
+  const handleCreateCategory = () => {
+    const id = list.addCategory(newCatName);
+    if (id) {
+      setNewCatName('');
+      setNewCatOpen(false);
+      showToast('Categoria criada');
+    }
+  };
+
+  return (
+    <div className={styles.app}>
+      <Header stats={list.stats} />
+
+      <AddForm
+        categories={list.categories}
+        onAdd={handleAdd}
+        onAddCategory={() => setNewCatOpen(true)}
+      />
+
+      <main className={styles.main}>
+        {list.itemsByCategory.length === 0 ? (
+          <EmptyState />
+        ) : (
+          list.itemsByCategory.map(({ category, items }) => (
+            <CategorySection
+              key={category.id}
+              category={category}
+              items={items}
+              handlers={handlers}
+            />
+          ))
+        )}
+      </main>
+
+      <BottomBar onReset={() => setResetOpen(true)} />
+
+      {/* Modal — Zerar lista */}
+      <Modal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        icon="🗑️"
+        title="Zerar a lista?"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => setResetOpen(false)}>
+              Cancelar
+            </Modal.Button>
+            <Modal.Button variant="destructive" onClick={handleConfirmReset}>
+              Zerar tudo
+            </Modal.Button>
+          </>
+        }
+      >
+        Todos os itens serão desmarcados e os itens em "Pular" voltarão ao estado normal.
+        Os itens não serão excluídos.
+      </Modal>
+
+      {/* Modal — Virada de mês */}
+      <Modal
+        open={list.monthChanged}
+        onClose={() => list.acknowledgeMonthChange(false)}
+        icon="📅"
+        title="Novo mês detectado!"
+        actions={
+          <>
+            <Modal.Button
+              variant="cancel"
+              onClick={() => list.acknowledgeMonthChange(false)}
+            >
+              Não, manter
+            </Modal.Button>
+            <Modal.Button
+              variant="confirm"
+              onClick={() => list.acknowledgeMonthChange(true)}
+            >
+              Sim, limpar
+            </Modal.Button>
+          </>
+        }
+      >
+        Estamos em <strong>{formatMonth()}</strong>. Quer remover os itens já comprados
+        para começar o mês fresco?
+      </Modal>
+
+      {/* Modal — Nova categoria */}
+      <Modal
+        open={newCatOpen}
+        onClose={() => setNewCatOpen(false)}
+        icon="🏷️"
+        title="Nova categoria"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => setNewCatOpen(false)}>
+              Cancelar
+            </Modal.Button>
+            <Modal.Button variant="confirm" onClick={handleCreateCategory}>
+              Criar
+            </Modal.Button>
+          </>
+        }
+      >
+        <Modal.Input
+          autoFocus
+          placeholder="Ex: Padaria, Pet, Farmácia…"
+          value={newCatName}
+          onChange={(e) => setNewCatName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleCreateCategory()}
+        />
+      </Modal>
+
+      <Toast message={toast} />
+    </div>
+  );
+}
