@@ -286,6 +286,7 @@ export function useShoppingList() {
     toggleBought,
     toggleSkip,
     resetAll,
+    resetCustomCategories,
     addCategory,
     setItemCategory,
   } as const;
