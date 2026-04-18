@@ -67,56 +67,78 @@ export function useShoppingList() {
    *   { merged: true, item, categoryId }                  → somou em existente
    *   { added: true, item, categoryId, autoDetected }     → adicionado novo
    */
-  const addItem = useCallback((name, fallbackCategoryId) => {
-    const validation = validateItemName(name);
-    if (!validation.valid) return { error: validation.error };
+  const addItem = useCallback(
+    (name: string, fallbackCategoryId: string) => {
+      const validation = validateItemName(name);
+      if (!validation.valid) return { error: validation.error };
 
-    const cleanName = validation.value;
-    const key = normalizeName(cleanName);
+      const cleanName = validation.value;
+      const key = normalizeName(cleanName);
 
-    let result;
-    setItems((prev) => {
-      const existingIdx = prev.findIndex((it) => normalizeName(it.name) === key);
-      if (existingIdx !== -1) {
-        const existing = prev[existingIdx];
-        const updated = {
-          ...existing,
-          qty: existing.qty + 1,
-          // se estava marcado como comprado/skip, volta pra pending
+      let result: any;
+      setItems((prev) => {
+        const existingIdx = prev.findIndex((it) => normalizeName(it.name) === key);
+        if (existingIdx !== -1) {
+          const existing = prev[existingIdx];
+          const updated: Item = {
+            ...existing,
+            qty: existing.qty + 1,
+            // se estava marcado como comprado/skip, volta pra pending
+            status: ITEM_STATUS.PENDING,
+          };
+          result = { merged: true, item: updated, categoryId: existing.categoryId };
+          const next = [...prev];
+          next[existingIdx] = updated;
+          return next;
+        }
+
+        // Prioridade: 1) preferência aprendida do usuário 2) auto-detect 3) fallback
+        const userPref = customCategories[categoryKey(cleanName)];
+        const guessed = userPref ?? guessCategory(cleanName);
+        const categoryId = guessed ?? fallbackCategoryId ?? 'outros';
+
+        const newItem: Item = {
+          id: uid(),
+          name: cleanName,
+          categoryId,
+          qty: 1,
           status: ITEM_STATUS.PENDING,
+          createdAt: Date.now(),
         };
-        result = { merged: true, item: updated, categoryId: existing.categoryId };
-        const next = [...prev];
-        next[existingIdx] = updated;
-        return next;
+        result = {
+          added: true,
+          item: newItem,
+          categoryId,
+          autoDetected: Boolean(guessed),
+          fromUserPref: Boolean(userPref),
+        };
+        return [...prev, newItem];
+      });
+
+      // dispara highlight (para a animação de "piscar")
+      if (result?.item?.id) {
+        setHighlightedId(result.item.id);
+        setTimeout(() => setHighlightedId(null), 1200);
       }
 
-      const guessed = guessCategory(cleanName);
-      const categoryId = guessed ?? fallbackCategoryId ?? 'outros';
-      const newItem = {
-        id: uid(),
-        name: cleanName,
-        categoryId,
-        qty: 1,
-        status: ITEM_STATUS.PENDING,
-        createdAt: Date.now(),
-      };
-      result = {
-        added: true,
-        item: newItem,
-        categoryId,
-        autoDetected: Boolean(guessed),
-      };
-      return [...prev, newItem];
+      return result;
+    },
+    [customCategories],
+  );
+
+  /**
+   * Move um item para outra categoria E aprende a preferência do usuário.
+   * Da próxima vez que o usuário adicionar um item com nome similar, vai pra essa categoria.
+   */
+  const setItemCategory = useCallback((id: string, categoryId: string) => {
+    setItems((prev) => {
+      const item = prev.find((it) => it.id === id);
+      if (item) {
+        const k = categoryKey(item.name);
+        setCustomCategories((curr) => ({ ...curr, [k]: categoryId }));
+      }
+      return prev.map((it) => (it.id === id ? { ...it, categoryId } : it));
     });
-
-    // dispara highlight (para a animação de "piscar")
-    if (result?.item?.id) {
-      setHighlightedId(result.item.id);
-      setTimeout(() => setHighlightedId(null), 1200);
-    }
-
-    return result;
   }, []);
 
   const removeItem = useCallback((id) => {
