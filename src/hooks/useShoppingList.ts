@@ -90,6 +90,7 @@ export function useShoppingList() {
             item: Item;
             categoryId: string;
             autoDetected: boolean;
+            fromUserPref: boolean;
           };
       setItems((prev) => {
         const existingIdx = prev.findIndex(
@@ -137,7 +138,7 @@ export function useShoppingList() {
       });
 
       // dispara highlight (para a animação de "piscar")
-      if (result?.item?.id) {
+      if ("item" in result && result.item?.id) {
         setHighlightedId(result.item.id);
         setTimeout(() => setHighlightedId(null), 1200);
       }
