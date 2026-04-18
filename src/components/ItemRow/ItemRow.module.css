@@ -1,13 +1,50 @@
 .row {
   display: flex;
-  align-items: center;
-  padding: 12px 14px;
-  gap: 10px;
+  flex-direction: column;
+  padding: 10px 14px;
+  gap: 6px;
   border-bottom: 1px solid var(--app-border);
   transition: background 0.15s;
 }
 .row:last-child {
   border-bottom: none;
+}
+.mainLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.subLine {
+  display: flex;
+  align-items: center;
+  padding-left: 40px;
+}
+.catLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--app-text-muted);
+}
+.catIcon {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.catSelect {
+  background: transparent;
+  border: none;
+  font-size: 11px;
+  color: var(--app-text-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+.catSelect:hover,
+.catSelect:focus {
+  background: var(--app-surface-2);
+  color: var(--app-text);
+  outline: none;
 }
 .bought {
   background: #fafaf8;

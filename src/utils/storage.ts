@@ -2,21 +2,26 @@ const KEYS = {
   ITEMS: 'shopping:items',
   CATEGORIES: 'shopping:categories',
   MONTH: 'shopping:lastMonth',
-};
+  CUSTOM_CATEGORIES: 'shopping:customCategories',
+} as const;
+
+type StorageKey = keyof typeof KEYS;
 
 export const storage = {
   KEYS,
-  get(key, fallback) {
+  get<T>(key: StorageKey | string, fallback: T): T {
     try {
-      const raw = localStorage.getItem(KEYS[key] ?? key);
-      return raw ? JSON.parse(raw) : fallback;
+      const realKey = (KEYS as Record<string, string>)[key as string] ?? key;
+      const raw = localStorage.getItem(realKey);
+      return raw ? (JSON.parse(raw) as T) : fallback;
     } catch {
       return fallback;
     }
   },
-  set(key, value) {
+  set<T>(key: StorageKey | string, value: T): void {
     try {
-      localStorage.setItem(KEYS[key] ?? key, JSON.stringify(value));
+      const realKey = (KEYS as Record<string, string>)[key as string] ?? key;
+      localStorage.setItem(realKey, JSON.stringify(value));
     } catch {
       /* quota / private mode */
     }

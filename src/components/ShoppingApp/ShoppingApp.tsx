@@ -26,6 +26,7 @@ export default function ShoppingApp() {
     onUpdateQty: list.updateQty,
     onRemove: list.removeItem,
     onRequestRemove: (item) => setRemoveTarget(item),
+    onChangeCategory: list.setItemCategory,
   };
 
   const handleAdd = (name, fallback) => {
@@ -89,6 +90,7 @@ export default function ShoppingApp() {
               key={category.id}
               category={category}
               items={items}
+              categories={list.categories}
               handlers={handlers}
               highlightedId={list.highlightedId}
             />

@@ -1,7 +1,29 @@
 import styles from './CategorySection.module.css';
 import ItemRow from '../ItemRow/ItemRow';
+import type { Item, Category } from '../../types';
 
-export default function CategorySection({ category, items, handlers, highlightedId }) {
+interface CategorySectionProps {
+  category: Category;
+  items: Item[];
+  categories: Category[];
+  highlightedId: string | null;
+  handlers: {
+    onToggleBought: (id: string) => void;
+    onToggleSkip: (id: string) => void;
+    onUpdateQty: (id: string, delta: number) => void;
+    onRemove: (id: string) => void;
+    onRequestRemove: (item: Item) => void;
+    onChangeCategory: (id: string, categoryId: string) => void;
+  };
+}
+
+export default function CategorySection({
+  category,
+  items,
+  categories,
+  handlers,
+  highlightedId,
+}: CategorySectionProps) {
   return (
     <section className={styles.section}>
       <div className={styles.head}>
@@ -14,6 +36,7 @@ export default function CategorySection({ category, items, handlers, highlighted
           <ItemRow
             key={it.id}
             item={it}
+            categories={categories}
             highlighted={it.id === highlightedId}
             {...handlers}
           />
