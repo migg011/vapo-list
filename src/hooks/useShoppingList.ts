@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { storage } from '../utils/storage';
-import { guessCategory } from '../utils/guessCategory';
+import { guessCategory, categoryKey } from '../utils/guessCategory';
 import { validateItemName } from '../utils/validateItemName';
 import { getCurrentMonthKey } from '../utils/dateUtils';
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from '../constants/categories';
@@ -11,7 +11,7 @@ const uid = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`);
 
-const normalizeName = (s) =>
+const normalizeName = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
@@ -20,9 +20,13 @@ const normalizeName = (s) =>
     .trim();
 
 export function useShoppingList() {
-  const [items, setItems] = useState<Item[]>(() => storage.get('ITEMS', []));
+  const [items, setItems] = useState<Item[]>(() => storage.get('ITEMS', [] as Item[]));
   const [categories, setCategories] = useState<Category[]>(() =>
-    storage.get('CATEGORIES', DEFAULT_CATEGORIES),
+    storage.get('CATEGORIES', DEFAULT_CATEGORIES as Category[]),
+  );
+  // Mapa de preferências aprendidas: { "arroz": "mercearia", "garrafa de agua": "bebidas" }
+  const [customCategories, setCustomCategories] = useState<Record<string, string>>(() =>
+    storage.get('CUSTOM_CATEGORIES', {} as Record<string, string>),
   );
   const [monthChanged, setMonthChanged] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -30,11 +34,12 @@ export function useShoppingList() {
   // Persistência
   useEffect(() => storage.set('ITEMS', items), [items]);
   useEffect(() => storage.set('CATEGORIES', categories), [categories]);
+  useEffect(() => storage.set('CUSTOM_CATEGORIES', customCategories), [customCategories]);
 
   // Virada de mês — checa 1x na inicialização
   useEffect(() => {
     const current = getCurrentMonthKey();
-    const saved = storage.get('MONTH', null);
+    const saved = storage.get<string | null>('MONTH', null);
     if (!saved) {
       storage.set('MONTH', current);
       return;
@@ -42,7 +47,7 @@ export function useShoppingList() {
     if (saved !== current) setMonthChanged(true);
   }, []);
 
-  const acknowledgeMonthChange = useCallback((shouldClearBought) => {
+  const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought) {
       // Reset ALL items to PENDING status, keep quantities intact
       setItems((prev) => prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
