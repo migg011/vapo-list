@@ -1,47 +1,52 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { storage } from '../utils/storage';
-import { guessCategory, categoryKey } from '../utils/guessCategory';
-import { validateItemName } from '../utils/validateItemName';
-import { getCurrentMonthKey } from '../utils/dateUtils';
-import { DEFAULT_CATEGORIES, ITEM_STATUS } from '../constants/categories';
-import { Item, Category } from '../types';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { storage } from "../utils/storage";
+import { guessCategory, categoryKey } from "../utils/guessCategory";
+import { validateItemName } from "../utils/validateItemName";
+import { getCurrentMonthKey } from "../utils/dateUtils";
+import { DEFAULT_CATEGORIES, ITEM_STATUS } from "../constants/categories";
+import { Item, Category } from "../types";
 
 const uid = () =>
-  (typeof crypto !== 'undefined' && crypto.randomUUID
+  typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`);
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
 const normalizeName = (s: string) =>
   s
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
     .trim();
 
 export function useShoppingList() {
-  const [items, setItems] = useState<Item[]>(() => storage.get('ITEMS', [] as Item[]));
+  const [items, setItems] = useState<Item[]>(() =>
+    storage.get("ITEMS", [] as Item[]),
+  );
   const [categories, setCategories] = useState<Category[]>(() =>
-    storage.get('CATEGORIES', DEFAULT_CATEGORIES as Category[]),
+    storage.get("CATEGORIES", DEFAULT_CATEGORIES as Category[]),
   );
   // Mapa de preferências aprendidas: { "arroz": "mercearia", "garrafa de agua": "bebidas" }
-  const [customCategories, setCustomCategories] = useState<Record<string, string>>(() =>
-    storage.get('CUSTOM_CATEGORIES', {} as Record<string, string>),
-  );
+  const [customCategories, setCustomCategories] = useState<
+    Record<string, string>
+  >(() => storage.get("CUSTOM_CATEGORIES", {} as Record<string, string>));
   const [monthChanged, setMonthChanged] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   // Persistência
-  useEffect(() => storage.set('ITEMS', items), [items]);
-  useEffect(() => storage.set('CATEGORIES', categories), [categories]);
-  useEffect(() => storage.set('CUSTOM_CATEGORIES', customCategories), [customCategories]);
+  useEffect(() => storage.set("ITEMS", items), [items]);
+  useEffect(() => storage.set("CATEGORIES", categories), [categories]);
+  useEffect(
+    () => storage.set("CUSTOM_CATEGORIES", customCategories),
+    [customCategories],
+  );
 
   // Virada de mês — checa 1x na inicialização
   useEffect(() => {
     const current = getCurrentMonthKey();
-    const saved = storage.get<string | null>('MONTH', null);
+    const saved = storage.get<string | null>("MONTH", null);
     if (!saved) {
-      storage.set('MONTH', current);
+      storage.set("MONTH", current);
       return;
     }
     if (saved !== current) setMonthChanged(true);
@@ -50,9 +55,11 @@ export function useShoppingList() {
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought) {
       // Reset ALL items to PENDING status, keep quantities intact
-      setItems((prev) => prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
+      setItems((prev) =>
+        prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })),
+      );
     }
-    storage.set('MONTH', getCurrentMonthKey());
+    storage.set("MONTH", getCurrentMonthKey());
     setMonthChanged(false);
   }, []);
 
@@ -78,9 +85,16 @@ export function useShoppingList() {
       let result:
         | { error: string }
         | { merged: true; item: Item; categoryId: string }
-        | { added: true; item: Item; categoryId: string; autoDetected: boolean };
+        | {
+            added: true;
+            item: Item;
+            categoryId: string;
+            autoDetected: boolean;
+          };
       setItems((prev) => {
-        const existingIdx = prev.findIndex((it) => normalizeName(it.name) === key);
+        const existingIdx = prev.findIndex(
+          (it) => normalizeName(it.name) === key,
+        );
         if (existingIdx !== -1) {
           const existing = prev[existingIdx];
           const updated: Item = {
@@ -89,7 +103,11 @@ export function useShoppingList() {
             // se estava marcado como comprado/skip, volta pra pending
             status: ITEM_STATUS.PENDING,
           };
-          result = { merged: true, item: updated, categoryId: existing.categoryId };
+          result = {
+            merged: true,
+            item: updated,
+            categoryId: existing.categoryId,
+          };
           const next = [...prev];
           next[existingIdx] = updated;
           return next;
@@ -98,7 +116,7 @@ export function useShoppingList() {
         // Prioridade: 1) preferência aprendida do usuário 2) auto-detect 3) fallback
         const userPref = customCategories[categoryKey(cleanName)];
         const guessed = userPref ?? guessCategory(cleanName);
-        const categoryId = guessed ?? fallbackCategoryId ?? 'outros';
+        const categoryId = guessed ?? fallbackCategoryId ?? "outros";
 
         const newItem: Item = {
           id: uid(),
@@ -165,9 +183,10 @@ export function useShoppingList() {
    * Passe undefined ou 0 para limpar.
    */
   const updatePrice = useCallback((id: string, price: number | undefined) => {
-    const safe = typeof price === 'number' && Number.isFinite(price) && price >= 0
-      ? price
-      : undefined;
+    const safe =
+      typeof price === "number" && Number.isFinite(price) && price >= 0
+        ? price
+        : undefined;
     setItems((prev) =>
       prev.map((it) => (it.id === id ? { ...it, price: safe } : it)),
     );
@@ -181,7 +200,9 @@ export function useShoppingList() {
         return {
           ...it,
           status:
-            it.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT,
+            it.status === ITEM_STATUS.BOUGHT
+              ? ITEM_STATUS.PENDING
+              : ITEM_STATUS.BOUGHT,
         };
       }),
     );
@@ -194,14 +215,18 @@ export function useShoppingList() {
         return {
           ...it,
           status:
-            it.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP,
+            it.status === ITEM_STATUS.SKIP
+              ? ITEM_STATUS.PENDING
+              : ITEM_STATUS.SKIP,
         };
       }),
     );
   }, []);
 
   const resetAll = useCallback(() => {
-    setItems((prev) => prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
+    setItems((prev) =>
+      prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })),
+    );
   }, []);
 
   /**
@@ -214,15 +239,18 @@ export function useShoppingList() {
 
   const addCategory = useCallback(
     (name: string) => {
-      const trimmed = (name ?? '').trim();
+      const trimmed = (name ?? "").trim();
       if (!trimmed) return null;
       const id = trimmed
         .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\s+/g, '-');
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, "-");
       if (categories.some((c) => c.id === id)) return id;
-      setCategories((prev) => [...prev, { id, name: trimmed, color: '#8A867C' }]);
+      setCategories((prev) => [
+        ...prev,
+        { id, name: trimmed, color: "#8A867C" },
+      ]);
       return id;
     },
     [categories],
@@ -230,7 +258,9 @@ export function useShoppingList() {
 
   // ── Derivados ───────────────────────────────────────
   const stats = useMemo(() => {
-    const pending = items.filter((i) => i.status === ITEM_STATUS.PENDING).length;
+    const pending = items.filter(
+      (i) => i.status === ITEM_STATUS.PENDING,
+    ).length;
     const bought = items.filter((i) => i.status === ITEM_STATUS.BOUGHT).length;
     const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
     const total = pending + bought;
@@ -240,7 +270,7 @@ export function useShoppingList() {
     let projected = 0;
     items.forEach((it) => {
       if (it.status === ITEM_STATUS.SKIP) return;
-      const price = typeof it.price === 'number' ? it.price : 0;
+      const price = typeof it.price === "number" ? it.price : 0;
       const subtotal = price * it.qty;
       projected += subtotal;
       if (it.status === ITEM_STATUS.BOUGHT) spent += subtotal;
@@ -264,7 +294,11 @@ export function useShoppingList() {
     items.forEach((it) => {
       if (!map.has(it.categoryId)) {
         map.set(it.categoryId, {
-          category: { id: it.categoryId, name: it.categoryId, color: '#8A867C' },
+          category: {
+            id: it.categoryId,
+            name: it.categoryId,
+            color: "#8A867C",
+          },
           items: [],
         });
       }
