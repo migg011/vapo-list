@@ -99,7 +99,14 @@ export default function ShoppingApp() {
         )}
       </main>
 
-      <BottomBar onReset={() => setResetOpen(true)} />
+      <BottomBar
+        onReset={() => setResetOpen(true)}
+        onResetPreferences={() => {
+          list.resetCustomCategories();
+          showToast('Categorias aprendidas resetadas');
+        }}
+      />
+
 
       {/* Modal — Zerar lista */}
       <Modal
