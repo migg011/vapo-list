@@ -157,6 +157,19 @@ export function useShoppingList() {
     );
   }, []);
 
+  /**
+   * Define o preço unitário do item.
+   * Passe undefined ou 0 para limpar.
+   */
+  const updatePrice = useCallback((id: string, price: number | undefined) => {
+    const safe = typeof price === 'number' && Number.isFinite(price) && price >= 0
+      ? price
+      : undefined;
+    setItems((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, price: safe } : it)),
+    );
+  }, []);
+
   const toggleBought = useCallback((id: string) => {
     setItems((prev) =>
       prev.map((it) => {
