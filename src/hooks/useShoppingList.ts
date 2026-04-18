@@ -201,6 +201,14 @@ export function useShoppingList() {
     setItems((prev) => prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
   }, []);
 
+  /**
+   * Limpa todas as preferências aprendidas de categoria.
+   * Útil quando o usuário "treinou" o app errado em testes.
+   */
+  const resetCustomCategories = useCallback(() => {
+    setCustomCategories({});
+  }, []);
+
   const addCategory = useCallback(
     (name: string) => {
       const trimmed = (name ?? '').trim();
