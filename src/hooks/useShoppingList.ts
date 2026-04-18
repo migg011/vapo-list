@@ -141,7 +141,7 @@ export function useShoppingList() {
     });
   }, []);
 
-  const removeItem = useCallback((id) => {
+  const removeItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((it) => it.id !== id));
   }, []);
 
@@ -149,7 +149,7 @@ export function useShoppingList() {
    * Atualiza quantidade. Mantém piso em 1.
    * Use removeItem para excluir; este método nunca remove.
    */
-  const updateQty = useCallback((id, delta) => {
+  const updateQty = useCallback((id: string, delta: number) => {
     setItems((prev) =>
       prev.map((it) =>
         it.id === id ? { ...it, qty: Math.max(1, it.qty + delta) } : it,
@@ -157,7 +157,7 @@ export function useShoppingList() {
     );
   }, []);
 
-  const toggleBought = useCallback((id) => {
+  const toggleBought = useCallback((id: string) => {
     setItems((prev) =>
       prev.map((it) => {
         if (it.id !== id) return it;
@@ -171,7 +171,7 @@ export function useShoppingList() {
     );
   }, []);
 
-  const toggleSkip = useCallback((id) => {
+  const toggleSkip = useCallback((id: string) => {
     setItems((prev) =>
       prev.map((it) => {
         if (it.id !== id) return it;
@@ -189,7 +189,7 @@ export function useShoppingList() {
   }, []);
 
   const addCategory = useCallback(
-    (name) => {
+    (name: string) => {
       const trimmed = (name ?? '').trim();
       if (!trimmed) return null;
       const id = trimmed
@@ -214,7 +214,9 @@ export function useShoppingList() {
   }, [items]);
 
   const itemsByCategory = useMemo(() => {
-    const map = new Map(categories.map((c) => [c.id, { category: c, items: [] }]));
+    const map = new Map<string, { category: Category; items: Item[] }>(
+      categories.map((c) => [c.id, { category: c, items: [] as Item[] }]),
+    );
     items.forEach((it) => {
       if (!map.has(it.categoryId)) {
         map.set(it.categoryId, {
@@ -222,7 +224,7 @@ export function useShoppingList() {
           items: [],
         });
       }
-      map.get(it.categoryId).items.push(it);
+      map.get(it.categoryId)!.items.push(it);
     });
     return Array.from(map.values()).filter((g) => g.items.length > 0);
   }, [items, categories]);
@@ -230,6 +232,7 @@ export function useShoppingList() {
   return {
     items,
     categories,
+    customCategories,
     stats,
     itemsByCategory,
     monthChanged,
@@ -242,5 +245,6 @@ export function useShoppingList() {
     toggleSkip,
     resetAll,
     addCategory,
+    setItemCategory,
   } as const;
 }
