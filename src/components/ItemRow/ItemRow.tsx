@@ -12,6 +12,7 @@ interface ItemRowProps {
   onRemove: (id: string) => void;
   onRequestRemove?: (item: Item) => void;
   onChangeCategory: (id: string, categoryId: string) => void;
+  onUpdatePrice: (id: string, price: number | undefined) => void;
 }
 
 export default function ItemRow({
@@ -24,6 +25,7 @@ export default function ItemRow({
   onRemove,
   onRequestRemove,
   onChangeCategory,
+  onUpdatePrice,
 }: ItemRowProps) {
   const isBought = item.status === ITEM_STATUS.BOUGHT;
   const isSkip = item.status === ITEM_STATUS.SKIP;
