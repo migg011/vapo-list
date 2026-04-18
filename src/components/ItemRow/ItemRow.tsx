@@ -12,6 +12,7 @@ interface ItemRowProps {
   onRemove: (id: string) => void;
   onRequestRemove?: (item: Item) => void;
   onChangeCategory: (id: string, categoryId: string) => void;
+  onUpdatePrice: (id: string, price: number | undefined) => void;
 }
 
 export default function ItemRow({
@@ -24,6 +25,7 @@ export default function ItemRow({
   onRemove,
   onRequestRemove,
   onChangeCategory,
+  onUpdatePrice,
 }: ItemRowProps) {
   const isBought = item.status === ITEM_STATUS.BOUGHT;
   const isSkip = item.status === ITEM_STATUS.SKIP;
@@ -97,7 +99,7 @@ export default function ItemRow({
         </div>
       </div>
 
-      {/* Linha 2: seletor de categoria (smart override) */}
+      {/* Linha 2: seletor de categoria + input de preço */}
       <div className={styles.subLine}>
         <label className={styles.catLabel}>
           <span className={styles.catIcon}>🏷</span>
@@ -113,6 +115,24 @@ export default function ItemRow({
               </option>
             ))}
           </select>
+        </label>
+
+        <label className={styles.priceLabel}>
+          <span className={styles.priceCurrency}>R$</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            placeholder="0,00"
+            className={styles.priceInput}
+            value={item.price ?? ''}
+            onChange={(e) => {
+              const v = e.target.value;
+              onUpdatePrice(item.id, v === '' ? undefined : Number(v));
+            }}
+            aria-label={`Preço unitário de ${item.name}`}
+          />
         </label>
       </div>
     </div>

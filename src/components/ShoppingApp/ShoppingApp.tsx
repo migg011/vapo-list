@@ -27,6 +27,7 @@ export default function ShoppingApp() {
     onRemove: list.removeItem,
     onRequestRemove: (item) => setRemoveTarget(item),
     onChangeCategory: list.setItemCategory,
+    onUpdatePrice: list.updatePrice,
   };
 
   const handleAdd = (name, fallback) => {
