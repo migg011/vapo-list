@@ -7,6 +7,8 @@ export interface Item {
   qty: number;
   status: ItemStatus;
   createdAt: number;
+  /** Preço unitário em BRL. Opcional — pode ser null/undefined se o usuário não informou. */
+  price?: number;
 }
 
 export interface Category {
@@ -17,41 +19,14 @@ export interface Category {
 
 export type ItemStatus = 'pending' | 'bought' | 'skip';
 
-export interface ShoppingListState {
-  items: Item[];
-  categories: Category[];
-  monthChanged: boolean;
-  highlightedId: string | null;
-  // Derived properties (not stored in state)
-  stats: {
-    pending: number;
-    bought: number;
-    skip: number;
-    total: number;
-    progress: number;
-  };
-  itemsByCategory: Array<{
-    category: Category;
-    items: Item[];
-  }>;
-}
-
-// Action types for the shopping list hooks
-export interface ShoppingListActions {
-  acknowledgeMonthChange: (shouldClearBought: boolean) => void;
-  addItem: (name: string, fallbackCategoryId: string) =>
-    | { error: string }
-    | { merged: true; item: Item; categoryId: string }
-    | { added: true; item: Item; categoryId: string; autoDetected: boolean };
-  removeItem: (id: string) => void;
-  updateQty: (id: string, delta: number) => void;
-  toggleBought: (id: string) => void;
-  toggleSkip: (id: string) => void;
-  resetAll: () => void;
-  addCategory: (name: string) => string | null;
-}
-
-export interface ShoppingListContextType {
-  state: ShoppingListState;
-  actions: ShoppingListActions;
+export interface ShoppingStats {
+  pending: number;
+  bought: number;
+  skip: number;
+  total: number;
+  progress: number;
+  /** Soma de price*qty apenas dos itens com status='bought'. */
+  spent: number;
+  /** Soma de price*qty de todos os itens (pending + bought, ignora skip). */
+  projected: number;
 }
