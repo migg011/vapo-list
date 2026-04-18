@@ -223,7 +223,27 @@ export function useShoppingList() {
     const bought = items.filter((i) => i.status === ITEM_STATUS.BOUGHT).length;
     const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
     const total = pending + bought;
-    return { pending, bought, skip, total, progress: total ? bought / total : 0 };
+
+    // Cálculos financeiros — ignora itens sem preço definido e itens em SKIP
+    let spent = 0;
+    let projected = 0;
+    items.forEach((it) => {
+      if (it.status === ITEM_STATUS.SKIP) return;
+      const price = typeof it.price === 'number' ? it.price : 0;
+      const subtotal = price * it.qty;
+      projected += subtotal;
+      if (it.status === ITEM_STATUS.BOUGHT) spent += subtotal;
+    });
+
+    return {
+      pending,
+      bought,
+      skip,
+      total,
+      progress: total ? bought / total : 0,
+      spent,
+      projected,
+    };
   }, [items]);
 
   const itemsByCategory = useMemo(() => {
@@ -254,6 +274,7 @@ export function useShoppingList() {
     addItem,
     removeItem,
     updateQty,
+    updatePrice,
     toggleBought,
     toggleSkip,
     resetAll,
