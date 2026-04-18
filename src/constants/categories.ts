@@ -11,4 +11,4 @@ export const ITEM_STATUS = {
   PENDING: 'pending',
   BOUGHT:  'bought',
   SKIP:    'skip',
-};
+} as const;

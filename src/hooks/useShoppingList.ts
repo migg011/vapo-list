@@ -4,7 +4,7 @@ import { guessCategory } from '../utils/guessCategory';
 import { validateItemName } from '../utils/validateItemName';
 import { getCurrentMonthKey } from '../utils/dateUtils';
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from '../constants/categories';
-import { Item, Category, ItemStatus } from '../types';
+import { Item, Category } from '../types';
 
 const uid = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID
