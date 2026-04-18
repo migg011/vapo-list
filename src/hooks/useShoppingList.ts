@@ -75,7 +75,10 @@ export function useShoppingList() {
       const cleanName = validation.value;
       const key = normalizeName(cleanName);
 
-      let result: any;
+      let result:
+        | { error: string }
+        | { merged: true; item: Item; categoryId: string }
+        | { added: true; item: Item; categoryId: string; autoDetected: boolean };
       setItems((prev) => {
         const existingIdx = prev.findIndex((it) => normalizeName(it.name) === key);
         if (existingIdx !== -1) {
