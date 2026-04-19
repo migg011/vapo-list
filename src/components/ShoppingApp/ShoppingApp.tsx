@@ -41,11 +41,11 @@ export default function ShoppingApp() {
 
   const handleAdd = (name: string, fallback: string) => {
     const r = list.addItem(name, fallback);
-    if ('error' in r && r.error) return r;
+    if (r.kind === 'error') return r;
 
-    if ('merged' in r && r.merged) {
+    if (r.kind === 'merged') {
       showToast(`Quantidade de "${r.item.name}" atualizada (${r.item.qty})`);
-    } else if ('added' in r && r.added) {
+    } else if (r.kind === 'added') {
       const cat = list.categories.find((c) => c.id === r.categoryId);
       const catName = cat?.name ?? r.categoryId;
       showToast(

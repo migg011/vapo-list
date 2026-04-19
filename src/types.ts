@@ -38,20 +38,12 @@ export interface BaseItem {
   qty: number;
 }
 
-/** Resultado da operação de adicionar item — discriminated union para narrowing seguro. */
+/** Resultado da operação de adicionar item — discriminated union via `kind`. */
 export type AddItemResult =
-  | { error: string; merged?: undefined; added?: undefined }
+  | { kind: 'error'; error: string }
+  | { kind: 'merged'; item: Item; categoryId: string }
   | {
-      merged: true;
-      added?: undefined;
-      error?: undefined;
-      item: Item;
-      categoryId: string;
-    }
-  | {
-      added: true;
-      merged?: undefined;
-      error?: undefined;
+      kind: 'added';
       item: Item;
       categoryId: string;
       autoDetected: boolean;

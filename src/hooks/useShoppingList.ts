@@ -69,12 +69,12 @@ export function useShoppingList() {
   const addItem = useCallback(
     (name: string, fallbackCategoryId: string): AddItemResult => {
       const validation = validateItemName(name);
-      if (!validation.valid) return { error: validation.error };
+      if (!validation.valid) return { kind: 'error', error: validation.error };
 
       const cleanName = validation.value;
       const key = normalizeName(cleanName);
 
-      let result: AddItemResult = { error: "Erro desconhecido" };
+      let result: AddItemResult = { kind: 'error', error: 'Erro desconhecido' };
 
       setItems((prev) => {
         const existingIdx = prev.findIndex(
@@ -88,7 +88,7 @@ export function useShoppingList() {
             status: ITEM_STATUS.PENDING,
           };
           result = {
-            merged: true,
+            kind: 'merged',
             item: updated,
             categoryId: existing.categoryId,
           };
@@ -110,7 +110,7 @@ export function useShoppingList() {
           createdAt: Date.now(),
         };
         result = {
-          added: true,
+          kind: 'added',
           item: newItem,
           categoryId,
           autoDetected: Boolean(guessed),
@@ -119,7 +119,7 @@ export function useShoppingList() {
         return [...prev, newItem];
       });
 
-      if ("item" in result && result.item?.id) {
+      if (result.kind !== 'error') {
         setHighlightedId(result.item.id);
         setTimeout(() => setHighlightedId(null), 1200);
       }
