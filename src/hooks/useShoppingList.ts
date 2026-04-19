@@ -119,12 +119,13 @@ export function useShoppingList() {
         return [...prev, newItem];
       });
 
-      if (result.kind !== 'error') {
-        setHighlightedId(result.item.id);
+      const finalResult = result as AddItemResult;
+      if (finalResult.kind !== 'error') {
+        setHighlightedId(finalResult.item.id);
         setTimeout(() => setHighlightedId(null), 1200);
       }
 
-      return result;
+      return finalResult;
     },
     [customCategories],
   );
