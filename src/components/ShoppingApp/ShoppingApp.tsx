@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Menu } from 'lucide-react';
 import Header from '../Header/Header';
 import AddForm from '../AddForm/AddForm';
 import CategorySection from '../CategorySection/CategorySection';
@@ -6,9 +7,14 @@ import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
 import Modal from '../Modal/Modal';
 import Toast from '../Toast/Toast';
+import AppSidebar, { type SidebarView } from '../AppSidebar/AppSidebar';
+import FinancialReport from '../FinancialReport/FinancialReport';
+import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import { useShoppingList } from '../../hooks/useShoppingList';
 import { useToast } from '../../hooks/useToast';
 import { formatMonth } from '../../utils/dateUtils';
+import { exportShoppingListPDF } from '../../services/ExportService';
+import type { Item } from '../../types';
 import styles from './ShoppingApp.module.css';
 
 export default function ShoppingApp() {
@@ -18,28 +24,30 @@ export default function ShoppingApp() {
   const [resetOpen, setResetOpen] = useState(false);
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
-  const [removeTarget, setRemoveTarget] = useState(null);
+  const [removeTarget, setRemoveTarget] = useState<Item | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [view, setView] = useState<SidebarView>('list');
+  const [confirmLoadBase, setConfirmLoadBase] = useState(false);
 
   const handlers = {
     onToggleBought: list.toggleBought,
     onToggleSkip: list.toggleSkip,
     onUpdateQty: list.updateQty,
     onRemove: list.removeItem,
-    onRequestRemove: (item) => setRemoveTarget(item),
+    onRequestRemove: (item: Item) => setRemoveTarget(item),
     onChangeCategory: list.setItemCategory,
     onUpdatePrice: list.updatePrice,
   };
 
-  const handleAdd = (name, fallback) => {
+  const handleAdd = (name: string, fallback: string) => {
     const r = list.addItem(name, fallback);
-    if (!r || r.error) return r;
+    if ('error' in r && r.error) return r;
 
-    const cat = list.categories.find((c) => c.id === r.categoryId);
-    const catName = cat?.name ?? r.categoryId;
-
-    if (r.merged) {
+    if ('merged' in r && r.merged) {
       showToast(`Quantidade de "${r.item.name}" atualizada (${r.item.qty})`);
-    } else if (r.added) {
+    } else if ('added' in r && r.added) {
+      const cat = list.categories.find((c) => c.id === r.categoryId);
+      const catName = cat?.name ?? r.categoryId;
       showToast(
         r.autoDetected
           ? `Adicionado em "${catName}" (auto)`
@@ -72,41 +80,111 @@ export default function ShoppingApp() {
     setRemoveTarget(null);
   };
 
+  const handleExportPDF = () => {
+    if (list.items.length === 0) {
+      showToast('Adicione itens antes de exportar');
+      return;
+    }
+    try {
+      exportShoppingListPDF(list.items, list.categories);
+      showToast('PDF gerado com sucesso');
+    } catch {
+      showToast('Erro ao gerar PDF');
+    }
+  };
+
+  const handleSaveAsBase = () => {
+    const n = list.saveAsBase();
+    showToast(`Lista base salva (${n} ${n === 1 ? 'item' : 'itens'})`);
+  };
+
+  const handleLoadFromBaseConfirmed = () => {
+    const n = list.loadFromBase();
+    setConfirmLoadBase(false);
+    showToast(`${n} ${n === 1 ? 'item carregado' : 'itens carregados'} da base`);
+  };
+
   return (
     <div className={styles.app}>
-      <Header stats={list.stats} />
+      {/* Botão hamburger flutuante */}
+      <button
+        type="button"
+        onClick={() => setSidebarOpen(true)}
+        aria-label="Abrir menu"
+        className="fixed top-3 left-3 z-40 h-10 w-10 rounded-full bg-background/90 backdrop-blur border shadow-sm flex items-center justify-center hover:bg-muted transition-colors"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
 
-      <AddForm
-        categories={list.categories}
-        onAdd={handleAdd}
-        onAddCategory={() => setNewCatOpen(true)}
+      <AppSidebar
+        open={sidebarOpen}
+        onOpenChange={setSidebarOpen}
+        current={view}
+        onNavigate={setView}
+        onExportPDF={handleExportPDF}
       />
 
-      <main className={styles.main}>
-        {list.itemsByCategory.length === 0 ? (
-          <EmptyState />
-        ) : (
-          list.itemsByCategory.map(({ category, items }) => (
-            <CategorySection
-              key={category.id}
-              category={category}
-              items={items}
-              categories={list.categories}
-              handlers={handlers}
-              highlightedId={list.highlightedId}
-            />
-          ))
-        )}
-      </main>
+      {view === 'list' && (
+        <>
+          <Header stats={list.stats} />
 
-      <BottomBar
-        onReset={() => setResetOpen(true)}
-        onResetPreferences={() => {
-          list.resetCustomCategories();
-          showToast('Categorias aprendidas resetadas');
-        }}
-      />
+          <AddForm
+            categories={list.categories}
+            onAdd={handleAdd}
+            onAddCategory={() => setNewCatOpen(true)}
+          />
 
+          <main className={styles.main}>
+            {list.itemsByCategory.length === 0 ? (
+              <EmptyState />
+            ) : (
+              list.itemsByCategory.map(({ category, items }) => (
+                <CategorySection
+                  key={category.id}
+                  category={category}
+                  items={items}
+                  categories={list.categories}
+                  handlers={handlers}
+                  highlightedId={list.highlightedId}
+                />
+              ))
+            )}
+          </main>
+
+          <BottomBar
+            onReset={() => setResetOpen(true)}
+            onResetPreferences={() => {
+              list.resetCustomCategories();
+              showToast('Categorias aprendidas resetadas');
+            }}
+          />
+        </>
+      )}
+
+      {view === 'report' && (
+        <FinancialReport
+          stats={list.stats}
+          categoryReports={list.categoryReports}
+        />
+      )}
+
+      {view === 'settings' && (
+        <SettingsPanel
+          baseListCount={list.baseList.length}
+          itemsCount={list.items.length}
+          onSaveAsBase={handleSaveAsBase}
+          onLoadFromBase={() => setConfirmLoadBase(true)}
+          onClearBase={() => {
+            list.clearBase();
+            showToast('Lista base limpa');
+          }}
+          onResetPreferences={() => {
+            list.resetCustomCategories();
+            showToast('Categorias aprendidas resetadas');
+          }}
+          onExportPDF={handleExportPDF}
+        />
+      )}
 
       {/* Modal — Zerar lista */}
       <Modal
@@ -182,7 +260,7 @@ export default function ShoppingApp() {
         />
       </Modal>
 
-      {/* Modal — Confirmar remoção (qty=1 e clica no -) */}
+      {/* Modal — Confirmar remoção */}
       <Modal
         open={Boolean(removeTarget)}
         onClose={() => setRemoveTarget(null)}
@@ -201,6 +279,27 @@ export default function ShoppingApp() {
       >
         A quantidade de <strong>{removeTarget?.name}</strong> já está em 1.
         Deseja remover este item da lista?
+      </Modal>
+
+      {/* Modal — Carregar da base */}
+      <Modal
+        open={confirmLoadBase}
+        onClose={() => setConfirmLoadBase(false)}
+        icon="📥"
+        title="Carregar lista base?"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => setConfirmLoadBase(false)}>
+              Cancelar
+            </Modal.Button>
+            <Modal.Button variant="confirm" onClick={handleLoadFromBaseConfirmed}>
+              Carregar
+            </Modal.Button>
+          </>
+        }
+      >
+        Sua lista atual será <strong>substituída</strong> pelos {list.baseList.length}{' '}
+        {list.baseList.length === 1 ? 'item' : 'itens'} salvos na base. Deseja continuar?
       </Modal>
 
       <Toast message={toast} />
