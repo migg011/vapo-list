@@ -4,7 +4,7 @@ import { guessCategory, categoryKey } from "../utils/guessCategory";
 import { validateItemName } from "../utils/validateItemName";
 import { getCurrentMonthKey } from "../utils/dateUtils";
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from "../constants/categories";
-import { Item, Category } from "../types";
+import type { Item, Category, BaseItem, AddItemResult, CategoryReport } from "../types";
 
 const uid = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
@@ -26,10 +26,12 @@ export function useShoppingList() {
   const [categories, setCategories] = useState<Category[]>(() =>
     storage.get("CATEGORIES", DEFAULT_CATEGORIES as Category[]),
   );
-  // Mapa de preferências aprendidas: { "arroz": "mercearia", "garrafa de agua": "bebidas" }
   const [customCategories, setCustomCategories] = useState<
     Record<string, string>
   >(() => storage.get("CUSTOM_CATEGORIES", {} as Record<string, string>));
+  const [baseList, setBaseList] = useState<BaseItem[]>(() =>
+    storage.get("BASE_LIST", [] as BaseItem[]),
+  );
   const [monthChanged, setMonthChanged] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
@@ -40,8 +42,9 @@ export function useShoppingList() {
     () => storage.set("CUSTOM_CATEGORIES", customCategories),
     [customCategories],
   );
+  useEffect(() => storage.set("BASE_LIST", baseList), [baseList]);
 
-  // Virada de mês — checa 1x na inicialização
+  // Virada de mês
   useEffect(() => {
     const current = getCurrentMonthKey();
     const saved = storage.get<string | null>("MONTH", null);
@@ -54,7 +57,6 @@ export function useShoppingList() {
 
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought) {
-      // Reset ALL items to PENDING status, keep quantities intact
       setItems((prev) =>
         prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })),
       );
@@ -64,34 +66,16 @@ export function useShoppingList() {
   }, []);
 
   // ── CRUD ────────────────────────────────────────────
-  /**
-   * Adiciona item com:
-   *  - validação estrita (retorna { error } se inválido)
-   *  - smart merge (soma qty se já existe, case-insensitive)
-   *  - auto-categorização
-   * Retorna:
-   *   { error: string }                                   → inválido
-   *   { merged: true, item, categoryId }                  → somou em existente
-   *   { added: true, item, categoryId, autoDetected }     → adicionado novo
-   */
   const addItem = useCallback(
-    (name: string, fallbackCategoryId: string) => {
+    (name: string, fallbackCategoryId: string): AddItemResult => {
       const validation = validateItemName(name);
-      if (!validation.valid) return { error: validation.error };
+      if (!validation.valid) return { kind: 'error', error: validation.error };
 
       const cleanName = validation.value;
       const key = normalizeName(cleanName);
 
-      let result:
-        | { error: string }
-        | { merged: true; item: Item; categoryId: string }
-        | {
-            added: true;
-            item: Item;
-            categoryId: string;
-            autoDetected: boolean;
-            fromUserPref: boolean;
-          };
+      let result: AddItemResult = { kind: 'error', error: 'Erro desconhecido' };
+
       setItems((prev) => {
         const existingIdx = prev.findIndex(
           (it) => normalizeName(it.name) === key,
@@ -101,11 +85,10 @@ export function useShoppingList() {
           const updated: Item = {
             ...existing,
             qty: existing.qty + 1,
-            // se estava marcado como comprado/skip, volta pra pending
             status: ITEM_STATUS.PENDING,
           };
           result = {
-            merged: true,
+            kind: 'merged',
             item: updated,
             categoryId: existing.categoryId,
           };
@@ -114,7 +97,6 @@ export function useShoppingList() {
           return next;
         }
 
-        // Prioridade: 1) preferência aprendida do usuário 2) auto-detect 3) fallback
         const userPref = customCategories[categoryKey(cleanName)];
         const guessed = userPref ?? guessCategory(cleanName);
         const categoryId = guessed ?? fallbackCategoryId ?? "outros";
@@ -128,7 +110,7 @@ export function useShoppingList() {
           createdAt: Date.now(),
         };
         result = {
-          added: true,
+          kind: 'added',
           item: newItem,
           categoryId,
           autoDetected: Boolean(guessed),
@@ -137,21 +119,17 @@ export function useShoppingList() {
         return [...prev, newItem];
       });
 
-      // dispara highlight (para a animação de "piscar")
-      if ("item" in result && result.item?.id) {
-        setHighlightedId(result.item.id);
+      const finalResult = result as AddItemResult;
+      if (finalResult.kind !== 'error') {
+        setHighlightedId(finalResult.item.id);
         setTimeout(() => setHighlightedId(null), 1200);
       }
 
-      return result;
+      return finalResult;
     },
     [customCategories],
   );
 
-  /**
-   * Move um item para outra categoria E aprende a preferência do usuário.
-   * Da próxima vez que o usuário adicionar um item com nome similar, vai pra essa categoria.
-   */
   const setItemCategory = useCallback((id: string, categoryId: string) => {
     setItems((prev) => {
       const item = prev.find((it) => it.id === id);
@@ -167,10 +145,6 @@ export function useShoppingList() {
     setItems((prev) => prev.filter((it) => it.id !== id));
   }, []);
 
-  /**
-   * Atualiza quantidade. Mantém piso em 1.
-   * Use removeItem para excluir; este método nunca remove.
-   */
   const updateQty = useCallback((id: string, delta: number) => {
     setItems((prev) =>
       prev.map((it) =>
@@ -179,10 +153,6 @@ export function useShoppingList() {
     );
   }, []);
 
-  /**
-   * Define o preço unitário do item.
-   * Passe undefined ou 0 para limpar.
-   */
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     const safe =
       typeof price === "number" && Number.isFinite(price) && price >= 0
@@ -230,10 +200,10 @@ export function useShoppingList() {
     );
   }, []);
 
-  /**
-   * Limpa todas as preferências aprendidas de categoria.
-   * Útil quando o usuário "treinou" o app errado em testes.
-   */
+  const clearAll = useCallback(() => {
+    setItems([]);
+  }, []);
+
   const resetCustomCategories = useCallback(() => {
     setCustomCategories({});
   }, []);
@@ -257,6 +227,38 @@ export function useShoppingList() {
     [categories],
   );
 
+  // ── Lista Base (template permanente) ──────────────
+  /** Salva lista atual como template permanente (sem preço/status). */
+  const saveAsBase = useCallback(() => {
+    const snapshot: BaseItem[] = items.map((it) => ({
+      name: it.name,
+      categoryId: it.categoryId,
+      qty: it.qty,
+    }));
+    setBaseList(snapshot);
+    return snapshot.length;
+  }, [items]);
+
+  /** Carrega itens da base, substituindo a lista atual. */
+  const loadFromBase = useCallback(() => {
+    if (baseList.length === 0) return 0;
+    const now = Date.now();
+    const fresh: Item[] = baseList.map((b, i) => ({
+      id: uid(),
+      name: b.name,
+      categoryId: b.categoryId,
+      qty: b.qty,
+      status: ITEM_STATUS.PENDING,
+      createdAt: now + i,
+    }));
+    setItems(fresh);
+    return fresh.length;
+  }, [baseList]);
+
+  const clearBase = useCallback(() => {
+    setBaseList([]);
+  }, []);
+
   // ── Derivados ───────────────────────────────────────
   const stats = useMemo(() => {
     const pending = items.filter(
@@ -266,7 +268,6 @@ export function useShoppingList() {
     const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
     const total = pending + bought;
 
-    // Cálculos financeiros — ignora itens sem preço definido e itens em SKIP
     let spent = 0;
     let projected = 0;
     items.forEach((it) => {
@@ -308,12 +309,47 @@ export function useShoppingList() {
     return Array.from(map.values()).filter((g) => g.items.length > 0);
   }, [items, categories]);
 
+  /** Resumo financeiro agregado por categoria — usado no Relatório. */
+  const categoryReports = useMemo<CategoryReport[]>(() => {
+    const map = new Map<string, CategoryReport>();
+    const ensure = (catId: string): CategoryReport => {
+      let r = map.get(catId);
+      if (!r) {
+        const cat = categories.find((c) => c.id === catId);
+        r = {
+          categoryId: catId,
+          categoryName: cat?.name ?? catId,
+          color: cat?.color ?? "#8A867C",
+          itemCount: 0,
+          spent: 0,
+          projected: 0,
+        };
+        map.set(catId, r);
+      }
+      return r;
+    };
+
+    items.forEach((it) => {
+      if (it.status === ITEM_STATUS.SKIP) return;
+      const r = ensure(it.categoryId);
+      r.itemCount += 1;
+      const price = typeof it.price === "number" ? it.price : 0;
+      const sub = price * it.qty;
+      r.projected += sub;
+      if (it.status === ITEM_STATUS.BOUGHT) r.spent += sub;
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.projected - a.projected);
+  }, [items, categories]);
+
   return {
     items,
     categories,
     customCategories,
+    baseList,
     stats,
     itemsByCategory,
+    categoryReports,
     monthChanged,
     highlightedId,
     acknowledgeMonthChange,
@@ -324,8 +360,12 @@ export function useShoppingList() {
     toggleBought,
     toggleSkip,
     resetAll,
+    clearAll,
     resetCustomCategories,
     addCategory,
     setItemCategory,
+    saveAsBase,
+    loadFromBase,
+    clearBase,
   } as const;
 }
