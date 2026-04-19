@@ -3,6 +3,7 @@ const KEYS = {
   CATEGORIES: 'shopping:categories',
   MONTH: 'shopping:lastMonth',
   CUSTOM_CATEGORIES: 'shopping:customCategories',
+  BASE_LIST: 'shopping:baseList',
 } as const;
 
 type StorageKey = keyof typeof KEYS;
