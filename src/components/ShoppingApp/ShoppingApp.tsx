@@ -106,12 +106,12 @@ export default function ShoppingApp() {
 
   return (
     <div className={styles.app}>
-      {/* Botão hamburger flutuante */}
+      {/* Botão hamburger flutuante — fica ACIMA do header verde */}
       <button
         type="button"
         onClick={() => setSidebarOpen(true)}
         aria-label="Abrir menu"
-        className="fixed top-3 left-3 z-40 h-10 w-10 rounded-full bg-background/90 backdrop-blur border shadow-sm flex items-center justify-center hover:bg-muted transition-colors"
+        className="fixed top-3 right-3 z-[60] h-11 w-11 rounded-full bg-white text-emerald-700 shadow-lg ring-1 ring-black/10 flex items-center justify-center hover:bg-emerald-50 active:scale-95 transition"
       >
         <Menu className="h-5 w-5" />
       </button>
