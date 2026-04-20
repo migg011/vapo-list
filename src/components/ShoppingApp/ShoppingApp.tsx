@@ -32,6 +32,7 @@ export default function ShoppingApp() {
   const [confirmLoadBase, setConfirmLoadBase] = useState(false);
   const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
   const [yearSelected, setYearSelected] = useState<number>(new Date().getFullYear());
+  const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
 
   const handlers = {
     onToggleBought: list.toggleBought,
@@ -113,13 +114,26 @@ export default function ShoppingApp() {
     if (r.kind === 'future') showToast('Não é possível finalizar um mês futuro');
     else if (r.kind === 'empty') showToast('Adicione itens antes de finalizar o mês');
     else if (r.kind === 'exists') setOverwriteTarget(r.record);
-    else if (r.kind === 'saved') showToast(`Mês ${r.record.monthName} registrado no histórico`);
+    else if (r.kind === 'saved') {
+      showToast(`Mês ${r.record.monthName} registrado no histórico`);
+      setConfirmClearAfterFinalize({ monthName: r.record.monthName });
+    }
+    else if (r.kind === 'overwritten') {
+      showToast(`Mês ${r.record.monthName} sobrescrito`);
+      setConfirmClearAfterFinalize({ monthName: r.record.monthName });
+    }
   };
 
   const handleConfirmOverwrite = () => {
     const r = list.finalizeCurrentMonth({ force: true });
     setOverwriteTarget(null);
     if (r.kind === 'overwritten') showToast(`Mês ${r.record.monthName} sobrescrito`);
+  };
+
+  const handleConfirmClearAfterFinalize = () => {
+    list.clearAll();
+    setConfirmClearAfterFinalize(null);
+    showToast('Lista limpa. Pronto para começar o novo mês!');
   };
 
   const yearSummary = list.getYearSummary(yearSelected);
@@ -366,6 +380,26 @@ export default function ShoppingApp() {
       >
         Já existe um registro para <strong className="capitalize">{overwriteTarget?.monthName}</strong>{' '}
         no histórico. Deseja sobrescrever os dados com a lista atual?
+      </Modal>
+
+      {/* Modal — Limpar lista após finalizar mês */}
+      <Modal
+        open={Boolean(confirmClearAfterFinalize)}
+        onClose={() => setConfirmClearAfterFinalize(null)}
+        icon="✨"
+        title="Mês finalizado com sucesso!"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => setConfirmClearAfterFinalize(null)}>
+              Não, manter
+            </Modal.Button>
+            <Modal.Button variant="confirm" onClick={handleConfirmClearAfterFinalize}>
+              Sim, limpar
+            </Modal.Button>
+          </>
+        }
+      >
+        Deseja limpar a lista atual para começar o novo mês?
       </Modal>
 
       <Toast message={toast} />
