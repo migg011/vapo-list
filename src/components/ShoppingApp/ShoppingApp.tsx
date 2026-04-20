@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Menu } from 'lucide-react';
 import Header from '../Header/Header';
 import AddForm from '../AddForm/AddForm';
 import CategorySection from '../CategorySection/CategorySection';
@@ -144,18 +143,6 @@ export default function ShoppingApp() {
 
   return (
     <div className={styles.app}>
-      {/* Botão hamburger flutuante — escondido quando o menu está aberto para não conflitar */}
-      {!sidebarOpen && (
-        <button
-          type="button"
-          onClick={() => setSidebarOpen(true)}
-          aria-label="Abrir menu"
-          className="fixed top-3 right-3 z-40 h-11 w-11 rounded-full bg-white text-emerald-700 shadow-lg ring-1 ring-black/10 flex items-center justify-center hover:bg-emerald-50 active:scale-95 transition"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-      )}
-
       <AppSidebar
         open={sidebarOpen}
         onOpenChange={setSidebarOpen}
@@ -166,7 +153,7 @@ export default function ShoppingApp() {
 
       {view === 'list' && (
         <>
-          <Header stats={list.stats} />
+          <Header stats={list.stats} onMenuClick={() => setSidebarOpen(true)} />
 
           <AddForm
             categories={list.categories}

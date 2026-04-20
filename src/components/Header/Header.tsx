@@ -1,3 +1,4 @@
+import { Menu } from 'lucide-react';
 import styles from './Header.module.css';
 import { formatMonth } from '../../utils/dateUtils';
 import { formatBRL } from '../../utils/formatCurrency';
@@ -5,14 +6,26 @@ import type { ShoppingStats } from '../../types';
 
 interface HeaderProps {
   stats: ShoppingStats;
+  onMenuClick: () => void;
 }
 
-export default function Header({ stats }: HeaderProps) {
+export default function Header({ stats, onMenuClick }: HeaderProps) {
   return (
     <header className={styles.header}>
-      <div className={styles.top}>
-        <h1 className={styles.title}>🛒 Compras</h1>
-        <span className={styles.month}>{formatMonth()}</span>
+      <div className={styles.headerTop}>
+        <div className={styles.titleSection}>
+          <h1 className={styles.title}>🛒 Compras</h1>
+          <span className={styles.month}>{formatMonth()}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Abrir menu de navegação"
+          className={styles.menuButton}
+          style={{ color: 'rgb(5, 150, 105)' }}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
       </div>
       <div className={styles.statsRow}>
         <span className={styles.stat}>
