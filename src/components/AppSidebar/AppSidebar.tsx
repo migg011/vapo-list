@@ -5,9 +5,9 @@ import {
   SheetTitle,
   SheetDescription,
 } from '@/components/ui/sheet';
-import { ShoppingCart, FileBarChart2, Settings, FileDown } from 'lucide-react';
+import { ShoppingCart, FileBarChart2, Settings, FileDown, History, CalendarRange } from 'lucide-react';
 
-export type SidebarView = 'list' | 'report' | 'settings';
+export type SidebarView = 'list' | 'report' | 'history' | 'year' | 'settings';
 
 interface AppSidebarProps {
   open: boolean;
@@ -20,6 +20,8 @@ interface AppSidebarProps {
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart; desc: string }> = [
   { id: 'list', label: 'Lista Atual', Icon: ShoppingCart, desc: 'Sua lista de compras ativa' },
   { id: 'report', label: 'Relatório Financeiro', Icon: FileBarChart2, desc: 'Totais e resumo por categoria' },
+  { id: 'history', label: 'Histórico Mensal', Icon: History, desc: 'Linha do tempo dos meses passados' },
+  { id: 'year', label: 'Resumo Anual', Icon: CalendarRange, desc: 'Total do ano, ranking e mês de pico' },
   { id: 'settings', label: 'Configurações / Base', Icon: Settings, desc: 'Lista base e preferências' },
 ];
 

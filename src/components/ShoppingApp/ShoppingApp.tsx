@@ -10,11 +10,13 @@ import Toast from '../Toast/Toast';
 import AppSidebar, { type SidebarView } from '../AppSidebar/AppSidebar';
 import FinancialReport from '../FinancialReport/FinancialReport';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
+import HistoryView from '../HistoryView/HistoryView';
+import YearSummaryView from '../YearSummary/YearSummary';
 import { useShoppingList } from '../../hooks/useShoppingList';
 import { useToast } from '../../hooks/useToast';
 import { formatMonth } from '../../utils/dateUtils';
 import { exportShoppingListPDF } from '../../services/ExportService';
-import type { Item } from '../../types';
+import type { Item, HistoryRecord } from '../../types';
 import styles from './ShoppingApp.module.css';
 
 export default function ShoppingApp() {
@@ -28,6 +30,8 @@ export default function ShoppingApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [view, setView] = useState<SidebarView>('list');
   const [confirmLoadBase, setConfirmLoadBase] = useState(false);
+  const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
+  const [yearSelected, setYearSelected] = useState<number>(new Date().getFullYear());
 
   const handlers = {
     onToggleBought: list.toggleBought,
@@ -104,6 +108,26 @@ export default function ShoppingApp() {
     showToast(`${n} ${n === 1 ? 'item carregado' : 'itens carregados'} da base`);
   };
 
+  const handleFinalizeMonth = () => {
+    const r = list.finalizeCurrentMonth();
+    if (r.kind === 'future') showToast('Não é possível finalizar um mês futuro');
+    else if (r.kind === 'empty') showToast('Adicione itens antes de finalizar o mês');
+    else if (r.kind === 'exists') setOverwriteTarget(r.record);
+    else if (r.kind === 'saved') showToast(`Mês ${r.record.monthName} registrado no histórico`);
+  };
+
+  const handleConfirmOverwrite = () => {
+    const r = list.finalizeCurrentMonth({ force: true });
+    setOverwriteTarget(null);
+    if (r.kind === 'overwritten') showToast(`Mês ${r.record.monthName} sobrescrito`);
+  };
+
+  const yearSummary = list.getYearSummary(yearSelected);
+  const availableYears = Array.from(
+    new Set(list.history.map((h) => Number(h.id.slice(0, 4)))),
+  ).sort((a, b) => b - a);
+  const yearsForSelect = availableYears.length > 0 ? availableYears : [yearSelected];
+
   return (
     <div className={styles.app}>
       {/* Botão hamburger flutuante — escondido quando o menu está aberto para não conflitar */}
@@ -167,6 +191,25 @@ export default function ShoppingApp() {
         <FinancialReport
           stats={list.stats}
           categoryReports={list.categoryReports}
+        />
+      )}
+
+      {view === 'history' && (
+        <HistoryView
+          history={list.history}
+          onFinalizeCurrentMonth={handleFinalizeMonth}
+          onRemoveRecord={(id) => {
+            list.removeHistoryRecord(id);
+            showToast('Registro removido');
+          }}
+        />
+      )}
+
+      {view === 'year' && (
+        <YearSummaryView
+          summary={yearSummary}
+          availableYears={yearsForSelect}
+          onChangeYear={setYearSelected}
         />
       )}
 
@@ -302,6 +345,27 @@ export default function ShoppingApp() {
       >
         Sua lista atual será <strong>substituída</strong> pelos {list.baseList.length}{' '}
         {list.baseList.length === 1 ? 'item' : 'itens'} salvos na base. Deseja continuar?
+      </Modal>
+
+      {/* Modal — Sobrescrever mês existente */}
+      <Modal
+        open={Boolean(overwriteTarget)}
+        onClose={() => setOverwriteTarget(null)}
+        icon="⚠️"
+        title="Mês já registrado"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => setOverwriteTarget(null)}>
+              Cancelar
+            </Modal.Button>
+            <Modal.Button variant="confirm" onClick={handleConfirmOverwrite}>
+              Sobrescrever
+            </Modal.Button>
+          </>
+        }
+      >
+        Já existe um registro para <strong className="capitalize">{overwriteTarget?.monthName}</strong>{' '}
+        no histórico. Deseja sobrescrever os dados com a lista atual?
       </Modal>
 
       <Toast message={toast} />
