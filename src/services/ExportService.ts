@@ -68,8 +68,13 @@ export function exportShoppingListPDF(
       ];
     }),
     styles: { font: 'helvetica', fontSize: 10, cellPadding: 6 },
-    headStyles: { fillColor: [34, 34, 34], textColor: 255 },
-    alternateRowStyles: { fillColor: [245, 245, 245] },
+    headStyles: {
+      fillColor: [22, 163, 74], // green-600
+      textColor: 255,
+      fontStyle: 'bold',
+    },
+    alternateRowStyles: { fillColor: [240, 253, 244] }, // green-50
+    bodyStyles: { textColor: [31, 41, 55] }, // slate-800
     columnStyles: {
       1: { halign: 'center', cellWidth: 40 },
       3: { halign: 'right' },
