@@ -2,9 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { storage } from "../utils/storage";
 import { guessCategory, categoryKey } from "../utils/guessCategory";
 import { validateItemName } from "../utils/validateItemName";
-import { getCurrentMonthKey } from "../utils/dateUtils";
+import { getCurrentMonthKey, formatMonth, isFutureMonth } from "../utils/dateUtils";
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from "../constants/categories";
-import type { Item, Category, BaseItem, AddItemResult, CategoryReport } from "../types";
+import type {
+  Item,
+  Category,
+  BaseItem,
+  AddItemResult,
+  CategoryReport,
+  HistoryRecord,
+  YearSummary,
+} from "../types";
 
 const uid = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
@@ -32,6 +40,9 @@ export function useShoppingList() {
   const [baseList, setBaseList] = useState<BaseItem[]>(() =>
     storage.get("BASE_LIST", [] as BaseItem[]),
   );
+  const [history, setHistory] = useState<HistoryRecord[]>(() =>
+    storage.get("HISTORY", [] as HistoryRecord[]),
+  );
   const [monthChanged, setMonthChanged] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
@@ -43,6 +54,7 @@ export function useShoppingList() {
     [customCategories],
   );
   useEffect(() => storage.set("BASE_LIST", baseList), [baseList]);
+  useEffect(() => storage.set("HISTORY", history), [history]);
 
   // Virada de mês
   useEffect(() => {
