@@ -34,12 +34,19 @@ body,
   background: var(--app-bg);
   color: var(--app-text);
   min-height: 100vh;
+  width: 100%;
 }
 
 body {
-  max-width: 480px;
   margin: 0 auto;
   padding-bottom: 140px;
+}
+
+/* Desktop: aplicar max-width apenas em telas maiores */
+@media (min-width: 768px) {
+  body {
+    max-width: 480px;
+  }
 }
 
 button {
