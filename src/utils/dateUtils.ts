@@ -8,3 +8,8 @@ export const formatMonth = (key = getCurrentMonthKey()) => {
   const date = new Date(Number(y), Number(m) - 1, 1);
   return date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 };
+
+/** True se a chave YYYY-MM é maior que o mês corrente. */
+export const isFutureMonth = (key: string): boolean => {
+  return key > getCurrentMonthKey();
+};

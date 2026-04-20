@@ -59,3 +59,36 @@ export interface CategoryReport {
   spent: number;
   projected: number;
 }
+
+/** Registro histórico de um mês finalizado. */
+export interface HistoryRecord {
+  /** Chave no formato YYYY-MM (ex: "2026-04"). */
+  id: string;
+  /** Nome amigável do mês (ex: "abril de 2026"). */
+  monthName: string;
+  /** Timestamp de quando foi finalizado. */
+  finalizedAt: number;
+  totalSpent: number;
+  totalProjected: number;
+  itemsCount: number;
+  /** Mapa categoryId -> total gasto/estimado na categoria naquele mês. */
+  categoryTotals: Record<
+    string,
+    { name: string; color: string; spent: number; projected: number }
+  >;
+  /** Atalho: categoria onde mais gastou (top 1). */
+  topCategoryId?: string;
+  topCategoryName?: string;
+}
+
+/** Resumo anual agregado a partir do histórico. */
+export interface YearSummary {
+  year: number;
+  totalSpent: number;
+  totalProjected: number;
+  monthCount: number;
+  /** Top 3 categorias do ano (por spent desc). */
+  topCategories: Array<{ categoryId: string; name: string; color: string; spent: number }>;
+  /** Mês com maior totalSpent do ano. */
+  peakMonth?: { id: string; monthName: string; totalSpent: number };
+}
