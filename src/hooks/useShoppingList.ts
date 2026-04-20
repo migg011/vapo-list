@@ -354,6 +354,160 @@ export function useShoppingList() {
     return Array.from(map.values()).sort((a, b) => b.projected - a.projected);
   }, [items, categories]);
 
+  // ── Histórico Mensal ────────────────────────────────
+  const buildMonthSnapshot = useCallback(
+    (monthKey: string): HistoryRecord => {
+      const categoryTotals: HistoryRecord["categoryTotals"] = {};
+      let totalSpent = 0;
+      let totalProjected = 0;
+
+      items.forEach((it) => {
+        if (it.status === ITEM_STATUS.SKIP) return;
+        const price = typeof it.price === "number" ? it.price : 0;
+        const sub = price * it.qty;
+        totalProjected += sub;
+        if (it.status === ITEM_STATUS.BOUGHT) totalSpent += sub;
+
+        const cat = categories.find((c) => c.id === it.categoryId);
+        const bucket =
+          categoryTotals[it.categoryId] ??
+          (categoryTotals[it.categoryId] = {
+            name: cat?.name ?? it.categoryId,
+            color: cat?.color ?? "#8A867C",
+            spent: 0,
+            projected: 0,
+          });
+        bucket.projected += sub;
+        if (it.status === ITEM_STATUS.BOUGHT) bucket.spent += sub;
+      });
+
+      let topCategoryId: string | undefined;
+      let topCategoryName: string | undefined;
+      let topSpent = -1;
+      Object.entries(categoryTotals).forEach(([id, b]) => {
+        if (b.spent > topSpent) {
+          topSpent = b.spent;
+          topCategoryId = id;
+          topCategoryName = b.name;
+        }
+      });
+
+      return {
+        id: monthKey,
+        monthName: formatMonth(monthKey),
+        finalizedAt: Date.now(),
+        totalSpent,
+        totalProjected,
+        itemsCount: items.filter((i) => i.status !== ITEM_STATUS.SKIP).length,
+        categoryTotals,
+        topCategoryId: topSpent > 0 ? topCategoryId : undefined,
+        topCategoryName: topSpent > 0 ? topCategoryName : undefined,
+      };
+    },
+    [items, categories],
+  );
+
+  /**
+   * Finaliza o mês atual salvando snapshot no histórico.
+   * - 'future': bloqueado (mês futuro)
+   * - 'empty': sem itens
+   * - 'exists': já há registro (precisa confirmar overwrite via { force: true })
+   * - 'saved' / 'overwritten': sucesso
+   */
+  const finalizeCurrentMonth = useCallback(
+    (
+      options: { force?: boolean; monthKey?: string } = {},
+    ):
+      | { kind: "future" }
+      | { kind: "empty" }
+      | { kind: "exists"; record: HistoryRecord }
+      | { kind: "saved"; record: HistoryRecord }
+      | { kind: "overwritten"; record: HistoryRecord } => {
+      const monthKey = options.monthKey ?? getCurrentMonthKey();
+      if (isFutureMonth(monthKey)) return { kind: "future" };
+
+      const snapshot = buildMonthSnapshot(monthKey);
+      if (snapshot.itemsCount === 0) return { kind: "empty" };
+
+      const existingIdx = history.findIndex((h) => h.id === monthKey);
+      if (existingIdx !== -1 && !options.force) {
+        return { kind: "exists", record: history[existingIdx] };
+      }
+
+      if (existingIdx !== -1) {
+        const next = [...history];
+        next[existingIdx] = snapshot;
+        setHistory(next);
+        return { kind: "overwritten", record: snapshot };
+      }
+
+      setHistory((prev) => [...prev, snapshot]);
+      return { kind: "saved", record: snapshot };
+    },
+    [history, buildMonthSnapshot],
+  );
+
+  const removeHistoryRecord = useCallback((id: string) => {
+    setHistory((prev) => prev.filter((h) => h.id !== id));
+  }, []);
+
+  const clearHistory = useCallback(() => setHistory([]), []);
+
+  /** Histórico ordenado do mais recente para o mais antigo. */
+  const sortedHistory = useMemo(
+    () => [...history].sort((a, b) => (a.id < b.id ? 1 : -1)),
+    [history],
+  );
+
+  /** Resumo anual computado sob demanda. */
+  const getYearSummary = useCallback(
+    (year: number = new Date().getFullYear()): YearSummary => {
+      const yearPrefix = `${year}-`;
+      const ofYear = history.filter((h) => h.id.startsWith(yearPrefix));
+
+      let totalSpent = 0;
+      let totalProjected = 0;
+      const catAgg = new Map<
+        string,
+        { categoryId: string; name: string; color: string; spent: number }
+      >();
+      let peak: YearSummary["peakMonth"];
+
+      ofYear.forEach((h) => {
+        totalSpent += h.totalSpent;
+        totalProjected += h.totalProjected;
+        if (!peak || h.totalSpent > peak.totalSpent) {
+          peak = {
+            id: h.id,
+            monthName: h.monthName,
+            totalSpent: h.totalSpent,
+          };
+        }
+        Object.entries(h.categoryTotals).forEach(([catId, b]) => {
+          const cur =
+            catAgg.get(catId) ??
+            { categoryId: catId, name: b.name, color: b.color, spent: 0 };
+          cur.spent += b.spent;
+          catAgg.set(catId, cur);
+        });
+      });
+
+      const topCategories = Array.from(catAgg.values())
+        .sort((a, b) => b.spent - a.spent)
+        .slice(0, 3);
+
+      return {
+        year,
+        totalSpent,
+        totalProjected,
+        monthCount: ofYear.length,
+        topCategories,
+        peakMonth: peak,
+      };
+    },
+    [history],
+  );
+
   return {
     items,
     categories,
@@ -362,6 +516,11 @@ export function useShoppingList() {
     stats,
     itemsByCategory,
     categoryReports,
+    history: sortedHistory,
+    getYearSummary,
+    finalizeCurrentMonth,
+    removeHistoryRecord,
+    clearHistory,
     monthChanged,
     highlightedId,
     acknowledgeMonthChange,
