@@ -118,6 +118,14 @@ export default function ShoppingApp() {
         </button>
       )}
 
+      <AppSidebar
+        open={sidebarOpen}
+        onOpenChange={setSidebarOpen}
+        current={view}
+        onNavigate={setView}
+        onExportPDF={handleExportPDF}
+      />
+
       {view === 'list' && (
         <>
           <Header stats={list.stats} />
