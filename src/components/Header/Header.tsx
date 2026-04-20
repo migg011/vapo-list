@@ -14,7 +14,7 @@ export default function Header({ stats, onMenuClick }: HeaderProps) {
     <header className={styles.header}>
       <div className={styles.headerTop}>
         <div className={styles.titleSection}>
-          <h1 className={styles.title}>🛒 Compras</h1>
+           <h1 className={styles.title}>Lista de Compras 🛒</h1>
           <span className={styles.month}>{formatMonth()}</span>
         </div>
         <button

@@ -36,7 +36,7 @@ export default function AppSidebar({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="w-[280px] p-0 bg-background flex flex-col">
         <SheetHeader className="p-6 pb-4 border-b">
-          <SheetTitle className="text-xl">🛒 Compras</SheetTitle>
+          <SheetTitle className="text-xl">Lista de Compras 🛒</SheetTitle>
           <SheetDescription>Navegue entre as seções do app</SheetDescription>
         </SheetHeader>
 

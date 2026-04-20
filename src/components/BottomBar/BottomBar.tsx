@@ -8,16 +8,16 @@ interface BottomBarProps {
 export default function BottomBar({ onReset, onResetPreferences }: BottomBarProps) {
   return (
     <nav className={styles.bar}>
-      <button type="button" className={styles.zerar} onClick={onReset}>
-        ⚡ Zerar Lista Manualmente
-      </button>
-      {onResetPreferences && (
-        <div className={styles.footer}>
-          <button type="button" onClick={onResetPreferences}>
-            🧹 Resetar categorias aprendidas
-          </button>
-        </div>
-      )}
+       <button type="button" className={styles.zerar} onClick={onReset}>
+         Zerar Lista Manualmente
+       </button>
+       {onResetPreferences && (
+         <div className={styles.footer}>
+           <button type="button" onClick={onResetPreferences}>
+             Resetar categorias aprendidas
+           </button>
+         </div>
+       )}
     </nav>
   );
 }
