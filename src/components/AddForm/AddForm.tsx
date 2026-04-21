@@ -13,9 +13,9 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
     sanitized = sanitized.replace(/<[^>]*>/g, '');
     // Remove control characters
     sanitized = sanitized.replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
-    // Limit length
-    if (sanitized.length > 60) {
-      sanitized = sanitized.substring(0, 60);
+    // Limit length to 100 characters
+    if (sanitized.length > 100) {
+      sanitized = sanitized.substring(0, 100);
     }
     return sanitized;
   };
@@ -45,15 +45,15 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
     <form className={styles.form} onSubmit={submit} noValidate>
       <div className={styles.label}>Adicionar item</div>
       <div className={styles.inputRow}>
-        <input
-          className={`${styles.input} ${error ? styles.inputError : ''}`}
-          value={name}
-          onChange={handleChange}
-          placeholder="Ex: arroz, detergente, maçã…"
-          aria-label="Nome do item"
-          aria-invalid={Boolean(error)}
-          maxLength={60}
-        />
+          <input
+            className={`${styles.input} ${error ? styles.inputError : ''}`}
+            value={name}
+            onChange={handleChange}
+            placeholder="Ex: arroz, detergente, maçã…"
+            aria-label="Nome do item"
+            aria-invalid={Boolean(error)}
+            maxLength={100}
+          />
         <button type="submit" className={styles.addBtn} aria-label="Adicionar item">
           +
         </button>

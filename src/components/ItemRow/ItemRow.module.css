@@ -103,11 +103,14 @@
 }
 
 .cbWrap {
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   cursor: pointer;
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .cbWrap input {
   position: absolute;
@@ -155,7 +158,9 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.4;
 }
 .bought .name {
   text-decoration: line-through;
@@ -189,8 +194,8 @@
   flex-shrink: 0;
 }
 .qty button {
-  width: 26px;
-  height: 26px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 7px;
   background: transparent;
@@ -202,6 +207,7 @@
   align-items: center;
   justify-content: center;
   transition: background 0.12s;
+  flex-shrink: 0;
 }
 .qty button:active {
   background: var(--app-surface);
@@ -221,8 +227,8 @@
   flex-shrink: 0;
 }
 .actBtn {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 10px;
   cursor: pointer;
@@ -233,6 +239,7 @@
   transition: all 0.12s;
   background: transparent;
   color: #d0c8bf;
+  flex-shrink: 0;
 }
 .actBtn:active {
   transform: scale(0.85);
