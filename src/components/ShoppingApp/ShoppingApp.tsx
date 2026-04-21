@@ -20,13 +20,7 @@ import type { Item, HistoryRecord } from '../../types';
 import styles from './ShoppingApp.module.css';
 
 export default function ShoppingApp() {
-  const [listId, setListId] = useState<string>(
-    () =>
-      localStorage.getItem('sharedListId') ??
-      localStorage.getItem('listId') ?? // legado
-      '',
-  );
-  const list = useShoppingList(listId);
+  const list = useShoppingList();
   const { toast, showToast } = useToast();
 
   const [resetOpen, setResetOpen] = useState(false);
@@ -39,16 +33,20 @@ export default function ShoppingApp() {
   const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
   const [yearSelected, setYearSelected] = useState<number>(new Date().getFullYear());
   const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
+  const [migrationModalOpen, setMigrationModalOpen] = useState(false);
 
   useEffect(() => {
-    if (listId) localStorage.setItem('sharedListId', listId);
-  }, [listId]);
+    // Mostrar modal de migração se houver dados locais para migrar
+    if (list.hasMigrationData && !list.isInitializing) {
+      setMigrationModalOpen(true);
+    }
+  }, [list.hasMigrationData, list.isInitializing]);
 
   const handleCopyCode = async () => {
-    if (!listId) return;
+    if (!list.sharedListId) return;
     try {
-      await navigator.clipboard.writeText(listId);
-      showToast(`Código ${listId} copiado`);
+      await navigator.clipboard.writeText(list.sharedListId);
+      showToast(`Código ${list.sharedListId} copiado`);
     } catch {
       showToast('Não foi possível copiar');
     }
@@ -56,12 +54,19 @@ export default function ShoppingApp() {
 
   const handleLeaveList = () => {
     localStorage.removeItem('sharedListId');
-    localStorage.removeItem('listId');
-    setListId('');
+    window.location.reload(); // Recarregar para re-avaliar estado
   };
 
-  if (!listId) {
-    return <RoomManager onJoined={(id) => setListId(id)} />;
+  if (list.isInitializing) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-pulse text-muted-foreground">Carregando...</div>
+      </div>
+    );
+  }
+
+  if (!list.sharedListId) {
+    return <RoomManager onJoined={() => window.location.reload()} />;
   }
 
   const handlers = {
@@ -182,12 +187,44 @@ export default function ShoppingApp() {
         onExportPDF={handleExportPDF}
       />
 
+      {/* Modal — Migração de dados locais */}
+      <Modal
+        open={migrationModalOpen}
+        onClose={() => {}}
+        icon="☁️"
+        title="Migrar dados locais para a nuvem?"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={() => {
+              list.skipMigration();
+              setMigrationModalOpen(false);
+            }}>
+              Manter local apenas
+            </Modal.Button>
+            <Modal.Button variant="confirm" onClick={async () => {
+              setMigrationModalOpen(false);
+              try {
+                await list.migrateLocalData();
+                showToast('Dados migrados para a nuvem');
+              } catch {
+                showToast('Erro na migração');
+              }
+            }}>
+              Migrar agora
+            </Modal.Button>
+          </>
+        }
+      >
+        Encontramos {list.migrationData?.items?.length ?? 0} itens e {list.migrationData?.baseList?.length ?? 0} itens da lista base armazenados localmente.
+        Deseja migrá-los para a sala compartilhada <strong>{list.sharedListId}</strong> na nuvem?
+      </Modal>
+
       {view === 'list' && (
         <>
           <Header
             stats={list.stats}
             onMenuClick={() => setSidebarOpen(true)}
-            listId={listId}
+            listId={list.sharedListId}
             onCopyCode={handleCopyCode}
             onLeaveList={handleLeaveList}
           />
