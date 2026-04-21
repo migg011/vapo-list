@@ -1,88 +1,26 @@
 import { useState } from 'react';
-import { doc, getDoc, serverTimestamp, writeBatch, collection } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../../lib/firebase';
-import { storage } from '../../utils/storage';
-import type { Item, BaseItem, Category, HistoryRecord } from '../../types';
+import { useShoppingList } from '../../hooks/useShoppingList';
+import { isFirebaseConfigured } from '../../lib/firebase';
 
 interface RoomManagerProps {
   onJoined: (listId: string) => void;
-}
-
-const generateListId = () => {
-  // Formato MIGG-XXXX (4 caracteres alfanuméricos legíveis, sem 0/O/1/I)
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
-  for (let i = 0; i < 4; i++) {
-    suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
-  }
-  return `MIGG-${suffix}`;
-};
-
-/**
- * Migra dados do localStorage antigo para um novo documento no Firestore.
- * Executado ao criar uma nova lista — preserva o estado do usuário.
- */
-async function importLocalStateToList(listId: string) {
-  const items = storage.get<Item[]>('ITEMS', []);
-  const baseList = storage.get<BaseItem[]>('BASE_LIST', []);
-  const categories = storage.get<Category[]>('CATEGORIES', []);
-  const customCategories = storage.get<Record<string, string>>('CUSTOM_CATEGORIES', {});
-  const history = storage.get<HistoryRecord[]>('HISTORY', []);
-
-  const batch = writeBatch(db);
-  const listRef = doc(db, 'salas', listId);
-
-  batch.set(listRef, {
-    createdAt: serverTimestamp(),
-    customCategories,
-    categories,
-  });
-
-  items.forEach((it) => {
-    const ref = doc(collection(db, 'salas', listId, 'items'), it.id);
-    batch.set(ref, {
-      name: it.name,
-      qty: it.qty,
-      categoryId: it.categoryId,
-      status: it.status,
-      price: it.price ?? null,
-      createdAt: it.createdAt ?? Date.now(),
-    });
-  });
-
-  baseList.forEach((b, i) => {
-    const ref = doc(collection(db, 'salas', listId, 'listaBase'), `${i}`);
-    batch.set(ref, b);
-  });
-
-  history.forEach((h) => {
-    const ref = doc(collection(db, 'salas', listId, 'historico'), h.id);
-    batch.set(ref, h);
-  });
-
-  await batch.commit();
 }
 
 export default function RoomManager({ onJoined }: RoomManagerProps) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { createRoom, joinRoom, isMigrating, isInitializing } = useShoppingList();
 
   const handleCreate = async () => {
-    if (!isFirebaseConfigured) {
-      setError('Firebase ainda não foi configurado. Edite src/firebase.ts com suas credenciais.');
-      return;
-    }
     setError(null);
     setBusy(true);
     try {
-      const listId = generateListId();
-      await importLocalStateToList(listId);
-      localStorage.setItem('sharedListId', listId);
+      const listId = await createRoom();
       onJoined(listId);
     } catch (err) {
       console.error(err);
-      setError('Não foi possível criar a lista. Verifique sua conexão.');
+      setError(err instanceof Error ? err.message : 'Não foi possível criar a lista. Verifique sua conexão.');
     } finally {
       setBusy(false);
     }
@@ -94,23 +32,14 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
       setError('Digite o código da lista');
       return;
     }
-    if (!isFirebaseConfigured) {
-      setError('Firebase ainda não foi configurado. Edite src/firebase.ts com suas credenciais.');
-      return;
-    }
     setError(null);
     setBusy(true);
     try {
-      const snap = await getDoc(doc(db, 'salas', trimmed));
-      if (!snap.exists()) {
-        setError('Lista não encontrada. Verifique o código.');
-        return;
-      }
-      localStorage.setItem('sharedListId', trimmed);
-      onJoined(trimmed);
+      const listId = await joinRoom(trimmed);
+      onJoined(listId);
     } catch (err) {
       console.error(err);
-      setError('Erro ao buscar a lista. Verifique sua conexão.');
+      setError(err instanceof Error ? err.message : 'Erro ao buscar a lista. Verifique sua conexão.');
     } finally {
       setBusy(false);
     }

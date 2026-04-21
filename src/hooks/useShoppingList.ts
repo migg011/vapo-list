@@ -129,35 +129,8 @@ export function useShoppingList() {
 
   // Inicialização: buscar sharedListId do localStorage
   useEffect(() => {
-    const initializeListId = async () => {
-      let listId = localStorage.getItem('sharedListId');
-      
-      if (!listId && isFirebaseConfigured) {
-        // Se não houver listId e Firebase está configurado, criar nova sala
-        listId = generateListId();
-        localStorage.setItem('sharedListId', listId);
-        
-        // Verificar se há dados locais para migrar
-        const localItems = storage.get<Item[]>('ITEMS', []);
-        const localBaseList = storage.get<BaseItem[]>('BASE_LIST', []);
-        const hasLocalData = localItems.length > 0 || localBaseList.length > 0;
-        
-        if (hasLocalData) {
-          setMigrationData({
-            items: localItems,
-            baseList: localBaseList,
-            hasData: true,
-          });
-          // Não migrar automaticamente - aguardar confirmação do usuário
-        } else {
-          // Criar sala vazia
-          await setDoc(salaDoc(listId), {
-            createdAt: serverTimestamp(),
-            customCategories: {},
-          });
-        }
-      }
-      
+    const initializeListId = () => {
+      const listId = localStorage.getItem('sharedListId');
       setSharedListId(listId);
       
       // Se já existe listId, verificar se há dados locais para migrar
@@ -179,7 +152,7 @@ export function useShoppingList() {
     };
     
     initializeListId();
-  }, []); // isFirebaseConfigured não é uma dependência válida porque é uma constante externa
+  }, []);
 
   // Migrar dados locais para a nuvem
   const migrateLocalData = useCallback(async () => {
@@ -199,6 +172,79 @@ export function useShoppingList() {
 
   // Ignorar migração
   const skipMigration = useCallback(() => {
+    setMigrationData(null);
+  }, []);
+
+  // Criar nova sala
+  const createRoom = useCallback(async () => {
+    if (!isFirebaseConfigured) {
+      throw new Error('Firebase não configurado');
+    }
+
+    const listId = generateListId();
+    
+    // Verificar se há dados locais para migrar
+    const localItems = storage.get<Item[]>('ITEMS', []);
+    const localBaseList = storage.get<BaseItem[]>('BASE_LIST', []);
+    const hasLocalData = localItems.length > 0 || localBaseList.length > 0;
+
+    if (hasLocalData) {
+      setIsMigrating(true);
+      try {
+        await migrateLocalDataToList(listId);
+        // Limpar dados locais após migração bem-sucedida
+        storage.remove('ITEMS');
+        storage.remove('BASE_LIST');
+        storage.remove('CATEGORIES');
+        storage.remove('CUSTOM_CATEGORIES');
+        storage.remove('HISTORY');
+      } catch (error) {
+        console.error('Erro na migração:', error);
+        throw error;
+      } finally {
+        setIsMigrating(false);
+      }
+    } else {
+      // Criar sala vazia
+      await setDoc(salaDoc(listId), {
+        createdAt: serverTimestamp(),
+        customCategories: {},
+      });
+    }
+
+    localStorage.setItem('sharedListId', listId);
+    setSharedListId(listId);
+    setMigrationData(null);
+    return listId;
+  }, []);
+
+  // Entrar em sala existente
+  const joinRoom = useCallback(async (listId: string) => {
+    if (!isFirebaseConfigured) {
+      throw new Error('Firebase não configurado');
+    }
+
+    const trimmed = listId.trim().toUpperCase();
+    if (!trimmed) {
+      throw new Error('Código inválido');
+    }
+
+    // Verificar se a sala existe
+    const snap = await getDoc(salaDoc(trimmed));
+    if (!snap.exists()) {
+      throw new Error('Lista não encontrada');
+    }
+
+    localStorage.setItem('sharedListId', trimmed);
+    setSharedListId(trimmed);
+    setMigrationData(null); // Limpar dados de migração ao entrar em sala existente
+    return trimmed;
+  }, []);
+
+  // Sair da sala
+  const leaveRoom = useCallback(() => {
+    localStorage.removeItem('sharedListId');
+    setSharedListId(null);
     setMigrationData(null);
   }, []);
 
@@ -742,6 +788,9 @@ export function useShoppingList() {
     hasMigrationData: !!migrationData,
     migrateLocalData,
     skipMigration,
+    createRoom,
+    joinRoom,
+    leaveRoom,
     
     // Dados
     items,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Header from '../Header/Header';
+import SecondaryHeader from '../Header/SecondaryHeader';
 import AddForm from '../AddForm/AddForm';
 import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
@@ -53,8 +54,9 @@ export default function ShoppingApp() {
   };
 
   const handleLeaveList = () => {
-    localStorage.removeItem('sharedListId');
-    window.location.reload(); // Recarregar para re-avaliar estado
+    list.leaveRoom();
+    setView('list'); // Resetar view para 'list'
+    // Nota: A UI vai renderizar RoomManager automaticamente pois sharedListId será null
   };
 
   if (list.isInitializing) {
@@ -263,47 +265,75 @@ export default function ShoppingApp() {
       )}
 
       {view === 'report' && (
-        <FinancialReport
-          stats={list.stats}
-          categoryReports={list.categoryReports}
-        />
+        <>
+          <SecondaryHeader
+            title="Relatório Financeiro"
+            onBack={() => setView('list')}
+            onMenuClick={() => setSidebarOpen(true)}
+          />
+          <FinancialReport
+            stats={list.stats}
+            categoryReports={list.categoryReports}
+          />
+        </>
       )}
 
       {view === 'history' && (
-        <HistoryView
-          history={list.history}
-          onFinalizeCurrentMonth={handleFinalizeMonth}
-          onRemoveRecord={(id) => {
-            list.removeHistoryRecord(id);
-            showToast('Registro removido');
-          }}
-        />
+        <>
+          <SecondaryHeader
+            title="Histórico"
+            onBack={() => setView('list')}
+            onMenuClick={() => setSidebarOpen(true)}
+          />
+          <HistoryView
+            history={list.history}
+            onFinalizeCurrentMonth={handleFinalizeMonth}
+            onRemoveRecord={(id) => {
+              list.removeHistoryRecord(id);
+              showToast('Registro removido');
+            }}
+          />
+        </>
       )}
 
       {view === 'year' && (
-        <YearSummaryView
-          summary={yearSummary}
-          availableYears={yearsForSelect}
-          onChangeYear={setYearSelected}
-        />
+        <>
+          <SecondaryHeader
+            title="Resumo Anual"
+            onBack={() => setView('list')}
+            onMenuClick={() => setSidebarOpen(true)}
+          />
+          <YearSummaryView
+            summary={yearSummary}
+            availableYears={yearsForSelect}
+            onChangeYear={setYearSelected}
+          />
+        </>
       )}
 
       {view === 'settings' && (
-        <SettingsPanel
-          baseListCount={list.baseList.length}
-          itemsCount={list.items.length}
-          onSaveAsBase={handleSaveAsBase}
-          onLoadFromBase={() => setConfirmLoadBase(true)}
-          onClearBase={() => {
-            list.clearBase();
-            showToast('Lista base limpa');
-          }}
-          onResetPreferences={() => {
-            list.resetCustomCategories();
-            showToast('Categorias aprendidas resetadas');
-          }}
-          onExportPDF={handleExportPDF}
-        />
+        <>
+          <SecondaryHeader
+            title="Configurações"
+            onBack={() => setView('list')}
+            onMenuClick={() => setSidebarOpen(true)}
+          />
+          <SettingsPanel
+            baseListCount={list.baseList.length}
+            itemsCount={list.items.length}
+            onSaveAsBase={handleSaveAsBase}
+            onLoadFromBase={() => setConfirmLoadBase(true)}
+            onClearBase={() => {
+              list.clearBase();
+              showToast('Lista base limpa');
+            }}
+            onResetPreferences={() => {
+              list.resetCustomCategories();
+              showToast('Categorias aprendidas resetadas');
+            }}
+            onExportPDF={handleExportPDF}
+          />
+        </>
       )}
 
       {/* Modal — Zerar lista */}
