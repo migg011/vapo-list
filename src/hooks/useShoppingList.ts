@@ -9,7 +9,7 @@ import {
   writeBatch,
   serverTimestamp,
 } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "../firebase";
+import { db, isFirebaseConfigured } from "../lib/firebase";
 import { storage } from "../utils/storage";
 import { guessCategory, categoryKey } from "../utils/guessCategory";
 import { validateItemName } from "../utils/validateItemName";
@@ -38,6 +38,15 @@ const normalizeName = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+// Caminhos no Firestore — coleção raiz "salas" com sub-coleções em PT-BR.
+const salaDoc = (id: string) => doc(db, "salas", id);
+const itemsCol = (id: string) => collection(db, "salas", id, "items");
+const itemDoc = (id: string, itemId: string) => doc(db, "salas", id, "items", itemId);
+const historicoCol = (id: string) => collection(db, "salas", id, "historico");
+const historicoDoc = (id: string, hid: string) => doc(db, "salas", id, "historico", hid);
+const baseCol = (id: string) => collection(db, "salas", id, "listaBase");
+const baseDoc = (id: string, bid: string) => doc(db, "salas", id, "listaBase", bid);
+
 export function useShoppingList(listId: string) {
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES as Category[]);
@@ -52,7 +61,7 @@ export function useShoppingList(listId: string) {
   // ── Sincronização em tempo real (Firestore) ──────────
   useEffect(() => {
     if (!ready) return;
-    const unsub = onSnapshot(collection(db, "lists", listId, "items"), (snap) => {
+    const unsub = onSnapshot(itemsCol(listId), (snap) => {
       const remote: Item[] = snap.docs.map((d) => {
         const data = d.data() as Partial<Item> & { price?: number | null };
         return {
@@ -73,7 +82,7 @@ export function useShoppingList(listId: string) {
 
   useEffect(() => {
     if (!ready) return;
-    const unsub = onSnapshot(doc(db, "lists", listId), (snap) => {
+    const unsub = onSnapshot(salaDoc(listId), (snap) => {
       const data = snap.data();
       if (!data) return;
       if (Array.isArray(data.categories) && data.categories.length > 0) {
@@ -88,7 +97,7 @@ export function useShoppingList(listId: string) {
 
   useEffect(() => {
     if (!ready) return;
-    const unsub = onSnapshot(collection(db, "lists", listId, "baseList"), (snap) => {
+    const unsub = onSnapshot(baseCol(listId), (snap) => {
       const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
       setBaseList(remote);
     });
@@ -97,14 +106,14 @@ export function useShoppingList(listId: string) {
 
   useEffect(() => {
     if (!ready) return;
-    const unsub = onSnapshot(collection(db, "lists", listId, "history"), (snap) => {
+    const unsub = onSnapshot(historicoCol(listId), (snap) => {
       const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
       setHistory(remote);
     });
     return () => unsub();
   }, [listId, ready]);
 
-  // Virada de mês — continua sendo controle local (por dispositivo)
+  // Virada de mês — controle local (por dispositivo)
   useEffect(() => {
     const current = getCurrentMonthKey();
     const saved = storage.get<string | null>("MONTH", null);
@@ -120,8 +129,7 @@ export function useShoppingList(listId: string) {
       if (shouldClearBought && ready) {
         const batch = writeBatch(db);
         items.forEach((it) => {
-          const ref = doc(db, "lists", listId, "items", it.id);
-          batch.update(ref, { status: ITEM_STATUS.PENDING });
+          batch.update(itemDoc(listId, it.id), { status: ITEM_STATUS.PENDING });
         });
         batch.commit().catch(console.error);
       }
@@ -148,7 +156,7 @@ export function useShoppingList(listId: string) {
           qty: existing.qty + 1,
           status: ITEM_STATUS.PENDING,
         };
-        updateDoc(doc(db, "lists", listId, "items", existing.id), {
+        updateDoc(itemDoc(listId, existing.id), {
           qty: updated.qty,
           status: updated.status,
         }).catch(console.error);
@@ -170,7 +178,7 @@ export function useShoppingList(listId: string) {
         createdAt: Date.now(),
       };
 
-      setDoc(doc(db, "lists", listId, "items", newItem.id), {
+      setDoc(itemDoc(listId, newItem.id), {
         name: newItem.name,
         categoryId: newItem.categoryId,
         qty: newItem.qty,
@@ -201,11 +209,9 @@ export function useShoppingList(listId: string) {
         const k = categoryKey(item.name);
         const next = { ...customCategories, [k]: categoryId };
         setCustomCategories(next);
-        setDoc(doc(db, "lists", listId), { customCategories: next }, { merge: true }).catch(
-          console.error,
-        );
+        setDoc(salaDoc(listId), { customCategories: next }, { merge: true }).catch(console.error);
       }
-      updateDoc(doc(db, "lists", listId, "items", id), { categoryId }).catch(console.error);
+      updateDoc(itemDoc(listId, id), { categoryId }).catch(console.error);
     },
     [items, customCategories, listId, ready],
   );
@@ -213,7 +219,7 @@ export function useShoppingList(listId: string) {
   const removeItem = useCallback(
     (id: string) => {
       if (!ready) return;
-      deleteDoc(doc(db, "lists", listId, "items", id)).catch(console.error);
+      deleteDoc(itemDoc(listId, id)).catch(console.error);
     },
     [listId, ready],
   );
@@ -224,7 +230,7 @@ export function useShoppingList(listId: string) {
       const item = items.find((it) => it.id === id);
       if (!item) return;
       const newQty = Math.max(1, item.qty + delta);
-      updateDoc(doc(db, "lists", listId, "items", id), { qty: newQty }).catch(console.error);
+      updateDoc(itemDoc(listId, id), { qty: newQty }).catch(console.error);
     },
     [items, listId, ready],
   );
@@ -234,7 +240,7 @@ export function useShoppingList(listId: string) {
       if (!ready) return;
       const safe =
         typeof price === "number" && Number.isFinite(price) && price >= 0 ? price : null;
-      updateDoc(doc(db, "lists", listId, "items", id), { price: safe }).catch(console.error);
+      updateDoc(itemDoc(listId, id), { price: safe }).catch(console.error);
     },
     [listId, ready],
   );
@@ -246,7 +252,7 @@ export function useShoppingList(listId: string) {
       if (!item || item.status === ITEM_STATUS.SKIP) return;
       const newStatus =
         item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
-      updateDoc(doc(db, "lists", listId, "items", id), { status: newStatus }).catch(console.error);
+      updateDoc(itemDoc(listId, id), { status: newStatus }).catch(console.error);
     },
     [items, listId, ready],
   );
@@ -258,7 +264,7 @@ export function useShoppingList(listId: string) {
       if (!item) return;
       const newStatus =
         item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
-      updateDoc(doc(db, "lists", listId, "items", id), { status: newStatus }).catch(console.error);
+      updateDoc(itemDoc(listId, id), { status: newStatus }).catch(console.error);
     },
     [items, listId, ready],
   );
@@ -267,7 +273,7 @@ export function useShoppingList(listId: string) {
     if (!ready) return;
     const batch = writeBatch(db);
     items.forEach((it) => {
-      batch.update(doc(db, "lists", listId, "items", it.id), { status: ITEM_STATUS.PENDING });
+      batch.update(itemDoc(listId, it.id), { status: ITEM_STATUS.PENDING });
     });
     batch.commit().catch(console.error);
   }, [items, listId, ready]);
@@ -276,7 +282,7 @@ export function useShoppingList(listId: string) {
     if (!ready) return;
     const batch = writeBatch(db);
     items.forEach((it) => {
-      batch.delete(doc(db, "lists", listId, "items", it.id));
+      batch.delete(itemDoc(listId, it.id));
     });
     batch.commit().catch(console.error);
   }, [items, listId, ready]);
@@ -284,9 +290,7 @@ export function useShoppingList(listId: string) {
   const resetCustomCategories = useCallback(() => {
     if (!ready) return;
     setCustomCategories({});
-    setDoc(doc(db, "lists", listId), { customCategories: {} }, { merge: true }).catch(
-      console.error,
-    );
+    setDoc(salaDoc(listId), { customCategories: {} }, { merge: true }).catch(console.error);
   }, [listId, ready]);
 
   const addCategory = useCallback(
@@ -301,7 +305,7 @@ export function useShoppingList(listId: string) {
       if (categories.some((c) => c.id === id)) return id;
       const next = [...categories, { id, name: trimmed, color: "#8A867C" }];
       setCategories(next);
-      setDoc(doc(db, "lists", listId), { categories: next }, { merge: true }).catch(console.error);
+      setDoc(salaDoc(listId), { categories: next }, { merge: true }).catch(console.error);
       return id;
     },
     [categories, listId, ready],
@@ -316,12 +320,11 @@ export function useShoppingList(listId: string) {
       qty: it.qty,
     }));
     const batch = writeBatch(db);
-    // limpa atual
     baseList.forEach((_, i) => {
-      batch.delete(doc(db, "lists", listId, "baseList", `${i}`));
+      batch.delete(baseDoc(listId, `${i}`));
     });
     snapshot.forEach((b, i) => {
-      batch.set(doc(db, "lists", listId, "baseList", `${i}`), b);
+      batch.set(baseDoc(listId, `${i}`), b);
     });
     batch.commit().catch(console.error);
     return snapshot.length;
@@ -332,11 +335,11 @@ export function useShoppingList(listId: string) {
     const now = Date.now();
     const batch = writeBatch(db);
     items.forEach((it) => {
-      batch.delete(doc(db, "lists", listId, "items", it.id));
+      batch.delete(itemDoc(listId, it.id));
     });
     baseList.forEach((b, i) => {
       const id = uid();
-      batch.set(doc(db, "lists", listId, "items", id), {
+      batch.set(itemDoc(listId, id), {
         name: b.name,
         categoryId: b.categoryId,
         qty: b.qty,
@@ -353,7 +356,7 @@ export function useShoppingList(listId: string) {
     if (!ready) return;
     const batch = writeBatch(db);
     baseList.forEach((_, i) => {
-      batch.delete(doc(db, "lists", listId, "baseList", `${i}`));
+      batch.delete(baseDoc(listId, `${i}`));
     });
     batch.commit().catch(console.error);
   }, [baseList, listId, ready]);
@@ -508,7 +511,7 @@ export function useShoppingList(listId: string) {
         return { kind: "exists", record: existing };
       }
 
-      setDoc(doc(db, "lists", listId, "history", monthKey), snapshot).catch(console.error);
+      setDoc(historicoDoc(listId, monthKey), snapshot).catch(console.error);
 
       return existing
         ? { kind: "overwritten", record: snapshot }
@@ -520,7 +523,7 @@ export function useShoppingList(listId: string) {
   const removeHistoryRecord = useCallback(
     (id: string) => {
       if (!ready) return;
-      deleteDoc(doc(db, "lists", listId, "history", id)).catch(console.error);
+      deleteDoc(historicoDoc(listId, id)).catch(console.error);
     },
     [listId, ready],
   );
@@ -529,7 +532,7 @@ export function useShoppingList(listId: string) {
     if (!ready) return;
     const batch = writeBatch(db);
     history.forEach((h) => {
-      batch.delete(doc(db, "lists", listId, "history", h.id));
+      batch.delete(historicoDoc(listId, h.id));
     });
     batch.commit().catch(console.error);
   }, [history, listId, ready]);
@@ -583,7 +586,7 @@ export function useShoppingList(listId: string) {
     [history],
   );
 
-  // serverTimestamp import-side-effect safe-guard (silences unused warning)
+  // safe-guard de import
   void serverTimestamp;
 
   return {

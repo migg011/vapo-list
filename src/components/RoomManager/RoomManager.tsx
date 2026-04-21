@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { doc, getDoc, setDoc, serverTimestamp, writeBatch, collection } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../../firebase';
+import { db, isFirebaseConfigured } from '../../lib/firebase';
 import { storage } from '../../utils/storage';
 import type { Item, BaseItem, Category, HistoryRecord } from '../../types';
 
@@ -9,11 +9,13 @@ interface RoomManagerProps {
 }
 
 const generateListId = () => {
-  const raw =
-    typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID().replace(/-/g, '')
-      : Math.random().toString(36).slice(2) + Date.now().toString(36);
-  return raw.slice(0, 6).toUpperCase();
+  // Formato MIGG-XXXX (4 caracteres alfanuméricos legíveis, sem 0/O/1/I)
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return `MIGG-${suffix}`;
 };
 
 /**
@@ -28,7 +30,7 @@ async function importLocalStateToList(listId: string) {
   const history = storage.get<HistoryRecord[]>('HISTORY', []);
 
   const batch = writeBatch(db);
-  const listRef = doc(db, 'lists', listId);
+  const listRef = doc(db, 'salas', listId);
 
   batch.set(listRef, {
     createdAt: serverTimestamp(),
@@ -37,7 +39,7 @@ async function importLocalStateToList(listId: string) {
   });
 
   items.forEach((it) => {
-    const ref = doc(collection(db, 'lists', listId, 'items'), it.id);
+    const ref = doc(collection(db, 'salas', listId, 'items'), it.id);
     batch.set(ref, {
       name: it.name,
       qty: it.qty,
@@ -49,12 +51,12 @@ async function importLocalStateToList(listId: string) {
   });
 
   baseList.forEach((b, i) => {
-    const ref = doc(collection(db, 'lists', listId, 'baseList'), `${i}`);
+    const ref = doc(collection(db, 'salas', listId, 'listaBase'), `${i}`);
     batch.set(ref, b);
   });
 
   history.forEach((h) => {
-    const ref = doc(collection(db, 'lists', listId, 'history'), h.id);
+    const ref = doc(collection(db, 'salas', listId, 'historico'), h.id);
     batch.set(ref, h);
   });
 
@@ -76,7 +78,7 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
     try {
       const listId = generateListId();
       await importLocalStateToList(listId);
-      localStorage.setItem('listId', listId);
+      localStorage.setItem('sharedListId', listId);
       onJoined(listId);
     } catch (err) {
       console.error(err);
@@ -99,12 +101,12 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
     setError(null);
     setBusy(true);
     try {
-      const snap = await getDoc(doc(db, 'lists', trimmed));
+      const snap = await getDoc(doc(db, 'salas', trimmed));
       if (!snap.exists()) {
         setError('Lista não encontrada. Verifique o código.');
         return;
       }
-      localStorage.setItem('listId', trimmed);
+      localStorage.setItem('sharedListId', trimmed);
       onJoined(trimmed);
     } catch (err) {
       console.error(err);
@@ -164,8 +166,8 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
-                placeholder="Código (ex: A1B2C3)"
-                maxLength={6}
+                placeholder="Código (ex: MIGG-AB12)"
+                maxLength={9}
                 className="flex-1 px-3 py-2 rounded-lg border bg-background text-foreground tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-green-600"
                 disabled={busy}
               />
