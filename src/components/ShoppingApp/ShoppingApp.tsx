@@ -20,7 +20,12 @@ import type { Item, HistoryRecord } from '../../types';
 import styles from './ShoppingApp.module.css';
 
 export default function ShoppingApp() {
-  const [listId, setListId] = useState<string>(() => localStorage.getItem('listId') ?? '');
+  const [listId, setListId] = useState<string>(
+    () =>
+      localStorage.getItem('sharedListId') ??
+      localStorage.getItem('listId') ?? // legado
+      '',
+  );
   const list = useShoppingList(listId);
   const { toast, showToast } = useToast();
 
@@ -36,7 +41,7 @@ export default function ShoppingApp() {
   const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
 
   useEffect(() => {
-    if (listId) localStorage.setItem('listId', listId);
+    if (listId) localStorage.setItem('sharedListId', listId);
   }, [listId]);
 
   const handleCopyCode = async () => {
@@ -50,6 +55,7 @@ export default function ShoppingApp() {
   };
 
   const handleLeaveList = () => {
+    localStorage.removeItem('sharedListId');
     localStorage.removeItem('listId');
     setListId('');
   };
