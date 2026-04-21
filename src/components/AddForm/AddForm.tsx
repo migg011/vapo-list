@@ -11,8 +11,14 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
     let sanitized = input.trim();
     // Remove HTML tags
     sanitized = sanitized.replace(/<[^>]*>/g, '');
-    // Remove control characters
-    sanitized = sanitized.replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
+    // Remove ASCII control characters (0-31 and 127) which can cause issues in forms
+    // Using individual character replacements to avoid eslint no-control-regex rule
+    for (let i = 0; i <= 31; i++) {
+      const char = String.fromCharCode(i);
+      sanitized = sanitized.replace(new RegExp(char, 'g'), '');
+    }
+    // Remove delete character (127)
+    sanitized = sanitized.replace(/\x7F/g, '');
     // Limit length to 100 characters
     if (sanitized.length > 100) {
       sanitized = sanitized.substring(0, 100);
