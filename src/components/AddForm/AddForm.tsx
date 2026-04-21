@@ -6,9 +6,28 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
   const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
   const [error, setError] = useState('');
 
+  const sanitizeInput = (input) => {
+    if (typeof input !== 'string') return '';
+    let sanitized = input.trim();
+    // Remove HTML tags
+    sanitized = sanitized.replace(/<[^>]*>/g, '');
+    // Remove control characters
+    sanitized = sanitized.replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
+    // Limit length
+    if (sanitized.length > 60) {
+      sanitized = sanitized.substring(0, 60);
+    }
+    return sanitized;
+  };
+
   const submit = (e) => {
     e.preventDefault();
-    const result = onAdd(name, selectedCat);
+    const sanitizedName = sanitizeInput(name);
+    if (sanitizedName === '') {
+      setError('Nome do item não pode estar vazio');
+      return;
+    }
+    const result = onAdd(sanitizedName, selectedCat);
     if (result?.error) {
       setError(result.error);
       return;
