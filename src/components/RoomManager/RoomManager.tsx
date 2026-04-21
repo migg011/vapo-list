@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { doc, getDoc, setDoc, serverTimestamp, writeBatch, collection } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, writeBatch, collection } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../lib/firebase';
 import { storage } from '../../utils/storage';
 import type { Item, BaseItem, Category, HistoryRecord } from '../../types';
