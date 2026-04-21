@@ -17,9 +17,9 @@ const firebaseConfig = {
 };
 
 export const isFirebaseConfigured =
-  firebaseConfig.apiKey !== "YOUR_API_KEY" &&
+  firebaseConfig.apiKey !== "AIzaSyAfi4i27Hi0Hvb58I9uKgC8Upg3LaRDPdI" &&
   Boolean(firebaseConfig.projectId) &&
-  firebaseConfig.projectId !== "YOUR_PROJECT_ID";
+  firebaseConfig.projectId !== "smartshoppinglist-efc2f";
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
