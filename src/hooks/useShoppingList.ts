@@ -1,4 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  collection,
+  doc,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  serverTimestamp,
+} from "firebase/firestore";
+import { db, isFirebaseConfigured } from "../firebase";
 import { storage } from "../utils/storage";
 import { guessCategory, categoryKey } from "../utils/guessCategory";
 import { validateItemName } from "../utils/validateItemName";
@@ -27,36 +38,73 @@ const normalizeName = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export function useShoppingList() {
-  const [items, setItems] = useState<Item[]>(() =>
-    storage.get("ITEMS", [] as Item[]),
-  );
-  const [categories, setCategories] = useState<Category[]>(() =>
-    storage.get("CATEGORIES", DEFAULT_CATEGORIES as Category[]),
-  );
-  const [customCategories, setCustomCategories] = useState<
-    Record<string, string>
-  >(() => storage.get("CUSTOM_CATEGORIES", {} as Record<string, string>));
-  const [baseList, setBaseList] = useState<BaseItem[]>(() =>
-    storage.get("BASE_LIST", [] as BaseItem[]),
-  );
-  const [history, setHistory] = useState<HistoryRecord[]>(() =>
-    storage.get("HISTORY", [] as HistoryRecord[]),
-  );
+export function useShoppingList(listId: string) {
+  const [items, setItems] = useState<Item[]>([]);
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES as Category[]);
+  const [customCategories, setCustomCategories] = useState<Record<string, string>>({});
+  const [baseList, setBaseList] = useState<BaseItem[]>([]);
+  const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [monthChanged, setMonthChanged] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
-  // Persistência
-  useEffect(() => storage.set("ITEMS", items), [items]);
-  useEffect(() => storage.set("CATEGORIES", categories), [categories]);
-  useEffect(
-    () => storage.set("CUSTOM_CATEGORIES", customCategories),
-    [customCategories],
-  );
-  useEffect(() => storage.set("BASE_LIST", baseList), [baseList]);
-  useEffect(() => storage.set("HISTORY", history), [history]);
+  const ready = Boolean(listId) && isFirebaseConfigured;
 
-  // Virada de mês
+  // ── Sincronização em tempo real (Firestore) ──────────
+  useEffect(() => {
+    if (!ready) return;
+    const unsub = onSnapshot(collection(db, "lists", listId, "items"), (snap) => {
+      const remote: Item[] = snap.docs.map((d) => {
+        const data = d.data() as Partial<Item> & { price?: number | null };
+        return {
+          id: d.id,
+          name: data.name ?? "",
+          categoryId: data.categoryId ?? "outros",
+          qty: data.qty ?? 1,
+          status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
+          createdAt: data.createdAt ?? Date.now(),
+          price: data.price == null ? undefined : Number(data.price),
+        };
+      });
+      remote.sort((a, b) => a.createdAt - b.createdAt);
+      setItems(remote);
+    });
+    return () => unsub();
+  }, [listId, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const unsub = onSnapshot(doc(db, "lists", listId), (snap) => {
+      const data = snap.data();
+      if (!data) return;
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        setCategories(data.categories as Category[]);
+      }
+      if (data.customCategories && typeof data.customCategories === "object") {
+        setCustomCategories(data.customCategories as Record<string, string>);
+      }
+    });
+    return () => unsub();
+  }, [listId, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const unsub = onSnapshot(collection(db, "lists", listId, "baseList"), (snap) => {
+      const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
+      setBaseList(remote);
+    });
+    return () => unsub();
+  }, [listId, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const unsub = onSnapshot(collection(db, "lists", listId, "history"), (snap) => {
+      const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
+      setHistory(remote);
+    });
+    return () => unsub();
+  }, [listId, ready]);
+
+  // Virada de mês — continua sendo controle local (por dispositivo)
   useEffect(() => {
     const current = getCurrentMonthKey();
     const saved = storage.get<string | null>("MONTH", null);
@@ -67,215 +115,252 @@ export function useShoppingList() {
     if (saved !== current) setMonthChanged(true);
   }, []);
 
-  const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
-    if (shouldClearBought) {
-      setItems((prev) =>
-        prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })),
-      );
-    }
-    storage.set("MONTH", getCurrentMonthKey());
-    setMonthChanged(false);
-  }, []);
+  const acknowledgeMonthChange = useCallback(
+    (shouldClearBought: boolean) => {
+      if (shouldClearBought && ready) {
+        const batch = writeBatch(db);
+        items.forEach((it) => {
+          const ref = doc(db, "lists", listId, "items", it.id);
+          batch.update(ref, { status: ITEM_STATUS.PENDING });
+        });
+        batch.commit().catch(console.error);
+      }
+      storage.set("MONTH", getCurrentMonthKey());
+      setMonthChanged(false);
+    },
+    [items, listId, ready],
+  );
 
   // ── CRUD ────────────────────────────────────────────
   const addItem = useCallback(
     (name: string, fallbackCategoryId: string): AddItemResult => {
       const validation = validateItemName(name);
-      if (!validation.valid) return { kind: 'error', error: validation.error };
+      if (!validation.valid) return { kind: "error", error: validation.error };
+      if (!ready) return { kind: "error", error: "Lista não conectada" };
 
       const cleanName = validation.value;
       const key = normalizeName(cleanName);
 
-      let result: AddItemResult = { kind: 'error', error: 'Erro desconhecido' };
-
-      setItems((prev) => {
-        const existingIdx = prev.findIndex(
-          (it) => normalizeName(it.name) === key,
-        );
-        if (existingIdx !== -1) {
-          const existing = prev[existingIdx];
-          const updated: Item = {
-            ...existing,
-            qty: existing.qty + 1,
-            status: ITEM_STATUS.PENDING,
-          };
-          result = {
-            kind: 'merged',
-            item: updated,
-            categoryId: existing.categoryId,
-          };
-          const next = [...prev];
-          next[existingIdx] = updated;
-          return next;
-        }
-
-        const userPref = customCategories[categoryKey(cleanName)];
-        const guessed = userPref ?? guessCategory(cleanName);
-        const categoryId = guessed ?? fallbackCategoryId ?? "outros";
-
-        const newItem: Item = {
-          id: uid(),
-          name: cleanName,
-          categoryId,
-          qty: 1,
+      const existing = items.find((it) => normalizeName(it.name) === key);
+      if (existing) {
+        const updated: Item = {
+          ...existing,
+          qty: existing.qty + 1,
           status: ITEM_STATUS.PENDING,
-          createdAt: Date.now(),
         };
-        result = {
-          kind: 'added',
-          item: newItem,
-          categoryId,
-          autoDetected: Boolean(guessed),
-          fromUserPref: Boolean(userPref),
-        };
-        return [...prev, newItem];
-      });
-
-      const finalResult = result as AddItemResult;
-      if (finalResult.kind !== 'error') {
-        setHighlightedId(finalResult.item.id);
+        updateDoc(doc(db, "lists", listId, "items", existing.id), {
+          qty: updated.qty,
+          status: updated.status,
+        }).catch(console.error);
+        setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
+        return { kind: "merged", item: updated, categoryId: existing.categoryId };
       }
 
-      return finalResult;
+      const userPref = customCategories[categoryKey(cleanName)];
+      const guessed = userPref ?? guessCategory(cleanName);
+      const categoryId = guessed ?? fallbackCategoryId ?? "outros";
+
+      const newItem: Item = {
+        id: uid(),
+        name: cleanName,
+        categoryId,
+        qty: 1,
+        status: ITEM_STATUS.PENDING,
+        createdAt: Date.now(),
+      };
+
+      setDoc(doc(db, "lists", listId, "items", newItem.id), {
+        name: newItem.name,
+        categoryId: newItem.categoryId,
+        qty: newItem.qty,
+        status: newItem.status,
+        createdAt: newItem.createdAt,
+        price: null,
+      }).catch(console.error);
+
+      setHighlightedId(newItem.id);
+      setTimeout(() => setHighlightedId(null), 1200);
+
+      return {
+        kind: "added",
+        item: newItem,
+        categoryId,
+        autoDetected: Boolean(guessed),
+        fromUserPref: Boolean(userPref),
+      };
     },
-    [customCategories],
+    [items, customCategories, listId, ready],
   );
 
-  const setItemCategory = useCallback((id: string, categoryId: string) => {
-    setItems((prev) => {
-      const item = prev.find((it) => it.id === id);
+  const setItemCategory = useCallback(
+    (id: string, categoryId: string) => {
+      if (!ready) return;
+      const item = items.find((it) => it.id === id);
       if (item) {
         const k = categoryKey(item.name);
-        setCustomCategories((curr) => ({ ...curr, [k]: categoryId }));
+        const next = { ...customCategories, [k]: categoryId };
+        setCustomCategories(next);
+        setDoc(doc(db, "lists", listId), { customCategories: next }, { merge: true }).catch(
+          console.error,
+        );
       }
-      return prev.map((it) => (it.id === id ? { ...it, categoryId } : it));
-    });
-  }, []);
+      updateDoc(doc(db, "lists", listId, "items", id), { categoryId }).catch(console.error);
+    },
+    [items, customCategories, listId, ready],
+  );
 
-  const removeItem = useCallback((id: string) => {
-    setItems((prev) => prev.filter((it) => it.id !== id));
-  }, []);
+  const removeItem = useCallback(
+    (id: string) => {
+      if (!ready) return;
+      deleteDoc(doc(db, "lists", listId, "items", id)).catch(console.error);
+    },
+    [listId, ready],
+  );
 
-  const updateQty = useCallback((id: string, delta: number) => {
-    setItems((prev) =>
-      prev.map((it) =>
-        it.id === id ? { ...it, qty: Math.max(1, it.qty + delta) } : it,
-      ),
-    );
-  }, []);
+  const updateQty = useCallback(
+    (id: string, delta: number) => {
+      if (!ready) return;
+      const item = items.find((it) => it.id === id);
+      if (!item) return;
+      const newQty = Math.max(1, item.qty + delta);
+      updateDoc(doc(db, "lists", listId, "items", id), { qty: newQty }).catch(console.error);
+    },
+    [items, listId, ready],
+  );
 
-  const updatePrice = useCallback((id: string, price: number | undefined) => {
-    const safe =
-      typeof price === "number" && Number.isFinite(price) && price >= 0
-        ? price
-        : undefined;
-    setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, price: safe } : it)),
-    );
-  }, []);
+  const updatePrice = useCallback(
+    (id: string, price: number | undefined) => {
+      if (!ready) return;
+      const safe =
+        typeof price === "number" && Number.isFinite(price) && price >= 0 ? price : null;
+      updateDoc(doc(db, "lists", listId, "items", id), { price: safe }).catch(console.error);
+    },
+    [listId, ready],
+  );
 
-  const toggleBought = useCallback((id: string) => {
-    setItems((prev) =>
-      prev.map((it) => {
-        if (it.id !== id) return it;
-        if (it.status === ITEM_STATUS.SKIP) return it;
-        return {
-          ...it,
-          status:
-            it.status === ITEM_STATUS.BOUGHT
-              ? ITEM_STATUS.PENDING
-              : ITEM_STATUS.BOUGHT,
-        };
-      }),
-    );
-  }, []);
+  const toggleBought = useCallback(
+    (id: string) => {
+      if (!ready) return;
+      const item = items.find((it) => it.id === id);
+      if (!item || item.status === ITEM_STATUS.SKIP) return;
+      const newStatus =
+        item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
+      updateDoc(doc(db, "lists", listId, "items", id), { status: newStatus }).catch(console.error);
+    },
+    [items, listId, ready],
+  );
 
-  const toggleSkip = useCallback((id: string) => {
-    setItems((prev) =>
-      prev.map((it) => {
-        if (it.id !== id) return it;
-        return {
-          ...it,
-          status:
-            it.status === ITEM_STATUS.SKIP
-              ? ITEM_STATUS.PENDING
-              : ITEM_STATUS.SKIP,
-        };
-      }),
-    );
-  }, []);
+  const toggleSkip = useCallback(
+    (id: string) => {
+      if (!ready) return;
+      const item = items.find((it) => it.id === id);
+      if (!item) return;
+      const newStatus =
+        item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
+      updateDoc(doc(db, "lists", listId, "items", id), { status: newStatus }).catch(console.error);
+    },
+    [items, listId, ready],
+  );
 
   const resetAll = useCallback(() => {
-    setItems((prev) =>
-      prev.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })),
-    );
-  }, []);
+    if (!ready) return;
+    const batch = writeBatch(db);
+    items.forEach((it) => {
+      batch.update(doc(db, "lists", listId, "items", it.id), { status: ITEM_STATUS.PENDING });
+    });
+    batch.commit().catch(console.error);
+  }, [items, listId, ready]);
 
   const clearAll = useCallback(() => {
-    setItems([]);
-  }, []);
+    if (!ready) return;
+    const batch = writeBatch(db);
+    items.forEach((it) => {
+      batch.delete(doc(db, "lists", listId, "items", it.id));
+    });
+    batch.commit().catch(console.error);
+  }, [items, listId, ready]);
 
   const resetCustomCategories = useCallback(() => {
+    if (!ready) return;
     setCustomCategories({});
-  }, []);
+    setDoc(doc(db, "lists", listId), { customCategories: {} }, { merge: true }).catch(
+      console.error,
+    );
+  }, [listId, ready]);
 
   const addCategory = useCallback(
     (name: string) => {
       const trimmed = (name ?? "").trim();
-      if (!trimmed) return null;
+      if (!trimmed || !ready) return null;
       const id = trimmed
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/\s+/g, "-");
       if (categories.some((c) => c.id === id)) return id;
-      setCategories((prev) => [
-        ...prev,
-        { id, name: trimmed, color: "#8A867C" },
-      ]);
+      const next = [...categories, { id, name: trimmed, color: "#8A867C" }];
+      setCategories(next);
+      setDoc(doc(db, "lists", listId), { categories: next }, { merge: true }).catch(console.error);
       return id;
     },
-    [categories],
+    [categories, listId, ready],
   );
 
-  // ── Lista Base (template permanente) ──────────────
-  /** Salva lista atual como template permanente (sem preço/status). */
+  // ── Lista Base ──────────────────────────────────────
   const saveAsBase = useCallback(() => {
+    if (!ready) return 0;
     const snapshot: BaseItem[] = items.map((it) => ({
       name: it.name,
       categoryId: it.categoryId,
       qty: it.qty,
     }));
-    setBaseList(snapshot);
+    const batch = writeBatch(db);
+    // limpa atual
+    baseList.forEach((_, i) => {
+      batch.delete(doc(db, "lists", listId, "baseList", `${i}`));
+    });
+    snapshot.forEach((b, i) => {
+      batch.set(doc(db, "lists", listId, "baseList", `${i}`), b);
+    });
+    batch.commit().catch(console.error);
     return snapshot.length;
-  }, [items]);
+  }, [items, baseList, listId, ready]);
 
-  /** Carrega itens da base, substituindo a lista atual. */
   const loadFromBase = useCallback(() => {
-    if (baseList.length === 0) return 0;
+    if (!ready || baseList.length === 0) return 0;
     const now = Date.now();
-    const fresh: Item[] = baseList.map((b, i) => ({
-      id: uid(),
-      name: b.name,
-      categoryId: b.categoryId,
-      qty: b.qty,
-      status: ITEM_STATUS.PENDING,
-      createdAt: now + i,
-    }));
-    setItems(fresh);
-    return fresh.length;
-  }, [baseList]);
+    const batch = writeBatch(db);
+    items.forEach((it) => {
+      batch.delete(doc(db, "lists", listId, "items", it.id));
+    });
+    baseList.forEach((b, i) => {
+      const id = uid();
+      batch.set(doc(db, "lists", listId, "items", id), {
+        name: b.name,
+        categoryId: b.categoryId,
+        qty: b.qty,
+        status: ITEM_STATUS.PENDING,
+        createdAt: now + i,
+        price: null,
+      });
+    });
+    batch.commit().catch(console.error);
+    return baseList.length;
+  }, [baseList, items, listId, ready]);
 
   const clearBase = useCallback(() => {
-    setBaseList([]);
-  }, []);
+    if (!ready) return;
+    const batch = writeBatch(db);
+    baseList.forEach((_, i) => {
+      batch.delete(doc(db, "lists", listId, "baseList", `${i}`));
+    });
+    batch.commit().catch(console.error);
+  }, [baseList, listId, ready]);
 
   // ── Derivados ───────────────────────────────────────
   const stats = useMemo(() => {
-    const pending = items.filter(
-      (i) => i.status === ITEM_STATUS.PENDING,
-    ).length;
+    const pending = items.filter((i) => i.status === ITEM_STATUS.PENDING).length;
     const bought = items.filter((i) => i.status === ITEM_STATUS.BOUGHT).length;
     const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
     const total = pending + bought;
@@ -308,11 +393,7 @@ export function useShoppingList() {
     items.forEach((it) => {
       if (!map.has(it.categoryId)) {
         map.set(it.categoryId, {
-          category: {
-            id: it.categoryId,
-            name: it.categoryId,
-            color: "#8A867C",
-          },
+          category: { id: it.categoryId, name: it.categoryId, color: "#8A867C" },
           items: [],
         });
       }
@@ -321,7 +402,6 @@ export function useShoppingList() {
     return Array.from(map.values()).filter((g) => g.items.length > 0);
   }, [items, categories]);
 
-  /** Resumo financeiro agregado por categoria — usado no Relatório. */
   const categoryReports = useMemo<CategoryReport[]>(() => {
     const map = new Map<string, CategoryReport>();
     const ensure = (catId: string): CategoryReport => {
@@ -354,7 +434,7 @@ export function useShoppingList() {
     return Array.from(map.values()).sort((a, b) => b.projected - a.projected);
   }, [items, categories]);
 
-  // ── Histórico Mensal ────────────────────────────────
+  // ── Histórico ───────────────────────────────────────
   const buildMonthSnapshot = useCallback(
     (monthKey: string): HistoryRecord => {
       const categoryTotals: HistoryRecord["categoryTotals"] = {};
@@ -407,13 +487,6 @@ export function useShoppingList() {
     [items, categories],
   );
 
-  /**
-   * Finaliza o mês atual salvando snapshot no histórico.
-   * - 'future': bloqueado (mês futuro)
-   * - 'empty': sem itens
-   * - 'exists': já há registro (precisa confirmar overwrite via { force: true })
-   * - 'saved' / 'overwritten': sucesso
-   */
   const finalizeCurrentMonth = useCallback(
     (
       options: { force?: boolean; monthKey?: string } = {},
@@ -423,43 +496,49 @@ export function useShoppingList() {
       | { kind: "exists"; record: HistoryRecord }
       | { kind: "saved"; record: HistoryRecord }
       | { kind: "overwritten"; record: HistoryRecord } => {
+      if (!ready) return { kind: "empty" };
       const monthKey = options.monthKey ?? getCurrentMonthKey();
       if (isFutureMonth(monthKey)) return { kind: "future" };
 
       const snapshot = buildMonthSnapshot(monthKey);
       if (snapshot.itemsCount === 0) return { kind: "empty" };
 
-      const existingIdx = history.findIndex((h) => h.id === monthKey);
-      if (existingIdx !== -1 && !options.force) {
-        return { kind: "exists", record: history[existingIdx] };
+      const existing = history.find((h) => h.id === monthKey);
+      if (existing && !options.force) {
+        return { kind: "exists", record: existing };
       }
 
-      if (existingIdx !== -1) {
-        const next = [...history];
-        next[existingIdx] = snapshot;
-        setHistory(next);
-        return { kind: "overwritten", record: snapshot };
-      }
+      setDoc(doc(db, "lists", listId, "history", monthKey), snapshot).catch(console.error);
 
-      setHistory((prev) => [...prev, snapshot]);
-      return { kind: "saved", record: snapshot };
+      return existing
+        ? { kind: "overwritten", record: snapshot }
+        : { kind: "saved", record: snapshot };
     },
-    [history, buildMonthSnapshot],
+    [history, buildMonthSnapshot, listId, ready],
   );
 
-  const removeHistoryRecord = useCallback((id: string) => {
-    setHistory((prev) => prev.filter((h) => h.id !== id));
-  }, []);
+  const removeHistoryRecord = useCallback(
+    (id: string) => {
+      if (!ready) return;
+      deleteDoc(doc(db, "lists", listId, "history", id)).catch(console.error);
+    },
+    [listId, ready],
+  );
 
-  const clearHistory = useCallback(() => setHistory([]), []);
+  const clearHistory = useCallback(() => {
+    if (!ready) return;
+    const batch = writeBatch(db);
+    history.forEach((h) => {
+      batch.delete(doc(db, "lists", listId, "history", h.id));
+    });
+    batch.commit().catch(console.error);
+  }, [history, listId, ready]);
 
-  /** Histórico ordenado do mais recente para o mais antigo. */
   const sortedHistory = useMemo(
     () => [...history].sort((a, b) => (a.id < b.id ? 1 : -1)),
     [history],
   );
 
-  /** Resumo anual computado sob demanda. */
   const getYearSummary = useCallback(
     (year: number = new Date().getFullYear()): YearSummary => {
       const yearPrefix = `${year}-`;
@@ -477,11 +556,7 @@ export function useShoppingList() {
         totalSpent += h.totalSpent;
         totalProjected += h.totalProjected;
         if (!peak || h.totalSpent > peak.totalSpent) {
-          peak = {
-            id: h.id,
-            monthName: h.monthName,
-            totalSpent: h.totalSpent,
-          };
+          peak = { id: h.id, monthName: h.monthName, totalSpent: h.totalSpent };
         }
         Object.entries(h.categoryTotals).forEach(([catId, b]) => {
           const cur =
@@ -507,6 +582,9 @@ export function useShoppingList() {
     },
     [history],
   );
+
+  // serverTimestamp import-side-effect safe-guard (silences unused warning)
+  void serverTimestamp;
 
   return {
     items,

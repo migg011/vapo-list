@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Header from '../Header/Header';
 import AddForm from '../AddForm/AddForm';
 import CategorySection from '../CategorySection/CategorySection';
@@ -11,6 +11,7 @@ import FinancialReport from '../FinancialReport/FinancialReport';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import HistoryView from '../HistoryView/HistoryView';
 import YearSummaryView from '../YearSummary/YearSummary';
+import RoomManager from '../RoomManager/RoomManager';
 import { useShoppingList } from '../../hooks/useShoppingList';
 import { useToast } from '../../hooks/useToast';
 import { formatMonth } from '../../utils/dateUtils';
@@ -19,7 +20,8 @@ import type { Item, HistoryRecord } from '../../types';
 import styles from './ShoppingApp.module.css';
 
 export default function ShoppingApp() {
-  const list = useShoppingList();
+  const [listId, setListId] = useState<string>(() => localStorage.getItem('listId') ?? '');
+  const list = useShoppingList(listId);
   const { toast, showToast } = useToast();
 
   const [resetOpen, setResetOpen] = useState(false);
@@ -32,6 +34,29 @@ export default function ShoppingApp() {
   const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
   const [yearSelected, setYearSelected] = useState<number>(new Date().getFullYear());
   const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
+
+  useEffect(() => {
+    if (listId) localStorage.setItem('listId', listId);
+  }, [listId]);
+
+  const handleCopyCode = async () => {
+    if (!listId) return;
+    try {
+      await navigator.clipboard.writeText(listId);
+      showToast(`Código ${listId} copiado`);
+    } catch {
+      showToast('Não foi possível copiar');
+    }
+  };
+
+  const handleLeaveList = () => {
+    localStorage.removeItem('listId');
+    setListId('');
+  };
+
+  if (!listId) {
+    return <RoomManager onJoined={(id) => setListId(id)} />;
+  }
 
   const handlers = {
     onToggleBought: list.toggleBought,
@@ -153,7 +178,13 @@ export default function ShoppingApp() {
 
       {view === 'list' && (
         <>
-          <Header stats={list.stats} onMenuClick={() => setSidebarOpen(true)} />
+          <Header
+            stats={list.stats}
+            onMenuClick={() => setSidebarOpen(true)}
+            listId={listId}
+            onCopyCode={handleCopyCode}
+            onLeaveList={handleLeaveList}
+          />
 
           <AddForm
             categories={list.categories}

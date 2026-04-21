@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // MODO DE TESTE — qualquer um com o código acessa a lista.
+    // Para produção, troque por auth + allowedUsers.
+    match /lists/{listId}/{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
