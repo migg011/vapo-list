@@ -28,4 +28,12 @@ export const storage = {
       /* quota / private mode */
     }
   },
+  remove(key: StorageKey | string): void {
+    try {
+      const realKey = (KEYS as Record<string, string>)[key as string] ?? key;
+      localStorage.removeItem(realKey);
+    } catch {
+      /* ignore */
+    }
+  },
 };
