@@ -4,15 +4,15 @@
 
 Um aplicativo web progressivo (PWA) de lista de compras colaborativa em tempo real. Crie uma sala, compartilhe o código com a família ou amigos, e veja os itens aparecerem na tela (e no carrinho) instantaneamente.
 
-## ✨ Funcionalidades (O que essa belezinha faz)
+## Funcionalidades (O que essa belezinha faz)
 
-- **Sincronização Real-time (Vapo Vapo ⚡):** Adicionou "Cerveja" no celular? Aparece no PC na mesma hora. Feito com muito amor e **Firebase Firestore**.
-- **Salas Privadas e Aleatórias:** Nada de contas complexas. Gere um código aleatório (ex: `AI3B-7C3Z`), mande no WhatsApp e pronto. Vocês estão na mesma lista.
-- **Modo Escuro (Dark Mode 🌙):** Porque a gente sabe que a luz do mercado já agride os olhos o suficiente.
+- **Sincronização Real-time:** Adicionou "Cerveja" no celular? Aparece no PC na mesma hora. Feito com muito amor e **Firebase Firestore**.
+- **Salas Únicas e Privadas:** Nada de contas complexas. Gere um código aleatório (ex: `AI3B-7C3Z`), mande no WhatsApp e pronto. Vocês estão na mesma lista.
+- **Dark Mode 🌙:** Quem usa o tema Claro? Coisa de velho!
 - **Resumo Financeiro e Histórico:** O app calcula o quanto você já gastou e arquiva as listas dos meses anteriores. Controle financeiro de brinde!
-- **Offline-Ready:** O sinal do 4G morreu no fundo do corredor do mercado? Sem problemas. O app salva localmente e sincroniza quando a internet voltar (IndexedDB/LocalStorage).
+- **Offline-Ready:** Caso a internet/5G caia durante a compra, o app salva localmente e sincroniza quando a internet voltar (IndexedDB/LocalStorage).
 
-## 🛠️ Tecnologias Utilizadas
+## Ferramentas Utilizadas
 
 Este projeto foi construído com as melhores ferramentas para garantir um voo de cruzeiro sem turbulências:
 
@@ -21,7 +21,7 @@ Este projeto foi construído com as melhores ferramentas para garantir um voo de
 - **[Tailwind CSS](https://tailwindcss.com/):** Estilização rápida, responsiva e bonita. Mobile-first sempre!
 - **[Firebase](https://firebase.google.com/):** Nosso Backend as a Service (BaaS). Responsável pelo banco de dados em tempo real (Firestore).
 
-## 🚀 Como rodar na sua máquina
+## Contribuições / Testes
 
 Quer testar ou contribuir? Siga os passos:
 
