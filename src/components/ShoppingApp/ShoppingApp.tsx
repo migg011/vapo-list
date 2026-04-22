@@ -187,6 +187,9 @@ export default function ShoppingApp() {
         current={view}
         onNavigate={setView}
         onExportPDF={handleExportPDF}
+        listId={list.sharedListId ?? undefined}
+        onCopyCode={handleCopyCode}
+        onLeaveList={handleLeaveList}
       />
 
       {/* Modal — Migração de dados locais */}

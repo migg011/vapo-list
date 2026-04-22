@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tag, Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
 
 export default function AddForm({ categories, onAdd, onAddCategory }) {
   const [name, setName] = useState('');
   const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
   const [error, setError] = useState('');
+  const [catOpen, setCatOpen] = useState(false);
 
   const sanitizeInput = (input) => {
     if (typeof input !== 'string') return '';
@@ -47,6 +50,8 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
     if (error) setError('');
   };
 
+  const selectedCategory = categories.find((c) => c.id === selectedCat) ?? categories[0];
+
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
       <div className={styles.label}>Adicionar item</div>
@@ -60,6 +65,61 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
             aria-invalid={Boolean(error)}
             maxLength={100}
           />
+        <Popover open={catOpen} onOpenChange={setCatOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 h-[46px] md:h-[52px] rounded-[12px] border-2 border-[var(--app-border)] bg-[var(--app-bg)] text-[var(--app-text)] text-xs font-semibold transition-colors hover:border-[var(--app-accent)]"
+              aria-label="Selecionar categoria"
+              title={`Categoria: ${selectedCategory?.name ?? 'Outros'}`}
+            >
+              <Tag className="h-4 w-4" style={{ color: selectedCategory?.color }} />
+              <span className="max-w-[80px] truncate">{selectedCategory?.name ?? 'Categoria'}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-64 p-2">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground px-2 pb-1">
+              Categoria
+            </div>
+            <div className="max-h-64 overflow-y-auto flex flex-col">
+              {categories.map((c) => {
+                const active = selectedCat === c.id;
+                return (
+                  <button
+                    type="button"
+                    key={c.id}
+                    onClick={() => {
+                      setSelectedCat(c.id);
+                      setCatOpen(false);
+                    }}
+                    className={[
+                      'w-full text-left px-2 py-2 rounded-md flex items-center gap-2 text-sm transition-colors',
+                      active ? 'bg-accent text-accent-foreground font-semibold' : 'hover:bg-muted/60',
+                    ].join(' ')}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ background: c.color }}
+                      aria-hidden
+                    />
+                    <span className="truncate">{c.name}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setCatOpen(false);
+                  onAddCategory();
+                }}
+                className="w-full text-left px-2 py-2 rounded-md flex items-center gap-2 text-sm border-t border-border mt-1 pt-2 text-muted-foreground hover:bg-muted/60"
+              >
+                <Plus className="h-4 w-4" />
+                Nova categoria
+              </button>
+            </div>
+          </PopoverContent>
+        </Popover>
         <button type="submit" className={styles.addBtn} aria-label="Adicionar item">
           +
         </button>
@@ -70,26 +130,6 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
           {error}
         </div>
       )}
-
-      <div className={styles.chips}>
-        {categories.map((c) => (
-          <button
-            type="button"
-            key={c.id}
-            className={`${styles.chip} ${selectedCat === c.id ? styles.selected : ''}`}
-            onClick={() => setSelectedCat(c.id)}
-          >
-            {c.name}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`${styles.chip} ${styles.newChip}`}
-          onClick={onAddCategory}
-        >
-          + Nova
-        </button>
-      </div>
     </form>
   );
 }
