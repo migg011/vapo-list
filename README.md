@@ -33,4 +33,4 @@ Quer testar ou contribuir? Siga os passos:
 ### Passo a Passo
 
 1. Clone este repositório bonitão:
-   git clone [https://github.com/SEU_USUARIO/smart-shopping-list.git](https://github.com/SEU_USUARIO/smart-shopping-list.git)
+   git clone [https://github.com/SEU_USUARIO/smart-shopping-list.git](https://github.com/SEU_USUARIO/smart-shopping-list.git).
