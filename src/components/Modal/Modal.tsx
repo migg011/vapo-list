@@ -1,6 +1,16 @@
+import { ReactNode } from 'react';
 import styles from './Modal.module.css';
 
-export default function Modal({ open, onClose, icon, title, children, actions }) {
+interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  icon?: ReactNode;
+  title?: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+}
+
+export default function Modal({ open, onClose, icon, title, children, actions }: ModalProps) {
   return (
     <div
       className={`${styles.overlay} ${open ? styles.open : ''}`}
@@ -9,7 +19,7 @@ export default function Modal({ open, onClose, icon, title, children, actions })
     >
       <div
         className={styles.sheet}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e: React.MouseEvent) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
@@ -23,7 +33,12 @@ export default function Modal({ open, onClose, icon, title, children, actions })
   );
 }
 
-Modal.Button = function ModalButton({ variant = 'cancel', children, ...rest }) {
+interface ModalButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'cancel' | 'confirm' | 'primary' | 'destructive';
+  children?: ReactNode;
+}
+
+Modal.Button = function ModalButton({ variant = 'cancel', children, ...rest }: ModalButtonProps) {
   return (
     <button className={`${styles.btn} ${styles[variant]}`} {...rest}>
       {children}
@@ -31,6 +46,8 @@ Modal.Button = function ModalButton({ variant = 'cancel', children, ...rest }) {
   );
 };
 
-Modal.Input = function ModalInput(props) {
+type ModalInputProps = React.InputHTMLAttributes<HTMLInputElement>;
+
+Modal.Input = function ModalInput(props: ModalInputProps) {
   return <input className={styles.input} {...props} />;
 };

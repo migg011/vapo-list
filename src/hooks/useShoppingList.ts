@@ -7,8 +7,8 @@ import {
   updateDoc,
   deleteDoc,
   writeBatch,
-  serverTimestamp,
   getDoc,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "../lib/firebase";
 import { storage } from "../utils/storage";
@@ -41,11 +41,13 @@ const normalizeName = (s: string) =>
 
 const generateListId = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
+  let part1 = '';
+  let part2 = '';
   for (let i = 0; i < 4; i++) {
-    suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+    part1 += alphabet[Math.floor(Math.random() * alphabet.length)];
+    part2 += alphabet[Math.floor(Math.random() * alphabet.length)];
   }
-  return `MIGG-${suffix}`;
+  return `${part1}-${part2}`;
 };
 
 // Caminhos no Firestore — coleção raiz "salas" com sub-coleções em PT-BR.
@@ -501,6 +503,18 @@ export function useShoppingList() {
     [categories, sharedListId, ready],
   );
 
+  const removeCategory = useCallback(
+    (categoryId: string) => {
+      if (!ready) return;
+      const isDefault = DEFAULT_CATEGORIES.some((c) => c.id === categoryId);
+      if (isDefault) return;
+      const next = categories.filter((c) => c.id !== categoryId);
+      setCategories(next);
+      setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }).catch(console.error);
+    },
+    [categories, sharedListId, ready],
+  );
+
   // ── Lista Base ──────────────────────────────────────
   const saveAsBase = useCallback(() => {
     if (!ready) return 0;
@@ -776,22 +790,19 @@ export function useShoppingList() {
     [history],
   );
 
-  // safe-guard de import
-  void serverTimestamp;
-
   return {
     // Estado da sala
     sharedListId,
     isInitializing,
     isMigrating,
     migrationData,
-    hasMigrationData: !!migrationData,
+    hasMigrationData: migrationData?.hasData === true,
     migrateLocalData,
     skipMigration,
     createRoom,
     joinRoom,
     leaveRoom,
-    
+
     // Dados
     items,
     categories,
@@ -818,6 +829,7 @@ export function useShoppingList() {
     clearAll,
     resetCustomCategories,
     addCategory,
+    removeCategory,
     setItemCategory,
     saveAsBase,
     loadFromBase,

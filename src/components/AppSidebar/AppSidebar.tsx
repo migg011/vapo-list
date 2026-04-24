@@ -3,12 +3,11 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from '@/components/ui/sheet';
-import { ShoppingCart, FileBarChart2, Settings, FileDown, History, CalendarRange, Copy, LogOut, CalendarDays } from 'lucide-react';
+import { ShoppingCart, ChartBar as FileBarChart2, Settings, FileDown, History, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
 import { formatMonth } from '../../utils/dateUtils';
 
-export type SidebarView = 'list' | 'report' | 'history' | 'year' | 'settings';
+export type SidebarView = 'list' | 'report' | 'finalize' | 'history' | 'year' | 'settings';
 
 interface AppSidebarProps {
   open: boolean;
@@ -21,12 +20,13 @@ interface AppSidebarProps {
   onLeaveList?: () => void;
 }
 
-const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart; desc: string }> = [
-  { id: 'list', label: 'Lista Atual', Icon: ShoppingCart, desc: 'Sua lista de compras ativa' },
-  { id: 'report', label: 'Relatório Financeiro', Icon: FileBarChart2, desc: 'Totais e resumo por categoria' },
-  { id: 'history', label: 'Histórico Mensal', Icon: History, desc: 'Linha do tempo dos meses passados' },
-  { id: 'year', label: 'Resumo Anual', Icon: CalendarRange, desc: 'Total do ano, ranking e mês de pico' },
-  { id: 'settings', label: 'Configurações / Base', Icon: Settings, desc: 'Lista base e preferências' },
+const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
+  { id: 'list', label: 'Lista Atual', Icon: ShoppingCart },
+  { id: 'report', label: 'Relatório Financeiro', Icon: FileBarChart2 },
+  { id: 'finalize', label: 'Finalizar Mês', Icon: CheckCircle },
+  { id: 'history', label: 'Histórico Mensal', Icon: History },
+  { id: 'year', label: 'Resumo Anual', Icon: CalendarRange },
+  { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
 export default function AppSidebar({
@@ -43,8 +43,7 @@ export default function AppSidebar({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="w-[280px] p-0 bg-background flex flex-col">
         <SheetHeader className="p-6 pb-4 border-b">
-          <SheetTitle className="text-xl">Lista de Compras 🛒</SheetTitle>
-          <SheetDescription>Navegue entre as seções do app</SheetDescription>
+          <SheetTitle className="text-lg">Menu</SheetTitle>
         </SheetHeader>
 
         {/* Contexto da sessão atual: código da sala + mês */}
@@ -90,7 +89,7 @@ export default function AppSidebar({
         )}
 
         <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map(({ id, label, Icon, desc }) => {
+          {NAV_ITEMS.map(({ id, label, Icon }) => {
             const active = current === id;
             return (
               <button
@@ -101,19 +100,14 @@ export default function AppSidebar({
                   onOpenChange(false);
                 }}
                 className={[
-                  'w-full text-left rounded-lg px-3 py-3 flex items-start gap-3 transition-colors',
+                  'w-full text-left rounded-lg px-3 py-2.5 flex items-center gap-3 transition-colors',
                   active
                     ? 'bg-accent text-accent-foreground'
                     : 'hover:bg-muted/60 text-foreground',
                 ].join(' ')}
               >
-                <Icon className="h-5 w-5 mt-0.5 shrink-0" />
-                <span className="flex flex-col">
-                  <span className="text-sm font-medium leading-tight">{label}</span>
-                  <span className="text-xs text-muted-foreground leading-tight mt-0.5">
-                    {desc}
-                  </span>
-                </span>
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="text-sm font-medium">{label}</span>
               </button>
             );
           })}

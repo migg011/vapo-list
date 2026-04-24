@@ -1,4 +1,6 @@
-import { Save, Download, Trash2, Sparkles, FileDown } from 'lucide-react';
+import { Save, Download, Trash2, FileDown, Sun, Moon, Monitor, X } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { useState } from 'react';
 
 interface SettingsPanelProps {
   baseListCount: number;
@@ -8,6 +10,8 @@ interface SettingsPanelProps {
   onClearBase: () => void;
   onResetPreferences: () => void;
   onExportPDF: () => void;
+  categories: Array<{ id: string; name: string; color: string }>;
+  onRemoveCategory: (id: string) => void;
 }
 
 export default function SettingsPanel({
@@ -18,15 +22,53 @@ export default function SettingsPanel({
   onClearBase,
   onResetPreferences,
   onExportPDF,
+  categories,
+  onRemoveCategory,
 }: SettingsPanelProps) {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(true);
+
+  if (!mounted) return null;
+
   return (
     <section className="px-4 pb-24 pt-2 space-y-4">
       <header className="space-y-1">
         <h2 className="text-2xl font-semibold tracking-tight">Configurações</h2>
         <p className="text-sm text-muted-foreground">
-          Gerencie sua lista base e preferências de categorização.
+          Gerencie sua lista base, categorias e preferências.
         </p>
       </header>
+
+      {/* Tema */}
+      <div className="rounded-xl border bg-card p-4 shadow-sm space-y-3">
+        <div>
+          <h3 className="font-semibold">Tema</h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            Escolha o esquema de cores do aplicativo.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {[
+            { value: 'light', label: 'Claro', icon: Sun },
+            { value: 'dark', label: 'Escuro', icon: Moon },
+            { value: 'system', label: 'Sistema', icon: Monitor },
+          ].map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTheme(value)}
+              className={`flex-1 rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 transition-colors text-sm font-medium ${
+                theme === value
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border bg-background hover:bg-muted'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Lista Base */}
       <div className="rounded-xl border bg-card p-4 shadow-sm space-y-3">
@@ -95,24 +137,43 @@ export default function SettingsPanel({
         </button>
       </div>
 
-      {/* Categorização */}
+      {/* Categorias Customizadas */}
       <div className="rounded-xl border bg-card p-4 shadow-sm space-y-3">
         <div>
-          <h3 className="font-semibold">Categorização Inteligente</h3>
+          <h3 className="font-semibold">Categorias Customizadas</h3>
           <p className="text-sm text-muted-foreground mt-1">
-            Quando você muda manualmente a categoria de um item, o app aprende
-            essa escolha e usa nas próximas adições. Limpe se quiser começar do
-            zero.
+            Gerencie as categorias que você criou. As categorias padrão não podem ser removidas.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onResetPreferences}
-          className="w-full rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 border bg-background hover:bg-muted transition-colors text-sm font-medium"
-        >
-          <Sparkles className="h-4 w-4" />
-          Resetar categorias aprendidas
-        </button>
+        {categories.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Nenhuma categoria customizada ainda.</p>
+        ) : (
+          <div className="space-y-2">
+            {categories.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/50 border"
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-3 w-3 rounded-full shrink-0"
+                    style={{ background: cat.color }}
+                    aria-hidden
+                  />
+                  <span className="text-sm font-medium">{cat.name}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveCategory(cat.id)}
+                  title="Remover categoria"
+                  className="p-1 rounded hover:bg-destructive/20 text-destructive transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

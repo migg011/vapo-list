@@ -1,4 +1,4 @@
-import { TrendingUp, Trophy, Flame, Calendar } from 'lucide-react';
+import { TrendingUp, Trophy, Flame } from 'lucide-react';
 import { formatBRL } from '../../utils/formatCurrency';
 import type { YearSummary } from '../../types';
 
@@ -113,15 +113,6 @@ export default function YearSummaryView({
             )}
           </div>
 
-          <div className="rounded-xl border bg-card p-4 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Calendar className="h-4 w-4" />
-              Total estimado em {summary.year}
-            </div>
-            <div className="font-semibold tabular-nums">
-              {formatBRL(summary.totalProjected)}
-            </div>
-          </div>
         </>
       )}
     </section>

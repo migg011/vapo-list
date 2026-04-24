@@ -11,6 +11,7 @@ import AppSidebar, { type SidebarView } from '../AppSidebar/AppSidebar';
 import FinancialReport from '../FinancialReport/FinancialReport';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import HistoryView from '../HistoryView/HistoryView';
+import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
 import YearSummaryView from '../YearSummary/YearSummary';
 import RoomManager from '../RoomManager/RoomManager';
 import { useShoppingList } from '../../hooks/useShoppingList';
@@ -259,10 +260,6 @@ export default function ShoppingApp() {
 
           <BottomBar
             onReset={() => setResetOpen(true)}
-            onResetPreferences={() => {
-              list.resetCustomCategories();
-              showToast('Categorias aprendidas resetadas');
-            }}
           />
         </>
       )}
@@ -281,6 +278,24 @@ export default function ShoppingApp() {
         </>
       )}
 
+      {view === 'finalize' && (
+        <>
+          <SecondaryHeader
+            title="Finalizar Mês"
+            onBack={() => setView('list')}
+            onMenuClick={() => setSidebarOpen(true)}
+          />
+          <FinalizeMonthView
+            history={list.history}
+            onFinalizeCurrentMonth={handleFinalizeMonth}
+            onRemoveRecord={(id) => {
+              list.removeHistoryRecord(id);
+              showToast('Registro removido');
+            }}
+          />
+        </>
+      )}
+
       {view === 'history' && (
         <>
           <SecondaryHeader
@@ -290,7 +305,6 @@ export default function ShoppingApp() {
           />
           <HistoryView
             history={list.history}
-            onFinalizeCurrentMonth={handleFinalizeMonth}
             onRemoveRecord={(id) => {
               list.removeHistoryRecord(id);
               showToast('Registro removido');
@@ -335,6 +349,11 @@ export default function ShoppingApp() {
               showToast('Categorias aprendidas resetadas');
             }}
             onExportPDF={handleExportPDF}
+            categories={list.categories.filter((c) => !['frutas', 'verduras', 'carnes', 'bebidas', 'limpeza', 'higiene', 'outros'].includes(c.id))}
+            onRemoveCategory={(id) => {
+              list.removeCategory(id);
+              showToast('Categoria removida');
+            }}
           />
         </>
       )}

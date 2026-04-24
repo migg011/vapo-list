@@ -2,34 +2,35 @@ import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tag, Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
+import type { Category } from '../../types';
 
-export default function AddForm({ categories, onAdd, onAddCategory }) {
+interface AddFormProps {
+  categories: Category[];
+  onAdd: (name: string, categoryId: string) => unknown;
+  onAddCategory: () => void;
+}
+
+export default function AddForm({ categories, onAdd, onAddCategory }: AddFormProps) {
   const [name, setName] = useState('');
   const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
   const [error, setError] = useState('');
   const [catOpen, setCatOpen] = useState(false);
 
-  const sanitizeInput = (input) => {
-    if (typeof input !== 'string') return '';
+  const sanitizeInput = (input: string): string => {
     let sanitized = input.trim();
-    // Remove HTML tags
     sanitized = sanitized.replace(/<[^>]*>/g, '');
-    // Remove ASCII control characters (0-31 and 127) which can cause issues in forms
-    // Using individual character replacements to avoid eslint no-control-regex rule
     for (let i = 0; i <= 31; i++) {
       const char = String.fromCharCode(i);
       sanitized = sanitized.replace(new RegExp(char, 'g'), '');
     }
-    // Remove delete character (127)
     sanitized = sanitized.replace(/\x7F/g, '');
-    // Limit length to 100 characters
     if (sanitized.length > 100) {
       sanitized = sanitized.substring(0, 100);
     }
     return sanitized;
   };
 
-  const submit = (e) => {
+  const submit = (e: React.FormEvent): void => {
     e.preventDefault();
     const sanitizedName = sanitizeInput(name);
     if (sanitizedName === '') {
@@ -37,15 +38,15 @@ export default function AddForm({ categories, onAdd, onAddCategory }) {
       return;
     }
     const result = onAdd(sanitizedName, selectedCat);
-    if (result?.error) {
-      setError(result.error);
+    if (result && typeof result === 'object' && 'error' in result && result.error) {
+      setError(String(result.error));
       return;
     }
     setName('');
     setError('');
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     setName(e.target.value);
     if (error) setError('');
   };

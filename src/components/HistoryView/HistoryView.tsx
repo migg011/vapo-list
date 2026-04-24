@@ -1,16 +1,14 @@
-import { Calendar, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { formatBRL } from '../../utils/formatCurrency';
 import type { HistoryRecord } from '../../types';
 
 interface HistoryViewProps {
   history: HistoryRecord[];
-  onFinalizeCurrentMonth: () => void;
   onRemoveRecord: (id: string) => void;
 }
 
 export default function HistoryView({
   history,
-  onFinalizeCurrentMonth,
   onRemoveRecord,
 }: HistoryViewProps) {
   return (
@@ -21,15 +19,6 @@ export default function HistoryView({
           Linha do tempo dos meses já finalizados.
         </p>
       </header>
-
-      <button
-        type="button"
-        onClick={onFinalizeCurrentMonth}
-        className="w-full rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 transition-opacity text-sm font-medium"
-      >
-        <Calendar className="h-4 w-4" />
-        Finalizar mês atual
-      </button>
 
       {history.length === 0 ? (
         <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
