@@ -25,7 +25,6 @@ export default function Header({ stats, onMenuClick }: HeaderProps) {
             onClick={onMenuClick}
             aria-label="Abrir menu de navegação"
             className={styles.menuButton}
-            style={{ color: 'rgb(5, 150, 105)' }}
           >
             <Menu className="h-5 w-5" />
           </button>

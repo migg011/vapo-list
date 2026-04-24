@@ -1,5 +1,5 @@
 .header {
-  background: var(--app-accent);
+  background: var(--app-header-bar);
   padding: 8px 12px;
   padding-top: max(8px, env(safe-area-inset-top));
   position: sticky;
@@ -93,8 +93,8 @@
   min-width: 44px;
   min-height: 44px;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.95);
-  color: currentColor;
+  background: var(--app-header-menu-bg);
+  color: var(--app-header-menu-fg);
   border: none;
   border-radius: 50%;
   cursor: pointer;
@@ -104,7 +104,7 @@
 }
 
 .menuButton:hover {
-  background: white;
+  background: var(--app-header-menu-bg-hover);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
@@ -218,4 +218,13 @@
   background: rgba(255, 255, 255, 0.85);
   border-radius: 2px;
   transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Título secundário: gradiente; versão dark mais sóbria */
+.header.headerBarGradient {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+}
+
+:global(.dark) .header.headerBarGradient {
+  background: linear-gradient(135deg, #022c22 0%, #0f172a 100%);
 }

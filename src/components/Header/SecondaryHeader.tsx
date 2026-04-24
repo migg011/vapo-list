@@ -13,7 +13,9 @@ interface SecondaryHeaderProps {
  */
 export default function SecondaryHeader({ title, onBack, onMenuClick }: SecondaryHeaderProps) {
   return (
-    <header className={styles.header} style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}>
+    <header
+      className={`${styles.header} ${styles.headerBarGradient}`}
+    >
       <div className={styles.headerTop}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
@@ -22,18 +24,17 @@ export default function SecondaryHeader({ title, onBack, onMenuClick }: Secondar
             title="Voltar para lista"
             aria-label="Voltar"
             className={styles.menuButton}
-            style={{ color: 'white', minWidth: 36, minHeight: 36 }}
+            style={{ minWidth: 36, minHeight: 36 }}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <h1 className={styles.title} style={{ margin: 0, color: 'white' }}>{title}</h1>
+          <h1 className={styles.title} style={{ margin: 0 }}>{title}</h1>
         </div>
         <button
           type="button"
           onClick={onMenuClick}
           aria-label="Abrir menu de navegação"
           className={styles.menuButton}
-          style={{ color: 'white' }}
         >
           <Menu className="h-5 w-5" />
         </button>

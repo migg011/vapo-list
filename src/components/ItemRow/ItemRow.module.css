@@ -87,7 +87,7 @@
   outline: none;
 }
 .bought {
-  background: #fafaf8;
+  background: var(--app-bought-bg);
 }
 .skip {
   background: var(--app-skip-bg);
@@ -123,7 +123,7 @@
   height: 30px;
   border-radius: 9px;
   border: 2.5px solid var(--app-border);
-  background: white;
+  background: var(--app-surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -144,8 +144,8 @@
   transform: rotate(45deg) translateY(-1px);
 }
 .skip .cbBox {
-  border-color: #d5cac0;
-  background: #ede8e2;
+  border-color: var(--app-skip-border);
+  background: var(--app-skip-surface);
   cursor: not-allowed;
 }
 
@@ -178,7 +178,7 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--app-skip-color);
-  background: #ede8e2;
+  background: var(--app-skip-surface);
   padding: 3px 7px;
   border-radius: 6px;
   flex-shrink: 0;
@@ -238,7 +238,7 @@
   font-size: 16px;
   transition: all 0.12s;
   background: transparent;
-  color: #d0c8bf;
+  color: var(--app-icon-muted);
   flex-shrink: 0;
 }
 .actBtn:active {
@@ -246,7 +246,7 @@
 }
 .skipAct.on,
 .skip .skipAct {
-  background: #ede8e2;
+  background: var(--app-skip-surface);
   color: var(--app-skip-color);
 }
 .delAct:active {

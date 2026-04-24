@@ -1,23 +1,5 @@
-/* Design tokens — isolados do tema base do template */
-:root {
-  --app-bg: #f5f2ec;
-  --app-surface: #ffffff;
-  --app-surface-2: #eeeae1;
-  --app-text: #1c1c1e;
-  --app-text-muted: #8a867c;
-  --app-accent: #2d7d52;
-  --app-accent-light: #e5f2ec;
-  --app-danger: #c0392b;
-  --app-danger-light: #fdecea;
-  --app-skip-color: #a89880;
-  --app-skip-bg: #f5f0eb;
-  --app-bought-color: #bcbcbc;
-  --app-border: #e4ded3;
-  --app-shadow: 0 2px 16px rgba(0, 0, 0, 0.07);
-  --app-radius: 18px;
-  --app-radius-sm: 12px;
-}
-
+/* Camada de layout + aliases para módulos CSS legados.
+   Cores vêm de src/index.css (tokens shadcn :root / .dark) — evita brigar com @tailwind no body. */
 *,
 *::before,
 *::after {
@@ -27,19 +9,75 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
-body,
+html {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Fundo: definido no @layer base do index.css (body). #root fica transparente. */
 #root {
-  font-family: 'Figtree', system-ui, -apple-system, sans-serif;
-  background: var(--app-bg);
-  color: var(--app-text);
   min-height: 100vh;
   width: 100%;
 }
 
 body {
+  font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  width: 100%;
   margin: 0 auto;
   padding-bottom: 140px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Design tokens: aliases mapeados ao tema; marca e estados de UI (skip, check, header). */
+:root {
+  --app-radius: 18px;
+  --app-radius-sm: 12px;
+  --app-shadow: 0 2px 16px rgba(15, 23, 42, 0.07);
+
+  /* Marca: verde de ação (itens, botões) */
+  --app-accent: #2d7d52;
+  --app-accent-light: #e5f2ec;
+
+  /* Barra principal — no escuro, tom mais sóbrio */
+  --app-header-bar: #2d7d52;
+  --app-header-menu-bg: rgba(255, 255, 255, 0.22);
+  --app-header-menu-bg-hover: rgba(255, 255, 255, 0.95);
+  --app-header-menu-fg: #ffffff;
+
+  /* Superfícies e texto: seguem o tema (Tailwind + shadcn) */
+  --app-bg: hsl(var(--background));
+  --app-surface: hsl(var(--card));
+  --app-surface-2: hsl(var(--muted));
+  --app-text: hsl(var(--foreground));
+  --app-text-muted: hsl(var(--muted-foreground));
+  --app-border: hsl(var(--border));
+  --app-danger: hsl(var(--destructive));
+  --app-danger-light: color-mix(in srgb, hsl(var(--destructive)) 18%, hsl(var(--background)) 82%);
+
+  /* Estados de linha (lista) */
+  --app-bought-bg: color-mix(in srgb, hsl(var(--foreground)) 3.5%, hsl(var(--background)) 96.5%);
+  --app-bought-color: #bcbcbc;
+  --app-skip-color: #a89880;
+  --app-skip-bg: color-mix(in srgb, hsl(var(--muted)) 55%, hsl(var(--background)));
+  --app-skip-surface: #ede8e2;
+  --app-skip-border: #d5cac0;
+  --app-icon-muted: #b8b0a5;
+}
+
+.dark {
+  --app-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
+  --app-accent: #34d399;
+  --app-accent-light: color-mix(in srgb, #34d399 20%, #020617 80%);
+  --app-header-bar: #064e3b;
+  --app-header-menu-bg: rgba(2, 6, 23, 0.45);
+  --app-header-menu-bg-hover: rgba(30, 41, 59, 0.92);
+  --app-header-menu-fg: #ecfdf5;
+  --app-bought-color: #64748b;
+  --app-skip-color: #94a3b8;
+  --app-skip-surface: #1e293b;
+  --app-skip-border: #334155;
+  --app-icon-muted: #64748b;
 }
 
 /* Desktop: aplicar max-width apenas em telas maiores */
