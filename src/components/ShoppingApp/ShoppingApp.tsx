@@ -6,6 +6,7 @@ import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
 import Modal from '../Modal/Modal';
+import {Skeleton} from '@/components/ui/skeleton';
 import Toast from '../Toast/Toast';
 import AppSidebar, { type SidebarView } from '../AppSidebar/AppSidebar';
 import FinancialReport from '../FinancialReport/FinancialReport';
@@ -240,19 +241,29 @@ export default function ShoppingApp() {
           />
 
           <main className={styles.main}>
-            {list.itemsByCategory.length === 0 ? (
-              <EmptyState />
+            {list.isLoading ? (
+              <div className="space-y-4">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} height={16} className="w-full" />
+                ))}
+              </div>
             ) : (
-              list.itemsByCategory.map(({ category, items }) => (
-                <CategorySection
-                  key={category.id}
-                  category={category}
-                  items={items}
-                  categories={list.categories}
-                  handlers={handlers}
-                  highlightedId={list.highlightedId}
-                />
-              ))
+              <>
+                {list.itemsByCategory.length === 0 ? (
+                  <EmptyState />
+                ) : (
+                  list.itemsByCategory.map(({ category, items }) => (
+                    <CategorySection
+                      key={category.id}
+                      category={category}
+                      items={items}
+                      categories={list.categories}
+                      handlers={handlers}
+                      highlightedId={list.highlightedId}
+                    />
+                  ))
+                )}
+              </>
             )}
           </main>
 

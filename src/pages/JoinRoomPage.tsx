@@ -128,54 +128,68 @@ export function JoinRoomPage() {
         return;
       }
 
-      // Processa erro
-      let errorData: JoinError;
-
-      if (err instanceof Error) {
-        // Erro de rede
-        if (err.message.includes("network") || err.message.includes("Failed to fetch")) {
-          errorData = {
-            code: "network_error",
-            message: "Erro de conexão",
-            details: "Verifique sua conexão com a internet e tente novamente",
-          };
-        }
-        // Sala não encontrada
-        else if (err.message.includes("not found")) {
-          errorData = {
-            code: "room_not_found",
-            message: "Sala não encontrada",
-            details: "Esta sala não existe ou foi deletada",
-          };
-        }
-        // Erro desconhecido
-        else {
-          errorData = {
-            code: "unknown",
-            message: "Erro ao conectar",
-            details: err.message,
-          };
-        }
-      } else if (typeof err === "object" && err !== null && "code" in err) {
-        errorData = err as JoinError;
-      } else {
-        errorData = {
-          code: "unknown",
-          message: "Erro desconhecido",
-          details: "Ocorreu um erro ao processar seu convite",
-        };
-      }
-
-      setError(errorData);
-      setState("error");
-
-      // Toast de erro
-      toast({
-        title: errorData.message,
-        description: errorData.details,
-        variant: "destructive",
-        duration: 4000,
-      });
+       // Processa erro
+       if (err instanceof Error) {
+         // Erro de rede
+         if (err.message.includes("network") || err.message.includes("Failed to fetch")) {
+           toast({
+             title: "Erro de conexão",
+             description: "Verifique sua conexão com a internet e tente novamente",
+             variant: "destructive",
+             duration: 4000,
+           });
+           return;
+         }
+         // Sala não encontrada -> redirect to home with toast
+         else if (err.message.includes("not found")) {
+           toast({
+             title: "Sala não encontrada",
+             description: "Esta sala não existe ou foi deletada",
+             variant: "destructive",
+             duration: 4000,
+           });
+           navigate("/");
+           return;
+         }
+         // Outros erros
+         else {
+           toast({
+             title: "Erro ao conectar",
+             description: err.message,
+             variant: "destructive",
+             duration: 4000,
+           });
+           return;
+         }
+       } else if (typeof err === "object" && err !== null && "code" in err) {
+         const errorData = err as JoinError;
+         // Handle known error codes from our own throws
+         if (errorData.code === "invalid_id") {
+           toast({
+             title: errorData.message,
+             description: errorData.details,
+             variant: "destructive",
+             duration: 4000,
+           });
+           return;
+         }
+         // For any other error code, show generic toast
+         toast({
+           title: errorData.message ?? "Erro desconhecido",
+           description: errorData.details,
+           variant: "destructive",
+           duration: 4000,
+         });
+         return;
+       } else {
+         toast({
+           title: "Erro desconhecido",
+           description: "Ocorreu um erro ao processar seu convite",
+           variant: "destructive",
+           duration: 4000,
+         });
+         return;
+       }
     }
   };
 

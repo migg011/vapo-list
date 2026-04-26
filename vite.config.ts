@@ -4,7 +4,6 @@ import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
@@ -20,11 +19,13 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico"],
       manifest: {
-        name: "Lista de Compras",
-        short_name: "Compras",
+        name: "Vapo-Lista",
+        short_name: "VapoLista",
+        description: "Lista de compras compartilhável com comandos de voz",
+        background_color: "#0a0a0a",
+        theme_color: "#0a0a0a",
         display: "standalone",
         start_url: "/",
-        theme_color: "#000000",
         icons: [
           {
             src: "/icon-192.png",

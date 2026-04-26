@@ -134,6 +134,11 @@ export function useShoppingList() {
   } | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [firebaseReady, setFirebaseReady] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [itemsLoaded, setItemsLoaded] = useState(false);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  const [baseListLoaded, setBaseListLoaded] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   // CORREÇÃO E1: Computed flag sem 'ready' na dependency (evita re-subscribe)
   const ready = Boolean(sharedListId) && firebaseReady;
@@ -302,6 +307,7 @@ export function useShoppingList() {
       });
       remote.sort((a, b) => a.createdAt - b.createdAt);
       setItems(remote);
+      setItemsLoaded(true);
     });
 
     return () => unsub();
@@ -322,7 +328,7 @@ export function useShoppingList() {
     });
 
     return () => unsub();
-  }, [sharedListId, firebaseReady]);
+  }, [sharedListId, firebaseReady]); // Only listen for listId changes
 
   useEffect(() => {
     if (!sharedListId || !firebaseReady) return;
@@ -330,10 +336,11 @@ export function useShoppingList() {
     const unsub = onSnapshot(baseCol(sharedListId), (snap) => {
       const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
       setBaseList(remote);
+      setBaseListLoaded(true);
     });
 
     return () => unsub();
-  }, [sharedListId, firebaseReady]);
+  }, [sharedListId, firebaseReady]); // Only listen for listId changes
 
   useEffect(() => {
     if (!sharedListId || !firebaseReady) return;
@@ -341,10 +348,27 @@ export function useShoppingList() {
     const unsub = onSnapshot(historicoCol(sharedListId), (snap) => {
       const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
       setHistory(remote);
+      setHistoryLoaded(true);
     });
 
     return () => unsub();
-  }, [sharedListId, firebaseReady]);
+  }, [sharedListId, firebaseReady]); // Only listen for listId changes
+
+  // Determine when all data is loaded to stop loading spinner
+  useEffect(() => {
+    if (ready && itemsLoaded && categoriesLoaded && baseListLoaded && historyLoaded) {
+      setIsLoading(false);
+    }
+  }, [ready, itemsLoaded, categoriesLoaded, baseListLoaded, historyLoaded]);
+
+  // Reset loading state when sharedListId changes
+  useEffect(() => {
+    setIsLoading(true);
+    setItemsLoaded(false);
+    setCategoriesLoaded(false);
+    setBaseListLoaded(false);
+    setHistoryLoaded(false);
+  }, [sharedListId]);
 
   // Virada de mês — controle local (por dispositivo)
   useEffect(() => {
