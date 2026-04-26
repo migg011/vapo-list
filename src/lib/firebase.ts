@@ -1,34 +1,138 @@
-import { initializeApp } from "firebase/app";
-import { getFirestore, enableIndexedDbPersistence } from "firebase/firestore";
+import { initializeApp, FirebaseApp } from "firebase/app";
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  Firestore,
+} from "firebase/firestore";
 
-// 👉 SUBSTITUA pelo objeto copiado do Firebase Console
-// Project Settings → Your apps → Web app → SDK setup
-const firebaseConfig = {
-  apiKey: "AIzaSyAfi4i27Hi0Hvb58I9uKgC8Upg3LaRDPdI",
+/**
+ * Valida que todas as variáveis de ambiente Firebase estão presentes.
+ * Se alguma estiver faltando, a aplicação não será inicializada.
+ */
+function validateFirebaseConfig(): boolean {
+  const requiredVars = [
+    "VITE_FIREBASE_API_KEY",
+    "VITE_FIREBASE_AUTH_DOMAIN",
+    "VITE_FIREBASE_PROJECT_ID",
+    "VITE_FIREBASE_STORAGE_BUCKET",
+    "VITE_FIREBASE_MESSAGING_SENDER_ID",
+    "VITE_FIREBASE_APP_ID",
+  ];
 
-  authDomain: "smartshoppinglist-efc2f.firebaseapp.com",
+  for (const varName of requiredVars) {
+    if (!import.meta.env[varName]) {
+      console.error(`❌ Firebase config missing: ${varName}`);
+      return false;
+    }
+  }
 
-  projectId: "smartshoppinglist-efc2f",
-
-  storageBucket: "smartshoppinglist-efc2f.firebasestorage.app",
-
-  messagingSenderId: "6199102989",
-
-  appId: "1:6199102989:web:60d1565522e00bdb198f44",
-};
-
-export const isFirebaseConfigured = true;
-
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
-
-// Persistência offline (IndexedDB). Falha silenciosamente em múltiplas abas
-// ou navegadores sem suporte — o app continua funcionando online.
-if (isFirebaseConfigured && typeof window !== "undefined") {
-  enableIndexedDbPersistence(db).catch((err) => {
-    console.warn(
-      "Firestore offline persistence indisponível:",
-      err.code ?? err,
-    );
-  });
+  return true;
 }
+
+/**
+ * Constrói a config do Firebase a partir de variáveis de ambiente.
+ */
+function getFirebaseConfig() {
+  return {
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  };
+}
+
+/**
+ * Valida a configuração do Firebase no tempo de inicialização.
+ */
+export const isFirebaseConfigured = validateFirebaseConfig();
+
+let app: FirebaseApp | null = null;
+let dbInstance: Firestore | null = null;
+let initializationPromise: Promise<Firestore | null> | null = null;
+
+/**
+ * Inicializa o Firebase com persistência offline robusta.
+ * Usa persistentLocalCache com multi-tab manager para suportar múltiplas abas.
+ *
+ * Versão: Firebase v10+ (initializeFirestore com localCache)
+ */
+async function initializeFirebaseApp(): Promise<Firestore | null> {
+  if (dbInstance) {
+    return dbInstance;
+  }
+
+  if (initializationPromise) {
+    return initializationPromise;
+  }
+
+  initializationPromise = (async () => {
+    if (!isFirebaseConfigured) {
+      console.error("❌ Firebase configuration is incomplete.");
+      return null;
+    }
+
+    try {
+      const config = getFirebaseConfig();
+
+      if (typeof window === "undefined") {
+        // SSR/Node.js context — não inicializar Firestore aqui
+        return null;
+      }
+
+      app = initializeApp(config);
+
+      // Persistência offline robusta com suporte a múltiplas abas
+      const cache = persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      });
+
+      dbInstance = initializeFirestore(app, {
+        localCache: cache,
+      });
+
+      console.log("✅ Firebase initialized with persistent offline cache");
+      return dbInstance;
+    } catch (err) {
+      console.error("❌ Failed to initialize Firebase:", err);
+      return null;
+    }
+  })();
+
+  return initializationPromise;
+}
+
+/**
+ * Getter sincronizável para Firestore.
+ * Se já inicializado, retorna imediatamente.
+ * Se não inicializado, lança erro (deve ser inicializado em App startup).
+ */
+export function getDb(): Firestore {
+  if (!dbInstance) {
+    throw new Error(
+      "Firestore not initialized. Call initializeFirebaseApp() in your App startup."
+    );
+  }
+  return dbInstance;
+}
+
+/**
+ * Exporta proxy para 'db' — compatibilidade com código existente.
+ * Acesso lazy com verificação de inicialização.
+ */
+export const db = new Proxy<Firestore>({} as Firestore, {
+  get: (target, prop) => {
+    if (!dbInstance) {
+      throw new Error("Firestore not initialized. Check your Firebase configuration.");
+    }
+    return (dbInstance as any)[prop];
+  },
+});
+
+/**
+ * Inicializa o Firebase na startup da aplicação.
+ * Deve ser chamado em App.tsx antes de usar qualquer hook.
+ */
+export { initializeFirebaseApp };
