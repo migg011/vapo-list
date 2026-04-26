@@ -6,11 +6,18 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { initializeFirebaseApp } from "@/lib/firebase";
-import Index from "./pages/Index.tsx";
-import NotFound from "./pages/NotFound.tsx";
-import JoinRoom from "./components/JoinRoom.tsx";
+import Index from "./pages/Index";
+import JoinRoomPage from "./pages/JoinRoomPage";
+import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      gcTime: 1000 * 60 * 10, // 10 minutes
+    },
+  },
+});
 
 const App = () => {
   // Initialize Firebase on app startup
@@ -28,9 +35,13 @@ const App = () => {
           <Sonner />
           <BrowserRouter>
             <Routes>
+              {/* Main page */}
               <Route path="/" element={<Index />} />
-              <Route path="/join/:id" element={<JoinRoom />} />
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+
+              {/* Join room via invite link */}
+              <Route path="/join/:id" element={<JoinRoomPage />} />
+
+              {/* Catch-all for 404 */}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
@@ -41,4 +52,5 @@ const App = () => {
 };
 
 export default App;
+
 

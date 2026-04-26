@@ -230,9 +230,7 @@ export default function ShoppingApp() {
           <Header
             stats={list.stats}
             onMenuClick={() => setSidebarOpen(true)}
-            listId={list.sharedListId}
-            onCopyCode={handleCopyCode}
-            onLeaveList={handleLeaveList}
+            list={list}
           />
 
           <AddForm

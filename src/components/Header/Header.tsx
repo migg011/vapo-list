@@ -3,16 +3,17 @@ import styles from './Header.module.css';
 import { formatBRL } from '../../utils/formatCurrency';
 import type { ShoppingStats } from '../../types';
 
+import HeaderActions from '../HeaderActions/HeaderActions';
+import { useShoppingList } from '../../hooks/useShoppingList';
+
 interface HeaderProps {
   stats: ShoppingStats;
   onMenuClick: () => void;
-  /** Mantidos por compatibilidade com chamadas existentes; não renderizados aqui. */
-  listId?: string;
-  onCopyCode?: () => void;
-  onLeaveList?: () => void;
+  /** Hook do shopping list, opcional para renderizar ações adicionais */
+  list?: ReturnType<typeof useShoppingList>;
 }
 
-export default function Header({ stats, onMenuClick }: HeaderProps) {
+export default function Header({ stats, onMenuClick, list }: HeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.headerTop}>
@@ -20,6 +21,8 @@ export default function Header({ stats, onMenuClick }: HeaderProps) {
           <h1 className={styles.title}>Lista de Compras</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {/* Botões de ação: voz + compartilhamento */}
+          {list && <HeaderActions list={list} />}
           <button
             type="button"
             onClick={onMenuClick}

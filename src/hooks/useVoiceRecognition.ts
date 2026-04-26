@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * Resultado de parsing de comando de voz
+ * Estrutura de resultado de parsing de voz
+ * Contém ação, item, quantidade e nível de confiança
  */
 export interface ParsedVoiceCommand {
-  action: "add" | "remove" | "toggle_bought" | "toggle_skip" | "update_qty";
+  action: "add" | "remove" | "toggle_bought" | "toggle_skip";
   itemName: string;
   quantity?: number;
   confidence: number; // 0-100
   rawText: string;
+  friendlyMessage: string;
 }
 
 /**
- * Palavras-chave de ação em PT-BR
- * Mapeadas para ações do app
+ * Mapa de palavras-chave de ação em português
+ * Cada ação tem variações de termos para flexibilidade
  */
 const ACTION_KEYWORDS = {
   add: [
@@ -25,6 +27,9 @@ const ACTION_KEYWORDS = {
     "eu quero",
     "preciso",
     "bota",
+    "coloca",
+    "por favor",
+    "pôr",
   ],
   remove: [
     "remover",
@@ -34,14 +39,19 @@ const ACTION_KEYWORDS = {
     "delete",
     "limpar",
     "tira",
+    "tira aí",
+    "cancela",
   ],
   toggle_bought: [
     "comprado",
+    "comprei",
     "foi comprado",
     "já comprei",
     "bought",
     "marcado",
     "marca como comprado",
+    "marcar",
+    "marca",
   ],
   toggle_skip: [
     "pular",
@@ -49,19 +59,14 @@ const ACTION_KEYWORDS = {
     "não vou comprar",
     "cancela",
     "pula",
+    "desmarcar",
+    "desmarca",
+    "não quero mais",
   ],
-  update_qty: [
-    "quantidade",
-    "quantos",
-    "unidades",
-    "pacotes",
-    "garrafas",
-    "caixas",
-  ],
-};
+} as const;
 
 /**
- * Números em português para dígitos
+ * Mapa de números em português para dígitos
  */
 const NUMERO_MAP: Record<string, number> = {
   zero: 0,
@@ -90,72 +95,101 @@ const NUMERO_MAP: Record<string, number> = {
 };
 
 /**
- * Normaliza texto para análise
+ * Normaliza texto removendo acentos, convertendo para minúscula
+ * e limpando espaços extras
  */
 function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, "")
     .trim();
 }
 
 /**
- * Detecta a ação do comando
- * Retorna { action, confidence }
+ * Detecta a intenção/ação do comando analisando palavras-chave
+ * Retorna melhor match com score de confiança
  */
 function detectAction(
   normalizedText: string
-): { action: string; confidence: number } {
-  const words = normalizedText.split(/\s+/);
+): { action: keyof typeof ACTION_KEYWORDS; confidence: number } {
+  const words = normalizedText.split(/\s+/).filter(Boolean);
 
-  let bestMatch = { action: "add", confidence: 0 };
+  let bestMatch = {
+    action: "add" as const,
+    confidence: 0,
+    matchCount: 0,
+  };
 
   for (const [action, keywords] of Object.entries(ACTION_KEYWORDS)) {
     for (const keyword of keywords) {
-      // Exact word match
+      // Match exato de palavra completa
       if (words.includes(keyword)) {
-        if (70 > bestMatch.confidence) {
-          bestMatch = { action, confidence: 70 };
+        const newConfidence = 85;
+        if (
+          newConfidence > bestMatch.confidence ||
+          (newConfidence === bestMatch.confidence && keyword.length > 4)
+        ) {
+          bestMatch = {
+            action: action as keyof typeof ACTION_KEYWORDS,
+            confidence: newConfidence,
+            matchCount: 1,
+          };
         }
       }
 
-      // Substring match
-      if (normalizedText.includes(keyword)) {
-        if (50 > bestMatch.confidence) {
-          bestMatch = { action, confidence: 50 };
-        }
+      // Substring match (menos confiável)
+      if (
+        normalizedText.includes(keyword) &&
+        !words.includes(keyword) &&
+        bestMatch.confidence < 60
+      ) {
+        bestMatch = {
+          action: action as keyof typeof ACTION_KEYWORDS,
+          confidence: 60,
+          matchCount: 1,
+        };
       }
     }
   }
 
-  // Default action if no match
+  // Se nenhuma ação foi detectada, padrão é adicionar
   if (bestMatch.confidence === 0) {
-    bestMatch = { action: "add", confidence: 20 };
+    bestMatch = {
+      action: "add",
+      confidence: 30, // Confiança baixa para default
+      matchCount: 0,
+    };
   }
 
-  return bestMatch;
+  return {
+    action: bestMatch.action,
+    confidence: bestMatch.confidence,
+  };
 }
 
 /**
  * Extrai quantidade do texto
- * Ex: "dois pacotes de arroz" → 2
- * Ex: "3 unidades de pão" → 3
+ * Tenta: números dígitos → palavras em português
+ * Ex: "dois pacotes de arroz" → 2, "3 unidades de pão" → 3
  */
 function extractQuantity(normalizedText: string): number | undefined {
-  // Try to find numeric digits
-  const digitMatch = normalizedText.match(/(\d+)\s*(un|unidade|pacote|caixa|garrafa|kg|g)?/i);
+  // Tenta encontrar dígitos seguidos de unidades
+  const digitMatch = normalizedText.match(
+    /(\d+)\s*(un|unidade|pacote|caixa|garrafa|kg|g|l|ml)?/i
+  );
   if (digitMatch) {
     const num = parseInt(digitMatch[1], 10);
     if (num > 0 && num <= 999) return num;
   }
 
-  // Try to find Portuguese number words
-  const words = normalizedText.split(/\s+/);
+  // Tenta encontrar números em português
+  const words = normalizedText.split(/\s+/).filter(Boolean);
   for (const word of words) {
     if (word in NUMERO_MAP) {
       const num = NUMERO_MAP[word];
-      if (num > 0) return num;
+      if (num > 0 && num <= 999) return num;
     }
   }
 
@@ -163,76 +197,109 @@ function extractQuantity(normalizedText: string): number | undefined {
 }
 
 /**
- * Extrai nome do item removendo quantidade e verbos de ação
+ * Extrai nome do item removendo:
+ * - Verbos de ação
+ * - Quantidades e unidades
+ * - Preposições comuns
+ * - Espaços desnecessários
  */
 function extractItemName(
   normalizedText: string,
-  detectedAction: string
+  detectedAction: keyof typeof ACTION_KEYWORDS
 ): string {
-  // Remove action keywords
   let text = normalizedText;
-  const actionKeywords = ACTION_KEYWORDS[detectedAction as keyof typeof ACTION_KEYWORDS] || [];
+
+  // Remove verbos de ação
+  const actionKeywords = ACTION_KEYWORDS[detectedAction] || [];
   for (const keyword of actionKeywords) {
-    text = text.replace(new RegExp(`\\b${keyword}\\b`, "gi"), "");
+    text = text.replace(new RegExp(`\\b${keyword}\\b`, "gi"), " ");
   }
 
-  // Remove quantity indicators
-  text = text.replace(/\b(um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez)\b/gi, "");
-  text = text.replace(/\b(\d+)\s*(un|unidade|pacote|caixa|garrafa|kg|g)?\b/gi, "");
+  // Remove números em português e dígitos
+  for (const numWord of Object.keys(NUMERO_MAP)) {
+    text = text.replace(new RegExp(`\\b${numWord}\\b`, "gi"), " ");
+  }
+  text = text.replace(/\b(\d+)\s*(un|unidade|pacote|caixa|garrafa|kg|g|l|ml)?\b/gi, " ");
 
-  // Remove common particles
-  text = text.replace(/\b(de|do|da|dos|das|e|ou)\b/gi, "");
+  // Remove preposições e partículas comuns
+  text = text.replace(/\b(de|do|da|dos|das|e|ou|a|o|um|uma)\b/gi, " ");
+  text = text.replace(/\b(por favor|pf)\b/gi, " ");
 
-  // Clean whitespace
-  text = text.trim().replace(/\s+/g, " ");
+  // Limpa espaços múltiplos e capitaliza
+  text = text
+    .trim()
+    .replace(/\s+/g, " ")
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 
   return text;
 }
 
 /**
  * Calcula score de confiança baseado em heurísticas
- * Considera: comprimento do texto, presença de quantidade, clareza da ação
+ * Considera: comprimento, presença de quantidade, clareza da ação
  */
 function calculateConfidence(
   rawText: string,
   parsedName: string,
-  actionConfidence: number
+  actionConfidence: number,
+  hasQuantity: boolean
 ): number {
   let confidence = actionConfidence;
 
-  // Bônus se nome tem pelo menos 2 caracteres
-  if (parsedName.length >= 2) {
-    confidence = Math.min(100, confidence + 10);
+  // Bônus se nome tem 3+ caracteres
+  if (parsedName.length >= 3) confidence = Math.min(100, confidence + 10);
+  if (parsedName.length >= 5) confidence = Math.min(100, confidence + 5);
+
+  // Bônus se nome tem múltiplas palavras
+  if (parsedName.split(/\s+/).length > 1) {
+    confidence = Math.min(100, confidence + 8);
   }
 
-  // Bônus se nome tem múltiplas palavras (mais específico)
-  if (parsedName.split(/\s+/).length > 1) {
-    confidence = Math.min(100, confidence + 5);
-  }
+  // Bônus se tem quantidade explícita
+  if (hasQuantity) confidence = Math.min(100, confidence + 5);
 
   // Penalidade se nome muito curto
-  if (parsedName.length < 2) {
-    confidence = Math.max(0, confidence - 20);
-  }
+  if (parsedName.length < 2) confidence = Math.max(0, confidence - 30);
 
   // Penalidade se texto muito longo (possível ruído)
-  if (rawText.length > 100) {
-    confidence = Math.max(0, confidence - 10);
-  }
+  if (rawText.length > 120) confidence = Math.max(0, confidence - 15);
 
   return Math.max(0, Math.min(100, confidence));
 }
 
 /**
+ * Gera mensagem amigável em português para o usuário
+ */
+function generateFriendlyMessage(
+  action: keyof typeof ACTION_KEYWORDS,
+  itemName: string,
+  quantity?: number
+): string {
+  const quantityStr = quantity ? ` (${quantity}x)` : "";
+
+  const messages: Record<keyof typeof ACTION_KEYWORDS, string> = {
+    add: `Adicionando "${itemName}"${quantityStr} à lista`,
+    remove: `Removendo "${itemName}" da lista`,
+    toggle_bought: `Marcando "${itemName}" como comprado`,
+    toggle_skip: `Desmarcando "${itemName}" da lista`,
+  };
+
+  return messages[action] || "Executando comando";
+}
+
+/**
  * Algoritmo principal de parsing de comando de voz
- *
+ * 
  * Passos:
  * 1. Normaliza texto
- * 2. Detecta ação (add, remove, etc)
+ * 2. Detecta intenção/ação
  * 3. Extrai quantidade
  * 4. Extrai nome do item
- * 5. Calcula confidence score
- * 6. Retorna comando formatado
+ * 5. Valida resultado
+ * 6. Calcula confiança
+ * 7. Gera mensagem amigável
  */
 export function parseVoiceCommand(rawText: string): ParsedVoiceCommand | null {
   if (!rawText || typeof rawText !== "string") {
@@ -240,46 +307,48 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand | null {
   }
 
   const normalized = normalize(rawText);
-  if (!normalized) {
+  if (normalized.length < 2) {
     return null;
   }
 
-  // Step 1: Detect action
+  // Step 1: Detecta ação
   const { action, confidence: actionConfidence } = detectAction(normalized);
 
-  // Step 2: Extract quantity
+  // Step 2: Extrai quantidade
   const quantity = extractQuantity(normalized);
 
-  // Step 3: Extract item name
+  // Step 3: Extrai nome
   const itemName = extractItemName(normalized, action);
 
-  // Step 4: Skip if no valid item name
+  // Step 4: Valida nome
   if (!itemName || itemName.length < 2) {
     return null;
   }
 
-  // Step 5: Calculate confidence
-  const confidence = calculateConfidence(rawText, itemName, actionConfidence);
+  // Step 5: Calcula confiança
+  const confidence = calculateConfidence(
+    rawText,
+    itemName,
+    actionConfidence,
+    !!quantity
+  );
+
+  // Step 6: Gera mensagem
+  const friendlyMessage = generateFriendlyMessage(action, itemName, quantity);
 
   return {
-    action: action as ParsedVoiceCommand["action"],
-    itemName: itemName
-      .split(/\s+/)
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" "),
+    action,
+    itemName,
     quantity,
     confidence,
     rawText,
+    friendlyMessage,
   };
 }
 
 /**
- * Hook para usar Web Speech API
- *
- * Suporta:
- * - Iniciar/parar gravação
- * - Callbacks para resultado/erro
- * - Detecção de browser support
+ * Hook para usar Web Speech API do navegador
+ * Gerencia lifecycle, estados e erros
  */
 export function useVoiceRecognition() {
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -287,8 +356,9 @@ export function useVoiceRecognition() {
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSupported, setIsSupported] = useState(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Initialize Web Speech API
+  // Inicializa Web Speech API na montagem do hook
   useEffect(() => {
     if (typeof window === "undefined") {
       setIsSupported(false);
@@ -304,50 +374,88 @@ export function useVoiceRecognition() {
       return;
     }
 
-    const recognition = new SpeechRecognitionAPI();
-    recognition.lang = "pt-BR";
-    recognition.continuous = false;
-    recognition.interimResults = true;
+    try {
+      const recognition = new SpeechRecognitionAPI();
+      recognition.lang = "pt-BR";
+      recognition.continuous = false;
+      recognition.interimResults = true;
 
-    recognition.onstart = () => {
-      setIsListening(true);
-      setError(null);
-      setTranscript("");
-    };
+      recognition.onstart = () => {
+        setIsListening(true);
+        setError(null);
+        setTranscript("");
+      };
 
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
-      let interim = "";
+      recognition.onresult = (event: SpeechRecognitionEvent) => {
+        let interim = "";
 
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          setTranscript((prev) => (prev + " " + transcript).trim());
-        } else {
-          interim += transcript;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcriptSegment = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            setTranscript((prev) => {
+              const combined = prev ? `${prev} ${transcriptSegment}` : transcriptSegment;
+              return combined.trim();
+            });
+          } else {
+            interim += transcriptSegment;
+          }
+        }
+
+        if (interim) {
+          setTranscript((prev) => {
+            const combined = prev ? `${prev} ${interim}` : interim;
+            return combined.trim();
+          });
+        }
+      };
+
+      recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+        let errorMsg = "Erro no reconhecimento de voz";
+        
+        switch (event.error) {
+          case "network_error":
+            errorMsg = "Erro de rede. Verifique sua conexão.";
+            break;
+          case "no-speech":
+            errorMsg = "Nenhum som detectado. Fale novamente.";
+            break;
+          case "audio-capture":
+            errorMsg = "Microfone não disponível. Verifique permissões.";
+            break;
+          case "not-allowed":
+            errorMsg = "Permissão de microfone negada pelo navegador.";
+            break;
+          default:
+            errorMsg = `Erro: ${event.error}`;
+        }
+        
+        setError(errorMsg);
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+    } catch (err) {
+      console.error("Failed to initialize speech recognition:", err);
+      setIsSupported(false);
+    }
+
+    // Cleanup: para reconhecimento ao desmontar
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // Ignorar erros de abort
         }
       }
-
-      if (interim) {
-        setTranscript((prev) => (prev + " " + interim).trim());
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
       }
     };
-
-    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-      const errorMessage =
-        event.error === "network_error"
-          ? "Erro de rede. Verifique sua conexão."
-          : event.error === "no-speech"
-          ? "Nenhum som detectado. Tente novamente."
-          : `Erro de voz: ${event.error}`;
-      setError(errorMessage);
-      setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
-    recognitionRef.current = recognition;
   }, []);
 
   const startListening = useCallback(() => {
@@ -356,17 +464,44 @@ export function useVoiceRecognition() {
       return;
     }
 
+    // Se já está ouvindo, não inicia novamente
+    if (isListening) {
+      return;
+    }
+
     try {
+      abortControllerRef.current = new AbortController();
       recognitionRef.current.start();
     } catch (err) {
       console.error("Error starting speech recognition:", err);
+      setError("Erro ao iniciar reconhecimento de voz");
     }
-  }, [isSupported]);
+  }, [isSupported, isListening]);
 
   const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
+    if (recognitionRef.current && isListening) {
+      try {
+        recognitionRef.current.stop();
+      } catch (err) {
+        console.error("Error stopping speech recognition:", err);
+      }
     }
+  }, [isListening]);
+
+  const abortListening = useCallback(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch (err) {
+        console.error("Error aborting speech recognition:", err);
+      }
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    setIsListening(false);
+    setTranscript("");
+    setError(null);
   }, []);
 
   const resetTranscript = useCallback(() => {
@@ -381,27 +516,35 @@ export function useVoiceRecognition() {
     isSupported,
     startListening,
     stopListening,
+    abortListening,
     resetTranscript,
   };
 }
 
 /**
- * Hook composto: Voice Recognition + Command Parsing
- *
- * Exemplo de uso:
+ * Hook composto: Reconhecimento de Voz + Parsing de Comando
+ * 
+ * Gerencia automaticamente:
+ * - Gravação de áudio
+ * - Parsing de comando
+ * - Estados de confiança
+ * - Execução de ações
+ * 
+ * Uso:
  * ```tsx
- * const { isListening, startListening, stopListening, lastCommand } = useVoiceCommand();
- *
- * if (lastCommand?.action === "add") {
- *   list.addItem(lastCommand.itemName);
+ * const voice = useVoiceCommand();
+ * voice.startListening();
+ * if (voice.lastCommand?.confidence >= 70) {
+ *   voice.executeCommand(list.addItem);
  * }
  * ```
  */
 export function useVoiceCommand() {
   const voice = useVoiceRecognition();
   const [lastCommand, setLastCommand] = useState<ParsedVoiceCommand | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  // Auto-parse transcript when it changes
+  // Auto-parse ao finalizar gravação
   useEffect(() => {
     if (voice.transcript && !voice.isListening) {
       const parsed = parseVoiceCommand(voice.transcript);
@@ -412,22 +555,43 @@ export function useVoiceCommand() {
   }, [voice.transcript, voice.isListening]);
 
   const executeCommand = useCallback(
-    (callback: (command: ParsedVoiceCommand) => void) => {
-      if (lastCommand && lastCommand.confidence >= 60) {
-        callback(lastCommand);
+    async (
+      callback: (command: ParsedVoiceCommand) => Promise<void> | void
+    ): Promise<boolean> => {
+      if (!lastCommand) return false;
+
+      // Só executa com confiança >= 60%
+      if (lastCommand.confidence < 60) {
+        return false;
+      }
+
+      setIsProcessing(true);
+      try {
+        await Promise.resolve(callback(lastCommand));
         voice.resetTranscript();
         setLastCommand(null);
         return true;
+      } catch (err) {
+        console.error("Error executing voice command:", err);
+        return false;
+      } finally {
+        setIsProcessing(false);
       }
-      return false;
     },
     [lastCommand, voice]
   );
+
+  const clearLastCommand = useCallback(() => {
+    setLastCommand(null);
+  }, []);
 
   return {
     ...voice,
     lastCommand,
     executeCommand,
+    clearLastCommand,
+    isProcessing,
     isParseable: lastCommand !== null && lastCommand.confidence >= 60,
+    hasLowConfidence: lastCommand !== null && lastCommand.confidence < 60,
   };
 }
