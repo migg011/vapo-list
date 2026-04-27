@@ -143,10 +143,11 @@ export function HeaderActions({ list, onVoiceCommandExecuted }: HeaderActionsPro
             break;
           }
 
-          default:
+          default: {
             // TypeScript garante que todos os casos sejam cobertos
             const _exhaustive: never = action;
             throw new Error(`Action desconhecida: ${_exhaustive}`);
+          }
         }
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : "Erro ao executar comando";

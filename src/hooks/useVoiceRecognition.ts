@@ -365,8 +365,11 @@ export function useVoiceRecognition() {
       return;
     }
 
+    // TypeScript doesn't have built-in types for SpeechRecognition, so we need to extend Window
+    // and cast to ensure type safety without using 'any'
     const SpeechRecognitionAPI =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      (window as unknown as { SpeechRecognition?: SpeechRecognition; webkitSpeechRecognition?: SpeechRecognition }).SpeechRecognition ||
+      (window as unknown as { SpeechRecognition?: SpeechRecognition; webkitSpeechRecognition?: SpeechRecognition }).webkitSpeechRecognition;
 
     if (!SpeechRecognitionAPI) {
       setIsSupported(false);

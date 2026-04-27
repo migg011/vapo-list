@@ -47,7 +47,7 @@ export default function AppSidebar({
         </SheetHeader>
 
         {/* Contexto da sessão atual: código da sala + mês */}
-        {(listId || true) && (
+        {listId && (
           <div className="px-4 py-3 border-b bg-muted/30 space-y-2">
             {listId && (
               <div className="flex items-center justify-between gap-2">

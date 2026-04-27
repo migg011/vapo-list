@@ -215,12 +215,13 @@ export async function waitForFirebaseReady(maxWaitMs = 10000): Promise<Firestore
  * Lança erro claro se tentarem usar antes da inicialização.
  */
 export const db = new Proxy<Firestore>({} as Firestore, {
-  get: (target, prop) => {
+  get: (target, prop: PropertyKey) => {
     if (!dbInstance) {
       throw new Error(
         "Firestore not initialized. Call initializeFirebaseApp() in App.tsx before rendering components."
       );
     }
-    return (dbInstance as any)[prop];
+    // Since we're proxying a Firestore instance, we can safely access its properties
+    return (dbInstance as Firestore)[prop];
   },
 });

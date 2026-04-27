@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   collection,
   doc,
@@ -51,15 +51,18 @@ export function useFirestoreSync<T>({
     });
 
     return () => unsub();
-  }, deps);
+  }, []);
 
   return data;
 }
 
 export function useItemsSync(listId: string | null): Item[] {
-  return useFirestoreSync<Item>({
-    collectionRef: () => (listId ? collection(db, "salas", listId, "items") : null),
-    transformFn: (data: DocumentData) => ({
+  const collectionRef = useCallback(
+    () => (listId ? collection(db, "salas", listId, "items") : null),
+    [listId],
+  );
+  const transformFn = useCallback(
+    (data: DocumentData) => ({
       name: data.name ?? "",
       categoryId: data.categoryId ?? "outros",
       qty: data.qty ?? 1,
@@ -67,38 +70,43 @@ export function useItemsSync(listId: string | null): Item[] {
       createdAt: data.createdAt ?? Date.now(),
       price: data.price == null ? undefined : Number(data.price),
     }),
-    deps: [listId],
-  });
+    [],
+  );
+  return useFirestoreSync<Item>({ collectionRef, transformFn, deps: [listId] });
 }
 
-export function useListMetadataSync(
-  listId: string | null,
-): { categories: Category[]; customCategories: Record<string, string> }[] {
-  return useFirestoreSync<{ categories: Category[]; customCategories: Record<string, string> }>({
-    collectionRef: () => (listId ? (doc(db, "salas", listId) as any) : null),
-    transformFn: (data: DocumentData) => ({
+export function useListMetadataSync(listId: string | null): { categories: Category[]; customCategories: Record<string, string> }[] {
+  const collectionRef = useCallback(
+    () => (listId ? (doc(db, "salas", listId) as unknown as FirestoreCollection) : null),
+    [listId],
+  );
+  const transformFn = useCallback(
+    (data: DocumentData) => ({
       categories: Array.isArray(data.categories) ? data.categories : [],
       customCategories:
         data.customCategories && typeof data.customCategories === "object"
           ? data.customCategories
           : {},
     }),
-    deps: [listId],
-  });
+    [],
+  );
+  return useFirestoreSync<{ categories: Category[]; customCategories: Record<string, string> }>({ collectionRef, transformFn, deps: [listId] });
 }
 
 export function useBaseListSync(listId: string | null): BaseItem[] {
-  return useFirestoreSync<BaseItem>({
-    collectionRef: () => (listId ? collection(db, "salas", listId, "listaBase") : null),
-    transformFn: (data: DocumentData) => data,
-    deps: [listId],
-  });
+  const collectionRef = useCallback(
+    () => (listId ? collection(db, "salas", listId, "listaBase") : null),
+    [listId],
+  );
+  const transformFn = useCallback((data: DocumentData) => data, []);
+  return useFirestoreSync<BaseItem>({ collectionRef, transformFn, deps: [listId] });
 }
 
 export function useHistorySync(listId: string | null): HistoryRecord[] {
-  return useFirestoreSync<HistoryRecord>({
-    collectionRef: () => (listId ? collection(db, "salas", listId, "historico") : null),
-    transformFn: (data: DocumentData) => data,
-    deps: [listId],
-  });
+  const collectionRef = useCallback(
+    () => (listId ? collection(db, "salas", listId, "historico") : null),
+    [listId],
+  );
+  const transformFn = useCallback((data: DocumentData) => data, []);
+  return useFirestoreSync<HistoryRecord>({ collectionRef, transformFn, deps: [listId] });
 }

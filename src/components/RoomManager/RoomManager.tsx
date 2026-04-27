@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useShoppingList } from '../../hooks/useShoppingList';
-import { isFirebaseConfigured } from '../../lib/firebase';
 
 interface RoomManagerProps {
   onJoined: (listId: string) => void;
@@ -13,6 +12,12 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
   const { createRoom, joinRoom, isMigrating, isInitializing } = useShoppingList();
 
   const handleCreate = async () => {
+    // Aguarda Firebase estar pronto antes de criar sala
+    if (isInitializing) {
+      setError('Aguarde a inicialização do Firebase...');
+      return;
+    }
+
     setError(null);
     setBusy(true);
     try {
@@ -27,6 +32,12 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
   };
 
   const handleJoin = async () => {
+    // Aguarda Firebase estar pronto antes de entrar na sala
+    if (isInitializing) {
+      setError('Aguarde a inicialização do Firebase...');
+      return;
+    }
+
     const trimmed = code.trim().toUpperCase();
     if (!trimmed) {
       setError('Digite o código da lista');
@@ -55,10 +66,9 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
           </p>
         </div>
 
-        {!isFirebaseConfigured && (
-          <div className="mb-6 p-4 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm">
-            <strong>Configuração pendente.</strong> Edite <code>src/firebase.ts</code> com as
-            credenciais do seu projeto Firebase para habilitar a sincronização.
+        {isInitializing && (
+          <div className="mb-6 p-4 rounded-lg border border-blue-300 bg-blue-50 text-blue-900 text-sm">
+            <strong>⏳ Inicializando...</strong> Conectando ao Firebase. Aguarde um momento.
           </div>
         )}
 
@@ -71,10 +81,10 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
             <button
               type="button"
               onClick={handleCreate}
-              disabled={busy}
+              disabled={busy || isInitializing}
               className="w-full py-3 rounded-lg bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-50 transition-colors"
             >
-              {busy ? 'Criando...' : 'Criar lista'}
+              {busy ? 'Criando...' : isInitializing ? 'Carregando...' : 'Criar lista'}
             </button>
           </div>
 
@@ -98,12 +108,12 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
                 placeholder="Código (ex: MIGG-AB12)"
                 maxLength={9}
                 className="flex-1 px-3 py-2 rounded-lg border bg-background text-foreground tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-green-600"
-                disabled={busy}
+                disabled={busy || isInitializing}
               />
               <button
                 type="button"
                 onClick={handleJoin}
-                disabled={busy}
+                disabled={busy || isInitializing}
                 className="px-4 py-2 rounded-lg border border-green-600 text-green-700 font-medium hover:bg-green-50 disabled:opacity-50 transition-colors"
               >
                 Entrar

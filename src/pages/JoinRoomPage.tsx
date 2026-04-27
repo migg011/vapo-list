@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AlertCircle, Loader2, CheckCircle2, Home } from "lucide-react";
 import { useShoppingList } from "@/hooks/useShoppingList";
@@ -11,13 +11,13 @@ import { useToast } from "@/components/ui/use-toast";
 /**
  * Estados possíveis da página de convite
  */
-type JoinState = "loading" | "success" | "error" | "idle";
+type JoinState = "firebase_loading" | "loading" | "success" | "error" | "idle";
 
 /**
  * Estrutura de erro com detalhes
  */
 interface JoinError {
-  code: "invalid_id" | "room_not_found" | "network_error" | "unknown";
+  code: "invalid_id" | "room_not_found" | "network_error" | "unknown" | "firebase_not_ready";
   message: string;
   details?: string;
 }
@@ -26,14 +26,15 @@ interface JoinError {
  * Página JoinRoomPage
  *
  * Processa convites de link (ex: /join/ABCD-EFGH):
- * 1. Extrai ID da URL
- * 2. Valida formato do ID
- * 3. Verifica se sala existe no Firestore
- * 4. Conecta usuário à sala
- * 5. Redireciona para home
+ * 1. Aguarda Firebase estar pronto (firebaseReady = true, isInitializing = false)
+ * 2. Extrai ID da URL
+ * 3. Valida formato do ID
+ * 4. Verifica se sala existe no Firestore
+ * 5. Conecta usuário à sala
+ * 6. Redireciona para home
  *
  * Gerencia:
- * - Loading states elegantes
+ * - Loading states elegantes (Firebase + Sala)
  * - Mensagens de erro específicas
  * - Previne race conditions (AbortController)
  * - Cleanup ao desmontar
@@ -50,7 +51,7 @@ export function JoinRoomPage() {
   const { toast } = useToast();
   const list = useShoppingList();
 
-  const [state, setState] = useState<JoinState>("loading");
+  const [state, setState] = useState<JoinState>("firebase_loading");
   const [error, setError] = useState<JoinError | null>(null);
 
   // Ref para cancelar operações ao desmontar
@@ -68,8 +69,9 @@ export function JoinRoomPage() {
 
   /**
    * Processa a entrada na sala
+   * ⚠️ Deve ser chamado APENAS quando Firebase está pronto (isInitializing = false)
    */
-  const processJoinRoom = async () => {
+  const processJoinRoom = useCallback(async () => {
     // Cria abort controller para cancelar se componente desmontar
     abortControllerRef.current = new AbortController();
 
@@ -128,77 +130,142 @@ export function JoinRoomPage() {
         return;
       }
 
-       // Processa erro
-       if (err instanceof Error) {
-         // Erro de rede
-         if (err.message.includes("network") || err.message.includes("Failed to fetch")) {
-           toast({
-             title: "Erro de conexão",
-             description: "Verifique sua conexão com a internet e tente novamente",
-             variant: "destructive",
-             duration: 4000,
-           });
-           return;
-         }
-         // Sala não encontrada -> redirect to home with toast
-         else if (err.message.includes("not found")) {
-           toast({
-             title: "Sala não encontrada",
-             description: "Esta sala não existe ou foi deletada",
-             variant: "destructive",
-             duration: 4000,
-           });
-           navigate("/");
-           return;
-         }
-         // Outros erros
-         else {
-           toast({
-             title: "Erro ao conectar",
-             description: err.message,
-             variant: "destructive",
-             duration: 4000,
-           });
-           return;
-         }
-       } else if (typeof err === "object" && err !== null && "code" in err) {
-         const errorData = err as JoinError;
-         // Handle known error codes from our own throws
-         if (errorData.code === "invalid_id") {
-           toast({
-             title: errorData.message,
-             description: errorData.details,
-             variant: "destructive",
-             duration: 4000,
-           });
-           return;
-         }
-         // For any other error code, show generic toast
-         toast({
-           title: errorData.message ?? "Erro desconhecido",
-           description: errorData.details,
-           variant: "destructive",
-           duration: 4000,
-         });
-         return;
-       } else {
-         toast({
-           title: "Erro desconhecido",
-           description: "Ocorreu um erro ao processar seu convite",
-           variant: "destructive",
-           duration: 4000,
-         });
-         return;
-       }
+      // Processa erro
+      if (err instanceof Error) {
+        // Erro de rede
+        if (err.message.includes("network") || err.message.includes("Failed to fetch")) {
+          setError({
+            code: "network_error",
+            message: "Erro de conexão",
+            details: "Verifique sua conexão com a internet e tente novamente",
+          });
+          setState("error");
+          toast({
+            title: "Erro de conexão",
+            description: "Verifique sua conexão com a internet e tente novamente",
+            variant: "destructive",
+            duration: 4000,
+          });
+          return;
+        }
+        // Sala não encontrada
+        else if (err.message.includes("not found")) {
+          setError({
+            code: "room_not_found",
+            message: "Sala não encontrada",
+            details: "Esta sala não existe ou foi deletada",
+          });
+          setState("error");
+          toast({
+            title: "Sala não encontrada",
+            description: "Esta sala não existe ou foi deletada",
+            variant: "destructive",
+            duration: 4000,
+          });
+          navigate("/");
+          return;
+        }
+        // Outros erros
+        else {
+          setError({
+            code: "unknown",
+            message: "Erro ao conectar",
+            details: err.message,
+          });
+          setState("error");
+          toast({
+            title: "Erro ao conectar",
+            description: err.message,
+            variant: "destructive",
+            duration: 4000,
+          });
+          return;
+        }
+      } else if (typeof err === "object" && err !== null && "code" in err) {
+        const errorData = err as JoinError;
+        setError(errorData);
+        setState("error");
+        
+        // Handle known error codes from our own throws
+        if (errorData.code === "invalid_id") {
+          toast({
+            title: errorData.message,
+            description: errorData.details,
+            variant: "destructive",
+            duration: 4000,
+          });
+          return;
+        }
+        // For any other error code, show generic toast
+        toast({
+          title: errorData.message ?? "Erro desconhecido",
+          description: errorData.details,
+          variant: "destructive",
+          duration: 4000,
+        });
+        return;
+      } else {
+        setError({
+          code: "unknown",
+          message: "Erro desconhecido",
+          details: "Ocorreu um erro ao processar seu convite",
+        });
+        setState("error");
+        toast({
+          title: "Erro desconhecido",
+          description: "Ocorreu um erro ao processar seu convite",
+          variant: "destructive",
+          duration: 4000,
+        });
+        return;
+      }
     }
-  };
+  }, [roomIdParam, navigate, list, toast]);
 
-  // Executa ao montar ou quando roomIdParam muda
+  /**
+   * NOVO: Aguarda Firebase estar pronto ANTES de tentar entrar na sala
+   */
   useEffect(() => {
-    processJoinRoom();
+    let isMounted = true;
+
+    const waitForFirebaseAndJoin = async () => {
+      // Se Firebase ainda está inicializando, aguarde
+      if (list.isInitializing) {
+        // Aguarde um pouco e verifique novamente
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (isMounted) {
+          // Renderizar novamente para verificar o novo estado
+          setState("firebase_loading");
+        }
+        return;
+      }
+
+      // Firebase está pronto, pode prosseguir com o join
+      if (isMounted) {
+        await processJoinRoom();
+      }
+    };
+
+    // Se Firebase não está inicializando, já pode processar
+    if (!list.isInitializing) {
+      processJoinRoom();
+    } else {
+      // Caso contrário, aguarde Firebase ficar pronto
+      const interval = setInterval(() => {
+        if (!list.isInitializing && isMounted) {
+          clearInterval(interval);
+          processJoinRoom();
+        }
+      }, 100);
+
+      return () => {
+        clearInterval(interval);
+      };
+    }
 
     // Cleanup ao desmontar
     return () => {
+      isMounted = false;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -206,7 +273,7 @@ export function JoinRoomPage() {
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [roomIdParam]);
+  }, [roomIdParam, list.isInitializing, processJoinRoom]);
 
   /**
    * Tenta novamente
@@ -226,7 +293,32 @@ export function JoinRoomPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
       <Card className="w-full max-w-md shadow-lg">
-        {/* LOADING STATE */}
+        {/* FIREBASE LOADING STATE - Aguardando inicialização do Firebase */}
+        {state === "firebase_loading" && (
+          <>
+            <CardHeader className="text-center">
+              <CardTitle>Preparando Conexão</CardTitle>
+              <CardDescription>
+                Inicializando Firebase...
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="flex flex-col items-center gap-6 py-8">
+              <Loader2 className="h-10 w-10 animate-spin text-primary" />
+              <div className="text-center space-y-2">
+                <p className="text-sm font-medium">Conectando ao banco de dados</p>
+                <p className="text-xs text-muted-foreground">
+                  Isso pode levar alguns segundos...
+                </p>
+              </div>
+              <div className="w-full bg-muted rounded-full h-1 overflow-hidden">
+                <div className="bg-primary h-full animate-pulse" />
+              </div>
+            </CardContent>
+          </>
+        )}
+
+        {/* LOADING STATE - Processando convite */}
         {state === "loading" && (
           <>
             <CardHeader className="text-center">
@@ -319,6 +411,13 @@ export function JoinRoomPage() {
                     <>
                       <li>Verifique sua conexão com a internet</li>
                       <li>Tente novamente em alguns segundos</li>
+                    </>
+                  )}
+                  {error.code === "firebase_not_ready" && (
+                    <>
+                      <li>O Firebase não conseguiu inicializar</li>
+                      <li>Verifique se as variáveis de ambiente estão configuradas</li>
+                      <li>Tente recarregar a página</li>
                     </>
                   )}
                   {error.code === "unknown" && (
