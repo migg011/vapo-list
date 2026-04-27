@@ -10,7 +10,7 @@ import {
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { getDb, isFirebaseConfigured } from "../lib/firebase";
+import { getDb, isFirebaseConfigured, waitForFirebaseReady, isFirebaseReady } from "../lib/firebase";
 import { storage } from "../utils/storage";
 import { guessCategory, categoryKey } from "../utils/guessCategory";
 import { validateItemName } from "../utils/validateItemName";
@@ -50,7 +50,11 @@ const generateListId = () => {
   return `${part1}-${part2}`;
 };
 
-// Caminhos no Firestore
+/**
+ * Factory functions para caminhos do Firestore.
+ * IMPORTANTE: Estas funções devem ser chamadas APENAS dentro de useEffect/callbacks
+ * que já verificaram firebaseReady ou após initializeFirebaseApp().
+ */
 const salaDoc = (id: string) => doc(getDb(), "salas", id);
 const itemsCol = (id: string) => collection(getDb(), "salas", id, "items");
 const itemDoc = (id: string, itemId: string) => doc(getDb(), "salas", id, "items", itemId);
@@ -143,21 +147,41 @@ export function useShoppingList() {
   // CORREÇÃO E1: Computed flag sem 'ready' na dependency (evita re-subscribe)
   const ready = Boolean(sharedListId) && firebaseReady;
 
-  // Inicialização: buscar sharedListId e verificar Firebase
+  // Inicialização: aguardar Firebase pronto + buscar sharedListId
   useEffect(() => {
-    const initializeListId = () => {
+    let isMounted = true;
+
+    const initializeListId = async () => {
+      // Step 1: Verificar se Firebase está configurado
       if (!isFirebaseConfigured) {
-        console.warn("Firebase not configured");
-        setFirebaseReady(false);
-        setIsInitializing(false);
+        console.warn("⚠️ Firebase não está configurado");
+        if (isMounted) {
+          setFirebaseReady(false);
+          setIsInitializing(false);
+        }
         return;
       }
+
+      // Step 2: Aguardar Firebase estar realmente pronto (dbInstance inicializado)
+      // Timeout de 10 segundos para evitar hang
+      const db = await waitForFirebaseReady(10000);
+      if (!db) {
+        console.error("❌ Firestore não conseguiu inicializar após timeout");
+        if (isMounted) {
+          setFirebaseReady(false);
+          setIsInitializing(false);
+        }
+        return;
+      }
+
+      // Step 3: Firebase está pronto, agora buscar sharedListId do localStorage
+      if (!isMounted) return;
 
       setFirebaseReady(true);
       const listId = localStorage.getItem("sharedListId");
       setSharedListId(listId);
 
-      // Se já existe listId, verificar se há dados locais para migrar
+      // Step 4: Se já existe listId, verificar se há dados locais para migrar
       if (listId) {
         const localItems = storage.get<Item[]>("ITEMS", []);
         const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
@@ -170,7 +194,7 @@ export function useShoppingList() {
         const hasLocalData =
           (localItems.length > 0 || localBaseList.length > 0) && !migrationCompleted;
 
-        if (hasLocalData) {
+        if (hasLocalData && isMounted) {
           setMigrationData({
             items: localItems,
             baseList: localBaseList,
@@ -179,10 +203,22 @@ export function useShoppingList() {
         }
       }
 
-      setIsInitializing(false);
+      if (isMounted) {
+        setIsInitializing(false);
+      }
     };
 
-    initializeListId();
+    initializeListId().catch((err) => {
+      console.error("Erro na inicialização:", err);
+      if (isMounted) {
+        setFirebaseReady(false);
+        setIsInitializing(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Migrar dados locais para a nuvem

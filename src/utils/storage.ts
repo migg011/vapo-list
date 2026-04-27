@@ -7,9 +7,16 @@ const KEYS = {
   HISTORY: 'shopping:history',
 } as const;
 
-type StorageKey = keyof typeof KEYS;
+type StorageKey = typeof KEYS[keyof typeof KEYS];
 
-export const storage = {
+interface IStorage {
+  KEYS: typeof KEYS;
+  get<T>(key: StorageKey | string, fallback: T): T;
+  set<T>(key: StorageKey | string, value: T): void;
+  remove(key: StorageKey | string): void;
+}
+
+export const storage: IStorage = {
   KEYS,
   get<T>(key: StorageKey | string, fallback: T): T {
     try {
