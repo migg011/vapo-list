@@ -7,55 +7,79 @@ import {
 } from "firebase/firestore";
 
 /**
- * Valida que todas as variáveis de ambiente Firebase estão presentes.
- * Se alguma estiver faltando, a aplicação não será inicializada.
+ * CRÍTICO: Todas as variáveis de ambiente são lidas ESTATICAMENTE aqui.
+ * O Vite PRECISA ver o nome completo (import.meta.env.VITE_FIREBASE_*) durante a compilação.
+ * Não use loops, Object.entries ou acesso dinâmico como import.meta.env[key].
  */
-function validateFirebaseConfig(): { valid: boolean; errors: string[] } {
-  const errors: string[] = [];
+const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
+const ENV_FIREBASE_AUTH_DOMAIN = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
+const ENV_FIREBASE_PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID;
+const ENV_FIREBASE_STORAGE_BUCKET = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET;
+const ENV_FIREBASE_MESSAGING_SENDER_ID = import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID;
+const ENV_FIREBASE_APP_ID = import.meta.env.VITE_FIREBASE_APP_ID;
 
-  // O Vite EXIGE que você escreva o nome completo para funcionar no build final
-  const requiredKeys = [
-    "VITE_FIREBASE_API_KEY",
-    "VITE_FIREBASE_AUTH_DOMAIN",
-    "VITE_FIREBASE_PROJECT_ID",
-    "VITE_FIREBASE_STORAGE_BUCKET",
-    "VITE_FIREBASE_MESSAGING_SENDER_ID",
-    "VITE_FIREBASE_APP_ID",
-  ] as const;
+/**
+ * Valida que todas as variáveis de ambiente Firebase estão presentes e não estão vazias.
+ * Retorna a lista EXATA de chaves que faltam, para debug na Vercel.
+ */
+function validateFirebaseConfig(): { valid: boolean; missingKeys: string[] } {
+  const missingKeys: string[] = [];
 
-  for (const key of requiredKeys) {
-    const value = import.meta.env[key];
-    if (!value || value.trim() === "") {
-      errors.push(key);
-    }
+  // Validar cada chave INDIVIDUALMENTE (sem loops)
+  if (!ENV_FIREBASE_API_KEY || ENV_FIREBASE_API_KEY.trim() === "") {
+    missingKeys.push("VITE_FIREBASE_API_KEY");
   }
 
-  if (errors.length > 0) {
+  if (!ENV_FIREBASE_AUTH_DOMAIN || ENV_FIREBASE_AUTH_DOMAIN.trim() === "") {
+    missingKeys.push("VITE_FIREBASE_AUTH_DOMAIN");
+  }
+
+  if (!ENV_FIREBASE_PROJECT_ID || ENV_FIREBASE_PROJECT_ID.trim() === "") {
+    missingKeys.push("VITE_FIREBASE_PROJECT_ID");
+  }
+
+  if (!ENV_FIREBASE_STORAGE_BUCKET || ENV_FIREBASE_STORAGE_BUCKET.trim() === "") {
+    missingKeys.push("VITE_FIREBASE_STORAGE_BUCKET");
+  }
+
+  if (!ENV_FIREBASE_MESSAGING_SENDER_ID || ENV_FIREBASE_MESSAGING_SENDER_ID.trim() === "") {
+    missingKeys.push("VITE_FIREBASE_MESSAGING_SENDER_ID");
+  }
+
+  if (!ENV_FIREBASE_APP_ID || ENV_FIREBASE_APP_ID.trim() === "") {
+    missingKeys.push("VITE_FIREBASE_APP_ID");
+  }
+
+  if (missingKeys.length > 0) {
     console.error(
-      `❌ Firebase config missing: ${errors.join(", ")}. Check your .env.local file.`
+      `❌ Firebase configuration incomplete. Missing or empty environment variables:\n` +
+      `   ${missingKeys.map((k) => `- ${k}`).join("\n   ")}\n` +
+      `   Please set these in your .env.local (local) or Vercel project settings (production).`
     );
-    return { valid: false, errors };
+    return { valid: false, missingKeys };
   }
 
-  return { valid: true, errors: [] };
+  return { valid: true, missingKeys: [] };
 }
 
 /**
- * Constrói a config do Firebase a partir de variáveis de ambiente.
+ * Constrói a configuração do Firebase a partir das variáveis de ambiente já lidas.
+ * Garante que cada campo terá um valor (nunca undefined).
  */
 function getFirebaseConfig() {
   return {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "",
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "",
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "",
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "",
-    appId: import.meta.env.VITE_FIREBASE_APP_ID || "",
+    apiKey: ENV_FIREBASE_API_KEY || "",
+    authDomain: ENV_FIREBASE_AUTH_DOMAIN || "",
+    projectId: ENV_FIREBASE_PROJECT_ID || "",
+    storageBucket: ENV_FIREBASE_STORAGE_BUCKET || "",
+    messagingSenderId: ENV_FIREBASE_MESSAGING_SENDER_ID || "",
+    appId: ENV_FIREBASE_APP_ID || "",
   };
 }
 
 /**
- * Validação da configuração do Firebase (executada na importação).
+ * Valida a configuração no momento da importação do módulo.
+ * Executa uma única vez quando firebase.ts é carregado.
  */
 const firebaseValidation = validateFirebaseConfig();
 export const isFirebaseConfigured = firebaseValidation.valid;
@@ -72,6 +96,7 @@ let initializationFailed = false;
  * Versão: Firebase v10+ (initializeFirestore com localCache)
  * 
  * ⚠️ DEVE ser chamado no App.tsx ANTES de usar qualquer hook!
+ * ⚠️ Não chame isso múltiplas vezes — apenas uma vez na startup.
  */
 export async function initializeFirebaseApp(): Promise<Firestore | null> {
   // Se já foi inicializado com sucesso, retorna imediatamente
@@ -91,10 +116,18 @@ export async function initializeFirebaseApp(): Promise<Firestore | null> {
   }
 
   initializationPromise = (async () => {
+    // Verificar validação feita na importação
     if (!isFirebaseConfigured) {
       console.error(
-        "❌ Firebase configuration is incomplete. Missing env vars: " +
-          firebaseValidation.errors.join(", ")
+        `❌ Firebase cannot initialize: missing or invalid environment variables:\n` +
+        `   ${firebaseValidation.missingKeys.map((k) => `- ${k}`).join("\n   ")}\n` +
+        `   Environment variables read:\n` +
+        `   - VITE_FIREBASE_API_KEY: ${ENV_FIREBASE_API_KEY ? "✓" : "✗ (missing/empty)"}\n` +
+        `   - VITE_FIREBASE_AUTH_DOMAIN: ${ENV_FIREBASE_AUTH_DOMAIN ? "✓" : "✗ (missing/empty)"}\n` +
+        `   - VITE_FIREBASE_PROJECT_ID: ${ENV_FIREBASE_PROJECT_ID ? "✓" : "✗ (missing/empty)"}\n` +
+        `   - VITE_FIREBASE_STORAGE_BUCKET: ${ENV_FIREBASE_STORAGE_BUCKET ? "✓" : "✗ (missing/empty)"}\n` +
+        `   - VITE_FIREBASE_MESSAGING_SENDER_ID: ${ENV_FIREBASE_MESSAGING_SENDER_ID ? "✓" : "✗ (missing/empty)"}\n` +
+        `   - VITE_FIREBASE_APP_ID: ${ENV_FIREBASE_APP_ID ? "✓" : "✗ (missing/empty)"}`
       );
       initializationFailed = true;
       return null;
@@ -127,9 +160,6 @@ export async function initializeFirebaseApp(): Promise<Firestore | null> {
       console.error("❌ Failed to initialize Firebase:", err);
       initializationFailed = true;
       return null;
-    } finally {
-      // Reset a promise para permitir tentativas futuras (opcional)
-      // initializationPromise = null;
     }
   })();
 
@@ -138,7 +168,7 @@ export async function initializeFirebaseApp(): Promise<Firestore | null> {
 
 /**
  * Getter sincronizável para Firestore.
- * Se não estiver inicializado, lança erro clara.
+ * Se não estiver inicializado, lança erro claro.
  * 
  * ⚠️ Use apenas APÓS chamar initializeFirebaseApp()
  */
@@ -162,6 +192,9 @@ export function isFirebaseReady(): boolean {
 /**
  * Aguarda até que o Firebase esteja pronto.
  * Use em componentes que dependem do Firestore.
+ * 
+ * @param maxWaitMs Tempo máximo de espera em milissegundos (default: 10000)
+ * @returns Promise<Firestore | null> - instância do Firestore ou null se timeout
  */
 export async function waitForFirebaseReady(maxWaitMs = 10000): Promise<Firestore | null> {
   const startTime = Date.now();
