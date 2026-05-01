@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { CircleCheckBig, Circle, Trash2, SkipForward, Tag, Minus, Plus } from 'lucide-react';
 import styles from './ItemRow.module.css';
 import { ITEM_STATUS } from '../../constants/categories';
 import type { Item, Category } from '../../types';
@@ -51,16 +52,20 @@ function ItemRowComponent({
       className={`${styles.row} ${stateClass} ${highlighted ? styles.highlight : ''}`}
     >
       <div className={styles.mainLine}>
-        <label className={styles.cbWrap}>
-          <input
-            type="checkbox"
-            checked={isBought}
-            disabled={isSkip}
-            onChange={() => onToggleBought(item.id)}
-            aria-label={`Marcar ${item.name} como comprado`}
-          />
-          <span className={styles.cbBox} />
-        </label>
+        <button
+          type="button"
+          className={`${styles.checkBtn} ${isBought ? styles.checkBtnOn : ''}`}
+          disabled={isSkip}
+          onClick={() => onToggleBought(item.id)}
+          aria-label={`Marcar ${item.name} como comprado`}
+          aria-pressed={isBought}
+        >
+          {isBought ? (
+            <CircleCheckBig className={styles.checkIcon} strokeWidth={2} />
+          ) : (
+            <Circle className={styles.checkIcon} strokeWidth={1.75} />
+          )}
+        </button>
 
         <span className={styles.name}>{item.name}</span>
 
@@ -72,7 +77,7 @@ function ItemRowComponent({
             onClick={handleDecrement}
             aria-label={item.qty <= 1 ? 'Remover item' : 'Diminuir quantidade'}
           >
-            −
+            <Minus className="h-4 w-4" strokeWidth={2.25} />
           </button>
           <span>{item.qty}</span>
           <button
@@ -80,7 +85,7 @@ function ItemRowComponent({
             onClick={() => onUpdateQty(item.id, +1)}
             aria-label="Aumentar quantidade"
           >
-            +
+            <Plus className="h-4 w-4" strokeWidth={2.25} />
           </button>
         </div>
 
@@ -92,7 +97,7 @@ function ItemRowComponent({
             aria-label={isSkip ? 'Voltar item' : 'Pular item'}
             title="Pular este mês"
           >
-            ⤼
+            <SkipForward className="h-4 w-4" strokeWidth={1.75} />
           </button>
           <button
             type="button"
@@ -100,14 +105,14 @@ function ItemRowComponent({
             onClick={() => onRemove(item.id)}
             aria-label={`Remover ${item.name}`}
           >
-            🗑
+            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
       </div>
 
       <div className={styles.subLine}>
         <label className={styles.catLabel}>
-          <span className={styles.catIcon}>🏷</span>
+          <Tag className={styles.catIcon} strokeWidth={1.75} />
           <select
             className={styles.catSelect}
             value={item.categoryId}
