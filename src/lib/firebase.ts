@@ -4,6 +4,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   Firestore,
+  CACHE_SIZE_UNLIMITED,
 } from "firebase/firestore";
 
 /**
@@ -145,18 +146,38 @@ export async function initializeFirebaseApp(): Promise<Firestore | null> {
 
       app = initializeApp(config);
 
-      // Persistência offline robusta com suporte a múltiplas abas
+      // Persistência offline robusta com suporte a múltiplas abas e cache ilimitado
       const cache = persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
+        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
       });
 
       dbInstance = initializeFirestore(app, {
         localCache: cache,
       });
 
-      console.log("✅ Firebase initialized successfully with persistent offline cache");
+      console.log("✅ Firebase initialized with offline persistence (multi-tab, unlimited cache)");
       return dbInstance;
     } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      
+      // Fallback: se persistente falhar, tentar modo não-persistente
+      if (errorMessage.includes("IndexedDB") || errorMessage.includes("persistence")) {
+        try {
+          console.warn("⚠️ Offline cache failed, falling back to in-memory mode:", errorMessage);
+          app = initializeApp(config);
+          dbInstance = initializeFirestore(app, { 
+            experimentalForceLongPolling: true,
+          });
+          console.log("✅ Firebase initialized in-memory (fallback mode)");
+          return dbInstance;
+        } catch (fallbackErr) {
+          console.error("❌ Firebase fallback also failed:", fallbackErr);
+          initializationFailed = true;
+          return null;
+        }
+      }
+      
       console.error("❌ Failed to initialize Firebase:", err);
       initializationFailed = true;
       return null;
