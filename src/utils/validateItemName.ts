@@ -13,22 +13,35 @@ export function validateItemName(raw: unknown): ValidationResult {
   if (value.length < 2) {
     return { valid: false, error: 'Nome muito curto (mín. 2 letras)' };
   }
-  if (value.length > 60) {
-    return { valid: false, error: 'Nome muito longo (máx. 60)' };
-  }
+  const truncated = value.length > 60 ? value.slice(0, 60) : value;
 
-  if (!/[a-zA-ZÀ-ÿ]/.test(value)) {
+  if (!/[a-zA-ZÀ-ÿ]/.test(truncated)) {
     return { valid: false, error: 'Nome inválido' };
   }
 
-  if (/^(.)\1{3,}$/.test(value.replace(/\s/g, ''))) {
+  if (/^(.)\1{3,}$/.test(truncated.replace(/\s/g, ''))) {
     return { valid: false, error: 'Nome inválido' };
   }
 
-  const lettersOnly = value.toLowerCase().replace(/[^a-zà-ÿ]/g, '');
+  const lettersOnly = truncated.toLowerCase().replace(/[^a-zà-ÿ]/g, '');
   if (lettersOnly.length >= 4 && !/[aeiouà-ÿ]/i.test(lettersOnly)) {
     return { valid: false, error: 'Nome inválido' };
   }
 
-  return { valid: true, value };
+  return { valid: true, value: truncated };
+}
+
+export function validateQuantity(raw: unknown): number {
+  if (raw === undefined || raw === null) return 1;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || Number.isNaN(num)) return 1;
+  const rounded = Math.round(num);
+  return Math.max(1, rounded);
+}
+
+export function sanitizePrice(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || Number.isNaN(num) || num < 0) return null;
+  return Math.round(num * 100) / 100;
 }

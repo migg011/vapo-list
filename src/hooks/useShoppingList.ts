@@ -20,7 +20,7 @@ import {
 } from "../lib/firebase";
 import { storage } from "../utils/storage";
 import { guessCategory, categoryKey } from "../utils/guessCategory";
-import { validateItemName } from "../utils/validateItemName";
+import { validateItemName, validateQuantity, sanitizePrice } from "../utils/validateItemName";
 import {
   getCurrentMonthKey,
   formatMonth,
@@ -648,11 +648,20 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const updatePrice = useCallback(
     (id: string, price: number | undefined) => {
       if (!ready) return;
-      const safe =
-        typeof price === "number" && Number.isFinite(price) && price >= 0
-          ? price
-          : null;
-      updateDoc(itemDoc(sharedListId!, id), { price: safe }).catch((err) => {
+      const safe = sanitizePrice(price);
+      runTransaction(getDb(), async (transaction) => {
+        const itemRef = itemDoc(sharedListId!, id);
+        const itemSnap = await transaction.get(itemRef);
+        if (!itemSnap.exists()) return;
+        transaction.update(itemRef, { price: safe, updatedAt: serverTimestamp() });
+      }).then(() => {
+        if (safe !== null) {
+          handleSuccess("Preço atualizado");
+        }
+      }).catch((err) => {
+        if (err instanceof Error && err.message.includes("not found")) {
+          return;
+        }
         handleError("Erro ao atualizar preço", err);
       });
     },
