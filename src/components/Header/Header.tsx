@@ -1,4 +1,4 @@
-import { Menu } from 'lucide-react';
+import { Menu, Zap } from 'lucide-react';
 import styles from './Header.module.css';
 import { formatBRL } from '../../utils/formatCurrency';
 import type { ShoppingStats } from '../../types';
@@ -18,7 +18,12 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
     <header className={styles.header}>
       <div className={styles.headerTop}>
         <div className={styles.titleSection}>
-          <h1 className={styles.title}>Lista de Compras</h1>
+          <span className={styles.brandMark} aria-hidden>
+            <Zap className="h-[18px] w-[18px]" strokeWidth={2.5} />
+          </span>
+          <h1 className={styles.title}>
+            Vapo<span className={styles.titleAccent}>List</span>
+          </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {/* Botões de ação: voz + compartilhamento */}
@@ -52,7 +57,7 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
           <span className={styles.totalValue}>{formatBRL(stats.projected)}</span>
         </div>
         <div className={styles.totalCard}>
-          <span className={styles.totalLabel}>🛒 No carrinho</span>
+          <span className={styles.totalLabel}>No carrinho</span>
           <span className={styles.totalValue}>{formatBRL(stats.spent)}</span>
         </div>
       </div>

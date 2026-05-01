@@ -21,7 +21,9 @@ html {
 }
 
 body {
-  font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv11", "ss01", "ss03";
+  letter-spacing: -0.01em;
   min-height: 100vh;
   width: 100%;
   margin: 0 auto;
@@ -31,19 +33,20 @@ body {
 
 /* Design tokens: aliases mapeados ao tema; marca e estados de UI (skip, check, header). */
 :root {
-  --app-radius: 18px;
+  --app-radius: 16px;
   --app-radius-sm: 12px;
-  --app-shadow: 0 2px 16px rgba(15, 23, 42, 0.07);
+  --app-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
 
-  /* Marca: verde de ação (itens, botões) */
-  --app-accent: #2d7d52;
-  --app-accent-light: #e5f2ec;
+  /* Marca VapoList — verde neon vibrante */
+  --app-accent: hsl(150 95% 52%);
+  --app-accent-light: color-mix(in srgb, hsl(150 95% 52%) 14%, hsl(220 14% 7%) 86%);
+  --app-accent-glow: 0 0 0 3px color-mix(in srgb, hsl(150 95% 52%) 18%, transparent);
 
-  /* Barra principal — no escuro, tom mais sóbrio */
-  --app-header-bar: #2d7d52;
-  --app-header-menu-bg: rgba(255, 255, 255, 0.22);
-  --app-header-menu-bg-hover: rgba(255, 255, 255, 0.95);
-  --app-header-menu-fg: #ffffff;
+  /* Header — superfície grafite que se funde ao fundo */
+  --app-header-bar: hsl(220 14% 6%);
+  --app-header-menu-bg: hsl(220 12% 14%);
+  --app-header-menu-bg-hover: hsl(220 12% 18%);
+  --app-header-menu-fg: hsl(150 12% 96%);
 
   /* Superfícies e texto: seguem o tema (Tailwind + shadcn) */
   --app-bg: hsl(var(--background));
@@ -56,28 +59,17 @@ body {
   --app-danger-light: color-mix(in srgb, hsl(var(--destructive)) 18%, hsl(var(--background)) 82%);
 
   /* Estados de linha (lista) */
-  --app-bought-bg: color-mix(in srgb, hsl(var(--foreground)) 3.5%, hsl(var(--background)) 96.5%);
-  --app-bought-color: #bcbcbc;
-  --app-skip-color: #a89880;
-  --app-skip-bg: color-mix(in srgb, hsl(var(--muted)) 55%, hsl(var(--background)));
-  --app-skip-surface: #ede8e2;
-  --app-skip-border: #d5cac0;
-  --app-icon-muted: #b8b0a5;
+  --app-bought-bg: color-mix(in srgb, hsl(var(--primary)) 6%, hsl(var(--card)) 94%);
+  --app-bought-color: hsl(220 8% 50%);
+  --app-skip-color: hsl(35 25% 65%);
+  --app-skip-bg: color-mix(in srgb, hsl(35 30% 50%) 8%, hsl(var(--card)) 92%);
+  --app-skip-surface: color-mix(in srgb, hsl(35 30% 50%) 14%, hsl(var(--card)) 86%);
+  --app-skip-border: color-mix(in srgb, hsl(35 30% 50%) 28%, hsl(var(--card)) 72%);
+  --app-icon-muted: hsl(220 8% 55%);
 }
 
 .dark {
-  --app-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
-  --app-accent: #34d399;
-  --app-accent-light: color-mix(in srgb, #34d399 20%, #020617 80%);
-  --app-header-bar: #064e3b;
-  --app-header-menu-bg: rgba(2, 6, 23, 0.45);
-  --app-header-menu-bg-hover: rgba(30, 41, 59, 0.92);
-  --app-header-menu-fg: #ecfdf5;
-  --app-bought-color: #64748b;
-  --app-skip-color: #94a3b8;
-  --app-skip-surface: #1e293b;
-  --app-skip-border: #334155;
-  --app-icon-muted: #64748b;
+  /* VapoList é dark-first; .dark mantém os mesmos aliases */
 }
 
 /* Desktop: aplicar max-width apenas em telas maiores */

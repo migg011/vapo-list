@@ -1,19 +1,60 @@
 .empty {
   text-align: center;
-  padding: 56px 24px;
+  padding: 72px 28px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.iconWrap {
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+      circle at 50% 30%,
+      color-mix(in srgb, hsl(var(--primary)) 14%, transparent),
+      transparent 70%
+    ),
+    hsl(var(--card));
+  border: 1px solid var(--app-border);
+  margin-bottom: 22px;
+  position: relative;
+}
+.iconWrap::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 28px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, hsl(var(--primary)) 35%, transparent),
+    transparent 60%
+  );
+  opacity: 0.25;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 1px;
 }
 .icon {
-  font-size: 52px;
-  margin-bottom: 14px;
+  width: 44px;
+  height: 44px;
+  color: hsl(var(--primary));
+  opacity: 0.85;
 }
 .title {
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 700;
   color: var(--app-text);
   margin-bottom: 8px;
+  letter-spacing: -0.02em;
 }
 .sub {
   font-size: 14px;
   color: var(--app-text-muted);
   line-height: 1.6;
+  max-width: 280px;
 }
