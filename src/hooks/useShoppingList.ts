@@ -9,7 +9,6 @@ import {
   writeBatch,
   getDoc,
   serverTimestamp,
-  runTransaction,
   increment,
 } from "firebase/firestore";
 import {
@@ -579,11 +578,9 @@ export function useShoppingList(options?: UseShoppingListOptions) {
           handleError("Erro ao atualizar categoria customizada", err);
         });
       }
-      runTransaction(getDb(), async (transaction) => {
-        const itemRef = itemDoc(sharedListId!, id);
-        const itemSnap = await transaction.get(itemRef);
-        if (!itemSnap.exists()) return;
-        transaction.update(itemRef, { categoryId, updatedAt: serverTimestamp() });
+      updateDoc(itemDoc(sharedListId!, id), {
+        categoryId,
+        updatedAt: serverTimestamp(),
       }).then(() => {
         handleSuccess("Categoria atualizada");
       }).catch((err) => {
@@ -603,12 +600,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
       if (!item) return;
       const itemName = item.name;
       try {
-        await runTransaction(getDb(), async (transaction) => {
-          const itemRef = itemDoc(sharedListId!, id);
-          const itemSnap = await transaction.get(itemRef);
-          if (!itemSnap.exists()) return;
-          transaction.delete(itemRef);
-        });
+        await deleteDoc(itemDoc(sharedListId!, id));
         handleSuccess(`${itemName} removido`);
       } catch (err) {
         if (err instanceof Error && err.message.includes("not found")) {
@@ -624,14 +616,9 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const updateQty = useCallback(
     (id: string, delta: number) => {
       if (!ready) return;
-      runTransaction(getDb(), async (transaction) => {
-        const itemRef = itemDoc(sharedListId!, id);
-        const itemSnap = await transaction.get(itemRef);
-        if (!itemSnap.exists()) return;
-        const currentData = itemSnap.data() as { qty: number } | undefined;
-        if (!currentData) return;
-        const newQty = Math.max(1, currentData.qty + delta);
-        transaction.update(itemRef, { qty: newQty, updatedAt: serverTimestamp() });
+      updateDoc(itemDoc(sharedListId!, id), {
+        qty: increment(delta),
+        updatedAt: serverTimestamp(),
       }).then(() => {
         handleSuccess("Quantidade atualizada");
       }).catch((err) => {
@@ -644,16 +631,13 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     [sharedListId, ready],
   );
 
-  // T1: Unify price to number | null (no undefined in Firestore)
   const updatePrice = useCallback(
     (id: string, price: number | undefined) => {
       if (!ready) return;
       const safe = sanitizePrice(price);
-      runTransaction(getDb(), async (transaction) => {
-        const itemRef = itemDoc(sharedListId!, id);
-        const itemSnap = await transaction.get(itemRef);
-        if (!itemSnap.exists()) return;
-        transaction.update(itemRef, { price: safe, updatedAt: serverTimestamp() });
+      updateDoc(itemDoc(sharedListId!, id), {
+        price: safe,
+        updatedAt: serverTimestamp(),
       }).then(() => {
         if (safe !== null) {
           handleSuccess("Preço atualizado");
@@ -671,17 +655,15 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const toggleBought = useCallback(
     (id: string) => {
       if (!ready) return;
-      runTransaction(getDb(), async (transaction) => {
-        const itemRef = itemDoc(sharedListId!, id);
-        const itemSnap = await transaction.get(itemRef);
-        if (!itemSnap.exists()) return;
-        const currentData = itemSnap.data() as { status: string } | undefined;
-        if (!currentData || currentData.status === ITEM_STATUS.SKIP) return;
-        const newStatus =
-          currentData.status === ITEM_STATUS.BOUGHT
-            ? ITEM_STATUS.PENDING
-            : ITEM_STATUS.BOUGHT;
-        transaction.update(itemRef, { status: newStatus, updatedAt: serverTimestamp() });
+      const item = items.find((it) => it.id === id);
+      if (!item || item.status === ITEM_STATUS.SKIP) return;
+      const newStatus =
+        item.status === ITEM_STATUS.BOUGHT
+          ? ITEM_STATUS.PENDING
+          : ITEM_STATUS.BOUGHT;
+      updateDoc(itemDoc(sharedListId!, id), {
+        status: newStatus,
+        updatedAt: serverTimestamp(),
       }).then(() => {
         handleSuccess("Item atualizado");
       }).catch((err) => {
@@ -691,23 +673,21 @@ export function useShoppingList(options?: UseShoppingListOptions) {
         handleError("Erro ao marcar como comprado", err);
       });
     },
-    [sharedListId, ready],
+    [items, sharedListId, ready],
   );
 
   const toggleSkip = useCallback(
     (id: string) => {
       if (!ready) return;
-      runTransaction(getDb(), async (transaction) => {
-        const itemRef = itemDoc(sharedListId!, id);
-        const itemSnap = await transaction.get(itemRef);
-        if (!itemSnap.exists()) return;
-        const currentData = itemSnap.data() as { status: string } | undefined;
-        if (!currentData) return;
-        const newStatus =
-          currentData.status === ITEM_STATUS.SKIP
-            ? ITEM_STATUS.PENDING
-            : ITEM_STATUS.SKIP;
-        transaction.update(itemRef, { status: newStatus, updatedAt: serverTimestamp() });
+      const item = items.find((it) => it.id === id);
+      if (!item) return;
+      const newStatus =
+        item.status === ITEM_STATUS.SKIP
+          ? ITEM_STATUS.PENDING
+          : ITEM_STATUS.SKIP;
+      updateDoc(itemDoc(sharedListId!, id), {
+        status: newStatus,
+        updatedAt: serverTimestamp(),
       }).then(() => {
         handleSuccess("Item atualizado");
       }).catch((err) => {
@@ -717,7 +697,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
         handleError("Erro ao pular item", err);
       });
     },
-    [sharedListId, ready],
+    [items, sharedListId, ready],
   );
 
   const resetAll = useCallback(async () => {
