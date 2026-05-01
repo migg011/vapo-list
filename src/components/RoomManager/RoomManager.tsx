@@ -16,6 +16,9 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
       onError: (error: string) => {
         setError(error);
       },
+      onSuccess: (message: string) => {
+        showToast(message);
+      },
     },
   );
 

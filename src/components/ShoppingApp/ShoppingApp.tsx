@@ -29,6 +29,9 @@ export default function ShoppingApp() {
     onError: (error: string) => {
       showToast(error, "error");
     },
+    onSuccess: (message: string) => {
+      showToast(message);
+    },
   });
 
   const [resetOpen, setResetOpen] = useState(false);

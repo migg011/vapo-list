@@ -9,6 +9,8 @@ import {
   writeBatch,
   getDoc,
   serverTimestamp,
+  runTransaction,
+  increment,
 } from "firebase/firestore";
 import {
   getDb,
@@ -139,10 +141,11 @@ async function migrateLocalDataToList(listId: string) {
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
+  onSuccess?: (message: string) => void;
 }
 
 export function useShoppingList(options?: UseShoppingListOptions) {
-  const { onError } = options || {};
+  const { onError, onSuccess } = options || {};
 
   const [sharedListId, setSharedListId] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -175,6 +178,10 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     const message = err instanceof Error ? err.message : errorMsg;
     console.error(message, err);
     onError?.(message);
+  };
+
+  const handleSuccess = (message: string) => {
+    onSuccess?.(message);
   };
 
   // CORREÇÃO E1: Computed flag sem 'ready' na dependency (evita re-subscribe)
@@ -282,7 +289,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
    * CORREÇÃO E2: Race condition fixed.
    * createRoom espera writeBatch completar ANTES de ativar listeners.
    */
-  const createRoom = useCallback(async () => {
+  const createRoom = useCallback(async (): Promise<string> => {
     if (!firebaseReady) {
       throw new Error("Firebase não configurado");
     }
@@ -326,7 +333,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
    * CORREÇÃO E2: Verifica existência ANTES de ativar listeners.
    */
   const joinRoom = useCallback(
-    async (listId: string) => {
+    async (listId: string): Promise<string> => {
       if (!firebaseReady) {
         throw new Error("Firebase não configurado");
       }
@@ -501,6 +508,8 @@ export function useShoppingList(options?: UseShoppingListOptions) {
         updateDoc(itemDoc(sharedListId!, existing.id), {
           qty: updated.qty,
           status: updated.status,
+        }).then(() => {
+          handleSuccess(`+1 ${cleanName}`);
         }).catch((err) => {
           handleError(`Erro ao atualizar "${cleanName}"`, err);
         });
@@ -524,7 +533,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
         qty: 1,
         status: ITEM_STATUS.PENDING,
         createdAt: Date.now(),
-        price: undefined, // T1: Explicitly undefined initially
+        price: undefined,
       };
 
       setDoc(itemDoc(sharedListId!, newItem.id), {
@@ -533,7 +542,9 @@ export function useShoppingList(options?: UseShoppingListOptions) {
         qty: newItem.qty,
         status: newItem.status,
         createdAt: newItem.createdAt,
-        price: null, // T1: Store as null in Firestore
+        price: null,
+      }).then(() => {
+        handleSuccess(`${cleanName} adicionado`);
       }).catch((err) => {
         handleError(`Erro ao adicionar "${cleanName}"`, err);
       });
@@ -568,7 +579,17 @@ export function useShoppingList(options?: UseShoppingListOptions) {
           handleError("Erro ao atualizar categoria customizada", err);
         });
       }
-      updateDoc(itemDoc(sharedListId!, id), { categoryId }).catch((err) => {
+      runTransaction(getDb(), async (transaction) => {
+        const itemRef = itemDoc(sharedListId!, id);
+        const itemSnap = await transaction.get(itemRef);
+        if (!itemSnap.exists()) return;
+        transaction.update(itemRef, { categoryId, updatedAt: serverTimestamp() });
+      }).then(() => {
+        handleSuccess("Categoria atualizada");
+      }).catch((err) => {
+        if (err instanceof Error && err.message.includes("not found")) {
+          return;
+        }
         handleError("Erro ao atualizar categoria", err);
       });
     },
@@ -576,26 +597,51 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   );
 
   const removeItem = useCallback(
-    (id: string) => {
+    async (id: string) => {
       if (!ready) return;
-      deleteDoc(itemDoc(sharedListId!, id)).catch((err) => {
+      const item = items.find((it) => it.id === id);
+      if (!item) return;
+      const itemName = item.name;
+      try {
+        await runTransaction(getDb(), async (transaction) => {
+          const itemRef = itemDoc(sharedListId!, id);
+          const itemSnap = await transaction.get(itemRef);
+          if (!itemSnap.exists()) return;
+          transaction.delete(itemRef);
+        });
+        handleSuccess(`${itemName} removido`);
+      } catch (err) {
+        if (err instanceof Error && err.message.includes("not found")) {
+          handleSuccess(`${itemName} removido`);
+          return;
+        }
         handleError("Erro ao remover item", err);
-      });
+      }
     },
-    [sharedListId, ready],
+    [items, sharedListId, ready],
   );
 
   const updateQty = useCallback(
     (id: string, delta: number) => {
       if (!ready) return;
-      const item = items.find((it) => it.id === id);
-      if (!item) return;
-      const newQty = Math.max(1, item.qty + delta);
-      updateDoc(itemDoc(sharedListId!, id), { qty: newQty }).catch((err) => {
+      runTransaction(getDb(), async (transaction) => {
+        const itemRef = itemDoc(sharedListId!, id);
+        const itemSnap = await transaction.get(itemRef);
+        if (!itemSnap.exists()) return;
+        const currentData = itemSnap.data() as { qty: number } | undefined;
+        if (!currentData) return;
+        const newQty = Math.max(1, currentData.qty + delta);
+        transaction.update(itemRef, { qty: newQty, updatedAt: serverTimestamp() });
+      }).then(() => {
+        handleSuccess("Quantidade atualizada");
+      }).catch((err) => {
+        if (err instanceof Error && err.message.includes("not found")) {
+          return;
+        }
         handleError("Erro ao atualizar quantidade", err);
       });
     },
-    [items, sharedListId, ready],
+    [sharedListId, ready],
   );
 
   // T1: Unify price to number | null (no undefined in Firestore)
@@ -616,61 +662,83 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const toggleBought = useCallback(
     (id: string) => {
       if (!ready) return;
-      const item = items.find((it) => it.id === id);
-      if (!item || item.status === ITEM_STATUS.SKIP) return;
-      const newStatus =
-        item.status === ITEM_STATUS.BOUGHT
-          ? ITEM_STATUS.PENDING
-          : ITEM_STATUS.BOUGHT;
-      updateDoc(itemDoc(sharedListId!, id), { status: newStatus }).catch(
-        (err) => {
-          handleError("Erro ao marcar como comprado", err);
-        },
-      );
+      runTransaction(getDb(), async (transaction) => {
+        const itemRef = itemDoc(sharedListId!, id);
+        const itemSnap = await transaction.get(itemRef);
+        if (!itemSnap.exists()) return;
+        const currentData = itemSnap.data() as { status: string } | undefined;
+        if (!currentData || currentData.status === ITEM_STATUS.SKIP) return;
+        const newStatus =
+          currentData.status === ITEM_STATUS.BOUGHT
+            ? ITEM_STATUS.PENDING
+            : ITEM_STATUS.BOUGHT;
+        transaction.update(itemRef, { status: newStatus, updatedAt: serverTimestamp() });
+      }).then(() => {
+        handleSuccess("Item atualizado");
+      }).catch((err) => {
+        if (err instanceof Error && err.message.includes("not found")) {
+          return;
+        }
+        handleError("Erro ao marcar como comprado", err);
+      });
     },
-    [items, sharedListId, ready],
+    [sharedListId, ready],
   );
 
   const toggleSkip = useCallback(
     (id: string) => {
       if (!ready) return;
-      const item = items.find((it) => it.id === id);
-      if (!item) return;
-      const newStatus =
-        item.status === ITEM_STATUS.SKIP
-          ? ITEM_STATUS.PENDING
-          : ITEM_STATUS.SKIP;
-      updateDoc(itemDoc(sharedListId!, id), { status: newStatus }).catch(
-        (err) => {
-          handleError("Erro ao pular item", err);
-        },
-      );
+      runTransaction(getDb(), async (transaction) => {
+        const itemRef = itemDoc(sharedListId!, id);
+        const itemSnap = await transaction.get(itemRef);
+        if (!itemSnap.exists()) return;
+        const currentData = itemSnap.data() as { status: string } | undefined;
+        if (!currentData) return;
+        const newStatus =
+          currentData.status === ITEM_STATUS.SKIP
+            ? ITEM_STATUS.PENDING
+            : ITEM_STATUS.SKIP;
+        transaction.update(itemRef, { status: newStatus, updatedAt: serverTimestamp() });
+      }).then(() => {
+        handleSuccess("Item atualizado");
+      }).catch((err) => {
+        if (err instanceof Error && err.message.includes("not found")) {
+          return;
+        }
+        handleError("Erro ao pular item", err);
+      });
     },
-    [items, sharedListId, ready],
+    [sharedListId, ready],
   );
 
-  const resetAll = useCallback(() => {
+  const resetAll = useCallback(async () => {
     if (!ready) return;
-    const batch = writeBatch(getDb());
-    items.forEach((it) => {
-      batch.update(itemDoc(sharedListId!, it.id), {
-        status: ITEM_STATUS.PENDING,
+    try {
+      const batch = writeBatch(getDb());
+      items.forEach((it) => {
+        batch.update(itemDoc(sharedListId!, it.id), {
+          status: ITEM_STATUS.PENDING,
+        });
       });
-    });
-    batch.commit().catch((err) => {
+      await batch.commit();
+      handleSuccess("Lista resetada");
+    } catch (err) {
       handleError("Erro ao zerar lista", err);
-    });
+    }
   }, [items, sharedListId, ready]);
 
-  const clearAll = useCallback(() => {
+  const clearAll = useCallback(async () => {
     if (!ready) return;
-    const batch = writeBatch(getDb());
-    items.forEach((it) => {
-      batch.delete(itemDoc(sharedListId!, it.id));
-    });
-    batch.commit().catch((err) => {
+    try {
+      const batch = writeBatch(getDb());
+      items.forEach((it) => {
+        batch.delete(itemDoc(sharedListId!, it.id));
+      });
+      await batch.commit();
+      handleSuccess("Lista limpa");
+    } catch (err) {
       handleError("Erro ao limpar lista", err);
-    });
+    }
   }, [items, sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
