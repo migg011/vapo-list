@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import styles from './CategorySection.module.css';
 import ItemRow from '../ItemRow/ItemRow';
 import type { Item, Category } from '../../types';
@@ -18,13 +19,23 @@ interface CategorySectionProps {
   };
 }
 
-export default function CategorySection({
+const CategorySectionComponent = ({
   category,
   items,
   categories,
   handlers,
   highlightedId,
-}: CategorySectionProps) {
+}: CategorySectionProps) => {
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
+  const stableCategories = useMemo(
+    () => categories,
+    [categoryMap]
+  );
+
   return (
     <section className={styles.section}>
       <div className={styles.head}>
@@ -37,7 +48,7 @@ export default function CategorySection({
           <ItemRow
             key={it.id}
             item={it}
-            categories={categories}
+            categories={stableCategories}
             highlighted={it.id === highlightedId}
             {...handlers}
           />
@@ -45,4 +56,22 @@ export default function CategorySection({
       </div>
     </section>
   );
-}
+};
+
+const categoriesEqual = (
+  prev: CategorySectionProps,
+  next: CategorySectionProps
+): boolean => {
+  if (prev.category.id !== next.category.id) return false;
+  if (prev.items.length !== next.items.length) return false;
+  for (let i = 0; i < prev.items.length; i++) {
+    if (prev.items[i].id !== next.items[i].id) return false;
+  }
+  if (prev.highlightedId !== next.highlightedId) return false;
+  return prev.handlers === next.handlers;
+};
+
+const CategorySection = memo(CategorySectionComponent, categoriesEqual);
+CategorySection.displayName = 'CategorySection';
+
+export default CategorySection;

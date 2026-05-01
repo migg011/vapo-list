@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import styles from './ItemRow.module.css';
 import { ITEM_STATUS } from '../../constants/categories';
 import type { Item, Category } from '../../types';
@@ -15,7 +16,11 @@ interface ItemRowProps {
   onUpdatePrice: (id: string, price: number | undefined) => void;
 }
 
-export default function ItemRow({
+interface ItemRowComponentProps extends ItemRowProps {
+  forwardedRef?: React.Ref<HTMLDivElement>;
+}
+
+function ItemRowComponent({
   item,
   highlighted,
   categories,
@@ -26,7 +31,8 @@ export default function ItemRow({
   onRequestRemove,
   onChangeCategory,
   onUpdatePrice,
-}: ItemRowProps) {
+  forwardedRef,
+}: ItemRowComponentProps) {
   const isBought = item.status === ITEM_STATUS.BOUGHT;
   const isSkip = item.status === ITEM_STATUS.SKIP;
   const stateClass = isBought ? styles.bought : isSkip ? styles.skip : '';
@@ -41,9 +47,9 @@ export default function ItemRow({
 
   return (
     <div
+      ref={forwardedRef}
       className={`${styles.row} ${stateClass} ${highlighted ? styles.highlight : ''}`}
     >
-      {/* Linha 1: checkbox + nome + qty + ações */}
       <div className={styles.mainLine}>
         <label className={styles.cbWrap}>
           <input
@@ -99,7 +105,6 @@ export default function ItemRow({
         </div>
       </div>
 
-      {/* Linha 2: seletor de categoria + input de preço */}
       <div className={styles.subLine}>
         <label className={styles.catLabel}>
           <span className={styles.catIcon}>🏷</span>
@@ -138,3 +143,32 @@ export default function ItemRow({
     </div>
   );
 }
+
+const categoriesEqual = (prev: ItemRowProps, next: ItemRowProps): boolean => {
+  if (prev.item.id !== next.item.id) return false;
+  if (prev.item.name !== next.item.name) return false;
+  if (prev.item.qty !== next.item.qty) return false;
+  if (prev.item.status !== next.item.status) return false;
+  if (prev.item.categoryId !== next.item.categoryId) return false;
+  if (prev.item.price !== next.item.price) return false;
+  if (prev.highlighted !== next.highlighted) return false;
+  
+  if (prev.categories.length !== next.categories.length) return false;
+  for (let i = 0; i < prev.categories.length; i++) {
+    if (prev.categories[i].id !== next.categories[i].id) return false;
+    if (prev.categories[i].name !== next.categories[i].name) return false;
+  }
+  
+  return prev.onToggleBought === next.onToggleBought &&
+    prev.onToggleSkip === next.onToggleSkip &&
+    prev.onUpdateQty === next.onUpdateQty &&
+    prev.onRemove === next.onRemove &&
+    prev.onChangeCategory === next.onChangeCategory &&
+    prev.onUpdatePrice === next.onUpdatePrice &&
+    prev.onRequestRemove === next.onRequestRemove;
+};
+
+const ItemRow = memo(ItemRowComponent, categoriesEqual);
+ItemRow.displayName = 'ItemRow';
+
+export default ItemRow;
