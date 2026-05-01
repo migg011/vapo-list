@@ -3,7 +3,7 @@ import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 
 const settingsCardClass =
-  'rounded-xl border border-slate-200 bg-card p-4 shadow-sm dark:border-slate-800 space-y-3';
+  'rounded-xl border border-border bg-card p-4 shadow-sm space-y-3';
 
 interface SettingsPanelProps {
   baseListCount: number;
@@ -67,7 +67,7 @@ export default function SettingsPanel({
               className={`flex-1 rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 transition-colors text-sm font-medium ${
                 theme === value
                   ? 'bg-primary text-primary-foreground'
-                  : 'border bg-background hover:bg-muted'
+                  : 'border border-border bg-background hover:bg-muted'
               }`}
             >
               <Icon className="h-4 w-4" />

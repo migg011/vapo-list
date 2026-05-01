@@ -13,14 +13,13 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
-      gcTime: 1000 * 60 * 10, // 10 minutes
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 10,
     },
   },
 });
 
 const App = () => {
-  // Initialize Firebase on app startup
   useEffect(() => {
     initializeFirebaseApp().catch((err) => {
       console.error("Failed to initialize Firebase:", err);
@@ -35,13 +34,8 @@ const App = () => {
           <Sonner />
           <BrowserRouter>
             <Routes>
-              {/* Main page */}
               <Route path="/" element={<Index />} />
-
-              {/* Join room via invite link */}
               <Route path="/join/:id" element={<JoinRoomPage />} />
-
-              {/* Catch-all for 404 */}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
