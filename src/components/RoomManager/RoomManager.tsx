@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Zap } from "lucide-react";
 import { useShoppingList } from "../../hooks/useShoppingList";
 import { useToast } from "../../hooks/useToast";
 
@@ -93,23 +94,26 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-background">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-foreground">
-            Lista de Compras 🛒
+        <div className="text-center mb-8 flex flex-col items-center">
+          <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[hsl(150_90%_42%)] text-[hsl(220_30%_6%)] shadow-[0_10px_30px_-10px_hsl(150_95%_50%/0.6)] ring-1 ring-primary/40">
+            <Zap className="h-7 w-7" strokeWidth={2.5} />
+          </div>
+          <h1 className="text-3xl font-extrabold text-foreground tracking-tight">
+            Vapo<span className="text-primary">List</span>
           </h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-muted-foreground mt-2 text-sm">
             Crie uma lista ou entre com um código compartilhado
           </p>
         </div>
 
         {isInitializing && (
-          <div className="mb-6 p-4 rounded-lg border border-blue-300 bg-blue-50 text-blue-900 text-sm">
-            <strong>⏳ Inicializando...</strong> Conectando ao Firebase. Aguarde
-            um momento.
+          <div className="mb-6 p-4 rounded-xl border border-primary/30 bg-primary/5 text-foreground text-sm">
+            <strong className="text-primary">Inicializando…</strong> Conectando ao
+            servidor. Aguarde um momento.
           </div>
         )}
 
-        <div className="bg-card rounded-xl border shadow-sm p-6 space-y-6">
+        <div className="bg-card rounded-2xl border border-border shadow-[0_8px_30px_-8px_rgba(0,0,0,0.5)] p-6 space-y-6">
           <div>
             <h2 className="font-semibold text-foreground mb-3">
               Criar nova lista
@@ -122,7 +126,7 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
               type="button"
               onClick={handleCreate}
               disabled={busy || isInitializing}
-              className="w-full py-3 rounded-lg bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-50 transition-colors"
+              className="w-full py-3 rounded-xl bg-gradient-to-br from-primary to-[hsl(150_90%_44%)] text-[hsl(220_30%_6%)] font-semibold hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-all shadow-[0_8px_20px_-8px_hsl(150_95%_50%/0.55)] ring-1 ring-primary/40"
             >
               {busy
                 ? "Criando..."
@@ -134,10 +138,10 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
 
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
+              <span className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">ou</span>
+              <span className="bg-card px-3 text-muted-foreground tracking-widest">ou</span>
             </div>
           </div>
 
@@ -153,14 +157,14 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
                 onKeyDown={(e) => e.key === "Enter" && handleJoin()}
                 placeholder="Código (ex: MIGG-AB12)"
                 maxLength={9}
-                className="flex-1 px-3 py-2 rounded-lg border bg-background text-foreground tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-green-600"
+                className="flex-1 px-3 py-2.5 rounded-xl border border-border bg-background text-foreground tracking-widest uppercase font-mono text-sm focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/30 transition-all"
                 disabled={busy || isInitializing}
               />
               <button
                 type="button"
                 onClick={handleJoin}
                 disabled={busy || isInitializing}
-                className="px-4 py-2 rounded-lg border border-green-600 text-green-700 font-medium hover:bg-green-50 disabled:opacity-50 transition-colors"
+                className="px-4 py-2.5 rounded-xl border border-primary/50 text-primary font-semibold hover:bg-primary/10 disabled:opacity-50 transition-colors"
               >
                 Entrar
               </button>
@@ -168,7 +172,7 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
           </div>
 
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-sm">
               {error}
             </div>
           )}
