@@ -122,7 +122,7 @@ export default function AddForm({ categories, onAdd, onAddCategory }: AddFormPro
           </PopoverContent>
         </Popover>
         <button type="submit" className={styles.addBtn} aria-label="Adicionar item">
-          +
+          <Plus className="h-5 w-5" strokeWidth={2.5} />
         </button>
       </div>
 
