@@ -57,7 +57,7 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
           <span className={styles.totalValue}>{formatBRL(stats.projected)}</span>
         </div>
         <div className={styles.totalCard}>
-          <span className={styles.totalLabel}>🛒 No carrinho</span>
+          <span className={styles.totalLabel}>No carrinho</span>
           <span className={styles.totalValue}>{formatBRL(stats.spent)}</span>
         </div>
       </div>
