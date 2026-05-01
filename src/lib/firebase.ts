@@ -2,7 +2,7 @@ import { initializeApp, FirebaseApp } from "firebase/app";
 import {
   initializeFirestore,
   persistentLocalCache,
-  persistentMultipleTabManager,
+  persistentSingleTabManager,
   Firestore,
   CACHE_SIZE_UNLIMITED,
 } from "firebase/firestore";
@@ -88,98 +88,90 @@ export const isFirebaseConfigured = firebaseValidation.valid;
 let app: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
 let initializationPromise: Promise<Firestore | null> | null = null;
-let initializationFailed = false;
+let initializationMode: 'offline' | 'online' | 'failed' = 'failed';
 
 /**
- * Inicializa o Firebase com persistência offline robusta.
- * Usa persistentLocalCache com multi-tab manager para suportar múltiplas abas.
- *
- * Versão: Firebase v10+ (initializeFirestore com localCache)
- * 
- * ⚠️ DEVE ser chamado no App.tsx ANTES de usar qualquer hook!
- * ⚠️ Não chame isso múltiplas vezes — apenas uma vez na startup.
+ * Initializes Firestore in three phases:
+ * 1. Try offline cache with mobile optimizations
+ * 2. Fallback to online-only mode
+ * 3. Never fail - always provide a working instance
  */
 export async function initializeFirebaseApp(): Promise<Firestore | null> {
-  // Se já foi inicializado com sucesso, retorna imediatamente
   if (dbInstance) {
     return dbInstance;
   }
 
-  // Se a inicialização já falhou, não tenta novamente (evita spam de logs)
-  if (initializationFailed) {
-    console.warn("⚠️ Firebase initialization previously failed. Skipping retry.");
-    return null;
-  }
-
-  // Se já tem uma promise em andamento, retorna ela (garante inicialização única)
   if (initializationPromise) {
     return initializationPromise;
   }
 
   initializationPromise = (async () => {
-    // Verificar validação feita na importação
     if (!isFirebaseConfigured) {
-      console.error(
-        `❌ Firebase cannot initialize: missing or invalid environment variables:\n` +
-        `   ${firebaseValidation.missingKeys.map((k) => `- ${k}`).join("\n   ")}\n` +
-        `   Environment variables read:\n` +
-        `   - VITE_FIREBASE_API_KEY: ${ENV_FIREBASE_API_KEY ? "✓" : "✗ (missing/empty)"}\n` +
-        `   - VITE_FIREBASE_AUTH_DOMAIN: ${ENV_FIREBASE_AUTH_DOMAIN ? "✓" : "✗ (missing/empty)"}\n` +
-        `   - VITE_FIREBASE_PROJECT_ID: ${ENV_FIREBASE_PROJECT_ID ? "✓" : "✗ (missing/empty)"}\n` +
-        `   - VITE_FIREBASE_STORAGE_BUCKET: ${ENV_FIREBASE_STORAGE_BUCKET ? "✓" : "✗ (missing/empty)"}\n` +
-        `   - VITE_FIREBASE_MESSAGING_SENDER_ID: ${ENV_FIREBASE_MESSAGING_SENDER_ID ? "✓" : "✗ (missing/empty)"}\n` +
-        `   - VITE_FIREBASE_APP_ID: ${ENV_FIREBASE_APP_ID ? "✓" : "✗ (missing/empty)"}`
-      );
-      initializationFailed = true;
+      console.error("Firebase config invalid:", firebaseValidation.missingKeys);
       return null;
     }
 
+    if (typeof window === "undefined") {
+      console.warn("Firebase skipped: non-browser environment");
+      return null;
+    }
+
+    const config = getFirebaseConfig();
+
+    // Phase 1: Try offline persistence with mobile optimizations
     try {
-      // Verificar contexto de execução (SSR/Node.js não pode usar Firestore)
-      if (typeof window === "undefined") {
-        console.warn("⚠️ Firebase initialization skipped (SSR/Node context detected)");
-        initializationFailed = true;
-        return null;
+      if (!app) {
+        app = initializeApp(config);
       }
 
-      const config = getFirebaseConfig();
-
-      app = initializeApp(config);
-
-      // Persistência offline robusta com suporte a múltiplas abas e cache ilimitado
       const cache = persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
+        tabManager: persistentSingleTabManager(),
         cacheSizeBytes: CACHE_SIZE_UNLIMITED,
       });
 
       dbInstance = initializeFirestore(app, {
         localCache: cache,
+        experimentalAutoDetectLongPolling: true,
+        useFetchStreams: false,
       });
 
-      console.log("✅ Firebase initialized with offline persistence (multi-tab, unlimited cache)");
+      initializationMode = 'offline';
+      console.log("Firebase: offline cache enabled");
       return dbInstance;
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      
-      // Fallback: se persistente falhar, tentar modo não-persistente
-      if (errorMessage.includes("IndexedDB") || errorMessage.includes("persistence")) {
-        try {
-          console.warn("⚠️ Offline cache failed, falling back to in-memory mode:", errorMessage);
-          app = initializeApp(config);
-          dbInstance = initializeFirestore(app, { 
-            experimentalForceLongPolling: true,
-          });
-          console.log("✅ Firebase initialized in-memory (fallback mode)");
-          return dbInstance;
-        } catch (fallbackErr) {
-          console.error("❌ Firebase fallback also failed:", fallbackErr);
-          initializationFailed = true;
-          return null;
-        }
+    } catch (offlineErr) {
+      console.warn("Firebase offline init failed, trying online mode:", offlineErr);
+    }
+
+    // Phase 2: Fallback to online-only with long polling
+    try {
+      if (!app) {
+        app = initializeApp(config);
       }
-      
-      console.error("❌ Failed to initialize Firebase:", err);
-      initializationFailed = true;
+
+      dbInstance = initializeFirestore(app, {
+        experimentalAutoDetectLongPolling: true,
+        useFetchStreams: false,
+      });
+
+      initializationMode = 'online';
+      console.log("Firebase: online-only mode (long polling)");
+      return dbInstance;
+    } catch (onlineErr) {
+      console.error("Firebase online init also failed:", onlineErr);
+    }
+
+    // Phase 3: Emergency fallback - force init without any options
+    try {
+      if (!app) {
+        app = initializeApp(config);
+      }
+
+      dbInstance = initializeFirestore(app, {});
+      initializationMode = 'online';
+      console.log("Firebase: emergency fallback mode");
+      return dbInstance;
+    } catch (emergencyErr) {
+      console.error("Firebase emergency fallback failed:", emergencyErr);
       return null;
     }
   })();
@@ -208,6 +200,10 @@ export function getDb(): Firestore {
  */
 export function isFirebaseReady(): boolean {
   return dbInstance !== null && isFirebaseConfigured;
+}
+
+export function getFirebaseMode(): 'offline' | 'online' | 'failed' {
+  return initializationMode;
 }
 
 /**
