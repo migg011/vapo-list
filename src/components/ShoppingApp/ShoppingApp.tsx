@@ -1,41 +1,52 @@
-import { useEffect, useState } from 'react';
-import Header from '../Header/Header';
-import SecondaryHeader from '../Header/SecondaryHeader';
-import AddForm from '../AddForm/AddForm';
-import CategorySection from '../CategorySection/CategorySection';
-import BottomBar from '../BottomBar/BottomBar';
-import EmptyState from '../EmptyState/EmptyState';
-import Modal from '../Modal/Modal';
-import {Skeleton} from '@/components/ui/skeleton';
-import Toast from '../Toast/Toast';
-import AppSidebar, { type SidebarView } from '../AppSidebar/AppSidebar';
-import FinancialReport from '../FinancialReport/FinancialReport';
-import SettingsPanel from '../SettingsPanel/SettingsPanel';
-import HistoryView from '../HistoryView/HistoryView';
-import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
-import YearSummaryView from '../YearSummary/YearSummary';
-import RoomManager from '../RoomManager/RoomManager';
-import { useShoppingList } from '../../hooks/useShoppingList';
-import { useToast } from '../../hooks/useToast';
-import { formatMonth } from '../../utils/dateUtils';
-import { exportShoppingListPDF } from '../../services/ExportService';
-import type { Item, HistoryRecord } from '../../types';
-import styles from './ShoppingApp.module.css';
+import { useEffect, useState } from "react";
+import Header from "../Header/Header";
+import SecondaryHeader from "../Header/SecondaryHeader";
+import AddForm from "../AddForm/AddForm";
+import CategorySection from "../CategorySection/CategorySection";
+import BottomBar from "../BottomBar/BottomBar";
+import EmptyState from "../EmptyState/EmptyState";
+import Modal from "../Modal/Modal";
+import { Skeleton } from "@/components/ui/skeleton";
+import Toast from "../Toast/Toast";
+import AppSidebar, { type SidebarView } from "../AppSidebar/AppSidebar";
+import FinancialReport from "../FinancialReport/FinancialReport";
+import SettingsPanel from "../SettingsPanel/SettingsPanel";
+import HistoryView from "../HistoryView/HistoryView";
+import FinalizeMonthView from "../FinalizeMonthView/FinalizeMonthView";
+import YearSummaryView from "../YearSummary/YearSummary";
+import RoomManager from "../RoomManager/RoomManager";
+import { useShoppingList } from "../../hooks/useShoppingList";
+import { useToast } from "../../hooks/useToast";
+import { formatMonth } from "../../utils/dateUtils";
+import { exportShoppingListPDF } from "../../services/ExportService";
+import type { Item, HistoryRecord } from "../../types";
+import styles from "./ShoppingApp.module.css";
 
 export default function ShoppingApp() {
-  const list = useShoppingList();
   const { toast, showToast } = useToast();
+
+  const list = useShoppingList({
+    onError: (error: string) => {
+      showToast(error, "error");
+    },
+  });
 
   const [resetOpen, setResetOpen] = useState(false);
   const [newCatOpen, setNewCatOpen] = useState(false);
-  const [newCatName, setNewCatName] = useState('');
+  const [newCatName, setNewCatName] = useState("");
   const [removeTarget, setRemoveTarget] = useState<Item | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [view, setView] = useState<SidebarView>('list');
+  const [view, setView] = useState<SidebarView>("list");
   const [confirmLoadBase, setConfirmLoadBase] = useState(false);
-  const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
-  const [yearSelected, setYearSelected] = useState<number>(new Date().getFullYear());
-  const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
+  const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(
+    null,
+  );
+  const [yearSelected, setYearSelected] = useState<number>(
+    new Date().getFullYear(),
+  );
+  const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{
+    monthName: string;
+  } | null>(null);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
 
   useEffect(() => {
@@ -51,13 +62,13 @@ export default function ShoppingApp() {
       await navigator.clipboard.writeText(list.sharedListId);
       showToast(`Código ${list.sharedListId} copiado`);
     } catch {
-      showToast('Não foi possível copiar');
+      showToast("Não foi possível copiar");
     }
   };
 
   const handleLeaveList = () => {
     list.leaveRoom();
-    setView('list'); // Resetar view para 'list'
+    setView("list"); // Resetar view para 'list'
     // Nota: A UI vai renderizar RoomManager automaticamente pois sharedListId será null
   };
 
@@ -85,11 +96,11 @@ export default function ShoppingApp() {
 
   const handleAdd = (name: string, fallback: string) => {
     const r = list.addItem(name, fallback);
-    if (r.kind === 'error') return r;
+    if (r.kind === "error") return r;
 
-    if (r.kind === 'merged') {
+    if (r.kind === "merged") {
       showToast(`Quantidade de "${r.item.name}" atualizada (${r.item.qty})`);
-    } else if (r.kind === 'added') {
+    } else if (r.kind === "added") {
       const cat = list.categories.find((c) => c.id === r.categoryId);
       const catName = cat?.name ?? r.categoryId;
       showToast(
@@ -104,15 +115,15 @@ export default function ShoppingApp() {
   const handleConfirmReset = () => {
     list.resetAll();
     setResetOpen(false);
-    showToast('Lista zerada');
+    showToast("Lista zerada");
   };
 
   const handleCreateCategory = () => {
     const id = list.addCategory(newCatName);
     if (id) {
-      setNewCatName('');
+      setNewCatName("");
       setNewCatOpen(false);
-      showToast('Categoria criada');
+      showToast("Categoria criada");
     }
   };
 
@@ -126,38 +137,41 @@ export default function ShoppingApp() {
 
   const handleExportPDF = () => {
     if (list.items.length === 0) {
-      showToast('Adicione itens antes de exportar');
+      showToast("Adicione itens antes de exportar");
       return;
     }
     try {
       exportShoppingListPDF(list.items, list.categories);
-      showToast('PDF gerado com sucesso');
+      showToast("PDF gerado com sucesso");
     } catch {
-      showToast('Erro ao gerar PDF');
+      showToast("Erro ao gerar PDF");
     }
   };
 
   const handleSaveAsBase = () => {
     const n = list.saveAsBase();
-    showToast(`Lista base salva (${n} ${n === 1 ? 'item' : 'itens'})`);
+    showToast(`Lista base salva (${n} ${n === 1 ? "item" : "itens"})`);
   };
 
   const handleLoadFromBaseConfirmed = () => {
     const n = list.loadFromBase();
     setConfirmLoadBase(false);
-    showToast(`${n} ${n === 1 ? 'item carregado' : 'itens carregados'} da base`);
+    showToast(
+      `${n} ${n === 1 ? "item carregado" : "itens carregados"} da base`,
+    );
   };
 
   const handleFinalizeMonth = () => {
     const r = list.finalizeCurrentMonth();
-    if (r.kind === 'future') showToast('Não é possível finalizar um mês futuro');
-    else if (r.kind === 'empty') showToast('Adicione itens antes de finalizar o mês');
-    else if (r.kind === 'exists') setOverwriteTarget(r.record);
-    else if (r.kind === 'saved') {
+    if (r.kind === "future")
+      showToast("Não é possível finalizar um mês futuro");
+    else if (r.kind === "empty")
+      showToast("Adicione itens antes de finalizar o mês");
+    else if (r.kind === "exists") setOverwriteTarget(r.record);
+    else if (r.kind === "saved") {
       showToast(`Mês ${r.record.monthName} registrado no histórico`);
       setConfirmClearAfterFinalize({ monthName: r.record.monthName });
-    }
-    else if (r.kind === 'overwritten') {
+    } else if (r.kind === "overwritten") {
       showToast(`Mês ${r.record.monthName} sobrescrito`);
       setConfirmClearAfterFinalize({ monthName: r.record.monthName });
     }
@@ -166,20 +180,22 @@ export default function ShoppingApp() {
   const handleConfirmOverwrite = () => {
     const r = list.finalizeCurrentMonth({ force: true });
     setOverwriteTarget(null);
-    if (r.kind === 'overwritten') showToast(`Mês ${r.record.monthName} sobrescrito`);
+    if (r.kind === "overwritten")
+      showToast(`Mês ${r.record.monthName} sobrescrito`);
   };
 
   const handleConfirmClearAfterFinalize = () => {
     list.clearAll();
     setConfirmClearAfterFinalize(null);
-    showToast('Lista limpa. Pronto para começar o novo mês!');
+    showToast("Lista limpa. Pronto para começar o novo mês!");
   };
 
   const yearSummary = list.getYearSummary(yearSelected);
   const availableYears = Array.from(
     new Set(list.history.map((h) => Number(h.id.slice(0, 4)))),
   ).sort((a, b) => b - a);
-  const yearsForSelect = availableYears.length > 0 ? availableYears : [yearSelected];
+  const yearsForSelect =
+    availableYears.length > 0 ? availableYears : [yearSelected];
 
   return (
     <div className={styles.app}>
@@ -202,31 +218,39 @@ export default function ShoppingApp() {
         title="Migrar dados locais para a nuvem?"
         actions={
           <>
-            <Modal.Button variant="cancel" onClick={() => {
-              list.skipMigration();
-              setMigrationModalOpen(false);
-            }}>
+            <Modal.Button
+              variant="cancel"
+              onClick={() => {
+                list.skipMigration();
+                setMigrationModalOpen(false);
+              }}
+            >
               Manter local apenas
             </Modal.Button>
-            <Modal.Button variant="confirm" onClick={async () => {
-              setMigrationModalOpen(false);
-              try {
-                await list.migrateLocalData();
-                showToast('Dados migrados para a nuvem');
-              } catch {
-                showToast('Erro na migração');
-              }
-            }}>
+            <Modal.Button
+              variant="confirm"
+              onClick={async () => {
+                setMigrationModalOpen(false);
+                try {
+                  await list.migrateLocalData();
+                  showToast("Dados migrados para a nuvem");
+                } catch {
+                  showToast("Erro na migração");
+                }
+              }}
+            >
               Migrar agora
             </Modal.Button>
           </>
         }
       >
-        Encontramos {list.migrationData?.items?.length ?? 0} itens e {list.migrationData?.baseList?.length ?? 0} itens da lista base armazenados localmente.
-        Deseja migrá-los para a sala compartilhada <strong>{list.sharedListId}</strong> na nuvem?
+        Encontramos {list.migrationData?.items?.length ?? 0} itens e{" "}
+        {list.migrationData?.baseList?.length ?? 0} itens da lista base
+        armazenados localmente. Deseja migrá-los para a sala compartilhada{" "}
+        <strong>{list.sharedListId}</strong> na nuvem?
       </Modal>
 
-      {view === 'list' && (
+      {view === "list" && (
         <>
           <Header
             stats={list.stats}
@@ -267,17 +291,15 @@ export default function ShoppingApp() {
             )}
           </main>
 
-          <BottomBar
-            onReset={() => setResetOpen(true)}
-          />
+          <BottomBar onReset={() => setResetOpen(true)} />
         </>
       )}
 
-      {view === 'report' && (
+      {view === "report" && (
         <>
           <SecondaryHeader
             title="Relatório Financeiro"
-            onBack={() => setView('list')}
+            onBack={() => setView("list")}
             onMenuClick={() => setSidebarOpen(true)}
           />
           <FinancialReport
@@ -287,11 +309,11 @@ export default function ShoppingApp() {
         </>
       )}
 
-      {view === 'finalize' && (
+      {view === "finalize" && (
         <>
           <SecondaryHeader
             title="Finalizar Mês"
-            onBack={() => setView('list')}
+            onBack={() => setView("list")}
             onMenuClick={() => setSidebarOpen(true)}
           />
           <FinalizeMonthView
@@ -299,34 +321,34 @@ export default function ShoppingApp() {
             onFinalizeCurrentMonth={handleFinalizeMonth}
             onRemoveRecord={(id) => {
               list.removeHistoryRecord(id);
-              showToast('Registro removido');
+              showToast("Registro removido");
             }}
           />
         </>
       )}
 
-      {view === 'history' && (
+      {view === "history" && (
         <>
           <SecondaryHeader
             title="Histórico"
-            onBack={() => setView('list')}
+            onBack={() => setView("list")}
             onMenuClick={() => setSidebarOpen(true)}
           />
           <HistoryView
             history={list.history}
             onRemoveRecord={(id) => {
               list.removeHistoryRecord(id);
-              showToast('Registro removido');
+              showToast("Registro removido");
             }}
           />
         </>
       )}
 
-      {view === 'year' && (
+      {view === "year" && (
         <>
           <SecondaryHeader
             title="Resumo Anual"
-            onBack={() => setView('list')}
+            onBack={() => setView("list")}
             onMenuClick={() => setSidebarOpen(true)}
           />
           <YearSummaryView
@@ -337,11 +359,11 @@ export default function ShoppingApp() {
         </>
       )}
 
-      {view === 'settings' && (
+      {view === "settings" && (
         <>
           <SecondaryHeader
             title="Configurações"
-            onBack={() => setView('list')}
+            onBack={() => setView("list")}
             onMenuClick={() => setSidebarOpen(true)}
           />
           <SettingsPanel
@@ -351,17 +373,28 @@ export default function ShoppingApp() {
             onLoadFromBase={() => setConfirmLoadBase(true)}
             onClearBase={() => {
               list.clearBase();
-              showToast('Lista base limpa');
+              showToast("Lista base limpa");
             }}
             onResetPreferences={() => {
               list.resetCustomCategories();
-              showToast('Categorias aprendidas resetadas');
+              showToast("Categorias aprendidas resetadas");
             }}
             onExportPDF={handleExportPDF}
-            categories={list.categories.filter((c) => !['frutas', 'verduras', 'carnes', 'bebidas', 'limpeza', 'higiene', 'outros'].includes(c.id))}
+            categories={list.categories.filter(
+              (c) =>
+                ![
+                  "frutas",
+                  "verduras",
+                  "carnes",
+                  "bebidas",
+                  "limpeza",
+                  "higiene",
+                  "outros",
+                ].includes(c.id),
+            )}
             onRemoveCategory={(id) => {
               list.removeCategory(id);
-              showToast('Categoria removida');
+              showToast("Categoria removida");
             }}
           />
         </>
@@ -384,8 +417,8 @@ export default function ShoppingApp() {
           </>
         }
       >
-        Todos os itens serão desmarcados e os itens em "Pular" voltarão ao estado normal.
-        Os itens não serão excluídos.
+        Todos os itens serão desmarcados e os itens em "Pular" voltarão ao
+        estado normal. Os itens não serão excluídos.
       </Modal>
 
       {/* Modal — Virada de mês */}
@@ -411,8 +444,8 @@ export default function ShoppingApp() {
           </>
         }
       >
-        Estamos em <strong>{formatMonth()}</strong>. Quer remover os itens já comprados
-        para começar o mês fresco?
+        Estamos em <strong>{formatMonth()}</strong>. Quer remover os itens já
+        comprados para começar o mês fresco?
       </Modal>
 
       {/* Modal — Nova categoria */}
@@ -437,7 +470,7 @@ export default function ShoppingApp() {
           placeholder="Ex: Padaria, Pet, Farmácia…"
           value={newCatName}
           onChange={(e) => setNewCatName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleCreateCategory()}
+          onKeyDown={(e) => e.key === "Enter" && handleCreateCategory()}
         />
       </Modal>
 
@@ -449,7 +482,10 @@ export default function ShoppingApp() {
         title="Remover item?"
         actions={
           <>
-            <Modal.Button variant="cancel" onClick={() => setRemoveTarget(null)}>
+            <Modal.Button
+              variant="cancel"
+              onClick={() => setRemoveTarget(null)}
+            >
               Cancelar
             </Modal.Button>
             <Modal.Button variant="destructive" onClick={handleConfirmRemove}>
@@ -470,17 +506,24 @@ export default function ShoppingApp() {
         title="Carregar lista base?"
         actions={
           <>
-            <Modal.Button variant="cancel" onClick={() => setConfirmLoadBase(false)}>
+            <Modal.Button
+              variant="cancel"
+              onClick={() => setConfirmLoadBase(false)}
+            >
               Cancelar
             </Modal.Button>
-            <Modal.Button variant="confirm" onClick={handleLoadFromBaseConfirmed}>
+            <Modal.Button
+              variant="confirm"
+              onClick={handleLoadFromBaseConfirmed}
+            >
               Carregar
             </Modal.Button>
           </>
         }
       >
-        Sua lista atual será <strong>substituída</strong> pelos {list.baseList.length}{' '}
-        {list.baseList.length === 1 ? 'item' : 'itens'} salvos na base. Deseja continuar?
+        Sua lista atual será <strong>substituída</strong> pelos{" "}
+        {list.baseList.length} {list.baseList.length === 1 ? "item" : "itens"}{" "}
+        salvos na base. Deseja continuar?
       </Modal>
 
       {/* Modal — Sobrescrever mês existente */}
@@ -491,7 +534,10 @@ export default function ShoppingApp() {
         title="Mês já registrado"
         actions={
           <>
-            <Modal.Button variant="cancel" onClick={() => setOverwriteTarget(null)}>
+            <Modal.Button
+              variant="cancel"
+              onClick={() => setOverwriteTarget(null)}
+            >
               Cancelar
             </Modal.Button>
             <Modal.Button variant="confirm" onClick={handleConfirmOverwrite}>
@@ -500,8 +546,9 @@ export default function ShoppingApp() {
           </>
         }
       >
-        Já existe um registro para <strong className="capitalize">{overwriteTarget?.monthName}</strong>{' '}
-        no histórico. Deseja sobrescrever os dados com a lista atual?
+        Já existe um registro para{" "}
+        <strong className="capitalize">{overwriteTarget?.monthName}</strong> no
+        histórico. Deseja sobrescrever os dados com a lista atual?
       </Modal>
 
       {/* Modal — Limpar lista após finalizar mês */}
@@ -512,10 +559,16 @@ export default function ShoppingApp() {
         title="Mês finalizado com sucesso!"
         actions={
           <>
-            <Modal.Button variant="cancel" onClick={() => setConfirmClearAfterFinalize(null)}>
+            <Modal.Button
+              variant="cancel"
+              onClick={() => setConfirmClearAfterFinalize(null)}
+            >
               Não, manter
             </Modal.Button>
-            <Modal.Button variant="confirm" onClick={handleConfirmClearAfterFinalize}>
+            <Modal.Button
+              variant="confirm"
+              onClick={handleConfirmClearAfterFinalize}
+            >
               Sim, limpar
             </Modal.Button>
           </>

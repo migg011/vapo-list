@@ -1,10 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // MODO DE TESTE — qualquer um com o código acessa a lista.
-    // Para produção, troque por auth + allowedUsers.
-    match /lists/{listId}/{document=**} {
-      allow read, write: if true;
+    
+    // Regra para a Sala
+    match /salas/{salaId} {
+      allow get: if true; 
+      allow list: if false; 
+      allow write: if true; // Permite criar a sala
+
+      // Regra para as Subcoleções (items, historico, etc)
+      match /{allSubcollections=**} {
+        allow read, write: if true; 
+      }
+    }
+    
+    // Caso seu código use "lists" em vez de "salas"
+    match /lists/{listId} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if true;
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
     }
   }
 }
+
+console.log("Tentando acessar sala:", salaId)

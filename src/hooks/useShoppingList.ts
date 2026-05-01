@@ -10,11 +10,20 @@ import {
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { getDb, isFirebaseConfigured, waitForFirebaseReady, isFirebaseReady } from "../lib/firebase";
+import {
+  getDb,
+  isFirebaseConfigured,
+  waitForFirebaseReady,
+  isFirebaseReady,
+} from "../lib/firebase";
 import { storage } from "../utils/storage";
 import { guessCategory, categoryKey } from "../utils/guessCategory";
 import { validateItemName } from "../utils/validateItemName";
-import { getCurrentMonthKey, formatMonth, isFutureMonth } from "../utils/dateUtils";
+import {
+  getCurrentMonthKey,
+  formatMonth,
+  isFutureMonth,
+} from "../utils/dateUtils";
 import { DEFAULT_CATEGORIES, ITEM_STATUS } from "../constants/categories";
 import type {
   Item,
@@ -57,11 +66,15 @@ const generateListId = () => {
  */
 const salaDoc = (id: string) => doc(getDb(), "salas", id);
 const itemsCol = (id: string) => collection(getDb(), "salas", id, "items");
-const itemDoc = (id: string, itemId: string) => doc(getDb(), "salas", id, "items", itemId);
-const historicoCol = (id: string) => collection(getDb(), "salas", id, "historico");
-const historicoDoc = (id: string, hid: string) => doc(getDb(), "salas", id, "historico", hid);
+const itemDoc = (id: string, itemId: string) =>
+  doc(getDb(), "salas", id, "items", itemId);
+const historicoCol = (id: string) =>
+  collection(getDb(), "salas", id, "historico");
+const historicoDoc = (id: string, hid: string) =>
+  doc(getDb(), "salas", id, "historico", hid);
 const baseCol = (id: string) => collection(getDb(), "salas", id, "listaBase");
-const baseDoc = (id: string, bid: string) => doc(getDb(), "salas", id, "listaBase", bid);
+const baseDoc = (id: string, bid: string) =>
+  doc(getDb(), "salas", id, "listaBase", bid);
 
 /**
  * CORREÇÃO P1: Migração com atomicidade garantida.
@@ -72,7 +85,10 @@ async function migrateLocalDataToList(listId: string) {
   const items = storage.get<Item[]>("ITEMS", []);
   const baseList = storage.get<BaseItem[]>("BASE_LIST", []);
   const categories = storage.get<Category[]>("CATEGORIES", []);
-  const customCategories = storage.get<Record<string, string>>("CUSTOM_CATEGORIES", {});
+  const customCategories = storage.get<Record<string, string>>(
+    "CUSTOM_CATEGORIES",
+    {},
+  );
   const history = storage.get<HistoryRecord[]>("HISTORY", []);
 
   const batch = writeBatch(getDb());
@@ -121,11 +137,21 @@ async function migrateLocalDataToList(listId: string) {
   storage.remove("HISTORY");
 }
 
-export function useShoppingList() {
+interface UseShoppingListOptions {
+  onError?: (error: string) => void;
+}
+
+export function useShoppingList(options?: UseShoppingListOptions) {
+  const { onError } = options || {};
+
   const [sharedListId, setSharedListId] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
-  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES as Category[]);
-  const [customCategories, setCustomCategories] = useState<Record<string, string>>({});
+  const [categories, setCategories] = useState<Category[]>(
+    DEFAULT_CATEGORIES as Category[],
+  );
+  const [customCategories, setCustomCategories] = useState<
+    Record<string, string>
+  >({});
   const [baseList, setBaseList] = useState<BaseItem[]>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [monthChanged, setMonthChanged] = useState(false);
@@ -143,6 +169,13 @@ export function useShoppingList() {
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [baseListLoaded, setBaseListLoaded] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Helper para tratamento de erros
+  const handleError = (errorMsg: string, err?: unknown) => {
+    const message = err instanceof Error ? err.message : errorMsg;
+    console.error(message, err);
+    onError?.(message);
+  };
 
   // CORREÇÃO E1: Computed flag sem 'ready' na dependency (evita re-subscribe)
   const ready = Boolean(sharedListId) && firebaseReady;
@@ -187,12 +220,13 @@ export function useShoppingList() {
         const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
         const migrationCompleted = storage.get<boolean>(
           `MIGRATION_COMPLETE_${listId}`,
-          false
+          false,
         );
 
         // Only show migration prompt if not already completed
         const hasLocalData =
-          (localItems.length > 0 || localBaseList.length > 0) && !migrationCompleted;
+          (localItems.length > 0 || localBaseList.length > 0) &&
+          !migrationCompleted;
 
         if (hasLocalData && isMounted) {
           setMigrationData({
@@ -291,28 +325,31 @@ export function useShoppingList() {
    * Entrar em sala existente.
    * CORREÇÃO E2: Verifica existência ANTES de ativar listeners.
    */
-  const joinRoom = useCallback(async (listId: string) => {
-    if (!firebaseReady) {
-      throw new Error("Firebase não configurado");
-    }
+  const joinRoom = useCallback(
+    async (listId: string) => {
+      if (!firebaseReady) {
+        throw new Error("Firebase não configurado");
+      }
 
-    const trimmed = listId.trim().toUpperCase();
-    if (!trimmed) {
-      throw new Error("Código inválido");
-    }
+      const trimmed = listId.trim().toUpperCase();
+      if (!trimmed) {
+        throw new Error("Código inválido");
+      }
 
-    // Verificar se a sala existe ANTES de mudar estado
-    const snap = await getDoc(salaDoc(trimmed));
-    if (!snap.exists()) {
-      throw new Error("Lista não encontrada");
-    }
+      // Verificar se a sala existe ANTES de mudar estado
+      const snap = await getDoc(salaDoc(trimmed));
+      if (!snap.exists()) {
+        throw new Error("Lista não encontrada");
+      }
 
-    // Only update state AFTER verification succeeds
-    localStorage.setItem("sharedListId", trimmed);
-    setSharedListId(trimmed);
-    setMigrationData(null);
-    return trimmed;
-  }, [firebaseReady]);
+      // Only update state AFTER verification succeeds
+      localStorage.setItem("sharedListId", trimmed);
+      setSharedListId(trimmed);
+      setMigrationData(null);
+      return trimmed;
+    },
+    [firebaseReady],
+  );
 
   const leaveRoom = useCallback(() => {
     localStorage.removeItem("sharedListId");
@@ -382,7 +419,9 @@ export function useShoppingList() {
     if (!sharedListId || !firebaseReady) return;
 
     const unsub = onSnapshot(historicoCol(sharedListId), (snap) => {
-      const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
+      const remote: HistoryRecord[] = snap.docs.map(
+        (d) => d.data() as HistoryRecord,
+      );
       setHistory(remote);
       setHistoryLoaded(true);
     });
@@ -392,7 +431,13 @@ export function useShoppingList() {
 
   // Determine when all data is loaded to stop loading spinner
   useEffect(() => {
-    if (ready && itemsLoaded && categoriesLoaded && baseListLoaded && historyLoaded) {
+    if (
+      ready &&
+      itemsLoaded &&
+      categoriesLoaded &&
+      baseListLoaded &&
+      historyLoaded
+    ) {
       setIsLoading(false);
     }
   }, [ready, itemsLoaded, categoriesLoaded, baseListLoaded, historyLoaded]);
@@ -427,14 +472,13 @@ export function useShoppingList() {
           });
         });
         batch.commit().catch((err) => {
-          console.error("Failed to reset monthly status:", err);
-          // TODO: Show error toast to user
+          handleError("Erro ao resetar status do mês", err);
         });
       }
       storage.set("MONTH", getCurrentMonthKey());
       setMonthChanged(false);
     },
-    [items, sharedListId, ready]
+    [items, sharedListId, ready],
   );
 
   // ── CRUD ────────────────────────────────────────────
@@ -458,11 +502,15 @@ export function useShoppingList() {
           qty: updated.qty,
           status: updated.status,
         }).catch((err) => {
-          console.error("Failed to update item qty:", err);
+          handleError(`Erro ao atualizar "${cleanName}"`, err);
         });
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
-        return { kind: "merged", item: updated, categoryId: existing.categoryId };
+        return {
+          kind: "merged",
+          item: updated,
+          categoryId: existing.categoryId,
+        };
       }
 
       const userPref = customCategories[categoryKey(cleanName)];
@@ -487,7 +535,7 @@ export function useShoppingList() {
         createdAt: newItem.createdAt,
         price: null, // T1: Store as null in Firestore
       }).catch((err) => {
-        console.error("Failed to add item:", err);
+        handleError(`Erro ao adicionar "${cleanName}"`, err);
       });
 
       setHighlightedId(newItem.id);
@@ -501,7 +549,7 @@ export function useShoppingList() {
         fromUserPref: Boolean(userPref),
       };
     },
-    [items, customCategories, sharedListId, ready]
+    [items, customCategories, sharedListId, ready],
   );
 
   const setItemCategory = useCallback(
@@ -512,27 +560,29 @@ export function useShoppingList() {
         const k = categoryKey(item.name);
         const next = { ...customCategories, [k]: categoryId };
         setCustomCategories(next);
-        setDoc(salaDoc(sharedListId!), { customCategories: next }, { merge: true }).catch(
-          (err) => {
-            console.error("Failed to update custom categories:", err);
-          }
-        );
+        setDoc(
+          salaDoc(sharedListId!),
+          { customCategories: next },
+          { merge: true },
+        ).catch((err) => {
+          handleError("Erro ao atualizar categoria customizada", err);
+        });
       }
       updateDoc(itemDoc(sharedListId!, id), { categoryId }).catch((err) => {
-        console.error("Failed to set item category:", err);
+        handleError("Erro ao atualizar categoria", err);
       });
     },
-    [items, customCategories, sharedListId, ready]
+    [items, customCategories, sharedListId, ready],
   );
 
   const removeItem = useCallback(
     (id: string) => {
       if (!ready) return;
       deleteDoc(itemDoc(sharedListId!, id)).catch((err) => {
-        console.error("Failed to remove item:", err);
+        handleError("Erro ao remover item", err);
       });
     },
-    [sharedListId, ready]
+    [sharedListId, ready],
   );
 
   const updateQty = useCallback(
@@ -542,22 +592,25 @@ export function useShoppingList() {
       if (!item) return;
       const newQty = Math.max(1, item.qty + delta);
       updateDoc(itemDoc(sharedListId!, id), { qty: newQty }).catch((err) => {
-        console.error("Failed to update qty:", err);
+        handleError("Erro ao atualizar quantidade", err);
       });
     },
-    [items, sharedListId, ready]
+    [items, sharedListId, ready],
   );
 
   // T1: Unify price to number | null (no undefined in Firestore)
   const updatePrice = useCallback(
     (id: string, price: number | undefined) => {
       if (!ready) return;
-      const safe = typeof price === "number" && Number.isFinite(price) && price >= 0 ? price : null;
+      const safe =
+        typeof price === "number" && Number.isFinite(price) && price >= 0
+          ? price
+          : null;
       updateDoc(itemDoc(sharedListId!, id), { price: safe }).catch((err) => {
-        console.error("Failed to update price:", err);
+        handleError("Erro ao atualizar preço", err);
       });
     },
-    [sharedListId, ready]
+    [sharedListId, ready],
   );
 
   const toggleBought = useCallback(
@@ -566,12 +619,16 @@ export function useShoppingList() {
       const item = items.find((it) => it.id === id);
       if (!item || item.status === ITEM_STATUS.SKIP) return;
       const newStatus =
-        item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
-      updateDoc(itemDoc(sharedListId!, id), { status: newStatus }).catch((err) => {
-        console.error("Failed to toggle bought:", err);
-      });
+        item.status === ITEM_STATUS.BOUGHT
+          ? ITEM_STATUS.PENDING
+          : ITEM_STATUS.BOUGHT;
+      updateDoc(itemDoc(sharedListId!, id), { status: newStatus }).catch(
+        (err) => {
+          handleError("Erro ao marcar como comprado", err);
+        },
+      );
     },
-    [items, sharedListId, ready]
+    [items, sharedListId, ready],
   );
 
   const toggleSkip = useCallback(
@@ -580,22 +637,28 @@ export function useShoppingList() {
       const item = items.find((it) => it.id === id);
       if (!item) return;
       const newStatus =
-        item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
-      updateDoc(itemDoc(sharedListId!, id), { status: newStatus }).catch((err) => {
-        console.error("Failed to toggle skip:", err);
-      });
+        item.status === ITEM_STATUS.SKIP
+          ? ITEM_STATUS.PENDING
+          : ITEM_STATUS.SKIP;
+      updateDoc(itemDoc(sharedListId!, id), { status: newStatus }).catch(
+        (err) => {
+          handleError("Erro ao pular item", err);
+        },
+      );
     },
-    [items, sharedListId, ready]
+    [items, sharedListId, ready],
   );
 
   const resetAll = useCallback(() => {
     if (!ready) return;
     const batch = writeBatch(getDb());
     items.forEach((it) => {
-      batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING });
+      batch.update(itemDoc(sharedListId!, it.id), {
+        status: ITEM_STATUS.PENDING,
+      });
     });
     batch.commit().catch((err) => {
-      console.error("Failed to reset all:", err);
+      handleError("Erro ao zerar lista", err);
     });
   }, [items, sharedListId, ready]);
 
@@ -606,15 +669,19 @@ export function useShoppingList() {
       batch.delete(itemDoc(sharedListId!, it.id));
     });
     batch.commit().catch((err) => {
-      console.error("Failed to clear all:", err);
+      handleError("Erro ao limpar lista", err);
     });
   }, [items, sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
     if (!ready) return;
     setCustomCategories({});
-    setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true }).catch((err) => {
-      console.error("Failed to reset custom categories:", err);
+    setDoc(
+      salaDoc(sharedListId!),
+      { customCategories: {} },
+      { merge: true },
+    ).catch((err) => {
+      handleError("Erro ao resetar categorias", err);
     });
   }, [sharedListId, ready]);
 
@@ -630,12 +697,16 @@ export function useShoppingList() {
       if (categories.some((c) => c.id === id)) return id;
       const next = [...categories, { id, name: trimmed, color: "#8A867C" }];
       setCategories(next);
-      setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }).catch((err) => {
-        console.error("Failed to add category:", err);
+      setDoc(
+        salaDoc(sharedListId!),
+        { categories: next },
+        { merge: true },
+      ).catch((err) => {
+        handleError("Erro ao criar categoria", err);
       });
       return id;
     },
-    [categories, sharedListId, ready]
+    [categories, sharedListId, ready],
   );
 
   const removeCategory = useCallback(
@@ -645,11 +716,15 @@ export function useShoppingList() {
       if (isDefault) return;
       const next = categories.filter((c) => c.id !== categoryId);
       setCategories(next);
-      setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }).catch((err) => {
-        console.error("Failed to remove category:", err);
+      setDoc(
+        salaDoc(sharedListId!),
+        { categories: next },
+        { merge: true },
+      ).catch((err) => {
+        handleError("Erro ao remover categoria", err);
       });
     },
-    [categories, sharedListId, ready]
+    [categories, sharedListId, ready],
   );
 
   // ── Lista Base ──────────────────────────────────────
@@ -668,7 +743,7 @@ export function useShoppingList() {
       batch.set(baseDoc(sharedListId!, `${i}`), b);
     });
     batch.commit().catch((err) => {
-      console.error("Failed to save as base:", err);
+      handleError("Erro ao salvar como base", err);
     });
     return snapshot.length;
   }, [items, baseList, sharedListId, ready]);
@@ -682,20 +757,17 @@ export function useShoppingList() {
     });
     baseList.forEach((b, i) => {
       const id = uid();
-      batch.set(
-        itemDoc(sharedListId!, id),
-        {
-          name: b.name,
-          categoryId: b.categoryId,
-          qty: b.qty,
-          status: ITEM_STATUS.PENDING,
-          createdAt: now + i,
-          price: null, // T1: Always null initially
-        }
-      );
+      batch.set(itemDoc(sharedListId!, id), {
+        name: b.name,
+        categoryId: b.categoryId,
+        qty: b.qty,
+        status: ITEM_STATUS.PENDING,
+        createdAt: now + i,
+        price: null, // T1: Always null initially
+      });
     });
     batch.commit().catch((err) => {
-      console.error("Failed to load from base:", err);
+      handleError("Erro ao carregar da base", err);
     });
     return baseList.length;
   }, [baseList, items, sharedListId, ready]);
@@ -707,13 +779,15 @@ export function useShoppingList() {
       batch.delete(baseDoc(sharedListId!, `${i}`));
     });
     batch.commit().catch((err) => {
-      console.error("Failed to clear base:", err);
+      handleError("Erro ao limpar base", err);
     });
   }, [baseList, sharedListId, ready]);
 
   // ── Derivados ───────────────────────────────────────
   const stats = useMemo(() => {
-    const pending = items.filter((i) => i.status === ITEM_STATUS.PENDING).length;
+    const pending = items.filter(
+      (i) => i.status === ITEM_STATUS.PENDING,
+    ).length;
     const bought = items.filter((i) => i.status === ITEM_STATUS.BOUGHT).length;
     const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
     const total = pending + bought;
@@ -742,12 +816,16 @@ export function useShoppingList() {
 
   const itemsByCategory = useMemo(() => {
     const map = new Map<string, { category: Category; items: Item[] }>(
-      categories.map((c) => [c.id, { category: c, items: [] as Item[] }])
+      categories.map((c) => [c.id, { category: c, items: [] as Item[] }]),
     );
     items.forEach((it) => {
       if (!map.has(it.categoryId)) {
         map.set(it.categoryId, {
-          category: { id: it.categoryId, name: it.categoryId, color: "#8A867C" },
+          category: {
+            id: it.categoryId,
+            name: it.categoryId,
+            color: "#8A867C",
+          },
           items: [],
         });
       }
@@ -838,12 +916,12 @@ export function useShoppingList() {
         topCategoryName: topSpent > 0 ? topCategoryName : undefined,
       };
     },
-    [items, categories]
+    [items, categories],
   );
 
   const finalizeCurrentMonth = useCallback(
     (
-      options: { force?: boolean; monthKey?: string } = {}
+      options: { force?: boolean; monthKey?: string } = {},
     ):
       | { kind: "future" }
       | { kind: "empty" }
@@ -863,24 +941,24 @@ export function useShoppingList() {
       }
 
       setDoc(historicoDoc(sharedListId!, monthKey), snapshot).catch((err) => {
-        console.error("Failed to finalize month:", err);
+        handleError("Erro ao finalizar mês", err);
       });
 
       return existing
         ? { kind: "overwritten", record: snapshot }
         : { kind: "saved", record: snapshot };
     },
-    [history, buildMonthSnapshot, sharedListId, ready]
+    [history, buildMonthSnapshot, sharedListId, ready],
   );
 
   const removeHistoryRecord = useCallback(
     (id: string) => {
       if (!ready) return;
       deleteDoc(historicoDoc(sharedListId!, id)).catch((err) => {
-        console.error("Failed to remove history record:", err);
+        handleError("Erro ao remover histórico", err);
       });
     },
-    [sharedListId, ready]
+    [sharedListId, ready],
   );
 
   const clearHistory = useCallback(() => {
@@ -890,13 +968,13 @@ export function useShoppingList() {
       batch.delete(historicoDoc(sharedListId!, h.id));
     });
     batch.commit().catch((err) => {
-      console.error("Failed to clear history:", err);
+      handleError("Erro ao limpar histórico", err);
     });
   }, [history, sharedListId, ready]);
 
   const sortedHistory = useMemo(
     () => [...history].sort((a, b) => (a.id < b.id ? 1 : -1)),
-    [history]
+    [history],
   );
 
   const getYearSummary = useCallback(
@@ -919,9 +997,12 @@ export function useShoppingList() {
           peak = { id: h.id, monthName: h.monthName, totalSpent: h.totalSpent };
         }
         Object.entries(h.categoryTotals).forEach(([catId, b]) => {
-          const cur =
-            catAgg.get(catId) ??
-            { categoryId: catId, name: b.name, color: b.color, spent: 0 };
+          const cur = catAgg.get(catId) ?? {
+            categoryId: catId,
+            name: b.name,
+            color: b.color,
+            spent: 0,
+          };
           cur.spent += b.spent;
           catAgg.set(catId, cur);
         });
@@ -940,7 +1021,7 @@ export function useShoppingList() {
         peakMonth: peak,
       };
     },
-    [history]
+    [history],
   );
 
   /**
