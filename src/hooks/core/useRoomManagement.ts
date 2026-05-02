@@ -34,6 +34,13 @@ import type {
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
+  onRoomCreated?: (roomId: string) => void;
+  onRoomJoined?: (roomId: string) => void;
+  onRoomLeft?: () => void;
+  onMigrationStarted?: () => void;
+  onMigrationComplete?: () => void;
+  onMigrationSkipped?: () => void;
+  onMigrationError?: (error: string) => void;
 }
 
 interface UseRoomManagementResult {
@@ -127,7 +134,17 @@ async function migrateLocalDataToList(listId: string) {
 const salaDoc = (id: string) => doc(getDb(), "salas", id);
 
 export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomManagementResult {
-  const { onError, onSuccess } = options || {};
+  const {
+    onError,
+    onSuccess,
+    onRoomCreated,
+    onRoomJoined,
+    onRoomLeft,
+    onMigrationStarted,
+    onMigrationComplete,
+    onMigrationSkipped,
+    onMigrationError,
+  } = options || {};
 
   const [sharedListId, setSharedListId] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -227,23 +244,27 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
     if (!sharedListId || !firebaseReady || !migrationData) return;
 
     setIsMigrating(true);
+    onMigrationStarted?.();
     try {
       await migrateLocalDataToList(sharedListId);
       setMigrationData(null);
+      onMigrationComplete?.();
     } catch (error) {
       console.error("Erro na migração:", error);
+      onMigrationError?.(error instanceof Error ? error.message : "Erro desconhecido");
       throw error;
     } finally {
       setIsMigrating(false);
     }
-  }, [sharedListId, firebaseReady, migrationData]);
+  }, [sharedListId, firebaseReady, migrationData, onMigrationStarted, onMigrationComplete, onMigrationError]);
 
   // ── Operação: Pular migração ────
   const skipMigration = useCallback(() => {
     if (!sharedListId) return;
     storage.set(`MIGRATION_COMPLETE_${sharedListId}`, true);
     setMigrationData(null);
-  }, [sharedListId]);
+    onMigrationSkipped?.();
+  }, [sharedListId, onMigrationSkipped]);
 
   // ── Operação: Criar nova sala ────
   const createRoom = useCallback(async (): Promise<string> => {
@@ -259,17 +280,19 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
 
     if (hasLocalData) {
       setIsMigrating(true);
+      onMigrationStarted?.();
       try {
         await migrateLocalDataToList(listId);
+        onMigrationComplete?.();
       } catch (error) {
         console.error("Erro na migração:", error);
         setIsMigrating(false);
+        onMigrationError?.(error instanceof Error ? error.message : "Erro desconhecido");
         throw error;
       } finally {
         setIsMigrating(false);
       }
     } else {
-      // Criar sala vazia
       await setDoc(salaDoc(listId), {
         createdAt: serverTimestamp(),
         customCategories: {},
@@ -279,8 +302,9 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
     localStorage.setItem("sharedListId", listId);
     setSharedListId(listId);
     setMigrationData(null);
+    onRoomCreated?.(listId);
     return listId;
-  }, [firebaseReady]);
+  }, [firebaseReady, onRoomCreated, onMigrationStarted, onMigrationComplete, onMigrationError]);
 
   // ── Operação: Entrar em sala existente ────
   const joinRoom = useCallback(
@@ -294,7 +318,6 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
         throw new Error("Código inválido");
       }
 
-      // Timeout de 8 segundos para entrada na sala
       const TIMEOUT_MS = 8000;
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("TIMEOUT_ERROR")), TIMEOUT_MS)
@@ -313,6 +336,7 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
         localStorage.setItem("sharedListId", trimmed);
         setSharedListId(trimmed);
         setMigrationData(null);
+        onRoomJoined?.(trimmed);
         return trimmed;
       } catch (err) {
         if (err instanceof Error && err.message === "TIMEOUT_ERROR") {
@@ -321,7 +345,7 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
         throw err;
       }
     },
-    [firebaseReady],
+    [firebaseReady, onRoomJoined],
   );
 
   // ── Operação: Sair da sala ────
@@ -329,7 +353,8 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
     localStorage.removeItem("sharedListId");
     setSharedListId(null);
     setMigrationData(null);
-  }, []);
+    onRoomLeft?.();
+  }, [onRoomLeft]);
 
   return {
     sharedListId,

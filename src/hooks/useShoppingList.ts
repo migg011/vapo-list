@@ -14,6 +14,7 @@
  * - useBaseListManagement: CRUD de template
  * - useHistoryManagement: histórico + analytics
  * - useShoppingListStats: stats memoizados
+ * - useFeedback: sistema de toasts e feedback visual
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -24,6 +25,7 @@ import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useBaseListManagement } from "./templates/useBaseListManagement";
 import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
+import { useFeedback, MESSAGES } from "./useFeedback";
 import { DEFAULT_CATEGORIES } from "../constants/categories";
 import type { Category } from "../types";
 
@@ -35,8 +37,29 @@ interface UseShoppingListOptions {
 export function useShoppingList(options?: UseShoppingListOptions) {
   const { onError, onSuccess } = options || {};
 
+  // ── Feedback System (Toasts) ────
+  const {
+    showSuccess,
+    showError,
+    showWarning,
+    showInfo,
+    showLoading,
+    isOnline,
+    isSyncing,
+  } = useFeedback();
+
   // ── 1. Room Management ────
-  const roomMgmt = useRoomManagement({ onError, onSuccess });
+  const roomMgmt = useRoomManagement({
+    onError,
+    onSuccess,
+    onRoomCreated: () => showSuccess(MESSAGES.room.created),
+    onRoomJoined: () => showSuccess(MESSAGES.room.joined),
+    onRoomLeft: () => showInfo(MESSAGES.room.left),
+    onMigrationStarted: () => showLoading(MESSAGES.migration.started),
+    onMigrationComplete: () => showSuccess(MESSAGES.migration.completed),
+    onMigrationSkipped: () => showInfo(MESSAGES.migration.skipped),
+    onMigrationError: (error) => showError(MESSAGES.migration.error),
+  });
 
   // ── 2. Firebase Sync (realtime listeners) ────
   const firebaseSync = useFirebaseSync(roomMgmt.sharedListId);
@@ -63,7 +86,10 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     localCustomCategories,
     roomMgmt.sharedListId,
     ready,
-    { onError, onSuccess },
+    {
+      onError,
+      onSuccess,
+    },
   );
 
   // ── 5. Category Management ────
@@ -169,5 +195,9 @@ export function useShoppingList(options?: UseShoppingListOptions) {
 
     // ── Estado de loading
     isLoading,
+
+    // ── Estado de conexão (novo)
+    isOnline,
+    isSyncing,
   } as const;
 }
