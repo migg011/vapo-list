@@ -1,0 +1,128 @@
+/**
+ * useShoppingListStats.ts
+ *
+ * RESPONSABILIDADE ÚNICA: Cálculos e derivados memoizados
+ *
+ * Este hook:
+ * - Compilar stats (pending, bought, skip, total, progress, spent, projected)
+ * - Agrupar items por categoria
+ * - Gerar relatório por categoria
+ *
+ * Entrada: items[], categories[]
+ * Saída: stats memoizados (não deve causar re-renders desnecessários)
+ */
+
+import { useMemo } from "react";
+import { ITEM_STATUS } from "../../constants/categories";
+import type { Item, Category, CategoryReport } from "../../types";
+
+export interface Stats {
+  pending: number;
+  bought: number;
+  skip: number;
+  total: number;
+  progress: number;
+  spent: number;
+  projected: number;
+}
+
+interface UseShoppingListStatsResult {
+  stats: Stats;
+  itemsByCategory: Array<{ category: Category; items: Item[] }>;
+  categoryReports: CategoryReport[];
+}
+
+export function useShoppingListStats(
+  items: Item[],
+  categories: Category[],
+): UseShoppingListStatsResult {
+  // ── Stats: contadores e totais ────
+  const stats = useMemo<Stats>(() => {
+    const pending = items.filter(
+      (i) => i.status === ITEM_STATUS.PENDING,
+    ).length;
+    const bought = items.filter((i) => i.status === ITEM_STATUS.BOUGHT).length;
+    const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
+    const total = pending + bought;
+
+    let spent = 0;
+    let projected = 0;
+    items.forEach((it) => {
+      if (it.status === ITEM_STATUS.SKIP) return;
+      const price = typeof it.price === "number" ? it.price : 0;
+      const subtotal = price * it.qty;
+      projected += subtotal;
+      if (it.status === ITEM_STATUS.BOUGHT) spent += subtotal;
+    });
+
+    return {
+      pending,
+      bought,
+      skip,
+      total,
+      progress: total ? bought / total : 0,
+      spent,
+      projected,
+    };
+  }, [items]);
+
+  // ── Items agrupados por categoria ────
+  const itemsByCategory = useMemo(() => {
+    const map = new Map<string, { category: Category; items: Item[] }>(
+      categories.map((c) => [c.id, { category: c, items: [] as Item[] }]),
+    );
+    items.forEach((it) => {
+      if (!map.has(it.categoryId)) {
+        map.set(it.categoryId, {
+          category: {
+            id: it.categoryId,
+            name: it.categoryId,
+            color: "#8A867C",
+          },
+          items: [],
+        });
+      }
+      map.get(it.categoryId)!.items.push(it);
+    });
+    return Array.from(map.values()).filter((g) => g.items.length > 0);
+  }, [items, categories]);
+
+  // ── Relatório por categoria ────
+  const categoryReports = useMemo<CategoryReport[]>(() => {
+    const map = new Map<string, CategoryReport>();
+    const ensure = (catId: string): CategoryReport => {
+      let r = map.get(catId);
+      if (!r) {
+        const cat = categories.find((c) => c.id === catId);
+        r = {
+          categoryId: catId,
+          categoryName: cat?.name ?? catId,
+          color: cat?.color ?? "#8A867C",
+          itemCount: 0,
+          spent: 0,
+          projected: 0,
+        };
+        map.set(catId, r);
+      }
+      return r;
+    };
+
+    items.forEach((it) => {
+      if (it.status === ITEM_STATUS.SKIP) return;
+      const r = ensure(it.categoryId);
+      r.itemCount += 1;
+      const price = typeof it.price === "number" ? it.price : 0;
+      const sub = price * it.qty;
+      r.projected += sub;
+      if (it.status === ITEM_STATUS.BOUGHT) r.spent += sub;
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.projected - a.projected);
+  }, [items, categories]);
+
+  return {
+    stats,
+    itemsByCategory,
+    categoryReports,
+  };
+}

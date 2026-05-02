@@ -1,0 +1,346 @@
+/**
+ * useRoomManagement.ts
+ *
+ * RESPONSABILIDADE ÚNICA: Gerenciamento de salas compartilhadas
+ *
+ * Este hook:
+ * - Criar novas salas (generateListId)
+ * - Entrar em salas existentes
+ * - Sair de salas
+ * - Migrar dados locais para a nuvem
+ * - Gerenciar localStorage para persistência de ID
+ *
+ * Entrada: callbacks de erro/sucesso (opcionais)
+ * Saída: sharedListId + operações para criar/entrar/sair + migração
+ */
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  doc,
+  setDoc,
+  writeBatch,
+  getDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+import { getDb, isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
+import { storage } from "../../utils/storage";
+import type {
+  Item,
+  Category,
+  BaseItem,
+  HistoryRecord,
+} from "../../types";
+
+interface UseRoomManagementOptions {
+  onError?: (error: string) => void;
+  onSuccess?: (message: string) => void;
+}
+
+interface UseRoomManagementResult {
+  sharedListId: string | null;
+  isInitializing: boolean;
+  isMigrating: boolean;
+  migrationData: {
+    items: Item[];
+    baseList: BaseItem[];
+    hasData: boolean;
+  } | null;
+  hasMigrationData: boolean;
+  createRoom: () => Promise<string>;
+  joinRoom: (listId: string) => Promise<string>;
+  leaveRoom: () => void;
+  migrateLocalData: () => Promise<void>;
+  skipMigration: () => void;
+}
+
+const generateListId = () => {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let part1 = "";
+  let part2 = "";
+  for (let i = 0; i < 4; i++) {
+    part1 += alphabet[Math.floor(Math.random() * alphabet.length)];
+    part2 += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return `${part1}-${part2}`;
+};
+
+/**
+ * Migra dados locais (localStorage) para a nuvem (Firestore)
+ * com atomicidade garantida via writeBatch.
+ */
+async function migrateLocalDataToList(listId: string) {
+  const items = storage.get<Item[]>("ITEMS", []);
+  const baseList = storage.get<BaseItem[]>("BASE_LIST", []);
+  const categories = storage.get<Category[]>("CATEGORIES", []);
+  const customCategories = storage.get<Record<string, string>>(
+    "CUSTOM_CATEGORIES",
+    {},
+  );
+  const history = storage.get<HistoryRecord[]>("HISTORY", []);
+
+  const batch = writeBatch(getDb());
+  const listRef = doc(getDb(), "salas", listId);
+
+  // Stage 1: Preparar operações do batch
+  batch.set(listRef, {
+    createdAt: serverTimestamp(),
+    customCategories,
+    categories: categories.length > 0 ? categories : undefined,
+  });
+
+  items.forEach((it) => {
+    const ref = doc(getDb(), "salas", listId, "items", it.id);
+    batch.set(ref, {
+      name: it.name,
+      qty: it.qty,
+      categoryId: it.categoryId,
+      status: it.status,
+      price: it.price ?? null,
+      createdAt: it.createdAt ?? Date.now(),
+    });
+  });
+
+  baseList.forEach((b, i) => {
+    const ref = doc(getDb(), "salas", listId, "listaBase", `${i}`);
+    batch.set(ref, b);
+  });
+
+  history.forEach((h) => {
+    const ref = doc(getDb(), "salas", listId, "historico", h.id);
+    batch.set(ref, h);
+  });
+
+  // Stage 2: Commit atomicamente
+  await batch.commit();
+
+  // Stage 3: Marcar migração como completa (flag atômica)
+  storage.set(`MIGRATION_COMPLETE_${listId}`, true);
+
+  // Stage 4: Limpar dados locais SÓ após sucesso
+  storage.remove("ITEMS");
+  storage.remove("BASE_LIST");
+  storage.remove("CATEGORIES");
+  storage.remove("CUSTOM_CATEGORIES");
+  storage.remove("HISTORY");
+}
+
+const salaDoc = (id: string) => doc(getDb(), "salas", id);
+
+export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomManagementResult {
+  const { onError, onSuccess } = options || {};
+
+  const [sharedListId, setSharedListId] = useState<string | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [isMigrating, setIsMigrating] = useState(false);
+  const [migrationData, setMigrationData] = useState<{
+    items: Item[];
+    baseList: BaseItem[];
+    hasData: boolean;
+  } | null>(null);
+  const [firebaseReady, setFirebaseReady] = useState(false);
+
+  const handleError = (errorMsg: string, err?: unknown) => {
+    const message = err instanceof Error ? err.message : errorMsg;
+    console.error(message, err);
+    onError?.(message);
+  };
+
+  const handleSuccess = (message: string) => {
+    onSuccess?.(message);
+  };
+
+  // ── Inicialização: Aguardar Firebase pronto + buscar sharedListId ────
+  useEffect(() => {
+    let isMounted = true;
+
+    const initializeListId = async () => {
+      // Step 1: Verificar se Firebase está configurado
+      if (!isFirebaseConfigured) {
+        console.warn("⚠️ Firebase não está configurado");
+        if (isMounted) {
+          setFirebaseReady(false);
+          setIsInitializing(false);
+        }
+        return;
+      }
+
+      // Step 2: Aguardar Firebase estar realmente pronto
+      const db = await waitForFirebaseReady(10000);
+      if (!db) {
+        console.error("❌ Firestore não conseguiu inicializar após timeout");
+        if (isMounted) {
+          setFirebaseReady(false);
+          setIsInitializing(false);
+        }
+        return;
+      }
+
+      // Step 3: Firebase pronto, buscar sharedListId do localStorage
+      if (!isMounted) return;
+
+      setFirebaseReady(true);
+      const listId = localStorage.getItem("sharedListId");
+      setSharedListId(listId);
+
+      // Step 4: Se já existe listId, verificar se há dados locais para migrar
+      if (listId) {
+        const localItems = storage.get<Item[]>("ITEMS", []);
+        const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
+        const migrationCompleted = storage.get<boolean>(
+          `MIGRATION_COMPLETE_${listId}`,
+          false,
+        );
+
+        const hasLocalData =
+          (localItems.length > 0 || localBaseList.length > 0) &&
+          !migrationCompleted;
+
+        if (hasLocalData && isMounted) {
+          setMigrationData({
+            items: localItems,
+            baseList: localBaseList,
+            hasData: true,
+          });
+        }
+      }
+
+      if (isMounted) {
+        setIsInitializing(false);
+      }
+    };
+
+    initializeListId().catch((err) => {
+      console.error("Erro na inicialização:", err);
+      if (isMounted) {
+        setFirebaseReady(false);
+        setIsInitializing(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // ── Operação: Migrar dados locais para a nuvem ────
+  const migrateLocalData = useCallback(async () => {
+    if (!sharedListId || !firebaseReady || !migrationData) return;
+
+    setIsMigrating(true);
+    try {
+      await migrateLocalDataToList(sharedListId);
+      setMigrationData(null);
+    } catch (error) {
+      console.error("Erro na migração:", error);
+      throw error;
+    } finally {
+      setIsMigrating(false);
+    }
+  }, [sharedListId, firebaseReady, migrationData]);
+
+  // ── Operação: Pular migração ────
+  const skipMigration = useCallback(() => {
+    if (!sharedListId) return;
+    storage.set(`MIGRATION_COMPLETE_${sharedListId}`, true);
+    setMigrationData(null);
+  }, [sharedListId]);
+
+  // ── Operação: Criar nova sala ────
+  const createRoom = useCallback(async (): Promise<string> => {
+    if (!firebaseReady) {
+      throw new Error("Firebase não configurado");
+    }
+
+    const listId = generateListId();
+
+    const localItems = storage.get<Item[]>("ITEMS", []);
+    const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
+    const hasLocalData = localItems.length > 0 || localBaseList.length > 0;
+
+    if (hasLocalData) {
+      setIsMigrating(true);
+      try {
+        await migrateLocalDataToList(listId);
+      } catch (error) {
+        console.error("Erro na migração:", error);
+        setIsMigrating(false);
+        throw error;
+      } finally {
+        setIsMigrating(false);
+      }
+    } else {
+      // Criar sala vazia
+      await setDoc(salaDoc(listId), {
+        createdAt: serverTimestamp(),
+        customCategories: {},
+      });
+    }
+
+    localStorage.setItem("sharedListId", listId);
+    setSharedListId(listId);
+    setMigrationData(null);
+    return listId;
+  }, [firebaseReady]);
+
+  // ── Operação: Entrar em sala existente ────
+  const joinRoom = useCallback(
+    async (listId: string): Promise<string> => {
+      if (!firebaseReady) {
+        throw new Error("Firebase não configurado");
+      }
+
+      const trimmed = listId.trim().toUpperCase();
+      if (!trimmed) {
+        throw new Error("Código inválido");
+      }
+
+      // Timeout de 8 segundos para entrada na sala
+      const TIMEOUT_MS = 8000;
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("TIMEOUT_ERROR")), TIMEOUT_MS)
+      );
+
+      try {
+        const snap = await Promise.race([
+          getDoc(salaDoc(trimmed)),
+          timeoutPromise,
+        ]);
+
+        if (!snap.exists()) {
+          throw new Error("Lista não encontrada");
+        }
+
+        localStorage.setItem("sharedListId", trimmed);
+        setSharedListId(trimmed);
+        setMigrationData(null);
+        return trimmed;
+      } catch (err) {
+        if (err instanceof Error && err.message === "TIMEOUT_ERROR") {
+          throw new Error("Conexão lenta. Tente novamente.");
+        }
+        throw err;
+      }
+    },
+    [firebaseReady],
+  );
+
+  // ── Operação: Sair da sala ────
+  const leaveRoom = useCallback(() => {
+    localStorage.removeItem("sharedListId");
+    setSharedListId(null);
+    setMigrationData(null);
+  }, []);
+
+  return {
+    sharedListId,
+    isInitializing,
+    isMigrating,
+    migrationData,
+    hasMigrationData: migrationData?.hasData === true,
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    migrateLocalData,
+    skipMigration,
+  };
+}
