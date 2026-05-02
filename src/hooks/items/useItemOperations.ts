@@ -36,6 +36,10 @@ import type { Item, AddItemResult } from "../../types";
 interface UseItemOperationsOptions {
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
+  onItemAdded?: (name: string) => void;
+  onItemUpdated?: () => void;
+  onItemRemoved?: (name: string) => void;
+  onItemMerged?: (name: string) => void;
 }
 
 interface UseItemOperationsResult {
