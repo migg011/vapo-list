@@ -18,8 +18,10 @@ import {
   writeBatch,
   deleteDoc,
   setDoc,
+  serverTimestamp,
 } from "firebase/firestore";
 import { getDb } from "../../lib/firebase";
+import { createItemPayload } from "../../utils/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
 import type { Item, BaseItem } from "../../types";
 
@@ -88,21 +90,23 @@ export function useBaseListManagement(
   // ── Carregar template (substituir lista atual) ────
   const loadFromBase = useCallback(() => {
     if (!ready || baseList.length === 0) return 0;
-    const now = Date.now();
     const batch = writeBatch(getDb());
     items.forEach((it) => {
       batch.delete(itemDoc(sharedListId!, it.id));
     });
-    baseList.forEach((b, i) => {
+    baseList.forEach((b) => {
       const id = uid();
-      batch.set(itemDoc(sharedListId!, id), {
-        name: b.name,
-        categoryId: b.categoryId,
-        qty: b.qty,
-        status: ITEM_STATUS.PENDING,
-        createdAt: now + i,
-        price: null,
-      });
+      const payload = createItemPayload(
+        id,
+        b.name,
+        b.categoryId,
+        b.qty,
+        ITEM_STATUS.PENDING,
+        undefined,
+      );
+      if (payload) {
+        batch.set(itemDoc(sharedListId!, id), payload);
+      }
     });
     batch.commit().catch((err) => {
       handleError("Erro ao carregar da base", err);

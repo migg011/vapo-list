@@ -30,6 +30,7 @@ import {
 import { getDb } from "../../lib/firebase";
 import { guessCategory, categoryKey } from "../../utils/guessCategory";
 import { validateItemName, sanitizePrice } from "../../utils/validateItemName";
+import { createItemPayload, updateItemPayload } from "../../utils/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
 import type { Item, AddItemResult } from "../../types";
 
@@ -109,10 +110,15 @@ export function useItemOperations(
           qty: existing.qty + 1,
           status: ITEM_STATUS.PENDING,
         };
-        updateDoc(itemDoc(sharedListId!, existing.id), {
+        const updatePayload = updateItemPayload({
           qty: updated.qty,
           status: updated.status,
-        })
+        });
+        if (!updatePayload) {
+          handleError("Falha ao normalizar atualização de item");
+          return { kind: "error", error: "Falha ao normalizar dados" };
+        }
+        updateDoc(itemDoc(sharedListId!, existing.id), updatePayload)
           .then(() => {
             handleSuccess(`+1 ${cleanName}`);
           })
@@ -133,24 +139,32 @@ export function useItemOperations(
       const guessed = userPref ?? guessCategory(cleanName);
       const categoryId = guessed ?? fallbackCategoryId ?? "outros";
 
+      const itemId = uid();
+      const payload = createItemPayload(
+        itemId,
+        cleanName,
+        categoryId,
+        1,
+        ITEM_STATUS.PENDING,
+        undefined,
+      );
+
+      if (!payload) {
+        handleError("Falha ao normalizar item");
+        return { kind: "error", error: "Falha ao normalizar dados" };
+      }
+
       const newItem: Item = {
-        id: uid(),
+        id: itemId,
         name: cleanName,
         categoryId,
         qty: 1,
         status: ITEM_STATUS.PENDING,
-        createdAt: Date.now(),
+        createdAt: Date.now(), // Local state only
         price: undefined,
       };
 
-      setDoc(itemDoc(sharedListId!, newItem.id), {
-        name: newItem.name,
-        categoryId: newItem.categoryId,
-        qty: newItem.qty,
-        status: newItem.status,
-        createdAt: newItem.createdAt,
-        price: null,
-      })
+      setDoc(itemDoc(sharedListId!, itemId), payload)
         .then(() => {
           handleSuccess(`${cleanName} adicionado`);
         })

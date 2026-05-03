@@ -24,6 +24,7 @@ import {
 } from "firebase/firestore";
 import { getDb, isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
 import { storage } from "../../utils/storage";
+import { migrateItemPayload } from "../../utils/firestorePayloadValidator";
 import type {
   Item,
   Category,
@@ -95,16 +96,19 @@ async function migrateLocalDataToList(listId: string) {
     categories: categories.length > 0 ? categories : undefined,
   });
 
+  // ── Migrar items com validação stricta ──
   items.forEach((it) => {
-    const ref = doc(getDb(), "salas", listId, "items", it.id);
-    batch.set(ref, {
+    const payload = migrateItemPayload(it.id, {
       name: it.name,
-      qty: it.qty,
       categoryId: it.categoryId,
+      qty: it.qty,
       status: it.status,
-      price: it.price ?? null,
-      createdAt: it.createdAt ?? Date.now(),
+      price: it.price,
     });
+    if (payload) {
+      const ref = doc(getDb(), "salas", listId, "items", it.id);
+      batch.set(ref, payload);
+    }
   });
 
   baseList.forEach((b, i) => {
