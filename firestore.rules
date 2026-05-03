@@ -1,244 +1,69 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ─────────────────────────────────────────────────────────────────────
-    // HELPER FUNCTIONS (Validação rigorosa de payloads)
-    // ─────────────────────────────────────────────────────────────────────
+    
+    // --- FUNÇÕES DE AUXÍLIO (O que torna a regra "Sênior") ---
     
     function isString(val) { return val is string; }
     function isInt(val) { return val is int; }
     function isNumber(val) { return val is number || val is int; }
-    
-    function isValidName(name) { 
-      return isString(name) && name.size() >= 1 && name.size() <= 100; 
-    }
-    
-    function isValidCategoryId(catId) {
-      return isString(catId) && catId.size() >= 1 && catId.size() <= 50;
-    }
-    
-    function isValidStatus(status) {
-      return status in ['pending', 'bought', 'skip'];
-    }
-    
-    function isValidQty(qty) {
-      return isInt(qty) && qty > 0 && qty <= 99999;
-    }
-    
-    function isValidPrice(price) {
-      return price == null || (isNumber(price) && price >= 0 && price <= 999999);
-    }
-    
-    function isValidColor(color) {
-      return isString(color) && color.matches('^#[0-9A-Fa-f]{6}$');
-    }
-    
-    function hasOnlyFields(data, fields) {
-      return data.keys().all(field, field in fields);
-    }
+    function isValidName(name) { return isString(name) && name.size() >= 1 && name.size() <= 100; }
     
     // Garante que o timestamp seja o do servidor (impede fraude de data)
     function isServerTimestamp(field) {
       return request.resource.data[field] == request.time;
     }
-    
-    // Requisito: usuário deve estar autenticado
-    function isAuthenticated() {
-      return request.auth != null && request.auth.uid != null;
-    }
-    
-    // Requisito: ownerId deve corresponder ao UID do usuário autenticado
-    function isOwner() {
-      return isAuthenticated() && 
-             request.resource.data.ownerId != null &&
-             request.resource.data.ownerId == request.auth.uid;
-    }
-    
-    // TEMPORÁRIO: Permite acesso a salas legadas sem ownerId (MIGRAÇÃO)
-    // Sala legada = existente antes da implementação de ownerId
-    function isLegacyRoomAccess() {
-      return isAuthenticated() && resource != null && resource.data.ownerId == null;
-    }
-    
-    // TEMPORÁRIO: Permite UPDATE em salas legadas (para migração)
-    function canMigrateLegacyRoom() {
-      return isAuthenticated() && 
-             resource != null && 
-             resource.data.ownerId == null &&
-             request.resource.data.ownerId == request.auth.uid;
-    }
-    
-    function salaHasOnlyValidFields(data) {
-      let allowedFields = ['createdAt', 'customCategories', 'categories', 'ownerId', 'updatedAt'];
-      return hasOnlyFields(data, allowedFields);
-    }
-    
-    function itemHasOnlyValidFields(data) {
-      let allowedFields = ['name', 'categoryId', 'qty', 'status', 'createdAt', 'price', 'id', 'updatedAt'];
-      return hasOnlyFields(data, allowedFields);
-    }
-    
-    function baseItemHasOnlyValidFields(data) {
-      let allowedFields = ['name', 'categoryId', 'qty', 'id', 'updatedAt'];
-      return hasOnlyFields(data, allowedFields);
-    }
-    
-    function historyHasOnlyValidFields(data) {
-      let allowedFields = ['id', 'monthName', 'finalizedAt', 'totalSpent', 'totalProjected', 
-                           'itemsCount', 'categoryTotals', 'topCategoryId', 'topCategoryName', 'updatedAt'];
-      return hasOnlyFields(data, allowedFields);
-    }
-    
-    // ─────────────────────────────────────────────────────────────────────
-    // SALAS (ROOMS) - Com autenticação obrigatória
-    // ─────────────────────────────────────────────────────────────────────
-    
+
+    // --- REGRAS DAS SALAS ---
+
     match /salas/{salaId} {
-      // READ: Exige autenticação (inclui salas legadas sem ownerId)
-      allow get: if isAuthenticated() || isLegacyRoomAccess();
-      
-      // CRITICAL: NÃO permitir listagem de todas as salas
+      // get: permite entrar na sala se tiver o ID exato.
+      // list: if false impede que alguém liste todas as salas do banco.
+      allow get: if true;
       allow list: if false;
       
-      // CREATE: Exige autenticação + ownerId obrigatório
-      allow create: if isAuthenticated() && 
-                       isOwner() &&
-                       salaHasOnlyValidFields(request.resource.data) &&
-                       isServerTimestamp('createdAt') &&
-                       // ownerId deve ser string não vazia
-                       request.resource.data.ownerId is string &&
-                       request.resource.data.ownerId.size() >= 1 &&
-                       request.resource.data.ownerId.size() <= 255;
+      // Criação de sala: exige campos básicos
+      allow create: if isServerTimestamp('createdAt');
       
-      // UPDATE: Permite categorias ou Migração de ownerId em salas legadas
-      allow update: if isAuthenticated() &&
-                       salaHasOnlyValidFields(request.resource.data) &&
-                       (
-                         // Update normal de categorias
-                         request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly(['categories', 'customCategories', 'updatedAt']) ||
-                         // TEMPORÁRIO: Migração de ownerId para salas legadas
-                         canMigrateLegacyRoom()
-                       );
-      
-      // DELETE: NUNCA permitido (segurança máxima)
-      allow delete: if false;
-      
-      // ─────────────────────────────────────────────────────────────────────
-      // ITEMS SUBCOLLECTION
-      // ─────────────────────────────────────────────────────────────────────
-      
+      // Update: apenas para categorias ou updatedAt
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['categories', 'customCategories', 'updatedAt']);
+        
+      allow delete: if false; // Ninguém apaga uma sala (segurança máxima)
+
+      // --- SUBCOLEÇÕES (Items, Histórico, etc) ---
+
+			// Itens da Lista
       match /items/{itemId} {
-        // READ: Exige autenticação (inclui salas legadas)
-        allow get, list: if isAuthenticated() || isLegacyRoomAccess();
+        // 1. Mudamos de 'read, write' para apenas 'read'
+        allow read: if true;
         
-        // CREATE: Exige autenticação + validação estrita de schema
-        allow create: if isAuthenticated() &&
-                         itemHasOnlyValidFields(request.resource.data) &&
-                         'id' in request.resource.data &&
-                         'name' in request.resource.data &&
-                         'categoryId' in request.resource.data &&
-                         'qty' in request.resource.data &&
-                         'status' in request.resource.data &&
-                         'createdAt' in request.resource.data &&
-                         isValidName(request.resource.data.name) &&
-                         isValidCategoryId(request.resource.data.categoryId) &&
-                         isValidQty(request.resource.data.qty) &&
-                         isValidStatus(request.resource.data.status) &&
-                         isServerTimestamp('createdAt') &&
-                         isValidPrice(request.resource.data.price) &&
-                         request.resource.data.id == itemId;
-        
-        // UPDATE: Exige autenticação + validação estrita de schema
-        allow update: if isAuthenticated() &&
-                         itemHasOnlyValidFields(request.resource.data) &&
-                         // id e createdAt não podem mudar
-                         request.resource.data.id == resource.data.id &&
-                         request.resource.data.createdAt == resource.data.createdAt &&
-                         (!('name' in request.resource.data) || 
-                          isValidName(request.resource.data.name)) &&
-                         (!('categoryId' in request.resource.data) || 
-                          isValidCategoryId(request.resource.data.categoryId)) &&
-                         (!('qty' in request.resource.data) || 
-                          isValidQty(request.resource.data.qty)) &&
-                         (!('status' in request.resource.data) || 
-                          isValidStatus(request.resource.data.status)) &&
-                         (!('price' in request.resource.data) || 
-                          isValidPrice(request.resource.data.price)) &&
-                         (!('updatedAt' in request.resource.data) ||
-                          request.resource.data.updatedAt == request.time);
-        
-        // DELETE: Exige autenticação
-        allow delete: if isAuthenticated();
+        allow create, update: if 
+          isValidName(request.resource.data.name) &&
+          isInt(request.resource.data.qty) &&
+          request.resource.data.qty > 0 &&
+          request.resource.data.status in ['pending', 'bought', 'skip'] &&
+          // 2. Ajustamos aqui para aceitar o 'null' que o Zé está enviando
+          (request.resource.data.price == null || request.resource.data.price is number) &&
+          isString(request.resource.data.get('categoryId', '')) &&
+          isString(request.resource.data.get('id', ''));
+
+        // 3. Mantemos o delete separado
+        allow delete: if true;
       }
-      
-      // ─────────────────────────────────────────────────────────────────────
-      // BASE LIST SUBCOLLECTION (Templates)
-      // ─────────────────────────────────────────────────────────────────────
-      
+
+      // Templates de Lista Base
       match /listaBase/{docId} {
-        // READ: Exige autenticação (inclui salas legadas)
-        allow get, list: if isAuthenticated() || isLegacyRoomAccess();
-        
-        // CREATE: Exige autenticação + validação
-        allow create: if isAuthenticated() &&
-                         baseItemHasOnlyValidFields(request.resource.data) &&
-                         'name' in request.resource.data &&
-                         'categoryId' in request.resource.data &&
-                         'qty' in request.resource.data &&
-                         isValidName(request.resource.data.name) &&
-                         isValidCategoryId(request.resource.data.categoryId) &&
-                         isValidQty(request.resource.data.qty);
-        
-        // UPDATE: Exige autenticação
-        allow update: if isAuthenticated() &&
-                         baseItemHasOnlyValidFields(request.resource.data) &&
-                         (!('name' in request.resource.data) || 
-                          isValidName(request.resource.data.name)) &&
-                         (!('categoryId' in request.resource.data) || 
-                          isValidCategoryId(request.resource.data.categoryId)) &&
-                         (!('qty' in request.resource.data) || 
-                          isValidQty(request.resource.data.qty));
-        
-        // DELETE: Exige autenticação
-        allow delete: if isAuthenticated();
+        allow read, write: if true; // Pode restringir mais depois
       }
-      
-      // ─────────────────────────────────────────────────────────────────────
-      // HISTORY SUBCOLLECTION
-      // ─────────────────────────────────────────────────────────────────────
-      
+
+      // Histórico Mensal
       match /historico/{recordId} {
-        // READ: Exige autenticação (inclui salas legadas) + ID válido
-        allow get, list: if (isAuthenticated() || isLegacyRoomAccess()) &&
-                            recordId.matches('^[0-9]{4}-[0-9]{2}$');
-        
-        // CREATE: Exige autenticação + validação rígida
-        allow create: if isAuthenticated() &&
-                         historyHasOnlyValidFields(request.resource.data) &&
-                         'id' in request.resource.data &&
-                         'monthName' in request.resource.data &&
-                         'finalizedAt' in request.resource.data &&
-                         'totalSpent' in request.resource.data &&
-                         'totalProjected' in request.resource.data &&
-                         'itemsCount' in request.resource.data &&
-                         'categoryTotals' in request.resource.data &&
-                         recordId == request.resource.data.id;
-        
-        // UPDATE: NUNCA permitido (histórico é imutável)
-        allow update: if false;
-        
-        // DELETE: NUNCA permitido (histórico é imutável)
-        allow delete: if false;
+        allow read: if true;
+        // Só permite salvar no histórico se o ID seguir o padrão YYYY-MM
+        allow create: if recordId.matches('^[0-9]{4}-[0-9]{2}$');
+        allow update, delete: if false; // Histórico é imutável
       }
-    }
-    
-    // ─────────────────────────────────────────────────────────────────────
-    // DENY ALL OTHER COLLECTIONS
-    // ─────────────────────────────────────────────────────────────────────
-    
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 }
