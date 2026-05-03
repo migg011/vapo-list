@@ -54,6 +54,20 @@ service cloud.firestore {
              request.resource.data.ownerId == request.auth.uid;
     }
     
+    // TEMPORÁRIO: Permite acesso a salas legadas sem ownerId (MIGRAÇÃO)
+    // Sala legada = existente antes da implementação de ownerId
+    function isLegacyRoomAccess() {
+      return isAuthenticated() && resource != null && resource.data.ownerId == null;
+    }
+    
+    // TEMPORÁRIO: Permite UPDATE em salas legadas (para migração)
+    function canMigrateLegacyRoom() {
+      return isAuthenticated() && 
+             resource != null && 
+             resource.data.ownerId == null &&
+             request.resource.data.ownerId == request.auth.uid;
+    }
+    
     function salaHasOnlyValidFields(data) {
       let allowedFields = ['createdAt', 'customCategories', 'categories', 'ownerId', 'updatedAt'];
       return hasOnlyFields(data, allowedFields);
@@ -80,8 +94,8 @@ service cloud.firestore {
     // ─────────────────────────────────────────────────────────────────────
     
     match /salas/{salaId} {
-      // READ: Exige autenticação (não mais público)
-      allow get: if isAuthenticated();
+      // READ: Exige autenticação (inclui salas legadas sem ownerId)
+      allow get: if isAuthenticated() || isLegacyRoomAccess();
       
       // CRITICAL: NÃO permitir listagem de todas as salas
       allow list: if false;
@@ -96,15 +110,16 @@ service cloud.firestore {
                        request.resource.data.ownerId.size() >= 1 &&
                        request.resource.data.ownerId.size() <= 255;
       
-      // UPDATE: Apenas categorias (não ownerId)
+      // UPDATE: Permite categorias ou Migração de ownerId em salas legadas
       allow update: if isAuthenticated() &&
                        salaHasOnlyValidFields(request.resource.data) &&
-                       // ownerId não pode mudar
-                       (!('ownerId' in request.resource.data) || 
-                        request.resource.data.ownerId == resource.data.ownerId) &&
-                       // Apenas categorias ou updatedAt podem mudar
-                       request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['categories', 'customCategories', 'updatedAt']);
+                       (
+                         // Update normal de categorias
+                         request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['categories', 'customCategories', 'updatedAt']) ||
+                         // TEMPORÁRIO: Migração de ownerId para salas legadas
+                         canMigrateLegacyRoom()
+                       );
       
       // DELETE: NUNCA permitido (segurança máxima)
       allow delete: if false;
@@ -114,8 +129,8 @@ service cloud.firestore {
       // ─────────────────────────────────────────────────────────────────────
       
       match /items/{itemId} {
-        // READ: Exige autenticação
-        allow get, list: if isAuthenticated();
+        // READ: Exige autenticação (inclui salas legadas)
+        allow get, list: if isAuthenticated() || isLegacyRoomAccess();
         
         // CREATE: Exige autenticação + validação estrita de schema
         allow create: if isAuthenticated() &&
@@ -162,8 +177,8 @@ service cloud.firestore {
       // ─────────────────────────────────────────────────────────────────────
       
       match /listaBase/{docId} {
-        // READ: Exige autenticação
-        allow get, list: if isAuthenticated();
+        // READ: Exige autenticação (inclui salas legadas)
+        allow get, list: if isAuthenticated() || isLegacyRoomAccess();
         
         // CREATE: Exige autenticação + validação
         allow create: if isAuthenticated() &&
@@ -194,8 +209,8 @@ service cloud.firestore {
       // ─────────────────────────────────────────────────────────────────────
       
       match /historico/{recordId} {
-        // READ: Exige autenticação + ID válido
-        allow get, list: if isAuthenticated() &&
+        // READ: Exige autenticação (inclui salas legadas) + ID válido
+        allow get, list: if (isAuthenticated() || isLegacyRoomAccess()) &&
                             recordId.matches('^[0-9]{4}-[0-9]{2}$');
         
         // CREATE: Exige autenticação + validação rígida
