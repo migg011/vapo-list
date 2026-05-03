@@ -1,310 +1,67 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ─────────────────────────────────────────────────────────────────────
-    // HELPER FUNCTIONS
-    // ─────────────────────────────────────────────────────────────────────
     
-    function isValidSalaId(id) {
-      // Room ID format: XXXX-XXXX (4 alphanumeric, dash, 4 alphanumeric)
-      return id.matches('[A-Z0-9]{4}-[A-Z0-9]{4}');
-    }
-
-    function isValidString(value, minLen, maxLen) {
-      return value is string && 
-             value.size() >= minLen && 
-             value.size() <= maxLen &&
-             value.trim().size() > 0;
-    }
-
-    function isValidNumber(value, min, max) {
-      return value is number && value >= min && value <= max;
-    }
-
-    function isValidItemStatus(status) {
-      return status in ['pending', 'bought', 'skip'];
-    }
-
-    function isValidCategoryId(id) {
-      return isValidString(id, 1, 50);
-    }
-
-    function isValidItemName(name) {
-      return isValidString(name, 1, 100);
-    }
-
-    function isValidQty(qty) {
-      return qty is number && qty > 0 && qty <= 99999;
-    }
-
-    function isValidPrice(price) {
-      return price is number && price >= 0 && price <= 999999;
-    }
-
-    function isValidColorHex(color) {
-      return color is string && color.matches('^#[0-9A-Fa-f]{6}$');
-    }
-
-    function isValidTimestamp(ts) {
-      return ts is timestamp || ts == request.time;
-    }
-
-    function getCategoryColor(category) {
-      return category is map && 'color' in category && isValidColorHex(category.color);
-    }
-
-    function isValidCategory(category) {
-      return category is map &&
-             'id' in category &&
-             'name' in category &&
-             'color' in category &&
-             category.size() == 3 &&
-             isValidCategoryId(category.id) &&
-             isValidString(category.name, 1, 50) &&
-             isValidColorHex(category.color);
-    }
-
-    function isValidCategoriesArray(categories) {
-      return categories is list &&
-             categories.size() <= 100 &&
-             categories.size() >= 0 &&
-             categories.all(c, isValidCategory(c));
-    }
-
-    function isValidCustomCategories(custom) {
-      return custom is map &&
-             custom.size() <= 500 &&
-             custom.all(k, 
-               k is string &&
-               k.size() <= 50 &&
-               custom[k] is string &&
-               custom[k].size() >= 1 &&
-               custom[k].size() <= 50
-             );
-    }
-
-    function itemDocHasOnlyValidFields(data) {
-      let allowedFields = ['name', 'categoryId', 'qty', 'status', 'createdAt', 'price', 'id', 'updatedAt'];
-      return data.keys().all(field, field in allowedFields);
-    }
-
-    function baseItemDocHasOnlyValidFields(data) {
-      let allowedFields = ['name', 'categoryId', 'qty', 'id', 'updatedAt'];
-      return data.keys().all(field, field in allowedFields);
-    }
-
-    function historyRecordHasOnlyValidFields(data) {
-      let allowedFields = ['id', 'monthName', 'finalizedAt', 'totalSpent', 'totalProjected', 
-                           'itemsCount', 'categoryTotals', 'topCategoryId', 'topCategoryName', 'updatedAt'];
-      return data.keys().all(field, field in allowedFields);
-    }
-
-    function salaDocHasOnlyValidFields(data) {
-      let allowedFields = ['createdAt', 'customCategories', 'categories', 'updatedAt'];
-      return data.keys().all(field, field in allowedFields);
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // SALAS (ROOMS) - Main collection
-    // ─────────────────────────────────────────────────────────────────────
+    // --- FUNÇÕES DE AUXÍLIO (O que torna a regra "Sênior") ---
     
+    function isString(val) { return val is string; }
+    function isInt(val) { return val is int; }
+    function isNumber(val) { return val is number || val is int; }
+    function isValidName(name) { return isString(name) && name.size() >= 1 && name.size() <= 100; }
+    
+    // Garante que o timestamp seja o do servidor (impede fraude de data)
+    function isServerTimestamp(field) {
+      return request.resource.data[field] == request.time;
+    }
+
+    // --- REGRAS DAS SALAS ---
+
     match /salas/{salaId} {
-      // READ: Allow get only (no list allowed)
-      allow get: if isValidSalaId(salaId) && 
-                    request.auth == null;  // Public read by room ID
+      // get: permite entrar na sala se tiver o ID exato.
+      // list: if false impede que alguém liste todas as salas do banco.
+      allow get: if true;
+      allow list: if false;
       
-      allow list: if false;  // CRITICAL: No listing entire collection
-
-      // CREATE: Strict validation for new rooms
-      allow create: if request.auth == null &&
-                       isValidSalaId(salaId) &&
-                       request.resource.data.keys().size() <= 10 &&
-                       salaDocHasOnlyValidFields(request.resource.data) &&
-                       'createdAt' in request.resource.data &&
-                       request.resource.data.createdAt == request.time &&
-                       (
-                         !('customCategories' in request.resource.data) ||
-                         isValidCustomCategories(request.resource.data.customCategories)
-                       ) &&
-                       (
-                         !('categories' in request.resource.data) ||
-                         isValidCategoriesArray(request.resource.data.categories)
-                       );
-
-      // UPDATE: Allow only on authorized fields
-      allow update: if isValidSalaId(salaId) &&
-                       request.auth == null &&
-                       request.resource.data.keys().size() <= 10 &&
-                       salaDocHasOnlyValidFields(request.resource.data) &&
-                       // createdAt must NOT change
-                       (!('createdAt' in request.resource.data) || 
-                        request.resource.data.createdAt == resource.data.createdAt) &&
-                       // Only allow updates to customCategories or categories
-                       (
-                         (
-                           'customCategories' in request.resource.data &&
-                           isValidCustomCategories(request.resource.data.customCategories)
-                         ) ||
-                         (
-                           'categories' in request.resource.data &&
-                           isValidCategoriesArray(request.resource.data.categories)
-                         ) ||
-                         ('updatedAt' in request.resource.data && 
-                          request.resource.data.updatedAt == request.time)
-                       );
-
-      // DELETE: DENY all (rooms cannot be deleted by client)
-      allow delete: if false;
-
-      // ─────────────────────────────────────────────────────────────────────
-      // ITEMS SUBCOLLECTION
-      // ─────────────────────────────────────────────────────────────────────
+      // Criação de sala: exige campos básicos
+      allow create: if isServerTimestamp('createdAt');
       
-      match /items/{itemId} {
-        // READ operations
-        allow get, list: if isValidSalaId(salaId);
+      // Update: apenas para categorias ou updatedAt
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['categories', 'customCategories', 'updatedAt']);
+        
+      allow delete: if false; // Ninguém apaga uma sala (segurança máxima)
 
-        // CREATE: Validate complete item schema
-        allow create: if isValidSalaId(salaId) &&
-                         request.resource.data.keys().size() <= 10 &&
-                         itemDocHasOnlyValidFields(request.resource.data) &&
-                         'id' in request.resource.data &&
-                         'name' in request.resource.data &&
-                         'categoryId' in request.resource.data &&
-                         'qty' in request.resource.data &&
-                         'status' in request.resource.data &&
-                         'createdAt' in request.resource.data &&
-                         isValidItemName(request.resource.data.name) &&
-                         isValidCategoryId(request.resource.data.categoryId) &&
-                         isValidQty(request.resource.data.qty) &&
-                         isValidItemStatus(request.resource.data.status) &&
-                         request.resource.data.createdAt == request.time &&
-                         (!('price' in request.resource.data) ||
-                          request.resource.data.price == null ||
-                          isValidPrice(request.resource.data.price)) &&
-                         request.resource.data.id == itemId;
+      // --- SUBCOLEÇÕES (Items, Histórico, etc) ---
 
-        // UPDATE: Allow only on mutable fields
-        allow update: if isValidSalaId(salaId) &&
-                         itemDocHasOnlyValidFields(request.resource.data) &&
-                         // id and createdAt must NOT change
-                         request.resource.data.id == resource.data.id &&
-                         request.resource.data.createdAt == resource.data.createdAt &&
-                         // Validate updated fields
-                         (!('name' in request.resource.data) ||
-                          isValidItemName(request.resource.data.name)) &&
-                         (!('categoryId' in request.resource.data) ||
-                          isValidCategoryId(request.resource.data.categoryId)) &&
-                         (!('qty' in request.resource.data) ||
-                          isValidQty(request.resource.data.qty)) &&
-                         (!('status' in request.resource.data) ||
-                          isValidItemStatus(request.resource.data.status)) &&
-                         (!('price' in request.resource.data) ||
-                          request.resource.data.price == null ||
-                          isValidPrice(request.resource.data.price)) &&
-                         (!('updatedAt' in request.resource.data) ||
-                          request.resource.data.updatedAt == request.time);
+      // Itens da Lista
+			match /items/{itemId} {
+        allow read: if true;
+        
+        allow create, update: if 
+          isValidName(request.resource.data.name) &&
+          isInt(request.resource.data.qty) &&
+          request.resource.data.qty > 0 &&
+          request.resource.data.status in ['pending', 'bought', 'skip'] &&
+          (request.resource.data.get('price', 0) is number || request.resource.data.get('price', 0) is int) &&
+          // ACEITANDO OS CAMPOS NOVOS DO ZÉ:
+          isString(request.resource.data.get('categoryId', '')) &&
+          isString(request.resource.data.get('id', ''));
 
-        // DELETE: Allow item deletion
-        allow delete: if isValidSalaId(salaId);
+        allow delete: if true;
       }
 
-      // ─────────────────────────────────────────────────────────────────────
-      // BASE LIST SUBCOLLECTION (Templates)
-      // ─────────────────────────────────────────────────────────────────────
-      
-      match /listaBase/{baseId} {
-        // READ operations
-        allow get, list: if isValidSalaId(salaId);
-
-        // CREATE: Validate base item schema
-        allow create: if isValidSalaId(salaId) &&
-                         request.resource.data.keys().size() <= 8 &&
-                         baseItemDocHasOnlyValidFields(request.resource.data) &&
-                         'name' in request.resource.data &&
-                         'categoryId' in request.resource.data &&
-                         'qty' in request.resource.data &&
-                         isValidItemName(request.resource.data.name) &&
-                         isValidCategoryId(request.resource.data.categoryId) &&
-                         isValidQty(request.resource.data.qty);
-
-        // UPDATE: Allow field updates
-        allow update: if isValidSalaId(salaId) &&
-                         baseItemDocHasOnlyValidFields(request.resource.data) &&
-                         (!('name' in request.resource.data) ||
-                          isValidItemName(request.resource.data.name)) &&
-                         (!('categoryId' in request.resource.data) ||
-                          isValidCategoryId(request.resource.data.categoryId)) &&
-                         (!('qty' in request.resource.data) ||
-                          isValidQty(request.resource.data.qty)) &&
-                         (!('updatedAt' in request.resource.data) ||
-                          request.resource.data.updatedAt == request.time);
-
-        // DELETE: Allow base item deletion
-        allow delete: if isValidSalaId(salaId);
+      // Templates de Lista Base
+      match /listaBase/{docId} {
+        allow read, write: if true; // Pode restringir mais depois
       }
 
-      // ─────────────────────────────────────────────────────────────────────
-      // HISTORY SUBCOLLECTION
-      // ─────────────────────────────────────────────────────────────────────
-      
+      // Histórico Mensal
       match /historico/{recordId} {
-        // READ operations
-        allow get, list: if isValidSalaId(salaId);
-
-        // CREATE: Validate history record schema
-        allow create: if isValidSalaId(salaId) &&
-                         request.resource.data.keys().size() <= 12 &&
-                         historyRecordHasOnlyValidFields(request.resource.data) &&
-                         'id' in request.resource.data &&
-                         'monthName' in request.resource.data &&
-                         'finalizedAt' in request.resource.data &&
-                         'totalSpent' in request.resource.data &&
-                         'totalProjected' in request.resource.data &&
-                         'itemsCount' in request.resource.data &&
-                         'categoryTotals' in request.resource.data &&
-                         isValidString(request.resource.data.id, 7, 7) &&
-                         request.resource.data.id.matches('^[0-9]{4}-[0-9]{2}$') &&
-                         isValidString(request.resource.data.monthName, 1, 50) &&
-                         isValidNumber(request.resource.data.finalizedAt, 0, 9999999999999) &&
-                         isValidNumber(request.resource.data.totalSpent, 0, 999999999) &&
-                         isValidNumber(request.resource.data.totalProjected, 0, 999999999) &&
-                         isValidNumber(request.resource.data.itemsCount, 0, 99999) &&
-                         request.resource.data.categoryTotals is map &&
-                         request.resource.data.categoryTotals.size() <= 100 &&
-                         request.resource.data.id == recordId;
-
-        // UPDATE: Allow field updates
-        allow update: if isValidSalaId(salaId) &&
-                         historyRecordHasOnlyValidFields(request.resource.data) &&
-                         request.resource.data.id == resource.data.id &&
-                         (!('monthName' in request.resource.data) ||
-                          isValidString(request.resource.data.monthName, 1, 50)) &&
-                         (!('finalizedAt' in request.resource.data) ||
-                          isValidNumber(request.resource.data.finalizedAt, 0, 9999999999999)) &&
-                         (!('totalSpent' in request.resource.data) ||
-                          isValidNumber(request.resource.data.totalSpent, 0, 999999999)) &&
-                         (!('totalProjected' in request.resource.data) ||
-                          isValidNumber(request.resource.data.totalProjected, 0, 999999999)) &&
-                         (!('itemsCount' in request.resource.data) ||
-                          isValidNumber(request.resource.data.itemsCount, 0, 99999)) &&
-                         (!('categoryTotals' in request.resource.data) ||
-                          (request.resource.data.categoryTotals is map &&
-                           request.resource.data.categoryTotals.size() <= 100)) &&
-                         (!('updatedAt' in request.resource.data) ||
-                          request.resource.data.updatedAt == request.time);
-
-        // DELETE: Allow history deletion
-        allow delete: if isValidSalaId(salaId);
+        allow read: if true;
+        // Só permite salvar no histórico se o ID seguir o padrão YYYY-MM
+        allow create: if recordId.matches('^[0-9]{4}-[0-9]{2}$');
+        allow update, delete: if false; // Histórico é imutável
       }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // DENY ALL OTHER COLLECTIONS
-    // ─────────────────────────────────────────────────────────────────────
-    
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 }
