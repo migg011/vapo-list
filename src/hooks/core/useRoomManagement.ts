@@ -23,8 +23,7 @@ import {
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
-import { getDb, isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
+import { getDb, getFirebaseAuth, isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
 import { storage } from "../../utils/storage";
 import { 
   migrateItemPayload,
@@ -270,7 +269,7 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
       return;
     }
 
-    const auth = getAuth();
+    const auth = getFirebaseAuth();
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (isMounted) {
         setOwnerUid(user?.uid ?? null);

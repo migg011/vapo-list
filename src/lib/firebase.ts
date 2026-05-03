@@ -6,6 +6,7 @@ import {
   Firestore,
   CACHE_SIZE_UNLIMITED,
 } from "firebase/firestore";
+import { getAuth, Auth } from "firebase/auth";
 
 /**
  * CRÍTICO: Todas as variáveis de ambiente são lidas ESTATICAMENTE aqui.
@@ -87,8 +88,29 @@ export const isFirebaseConfigured = firebaseValidation.valid;
 
 let app: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
 let initializationPromise: Promise<Firestore | null> | null = null;
 let initializationMode: 'offline' | 'online' | 'failed' = 'failed';
+
+/**
+ * Retorna instância de Auth garantindo que a app Firebase existe primeiro.
+ * Evita race condition entre inicialização assíncrona e acesso ao Auth.
+ */
+export function getFirebaseAuth(): Auth {
+  if (!isFirebaseConfigured) {
+    throw new Error("Firebase não configurado. Verifique variáveis de ambiente.");
+  }
+
+  if (!app) {
+    app = initializeApp(getFirebaseConfig());
+  }
+
+  if (!authInstance) {
+    authInstance = getAuth(app);
+  }
+
+  return authInstance;
+}
 
 /**
  * Initializes Firestore in three phases:

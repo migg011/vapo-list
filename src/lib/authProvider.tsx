@@ -11,10 +11,9 @@ import {
   signInAnonymously,
   signOut,
   User,
-  getAuth,
   AuthError,
 } from "firebase/auth";
-import { getDb, isFirebaseConfigured } from "./firebase";
+import { getFirebaseAuth, isFirebaseConfigured } from "./firebase";
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const auth = getAuth();
+    const auth = getFirebaseAuth();
     let isMounted = true;
 
     // Tentar restaurar usuário do localStorage
@@ -99,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const auth = getAuth();
+    const auth = getFirebaseAuth();
     await signInAnonymously(auth)
       .then(({ user }) => {
         setUser(user);
@@ -116,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const auth = getAuth();
+    const auth = getFirebaseAuth();
     await signOut(auth)
       .then(() => {
         setUser(null);
