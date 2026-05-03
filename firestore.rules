@@ -33,8 +33,9 @@ service cloud.firestore {
 
       // --- SUBCOLEÇÕES (Items, Histórico, etc) ---
 
-      // Itens da Lista
-			match /items/{itemId} {
+			// Itens da Lista
+      match /items/{itemId} {
+        // 1. Mudamos de 'read, write' para apenas 'read'
         allow read: if true;
         
         allow create, update: if 
@@ -42,11 +43,12 @@ service cloud.firestore {
           isInt(request.resource.data.qty) &&
           request.resource.data.qty > 0 &&
           request.resource.data.status in ['pending', 'bought', 'skip'] &&
-          (request.resource.data.get('price', 0) is number || request.resource.data.get('price', 0) is int) &&
-          // ACEITANDO OS CAMPOS NOVOS DO ZÉ:
+          // 2. Ajustamos aqui para aceitar o 'null' que o Zé está enviando
+          (request.resource.data.price == null || request.resource.data.price is number) &&
           isString(request.resource.data.get('categoryId', '')) &&
           isString(request.resource.data.get('id', ''));
 
+        // 3. Mantemos o delete separado
         allow delete: if true;
       }
 
