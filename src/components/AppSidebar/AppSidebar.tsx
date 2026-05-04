@@ -5,7 +5,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { ShoppingCart, ChartBar as FileBarChart2, Settings, FileDown, History, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
-import { formatMonth } from '../../utils/dateUtils';
+import { formatMonth } from '../../utils/formatting/dateUtils';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'history' | 'year' | 'settings';
 

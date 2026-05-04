@@ -27,7 +27,7 @@ import {
   getCurrentMonthKey,
   formatMonth,
   isFutureMonth,
-} from "../../utils/dateUtils";
+} from "../../utils/formatting/dateUtils";
 import { storage } from "../../utils/storage";
 import { ITEM_STATUS } from "../../constants/categories";
 import type { Item, Category, HistoryRecord, YearSummary } from "../../types";

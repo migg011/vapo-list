@@ -16,14 +16,14 @@ import FinalizeMonthView from "../FinalizeMonthView/FinalizeMonthView";
 import YearSummaryView from "../YearSummary/YearSummary";
 import RoomManager from "../RoomManager/RoomManager";
 import { useShoppingList } from "../../hooks/useShoppingList";
-import { useToast } from "../../hooks/useToast";
-import { formatMonth } from "../../utils/dateUtils";
+import { useFeedbackToast } from "../../hooks/useFeedbackToast";
+import { formatMonth } from "../../utils/formatting/dateUtils";
 import { exportShoppingListPDF } from "../../services/ExportService";
 import type { Item, HistoryRecord } from "../../types";
 import styles from "./ShoppingApp.module.css";
 
 export default function ShoppingApp() {
-  const { toast, showToast } = useToast();
+  const { toast, showToast } = useFeedbackToast();
 
   const list = useShoppingList({
     onError: (error: string) => {

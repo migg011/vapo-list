@@ -29,7 +29,7 @@ import {
   migrateItemPayload,
   migrateBaseItemPayload,
   migrateHistoryPayload,
-} from "../../utils/firestorePayloadValidator";
+} from "../../utils/validation/firestorePayloadValidator";
 import { onAuthStateChanged, User } from "firebase/auth";
 import type {
   Item,

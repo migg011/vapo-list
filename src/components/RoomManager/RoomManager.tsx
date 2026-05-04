@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Zap } from "lucide-react";
 import { useShoppingList } from "../../hooks/useShoppingList";
-import { useToast } from "../../hooks/useToast";
+import { useFeedbackToast } from "../../hooks/useFeedbackToast";
 
 interface RoomManagerProps {
   onJoined: (listId: string) => void;
@@ -11,7 +11,7 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { showToast } = useToast();
+  const { showToast } = useFeedbackToast();
   const { createRoom, joinRoom, isMigrating, isInitializing } = useShoppingList(
     {
       onError: (error: string) => {

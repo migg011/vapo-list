@@ -1,5 +1,5 @@
 import { Calendar, CircleAlert as AlertCircle, CircleCheck as CheckCircle } from 'lucide-react';
-import { formatBRL } from '../../utils/formatCurrency';
+import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { HistoryRecord } from '../../types';
 
 interface FinalizeMonthViewProps {

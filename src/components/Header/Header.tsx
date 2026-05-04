@@ -1,6 +1,6 @@
 import { Menu, Zap } from 'lucide-react';
 import styles from './Header.module.css';
-import { formatBRL } from '../../utils/formatCurrency';
+import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { ShoppingStats } from '../../types';
 
 import HeaderActions from '../HeaderActions/HeaderActions';

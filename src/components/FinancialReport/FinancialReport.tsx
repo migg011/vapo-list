@@ -1,4 +1,4 @@
-import { formatBRL } from '../../utils/formatCurrency';
+import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { CategoryReport, ShoppingStats } from '../../types';
 
 interface FinancialReportProps {

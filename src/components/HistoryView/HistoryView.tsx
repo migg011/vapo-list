@@ -1,5 +1,5 @@
 import { Trophy } from 'lucide-react';
-import { formatBRL } from '../../utils/formatCurrency';
+import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { HistoryRecord } from '../../types';
 
 interface HistoryViewProps {

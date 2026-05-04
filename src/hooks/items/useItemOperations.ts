@@ -28,9 +28,9 @@ import {
   increment,
 } from "firebase/firestore";
 import { getDb } from "../../lib/firebase";
-import { guessCategory, categoryKey } from "../../utils/guessCategory";
-import { validateItemName, sanitizePrice } from "../../utils/validateItemName";
-import { createItemPayload, updateItemPayload } from "../../utils/firestorePayloadValidator";
+import { guessCategory, categoryKey } from "../../utils/data/guessCategory";
+import { validateItemName, sanitizePrice } from "../../utils/validation/validateItemName";
+import { createItemPayload, updateItemPayload } from "../../utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
 import type { Item, AddItemResult } from "../../types";
 

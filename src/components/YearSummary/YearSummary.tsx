@@ -1,5 +1,5 @@
 import { TrendingUp, Trophy, Flame } from 'lucide-react';
-import { formatBRL } from '../../utils/formatCurrency';
+import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { YearSummary } from '../../types';
 
 interface YearSummaryViewProps {

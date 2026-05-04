@@ -21,7 +21,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { getDb } from "../../lib/firebase";
-import { createItemPayload } from "../../utils/firestorePayloadValidator";
+import { createItemPayload } from "../../utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
 import type { Item, BaseItem } from "../../types";
 

@@ -21,7 +21,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { getDb } from "../../lib/firebase";
-import { categoryKey } from "../../utils/guessCategory";
+import { categoryKey } from "../../utils/data/guessCategory";
 import { DEFAULT_CATEGORIES } from "../../constants/categories";
 import type { Category, Item } from "../../types";
 
