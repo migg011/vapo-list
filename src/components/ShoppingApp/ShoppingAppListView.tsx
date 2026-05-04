@@ -52,7 +52,7 @@ export function ShoppingAppListView({
         {list.isLoading ? (
           <div className="space-y-4">
             {[...Array(5)].map((_, i) => (
-              <Skeleton key={i} height={16} className="w-full" />
+              <Skeleton key={i} className="h-4 w-full" />
             ))}
           </div>
         ) : (

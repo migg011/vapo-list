@@ -5,12 +5,12 @@ export interface UseShoppingListResult {
   sharedListId: string | null;
   isInitializing: boolean;
   isMigrating: boolean;
-  migrationData: { items: Item[]; baseList: BaseItem[] } | null;
+  migrationData: { items: Item[]; baseList: BaseItem[]; hasData: boolean } | null;
   hasMigrationData: boolean;
   migrateLocalData: () => Promise<void>;
   skipMigration: () => void;
   createRoom: () => Promise<string>;
-  joinRoom: (code: string) => Promise<void>;
+  joinRoom: (code: string) => Promise<string>;
   leaveRoom: () => void;
   generateInviteLink: (listId: string) => string;
 
@@ -39,7 +39,7 @@ export interface UseShoppingListResult {
   // Operações em items
   addItem: (name: string, fallbackCategory?: string) => AddItemResult;
   removeItem: (id: string) => void;
-  updateQty: (id: string, qty: number) => void;
+  updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | null) => void;
   toggleBought: (id: string) => void;
   toggleSkip: (id: string) => void;
@@ -68,8 +68,9 @@ export interface UseShoppingListResult {
 export interface ItemHandlers {
   onToggleBought: (id: string) => void;
   onToggleSkip: (id: string) => void;
-  onUpdateQty: (id: string, qty: number) => void;
+  onUpdateQty: (id: string, delta: number) => void;
   onRemove: (id: string) => void;
+  onRequestRemove: (item: Item) => void;
   onChangeCategory: (itemId: string, categoryId: string) => void;
   onUpdatePrice: (id: string, price: number | null) => void;
 }
@@ -77,3 +78,6 @@ export interface ItemHandlers {
 export interface ShowToastFn {
   (message: string, type?: 'success' | 'error' | 'info'): void;
 }
+
+// Re-export types for convenience
+export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary, BaseItem };

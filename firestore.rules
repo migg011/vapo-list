@@ -2,14 +2,17 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- FUNÇÕES DE AUXÍLIO (O que torna a regra "Sênior") ---
+    // --- FUNÇÕES DE AUXÍLIO ---
     
     function isString(val) { return val is string; }
     function isInt(val) { return val is int; }
     function isNumber(val) { return val is number || val is int; }
     function isValidName(name) { return isString(name) && name.size() >= 1 && name.size() <= 100; }
     
-    // Garante que o timestamp seja o do servidor (impede fraude de data)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
     function isServerTimestamp(field) {
       return request.resource.data[field] == request.time;
     }
@@ -17,52 +20,49 @@ service cloud.firestore {
     // --- REGRAS DAS SALAS ---
 
     match /salas/{salaId} {
-      // get: permite entrar na sala se tiver o ID exato.
-      // list: if false impede que alguém liste todas as salas do banco.
-      allow get: if true;
+      // Acesso autenticado básico
+      allow get: if isAuthenticated();
       allow list: if false;
       
-      // Criação de sala: exige campos básicos
-      allow create: if isServerTimestamp('createdAt');
+      // Criação exige autenticação
+      allow create: if isAuthenticated() && isServerTimestamp('createdAt');
       
-      // Update: apenas para categorias ou updatedAt
-      allow update: if request.resource.data.diff(resource.data).affectedKeys()
-        .hasOnly(['categories', 'customCategories', 'updatedAt']);
-        
-      allow delete: if false; // Ninguém apaga uma sala (segurança máxima)
+      // Update apenas para categorias ou updatedAt
+      allow update: if isAuthenticated() && 
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['categories', 'customCategories', 'updatedAt']);
+         
+      allow delete: if false;
 
-      // --- SUBCOLEÇÕES (Items, Histórico, etc) ---
+      // --- SUBCOLEÇÕES ---
 
-			// Itens da Lista
+      // Itens da Lista
       match /items/{itemId} {
-        // 1. Mudamos de 'read, write' para apenas 'read'
-        allow read: if true;
+        allow read: if isAuthenticated();
         
         allow create, update: if 
+          isAuthenticated() &&
           isValidName(request.resource.data.name) &&
           isInt(request.resource.data.qty) &&
           request.resource.data.qty > 0 &&
           request.resource.data.status in ['pending', 'bought', 'skip'] &&
-          // 2. Ajustamos aqui para aceitar o 'null' que o Zé está enviando
           (request.resource.data.price == null || request.resource.data.price is number) &&
           isString(request.resource.data.get('categoryId', '')) &&
           isString(request.resource.data.get('id', ''));
 
-        // 3. Mantemos o delete separado
-        allow delete: if true;
+        allow delete: if isAuthenticated();
       }
 
       // Templates de Lista Base
       match /listaBase/{docId} {
-        allow read, write: if true; // Pode restringir mais depois
+        allow read, write: if isAuthenticated();
       }
 
       // Histórico Mensal
       match /historico/{recordId} {
-        allow read: if true;
-        // Só permite salvar no histórico se o ID seguir o padrão YYYY-MM
-        allow create: if recordId.matches('^[0-9]{4}-[0-9]{2}$');
-        allow update, delete: if false; // Histórico é imutável
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && recordId.matches('^[0-9]{4}-[0-9]{2}$');
+        allow update, delete: if false;
       }
     }
   }

@@ -34,7 +34,7 @@ export default function ShoppingApp() {
   const list = useShoppingList({
     onError: (error: string) => showToast(error, 'error'),
     onSuccess: (message: string) => showToast(message),
-  }) as unknown as UseShoppingListResult;
+  });
 
   const handlers = useShoppingAppHandlers(
     list,

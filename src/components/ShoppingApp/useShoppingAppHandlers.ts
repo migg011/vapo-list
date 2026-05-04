@@ -176,6 +176,10 @@ export function useShoppingAppHandlers(
     onToggleSkip: list.toggleSkip,
     onUpdateQty: list.updateQty,
     onRemove: list.removeItem,
+    onRequestRemove: (item: any) => {
+      // Handler apenas abre o modal, não remove diretamente
+      // A remoção efetiva acontece via handleConfirmRemove
+    },
     onChangeCategory: list.setItemCategory,
     onUpdatePrice: list.updatePrice,
   };
