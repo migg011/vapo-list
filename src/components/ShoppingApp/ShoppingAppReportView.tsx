@@ -1,9 +1,10 @@
 import React from 'react';
 import SecondaryHeader from '../Header/SecondaryHeader';
 import FinancialReport from '../FinancialReport/FinancialReport';
+import type { UseShoppingListResult } from './types';
 
 interface ShoppingAppReportViewProps {
-  list: any;
+  list: UseShoppingListResult;
   onBack: () => void;
   onMenuClick: () => void;
 }

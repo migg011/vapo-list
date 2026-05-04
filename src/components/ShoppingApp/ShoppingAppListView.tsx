@@ -5,16 +5,18 @@ import AddForm from '../AddForm/AddForm';
 import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
+import type { UseShoppingListResult, ItemHandlers } from './types';
+import type { AddItemResult, Item, Category } from '@/types';
 import styles from './ShoppingApp.module.css';
 
 interface ShoppingAppListViewProps {
-  list: any; // useShoppingList result
+  list: UseShoppingListResult;
   onMenuClick: () => void;
   onAddCategory: () => void;
-  onAdd: (name: string, fallback: string) => any;
+  onAdd: (name: string, fallback: string) => AddItemResult;
   onRequestReset: () => void;
-  onRequestRemove: (item: any) => void;
-  itemHandlers: any;
+  onRequestRemove: (item: Item) => void;
+  itemHandlers: ItemHandlers;
 }
 
 /**
@@ -58,7 +60,7 @@ export function ShoppingAppListView({
             {list.itemsByCategory.length === 0 ? (
               <EmptyState />
             ) : (
-              list.itemsByCategory.map(({ category, items }: any) => (
+              list.itemsByCategory.map(({ category, items }: { category: Category; items: Item[] }) => (
                 <CategorySection
                   key={category.id}
                   category={category}

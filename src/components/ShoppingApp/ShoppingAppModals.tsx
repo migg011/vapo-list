@@ -1,12 +1,12 @@
 import React from 'react';
 import Modal from '../Modal/Modal';
 import { formatMonth } from '@/utils/formatting/dateUtils';
-import type { HistoryRecord, Item } from '@/types';
+import type { HistoryRecord, Item, BaseItem } from '@/types';
 
 interface ShoppingAppModalsProps {
   // Migration
   migrationOpen: boolean;
-  migrationData: { items?: any[]; baseList?: any[] } | undefined;
+  migrationData: { items: Item[]; baseList: BaseItem[] } | undefined;
   sharedListId: string | undefined;
   onMigrateConfirm: () => Promise<void>;
   onMigrateSkip: () => void;

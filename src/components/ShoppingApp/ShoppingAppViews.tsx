@@ -4,9 +4,10 @@ import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
 import HistoryView from '../HistoryView/HistoryView';
 import YearSummary from '../YearSummary/YearSummary';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
+import type { UseShoppingListResult } from './types';
 
 interface ShoppingAppFinalizeViewProps {
-  list: any;
+  list: UseShoppingListResult;
   onBack: () => void;
   onMenuClick: () => void;
   onFinalizeMonth: () => void;
@@ -37,7 +38,7 @@ export function ShoppingAppFinalizeView({
 }
 
 interface ShoppingAppHistoryViewProps {
-  list: any;
+  list: UseShoppingListResult;
   onBack: () => void;
   onMenuClick: () => void;
   onRemoveRecord: (id: string) => void;
@@ -65,7 +66,7 @@ export function ShoppingAppHistoryView({
 }
 
 interface ShoppingAppYearViewProps {
-  list: any;
+  list: UseShoppingListResult;
   yearSelected: number;
   onYearChange: (year: number) => void;
   onBack: () => void;
@@ -81,8 +82,8 @@ export function ShoppingAppYearView({
 }: ShoppingAppYearViewProps) {
   const yearSummary = list.getYearSummary(yearSelected);
   const availableYears = Array.from(
-    new Set(list.history.map((h: any) => Number(h.id.slice(0, 4)))),
-  ).sort((a: number, b: number) => b - a);
+    new Set(list.history.map((h) => Number(h.id.slice(0, 4)))),
+  ).sort((a, b) => b - a);
   const yearsForSelect = availableYears.length > 0 ? availableYears : [yearSelected];
 
   return (
@@ -102,7 +103,7 @@ export function ShoppingAppYearView({
 }
 
 interface ShoppingAppSettingsViewProps {
-  list: any;
+  list: UseShoppingListResult;
   onBack: () => void;
   onMenuClick: () => void;
   onSaveAsBase: () => void;
@@ -125,7 +126,7 @@ export function ShoppingAppSettingsView({
   onRemoveCategory,
 }: ShoppingAppSettingsViewProps) {
   const customCategories = list.categories.filter(
-    (c: any) =>
+    (c) =>
       ![
         'frutas',
         'verduras',

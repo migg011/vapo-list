@@ -1,4 +1,5 @@
-import type { Item } from '@/types';
+import type { Item, Category } from '@/types';
+import type { UseShoppingListResult, ShowToastFn } from './types';
 import { exportShoppingListPDF } from '@/services/ExportService';
 
 /**
@@ -9,8 +10,8 @@ import { exportShoppingListPDF } from '@/services/ExportService';
  * Retorna funções prontas para usar.
  */
 export function useShoppingAppHandlers(
-  list: any, // useShoppingList result
-  showToast: (msg: string, type?: string) => void,
+  list: UseShoppingListResult,
+  showToast: ShowToastFn,
   onMigrateStart: () => void,
   onMigrateEnd: () => void,
   onMigrateError: () => void,
@@ -23,7 +24,7 @@ export function useShoppingAppHandlers(
     if (r.kind === 'merged') {
       showToast(`Quantidade de "${r.item.name}" atualizada (${r.item.qty})`);
     } else if (r.kind === 'added') {
-      const cat = list.categories.find((c: any) => c.id === r.categoryId);
+      const cat = list.categories.find((c: Category) => c.id === r.categoryId);
       const catName = cat?.name ?? r.categoryId;
       showToast(
         r.autoDetected
@@ -106,7 +107,7 @@ export function useShoppingAppHandlers(
   };
 
   // ========== MONTH FINALIZATION ==========
-  const handleFinalizeMonth = (onOverwrite: (record: any) => void, onSetClear: (data: any) => void) => {
+  const handleFinalizeMonth = (onOverwrite: (record: import('@/types').HistoryRecord) => void, onSetClear: (data: { monthName: string }) => void) => {
     const r = list.finalizeCurrentMonth();
     if (r.kind === 'future') {
       showToast('Não é possível finalizar um mês futuro');
