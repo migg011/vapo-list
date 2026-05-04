@@ -90,6 +90,8 @@ export default function ShoppingApp() {
           onRequestReset={() => state.modals.reset.setOpen(true)}
           onRequestRemove={(item) => state.modals.removeItem.setItem(item)}
           itemHandlers={handlers.itemHandlers}
+          onAddItem={list.addItem}
+          onShowToast={showToast}
         />
       )}
 

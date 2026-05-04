@@ -2,11 +2,13 @@ import React from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Header from '../Header/Header';
 import AddForm from '../AddForm/AddForm';
+import { ImportButton } from '../ImportButton';
 import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
 import type { UseShoppingListResult, ItemHandlers } from './types';
 import type { AddItemResult, Item, Category } from '@/types';
+import type { ParsedItem } from '@/lib/parseSimpleList';
 import styles from './ShoppingApp.module.css';
 
 interface ShoppingAppListViewProps {
@@ -17,6 +19,8 @@ interface ShoppingAppListViewProps {
   onRequestReset: () => void;
   onRequestRemove: (item: Item) => void;
   itemHandlers: ItemHandlers;
+  onAddItem?: (item: ParsedItem) => Promise<void>;
+  onShowToast?: (message: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
 /**
@@ -33,6 +37,8 @@ export function ShoppingAppListView({
   onRequestReset,
   onRequestRemove,
   itemHandlers,
+  onAddItem,
+  onShowToast,
 }: ShoppingAppListViewProps) {
   return (
     <>
@@ -47,6 +53,18 @@ export function ShoppingAppListView({
         onAdd={onAdd}
         onAddCategory={onAddCategory}
       />
+
+      {/* Import Button - Bulk Insert */}
+      {onAddItem && (
+        <div className="px-4 pt-2 pb-4 flex justify-end">
+          <ImportButton
+            onAddItem={onAddItem}
+            onShowToast={onShowToast}
+            size="sm"
+            showLabel={true}
+          />
+        </div>
+      )}
 
       <main className={styles.main}>
         {list.isLoading ? (
