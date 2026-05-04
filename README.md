@@ -1,5 +1,10 @@
 # VapoList - Real-time Collaborative Shopping List
 
+[![CI/CD Pipeline](https://github.com/seu-usuario/VapoList/actions/workflows/ci.yml/badge.svg)](https://github.com/seu-usuario/VapoList/actions/workflows/ci.yml)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)](https://www.typescriptlang.org/)
+[![ESLint](https://img.shields.io/badge/ESLint-9.32-yellowgreen)](https://eslint.org)
+[![Vitest](https://img.shields.io/badge/Vitest-3.2-9cf)](https://vitest.dev)
+
 Um aplicativo web progressivo (PWA) de lista de compras colaborativa em tempo real com sincronização instantânea entre dispositivos e suporte offline.
 
 ## Visão Geral
