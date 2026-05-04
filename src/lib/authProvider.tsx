@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   };
 
-  const signOut = async () => {
+  const handleSignOut = async () => {
     if (!isFirebaseConfigured) {
       console.warn("Firebase não configurado - não é possível fazer logout");
       return;
@@ -134,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated,
         loading,
         signIn,
-        signOut,
+        signOut: handleSignOut,
       }}
     >
       {children}

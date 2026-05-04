@@ -284,12 +284,12 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
 
   // ── Operação: Migrar dados locais para a nuvem ────
   const migrateLocalData = useCallback(async () => {
-    if (!sharedListId || !firebaseReady || !migrationData) return;
+    if (!sharedListId || !firebaseReady || !migrationData || !ownerUid) return;
 
     setIsMigrating(true);
     onMigrationStarted?.();
     try {
-      await migrateLocalDataToList(sharedListId);
+      await migrateLocalDataToList(sharedListId, ownerUid);
       setMigrationData(null);
       onMigrationComplete?.();
     } catch (error) {
@@ -299,7 +299,7 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
     } finally {
       setIsMigrating(false);
     }
-  }, [sharedListId, firebaseReady, migrationData, onMigrationStarted, onMigrationComplete, onMigrationError]);
+  }, [sharedListId, firebaseReady, migrationData, ownerUid, onMigrationStarted, onMigrationComplete, onMigrationError]);
 
   // ── Operação: Pular migração ────
   const skipMigration = useCallback(() => {
