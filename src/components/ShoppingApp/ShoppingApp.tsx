@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import Toast from '../Toast/Toast';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import RoomManager from '../RoomManager/RoomManager';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useFeedbackToast } from '@/hooks/useFeedbackToast';
+import { useAuth } from '@/lib/authProvider';
 import { useShoppingAppState } from './useShoppingAppState';
 import { useShoppingAppHandlers } from './useShoppingAppHandlers';
 import { ShoppingAppModals } from './ShoppingAppModals';
@@ -16,6 +17,9 @@ import {
   ShoppingAppSettingsView,
 } from './ShoppingAppViews';
 import type { UseShoppingListResult } from './types';
+import type { ParsedItem } from '@/lib/parseSimpleList';
+import { getDb } from '@/lib/firebase';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
 
 /**
@@ -30,6 +34,7 @@ import styles from './ShoppingApp.module.css';
 export default function ShoppingApp() {
   // ========== HOOKS ==========
   const { toast, showToast } = useFeedbackToast();
+  const { uid } = useAuth();
   const state = useShoppingAppState();
   const list = useShoppingList({
     onError: (error: string) => showToast(error, 'error'),
@@ -43,6 +48,37 @@ export default function ShoppingApp() {
     () => state.modals.migration.setOpen(false),
     () => {}, // erro não precisa fazer nada special
   );
+
+  // ========== IMPORT HANDLER (com ownerId) ==========
+  const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
+    if (!uid || !list.sharedListId) {
+      console.error('[BulkImport] uid ou listId não disponível');
+      return;
+    }
+
+    // Primeiro cria o item via addItem padrão
+    list.addItem(item.name, item.categoryId);
+
+    // Depois adiciona ownerId ao documento existente
+    // O addItem cria o item com ID baseado em uid() local
+    // precisamos encontrar e atualizar
+    // Para simplificar, vamos criar diretamente com ownerId
+
+    // Abordagem direta: criar item com ownerId no Firestore
+    const db = getDb();
+    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const itemRef = doc(db, 'salas', list.sharedListId, 'items', itemId);
+
+    await setDoc(itemRef, {
+      id: itemId,
+      name: item.name,
+      categoryId: item.categoryId,
+      qty: item.qty,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      ownerId: uid, // ← ownerId注入
+    });
+  }, [uid, list]);
 
   // ========== EFFECTS ==========
   useEffect(() => {
@@ -90,7 +126,7 @@ export default function ShoppingApp() {
           onRequestReset={() => state.modals.reset.setOpen(true)}
           onRequestRemove={(item) => state.modals.removeItem.setItem(item)}
           itemHandlers={handlers.itemHandlers}
-          onAddItem={list.addItem}
+          onAddItem={handleBulkImportItem}
           onShowToast={showToast}
         />
       )}
