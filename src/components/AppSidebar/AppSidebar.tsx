@@ -4,10 +4,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { ShoppingCart, ChartBar as FileBarChart2, Settings, FileDown, History, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
+import { ShoppingCart, ChartBar as FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
 import { formatMonth } from '../../utils/formatting/dateUtils';
 
-export type SidebarView = 'list' | 'report' | 'finalize' | 'history' | 'year' | 'settings';
+export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
 
 interface AppSidebarProps {
   open: boolean;
@@ -24,7 +24,6 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'list', label: 'Lista Atual', Icon: ShoppingCart },
   { id: 'report', label: 'Relatório Financeiro', Icon: FileBarChart2 },
   { id: 'finalize', label: 'Finalizar Mês', Icon: CheckCircle },
-  { id: 'history', label: 'Histórico Mensal', Icon: History },
   { id: 'year', label: 'Resumo Anual', Icon: CalendarRange },
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];

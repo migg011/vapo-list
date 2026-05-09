@@ -9,6 +9,7 @@ import { initializeFirebaseApp } from "@/lib/firebase";
 import { AuthProvider, useAuth } from "@/lib/authProvider";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
+import FinalizePage from "./pages/FinalizePage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient({
@@ -65,6 +66,7 @@ const App = () => {
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/join/:id" element={<JoinRoomPage />} />
+                  <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </AuthLoader>

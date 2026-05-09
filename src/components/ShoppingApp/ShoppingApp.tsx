@@ -12,7 +12,6 @@ import { ShoppingAppListView } from './ShoppingAppListView';
 import { ShoppingAppReportView } from './ShoppingAppReportView';
 import {
   ShoppingAppFinalizeView,
-  ShoppingAppHistoryView,
   ShoppingAppYearView,
   ShoppingAppSettingsView,
 } from './ShoppingAppViews';
@@ -150,15 +149,6 @@ export default function ShoppingApp() {
               (data) => state.modals.clearAfterFinalize.setData(data),
             )
           }
-          onRemoveRecord={handlers.handleRemoveHistoryRecord}
-        />
-      )}
-
-      {state.views.isHistory && (
-        <ShoppingAppHistoryView
-          list={list}
-          onBack={() => state.views.set('list')}
-          onMenuClick={() => state.sidebar.setOpen(true)}
           onRemoveRecord={handlers.handleRemoveHistoryRecord}
         />
       )}

@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import type { Item, HistoryRecord } from '@/types';
-import type { SidebarView } from '../AppSidebar/AppSidebar';
 
 /**
  * Hook que centraliza TODO o estado de UI do ShoppingApp.
  * Responsabilidade única: gerenciar modals, views e seleções de usuário.
  * 
- * Este hook ELIMINA a dispersão de useState ao longo do componente.
+ *Este hook ELIMINA a dispersão de useState ao longo do componente.
  */
+export type AppView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
+
 export function useShoppingAppState() {
   // ========== VIEW STATE ==========
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [view, setView] = useState<SidebarView>('list');
+  const [view, setView] = useState<AppView>('list');
 
   // ========== MODAL STATE ==========
   const [resetOpen, setResetOpen] = useState(false);
@@ -43,7 +44,6 @@ export function useShoppingAppState() {
     isList: view === 'list',
     isReport: view === 'report',
     isFinalize: view === 'finalize',
-    isHistory: view === 'history',
     isYear: view === 'year',
     isSettings: view === 'settings',
   };

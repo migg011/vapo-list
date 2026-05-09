@@ -1,7 +1,6 @@
 import React from 'react';
 import SecondaryHeader from '../Header/SecondaryHeader';
 import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
-import HistoryView from '../HistoryView/HistoryView';
 import YearSummary from '../YearSummary/YearSummary';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import type { UseShoppingListResult } from './types';
@@ -31,34 +30,6 @@ export function ShoppingAppFinalizeView({
       <FinalizeMonthView
         history={list.history}
         onFinalizeCurrentMonth={onFinalizeMonth}
-        onRemoveRecord={onRemoveRecord}
-      />
-    </>
-  );
-}
-
-interface ShoppingAppHistoryViewProps {
-  list: UseShoppingListResult;
-  onBack: () => void;
-  onMenuClick: () => void;
-  onRemoveRecord: (id: string) => void;
-}
-
-export function ShoppingAppHistoryView({
-  list,
-  onBack,
-  onMenuClick,
-  onRemoveRecord,
-}: ShoppingAppHistoryViewProps) {
-  return (
-    <>
-      <SecondaryHeader
-        title="Histórico"
-        onBack={onBack}
-        onMenuClick={onMenuClick}
-      />
-      <HistoryView
-        history={list.history}
         onRemoveRecord={onRemoveRecord}
       />
     </>
