@@ -128,6 +128,7 @@ export default function ShoppingApp() {
           onAddItem={handleBulkImportItem}
           onShowToast={showToast}
           onFinalizeClick={() => state.views.set('finalize')}
+          onReportClick={() => state.views.set('report')}
         />
       )}
 

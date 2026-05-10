@@ -3,9 +3,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Header from '../Header/Header';
 import AddForm from '../AddForm/AddForm';
 import { ListActionBar } from '../ListActionBar/ListActionBar';
+import { formatMonth } from '../../utils/formatting/dateUtils';
 import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
+import { ChevronRight } from 'lucide-react';
 import type { UseShoppingListResult, ItemHandlers } from './types';
 import type { AddItemResult, Item, Category } from '@/types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
@@ -22,6 +24,7 @@ interface ShoppingAppListViewProps {
   onAddItem?: (item: ParsedItem) => Promise<void>;
   onShowToast?: (message: string, type?: 'success' | 'error' | 'warning') => void;
   onFinalizeClick?: () => void;
+  onReportClick: () => void;
 }
 
 export function ShoppingAppListView({
@@ -35,20 +38,32 @@ export function ShoppingAppListView({
   onAddItem,
   onShowToast,
   onFinalizeClick,
+  onReportClick,
 }: ShoppingAppListViewProps) {
   return (
     <>
-      <Header
-        stats={list.stats}
-        onMenuClick={onMenuClick}
-        list={list}
-      />
+       <Header
+         stats={list.stats}
+         onMenuClick={onMenuClick}
+         list={list}
+       />
 
-      <AddForm
-        categories={list.categories}
-        onAdd={onAdd}
-        onAddCategory={onAddCategory}
-      />
+       <button
+         type="button"
+         onClick={onReportClick}
+         className="mx-4 mt-3 flex items-center justify-between rounded-xl border border-emerald-200 bg-muted/40 px-4 py-3 transition-colors hover:bg-emerald-50"
+       >
+         <span className="text-sm font-medium">
+           Relatório financeiro de {formatMonth()}
+         </span>
+         <ChevronRight className="h-4 w-4 text-muted-foreground" />
+       </button>
+
+       <AddForm
+         categories={list.categories}
+         onAdd={onAdd}
+         onAddCategory={onAddCategory}
+       />
 
       {/* Action Bar com Importar e Fechar Mês */}
       <ListActionBar
