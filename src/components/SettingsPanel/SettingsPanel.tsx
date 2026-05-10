@@ -1,6 +1,8 @@
 import { Save, Download, Trash2, FileDown, Sun, Moon, Monitor, X, RotateCcw } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
+import SecondaryHeader from '../Header/SecondaryHeader';
+import { useShoppingAppState } from '@/components/ShoppingApp/useShoppingAppState';
 
 const settingsCardClass =
   'rounded-xl border border-border bg-card p-4 shadow-sm space-y-3';
@@ -30,6 +32,7 @@ export default function SettingsPanel({
 }: SettingsPanelProps) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const state = useShoppingAppState();
 
   useEffect(() => {
     setMounted(true);
@@ -39,12 +42,11 @@ export default function SettingsPanel({
 
   return (
     <section className="px-4 pb-24 pt-2 space-y-4">
-      <header className="space-y-1">
-        <h2 className="text-2xl font-semibold tracking-tight">Configurações</h2>
-        <p className="text-sm text-muted-foreground">
-          Gerencie sua lista base, categorias e preferências.
-        </p>
-      </header>
+      <SecondaryHeader
+        title="Configurações"
+        onMenuClick={() => state.sidebar.setOpen(true)}
+        onCartClick={() => state.views.set('list')}
+      />
 
       {/* Tema */}
       <div className={settingsCardClass}>

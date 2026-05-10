@@ -1,6 +1,7 @@
 import React from 'react';
 import SecondaryHeader from '../Header/SecondaryHeader';
 import FinancialReport from '../FinancialReport/FinancialReport';
+import { useShoppingAppState } from './useShoppingAppState';
 import type { UseShoppingListResult } from './types';
 
 interface ShoppingAppReportViewProps {
@@ -14,12 +15,14 @@ export function ShoppingAppReportView({
   onBack,
   onMenuClick,
 }: ShoppingAppReportViewProps) {
+  const state = useShoppingAppState();
+
   return (
     <>
       <SecondaryHeader
         title="Relatório Financeiro"
-        onBack={onBack}
         onMenuClick={onMenuClick}
+        onCartClick={onBack}
       />
       <FinancialReport
         stats={list.stats}

@@ -9,7 +9,7 @@ import HeaderActions from '../HeaderActions/HeaderActions';
 interface HeaderProps {
   stats: ShoppingStats;
   onMenuClick: () => void;
-  list?: ReturnType<typeof useShoppingList>;
+  list: ReturnType<typeof useShoppingList>;
 }
 
 export default function Header({ stats, onMenuClick, list }: HeaderProps) {
@@ -20,7 +20,7 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
       <div className={styles.topRow}>
         <div className={styles.brand}>
           <span className={styles.brandMark} aria-hidden>
-            <Zap className="h-[18px] w-[18px]" strokeWidth={2.75} />
+            <Zap className="h-[16px] w-[16px]" strokeWidth={2.5} />
           </span>
           <h1 className={styles.title}>
             Vapo<span className={styles.titleAccent}>List</span>
@@ -39,21 +39,18 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
         </div>
       </div>
 
-      {/* Status strip — leitura rápida e refinada */}
-      <div className={styles.statusStrip} aria-label="Resumo da lista">
+      {/* Status row — informações secundárias discretas */}
+      <div className={styles.statusRow}>
         <span className={styles.statusItem}>
-          <strong>{stats.pending}</strong>
-          <span>faltando</span>
+          {stats.pending} faltando
         </span>
         <span className={styles.statusDivider} aria-hidden />
         <span className={styles.statusItem}>
-          <strong>{stats.bought}</strong>
-          <span>no carrinho</span>
+          {stats.bought} no carrinho
         </span>
         <span className={styles.statusDivider} aria-hidden />
         <span className={styles.statusItem}>
-          <strong>{stats.skip}</strong>
-          <span>pausado</span>
+          {stats.skip} pausado
         </span>
       </div>
 

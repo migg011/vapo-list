@@ -48,34 +48,16 @@ export function ShoppingAppListView({
          list={list}
        />
 
-       <button
-         type="button"
-         onClick={onReportClick}
-         className="group mx-4 mt-4 flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5 text-left transition-all hover:-translate-y-px"
-         style={{
-           border: '1px solid hsl(var(--border))',
-           boxShadow: 'var(--shadow-soft)',
-         }}
-       >
-         <span
-           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-           style={{
-             background: 'hsl(var(--primary-soft))',
-             color: 'hsl(var(--primary-deep))',
-           }}
-         >
-           <BarChart3 className="h-[18px] w-[18px]" strokeWidth={2.25} />
-         </span>
-         <span className="flex flex-1 flex-col">
-           <span className="text-[10px] font-bold uppercase tracking-[0.6px] text-muted-foreground">
-             Visão analítica
-           </span>
-           <span className="text-[14.5px] font-semibold text-foreground leading-tight mt-0.5">
-             Relatório financeiro de {formatMonth()}
-           </span>
-         </span>
-         <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-       </button>
+<button
+        type="button"
+        onClick={onReportClick}
+        className="w-full mt-3 flex items-center justify-between rounded-none border-y border-emerald-200/50 bg-emerald-50/50 px-4 py-2.5 transition-colors hover:bg-emerald-100/60"
+      >
+        <span className="text-sm font-medium text-emerald-900 dark:text-emerald-100">
+          Visão Analítica de {formatMonth()}
+        </span>
+        <ChevronRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+      </button>
 
        <AddForm
          categories={list.categories}

@@ -4,6 +4,7 @@ import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
 import YearSummary from '../YearSummary/YearSummary';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import type { UseShoppingListResult } from './types';
+import { useShoppingAppState } from './useShoppingAppState';
 
 interface ShoppingAppFinalizeViewProps {
   list: UseShoppingListResult;
@@ -11,7 +12,6 @@ interface ShoppingAppFinalizeViewProps {
   onMenuClick: () => void;
   onFinalizeMonth: () => void;
   onRemoveRecord: (id: string) => void;
-  onInfoClick?: () => void;
 }
 
 export function ShoppingAppFinalizeView({
@@ -20,21 +20,20 @@ export function ShoppingAppFinalizeView({
   onMenuClick,
   onFinalizeMonth,
   onRemoveRecord,
-  onInfoClick,
 }: ShoppingAppFinalizeViewProps) {
+  const state = useShoppingAppState();
+
   return (
     <>
       <SecondaryHeader
         title="Finalizar Mês"
-        onBack={onBack}
         onMenuClick={onMenuClick}
-        onInfoClick={onInfoClick}
+        onCartClick={onBack}
       />
       <FinalizeMonthView
         history={list.history}
         onFinalizeCurrentMonth={onFinalizeMonth}
         onRemoveRecord={onRemoveRecord}
-        onInfoClick={onInfoClick}
       />
     </>
   );

@@ -2,9 +2,9 @@
   position: relative;
   background: var(--gradient-brand);
   color: hsl(0 0% 100%);
-  padding: 14px 18px 18px;
-  padding-top: max(14px, env(safe-area-inset-top));
-  border-radius: 0 0 28px 28px;
+  padding: 8px 16px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  border-radius: 0 0 20px 20px;
   box-shadow: var(--shadow-brand);
   overflow: hidden;
   isolation: isolate;
@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 8px;
 }
 
 .brand {
@@ -93,92 +93,76 @@
 .iconBtn:hover { background: hsl(0 0% 100% / 0.24); }
 .iconBtn:active { transform: scale(0.94); }
 
-/* Status strip */
-.statusStrip {
-  display: inline-flex;
+/* Status row - secondary info */
+.statusRow {
+  display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: hsl(0 0% 100% / 0.13);
-  border: 1px solid hsl(0 0% 100% / 0.18);
-  margin-bottom: 14px;
-  backdrop-filter: blur(8px);
-  font-size: 12px;
+  margin-top: 4px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: hsl(0 0% 100% / 0.7);
 }
 .statusItem {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  color: hsl(0 0% 100% / 0.78);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-.statusItem strong {
-  color: hsl(0 0% 100%);
-  font-weight: 700;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
 }
 .statusDivider {
   width: 1px;
-  height: 12px;
-  background: hsl(0 0% 100% / 0.22);
+  height: 10px;
+  background: hsl(0 0% 100% / 0.15);
 }
 
-/* Premium financial cards */
+/* Premium financial cards - compact */
 .totals {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-
 .totalCard {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 14px 13px;
-  border-radius: 18px;
-  background: hsl(0 0% 100% / 0.10);
-  border: 1px solid hsl(0 0% 100% / 0.16);
-  backdrop-filter: blur(10px);
-  transition: background 0.2s ease, transform 0.12s ease;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: hsl(0 0% 100% / 0.06);
+  border: 1px solid hsl(0 0% 100% / 0.12);
+  backdrop-filter: blur(6px);
+  transition: background 0.2s ease, transform 0.1s ease;
 }
 .totalCard:active { transform: scale(0.99); }
-
 .totalCardActive {
-  background: hsl(0 0% 100% / 0.96);
+  background: hsl(0 0% 100% / 0.85);
   border-color: hsl(0 0% 100%);
-  box-shadow: 0 14px 34px -14px hsl(160 80% 8% / 0.55);
+  box-shadow: 0 4px 12px -4px hsl(160 80% 8% / 0.3);
 }
 .totalCardActive .totalLabel { color: hsl(var(--primary-deep)); }
 .totalCardActive .totalValue { color: hsl(var(--primary-deep)); }
-
 .totalLabel {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 9px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.7px;
-  color: hsl(0 0% 100% / 0.78);
+  letter-spacing: 0.4px;
+  color: hsl(0 0% 100% / 0.6);
 }
-
 .totalValue {
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
   color: hsl(0 0% 100%);
   font-feature-settings: "tnum";
 }
-
 @media (min-width: 768px) {
-  .totalValue { font-size: 21px; }
+  .totalValue { font-size: 17px; }
 }
 
-/* Progress bar */
+/* Progress bar - reduced */
 .progressWrap {
-  height: 4px;
-  background: hsl(0 0% 100% / 0.16);
+  height: 2px;
+  background: hsl(0 0% 100% / 0.1);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -186,6 +170,49 @@
   height: 100%;
   background: linear-gradient(90deg, hsl(150 100% 80%), hsl(0 0% 100%));
   border-radius: 999px;
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 0 12px hsl(150 100% 80% / 0.6);
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 6px hsl(150 100% 80% / 0.3);
+}
+
+/* Secondary header styles */
+.secondaryHeader {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: hsl(var(--background));
+  border-bottom: 1px solid hsl(var(--border));
+}
+.secondaryHeaderTop {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  color: hsl(var(--foreground));
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.menuButton:hover {
+  background: hsl(var(--muted));
+}
+.titleSecondary {
+  flex: 1;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  margin: 0;
+  padding: 0 8px;
 }
