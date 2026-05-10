@@ -9,13 +9,6 @@ interface FinancialReportProps {
 export default function FinancialReport({ stats, categoryReports }: FinancialReportProps) {
   return (
     <section className="px-4 pb-24 pt-2 space-y-4">
-      <header className="space-y-1">
-        <h2 className="text-2xl font-semibold tracking-tight">Relatório Financeiro</h2>
-        <p className="text-sm text-muted-foreground">
-          Visão geral do que já foi gasto até agora.
-        </p>
-      </header>
-
       {/* Total gasto real — única métrica em destaque */}
       <div className="grid grid-cols-1 gap-3">
         <div className="rounded-xl border bg-card p-4 shadow-sm">

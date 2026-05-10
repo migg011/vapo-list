@@ -64,8 +64,8 @@ export function ShoppingAppYearView({
     <>
       <SecondaryHeader
         title="Resumo Anual"
-        onBack={onBack}
         onMenuClick={onMenuClick}
+        onCartClick={onBack}
       />
       <YearSummary
         summary={yearSummary}
@@ -116,8 +116,8 @@ export function ShoppingAppSettingsView({
     <>
       <SecondaryHeader
         title="Configurações"
-        onBack={onBack}
         onMenuClick={onMenuClick}
+        onCartClick={onBack}
       />
       <SettingsPanel
         baseListCount={list.baseList.length}

@@ -1,8 +1,6 @@
 import { TrendingUp, Trophy, Flame } from 'lucide-react';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { YearSummary } from '../../types';
-import SecondaryHeader from '../Header/SecondaryHeader';
-import { useShoppingAppState } from '@/components/ShoppingApp/useShoppingAppState';
 
 interface YearSummaryViewProps {
   summary: YearSummary;
@@ -15,16 +13,8 @@ export default function YearSummaryView({
   onChangeYear,
   availableYears,
 }: YearSummaryViewProps) {
-  const state = useShoppingAppState();
-
   return (
     <section className="px-4 pb-24 pt-2 space-y-4">
-      <SecondaryHeader
-        title="Resumo Anual"
-        onMenuClick={() => state.sidebar.setOpen(true)}
-        onCartClick={() => state.views.set('list')}
-      />
-
       {summary.monthCount === 0 ? (
         <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
           Nenhum mês registrado em {summary.year}. Finalize um mês no Histórico para começar.

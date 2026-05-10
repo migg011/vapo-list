@@ -90,9 +90,9 @@ export default function FinalizeMonthView({
         onDeleteRecord={onRemoveRecord}
       />
 
-      <header className="space-y-1">
+      <div className="space-y-1 pt-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-semibold tracking-tight">Finalizar Mês Atual</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Finalizar Mês Atual</h2>
           <Popover open={isInfoOpen} onOpenChange={setIsInfoOpen}>
             <PopoverTrigger asChild>
               <button
@@ -131,7 +131,7 @@ export default function FinalizeMonthView({
         <p className="text-sm text-muted-foreground">
           Registre um snapshot do mês atual para o histórico.
         </p>
-      </header>
+      </div>
 
       <button
         type="button"

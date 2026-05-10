@@ -1,21 +1,21 @@
 .header {
   position: relative;
-  background: var(--gradient-brand);
+  background: linear-gradient(160deg, hsl(158 90% 45%) 0%, hsl(158 85% 35%) 50%, hsl(158 80% 30%) 100%);
   color: hsl(0 0% 100%);
   padding: 8px 16px 12px;
   padding-top: max(8px, env(safe-area-inset-top));
   border-radius: 0 0 20px 20px;
-  box-shadow: var(--shadow-brand);
+  box-shadow: 0 8px 32px -8px hsl(158 90% 20% / 0.5), 0 2px 8px hsl(0 0% 0% / 0.15);
   overflow: hidden;
   isolation: isolate;
 }
 
 .glow {
   position: absolute;
-  inset: -40% -20% auto auto;
-  width: 320px;
-  height: 320px;
-  background: radial-gradient(circle, hsl(0 0% 100% / 0.18) 0%, transparent 60%);
+  inset: -50% -30% auto auto;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, hsl(150 100% 85% / 0.25) 0%, hsl(150 100% 70% / 0.1) 30%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -48,14 +48,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: hsl(0 0% 100% / 0.18);
-  backdrop-filter: blur(8px);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, hsl(0 0% 100% / 0.25) 0%, hsl(0 0% 100% / 0.1) 100%);
+  backdrop-filter: blur(10px);
   color: hsl(0 0% 100%);
-  border: 1px solid hsl(0 0% 100% / 0.22);
-  box-shadow: 0 4px 14px -4px hsl(160 80% 8% / 0.4);
+  border: 1px solid hsl(0 0% 100% / 0.25);
+  box-shadow: 0 4px 16px -4px hsl(0 0% 0% / 0.3), inset 0 1px 0 hsl(0 0% 100% / 0.2);
 }
 
 .title {
@@ -80,18 +80,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  background: hsl(0 0% 100% / 0.14);
+  background: linear-gradient(135deg, hsl(0 0% 100% / 0.2) 0%, hsl(0 0% 100% / 0.08) 100%);
   color: hsl(0 0% 100%);
-  border: 1px solid hsl(0 0% 100% / 0.18);
+  border: 1px solid hsl(0 0% 100% / 0.22);
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.12s ease;
-  backdrop-filter: blur(8px);
+  transition: all 0.18s ease;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px -2px hsl(0 0% 0% / 0.2);
 }
-.iconBtn:hover { background: hsl(0 0% 100% / 0.24); }
-.iconBtn:active { transform: scale(0.94); }
+.iconBtn:hover { 
+  background: linear-gradient(135deg, hsl(0 0% 100% / 0.3) 0%, hsl(0 0% 100% / 0.15) 100%);
+  box-shadow: 0 4px 12px -2px hsl(0 0% 0% / 0.3);
+}
+.iconBtn:active { transform: scale(0.95); }
 
 /* Status row - secondary info */
 .statusRow {
@@ -114,7 +118,7 @@
   background: hsl(0 0% 100% / 0.15);
 }
 
-/* Premium financial cards - compact */
+/* Premium financial cards - compact with shadow */
 .totals {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -126,55 +130,60 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: hsl(0 0% 100% / 0.06);
-  border: 1px solid hsl(0 0% 100% / 0.12);
-  backdrop-filter: blur(6px);
-  transition: background 0.2s ease, transform 0.1s ease;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: hsl(0 0% 100% / 0.12);
+  border: 1px solid hsl(0 0% 100% / 0.2);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px -4px hsl(0 0% 0% / 0.25);
+  transition: background 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease;
 }
-.totalCard:active { transform: scale(0.99); }
+.totalCard:hover {
+  box-shadow: 0 6px 16px -4px hsl(0 0% 0% / 0.35);
+}
+.totalCard:active { transform: scale(0.98); }
 .totalCardActive {
-  background: hsl(0 0% 100% / 0.85);
+  background: linear-gradient(135deg, hsl(0 0% 100% / 0.95) 0%, hsl(0 0% 96% / 0.9) 100%);
   border-color: hsl(0 0% 100%);
-  box-shadow: 0 4px 12px -4px hsl(160 80% 8% / 0.3);
+  box-shadow: 0 8px 24px -8px hsl(160 80% 20% / 0.45), 0 2px 8px hsl(0 0% 0% / 0.1);
 }
-.totalCardActive .totalLabel { color: hsl(var(--primary-deep)); }
-.totalCardActive .totalValue { color: hsl(var(--primary-deep)); }
+.totalCardActive .totalLabel { color: hsl(158 85% 25%); }
+.totalCardActive .totalValue { color: hsl(158 85% 20%); }
 .totalLabel {
   font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: hsl(0 0% 100% / 0.6);
+  letter-spacing: 0.5px;
+  color: hsl(0 0% 100% / 0.75);
 }
 .totalValue {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   color: hsl(0 0% 100%);
   font-feature-settings: "tnum";
 }
 @media (min-width: 768px) {
-  .totalValue { font-size: 17px; }
+  .totalValue { font-size: 18px; }
 }
 
-/* Progress bar - reduced */
+/* Progress bar - premium with glow */
 .progressWrap {
-  height: 2px;
-  background: hsl(0 0% 100% / 0.1);
+  height: 4px;
+  background: hsl(0 0% 100% / 0.15);
   border-radius: 999px;
   overflow: hidden;
+  box-shadow: inset 0 1px 3px hsl(0 0% 0% / 0.1);
 }
 .progressFill {
   height: 100%;
-  background: linear-gradient(90deg, hsl(150 100% 80%), hsl(0 0% 100%));
+  background: linear-gradient(90deg, hsl(150 100% 70%) 0%, hsl(150 95% 85%) 50%, hsl(0 0% 100%) 100%);
   border-radius: 999px;
   transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 0 6px hsl(150 100% 80% / 0.3);
+  box-shadow: 0 0 12px hsl(150 100% 70% / 0.6), 0 0 4px hsl(150 100% 70% / 0.3);
 }
 
-/* Secondary header styles */
+/* Secondary header styles - premium */
 .secondaryHeader {
   display: flex;
   flex-direction: row;
@@ -183,36 +192,60 @@
   padding: 12px 16px;
   background: hsl(var(--background));
   border-bottom: 1px solid hsl(var(--border));
+  box-shadow: 0 2px 12px -4px hsl(0 0% 0% / 0.12);
+  width: 100%;
+  max-width: 100%;
 }
+
 .secondaryHeaderTop {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   width: 100%;
+  gap: 0;
 }
+
 .menuButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: transparent;
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, hsl(158 85% 45% / 0.12) 0%, hsl(158 85% 45% / 0.06) 100%);
   color: hsl(var(--foreground));
-  border: none;
+  border: 1px solid hsl(158 85% 45% / 0.25);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+  z-index: 10;
+  position: relative;
 }
+
 .menuButton:hover {
-  background: hsl(var(--muted));
+  background: linear-gradient(135deg, hsl(158 85% 45% / 0.25) 0%, hsl(158 85% 45% / 0.12) 100%);
+  box-shadow: 0 4px 12px -4px hsl(158 85% 45% / 0.35);
+  transform: translateY(-1px);
 }
+
+.menuButton:active {
+  transform: scale(0.95);
+}
+
 .titleSecondary {
   flex: 1;
   text-align: center;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: hsl(var(--foreground));
   margin: 0;
-  padding: 0 8px;
+  padding: 0 12px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
