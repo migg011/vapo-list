@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tag, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
 import type { Category } from '../../types';
 
