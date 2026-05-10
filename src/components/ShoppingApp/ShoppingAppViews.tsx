@@ -11,6 +11,7 @@ interface ShoppingAppFinalizeViewProps {
   onMenuClick: () => void;
   onFinalizeMonth: () => void;
   onRemoveRecord: (id: string) => void;
+  onInfoClick?: () => void;
 }
 
 export function ShoppingAppFinalizeView({
@@ -19,6 +20,7 @@ export function ShoppingAppFinalizeView({
   onMenuClick,
   onFinalizeMonth,
   onRemoveRecord,
+  onInfoClick,
 }: ShoppingAppFinalizeViewProps) {
   return (
     <>
@@ -26,11 +28,13 @@ export function ShoppingAppFinalizeView({
         title="Finalizar Mês"
         onBack={onBack}
         onMenuClick={onMenuClick}
+        onInfoClick={onInfoClick}
       />
       <FinalizeMonthView
         history={list.history}
         onFinalizeCurrentMonth={onFinalizeMonth}
         onRemoveRecord={onRemoveRecord}
+        onInfoClick={onInfoClick}
       />
     </>
   );

@@ -3,6 +3,7 @@ import { formatBRL } from '@/utils/formatting/formatCurrency';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useFeedbackToast } from '@/hooks/useFeedbackToast';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
+import HistoryView from '@/components/HistoryView/HistoryView';
 
 /**
  * FinalizePage - Tela dedicada ao fechamento mensal.
@@ -182,43 +183,11 @@ export default function FinalizePage() {
           </section>
         )}
 
-        {/* Histórico dos Meses Anteriores */}
-        <section className="space-y-4">
-          <h2 className="text-2xl font-semibold tracking-tight">Histórico dos Meses Anteriores</h2>
-          
-          {list.history.length === 0 ? (
-            <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
-              <CheckCircle className="mx-auto h-12 w-12 mt-4 text-muted-foreground opacity-50" />
-              <p className="mt-4">Nenhum mês finalizado ainda.</p>
-              <p className="text-sm mt-1">Use "Finalizar Mês" para começar seu histórico.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {list.history.map((record) => (
-                <div 
-                  key={record.id} 
-                  className="rounded-xl border bg-card p-5 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{record.id}</div>
-                      <div className="text-lg font-semibold capitalize mt-1">{record.monthName}</div>
-                      {record.topCategoryName && (
-                        <div className="text-xs text-emerald-600 mt-1">
-                          🏆 Maior gasto: {record.topCategoryName}
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <div className="text-2xl font-bold text-emerald-600">{formatBRL(record.totalSpent)}</div>
-                      <div className="text-xs text-muted-foreground">{record.itemsCount} itens • {formatBRL(record.totalProjected)} projetado</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        {/* Histórico dos Meses Anteriores - Usando componente HistoryView */}
+        <HistoryView
+          history={list.history}
+          onRemoveRecord={list.removeHistoryRecord}
+        />
 
         {/* Ações de Fechamento */}
         <section className="border-t pt-8">
