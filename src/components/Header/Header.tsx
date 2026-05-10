@@ -2,6 +2,7 @@ import { Menu, Zap } from 'lucide-react';
 import styles from './Header.module.css';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { ShoppingStats } from '../../types';
+import type { useShoppingList } from '@/hooks/useShoppingList';
 
 import HeaderActions from '../HeaderActions/HeaderActions';
 
@@ -14,46 +15,55 @@ interface HeaderProps {
 export default function Header({ stats, onMenuClick, list }: HeaderProps) {
   return (
     <header className={styles.header}>
-      <div className={styles.headerTop}>
-        <div className={styles.titleSection}>
+      <div className={styles.glow} aria-hidden />
+
+      <div className={styles.topRow}>
+        <div className={styles.brand}>
           <span className={styles.brandMark} aria-hidden>
-            <Zap className="h-[18px] w-[18px]" strokeWidth={2.5} />
+            <Zap className="h-[18px] w-[18px]" strokeWidth={2.75} />
           </span>
           <h1 className={styles.title}>
             Vapo<span className={styles.titleAccent}>List</span>
           </h1>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className={styles.iconBar}>
           {list && <HeaderActions list={list} />}
           <button
             type="button"
             onClick={onMenuClick}
             aria-label="Abrir menu de navegação"
-            className={styles.menuButton}
+            className={styles.iconBtn}
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-[18px] w-[18px]" />
           </button>
         </div>
       </div>
-      <div className={styles.statsRow}>
-        <span className={styles.stat}>
-          <strong>{stats.pending}</strong> faltando
+
+      {/* Status strip — leitura rápida e refinada */}
+      <div className={styles.statusStrip} aria-label="Resumo da lista">
+        <span className={styles.statusItem}>
+          <strong>{stats.pending}</strong>
+          <span>faltando</span>
         </span>
-        <span className={styles.stat}>
-          <strong>{stats.bought}</strong> no carrinho
+        <span className={styles.statusDivider} aria-hidden />
+        <span className={styles.statusItem}>
+          <strong>{stats.bought}</strong>
+          <span>no carrinho</span>
         </span>
-        <span className={styles.stat}>
-          <strong>{stats.skip}</strong> pulando
+        <span className={styles.statusDivider} aria-hidden />
+        <span className={styles.statusItem}>
+          <strong>{stats.skip}</strong>
+          <span>pausado</span>
         </span>
       </div>
 
-      {/* Totais financeiros - apenas título e valor */}
+      {/* Cards financeiros — estilo dashboard premium */}
       <div className={styles.totals}>
-        <div className={styles.totalCardMuted}>
+        <div className={styles.totalCard}>
           <span className={styles.totalLabel}>Projetado</span>
           <span className={styles.totalValue}>{formatBRL(stats.projected)}</span>
         </div>
-        <div className={styles.totalCard}>
+        <div className={`${styles.totalCard} ${styles.totalCardActive}`}>
           <span className={styles.totalLabel}>No carrinho</span>
           <span className={styles.totalValue}>{formatBRL(stats.spent)}</span>
         </div>
@@ -62,7 +72,7 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
       <div className={styles.progressWrap}>
         <div
           className={styles.progressFill}
-          style={{ width: `${stats.progress * 100}%` }}
+          style={{ width: `${Math.max(stats.progress * 100, 2)}%` }}
         />
       </div>
     </header>
