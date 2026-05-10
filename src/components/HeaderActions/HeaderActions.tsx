@@ -26,6 +26,7 @@ export interface HeaderActionsProps {
  * Integra:
  * - VoiceButton para comandos de voz
  * - ShareRoomDialog para compartilhamento
+ * - Botão de finalizar mês
  *
  * Gerencia automaticamente:
  * - Execução de ações de voz (add, remove, toggle)

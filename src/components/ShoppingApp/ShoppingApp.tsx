@@ -127,6 +127,7 @@ export default function ShoppingApp() {
           itemHandlers={handlers.itemHandlers}
           onAddItem={handleBulkImportItem}
           onShowToast={showToast}
+          onFinalizeClick={() => state.views.set('finalize')}
         />
       )}
 

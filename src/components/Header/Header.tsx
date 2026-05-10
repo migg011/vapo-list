@@ -4,12 +4,10 @@ import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { ShoppingStats } from '../../types';
 
 import HeaderActions from '../HeaderActions/HeaderActions';
-import { useShoppingList } from '../../hooks/useShoppingList';
 
 interface HeaderProps {
   stats: ShoppingStats;
   onMenuClick: () => void;
-  /** Hook do shopping list, opcional para renderizar ações adicionais */
   list?: ReturnType<typeof useShoppingList>;
 }
 
@@ -26,7 +24,6 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {/* Botões de ação: voz + compartilhamento */}
           {list && <HeaderActions list={list} />}
           <button
             type="button"
@@ -50,7 +47,7 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
         </span>
       </div>
 
-      {/* Totais financeiros — Projetado à esquerda, Carrinho 🛒 à direita */}
+      {/* Totais financeiros - apenas título e valor */}
       <div className={styles.totals}>
         <div className={styles.totalCardMuted}>
           <span className={styles.totalLabel}>Projetado</span>
