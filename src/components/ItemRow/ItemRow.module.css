@@ -1,17 +1,22 @@
 .row {
   display: flex;
   flex-direction: column;
-  padding: 14px 16px;
-  gap: 8px;
-  border-bottom: 1px solid var(--app-border);
-  transition: background 0.18s ease;
+  padding: 14px 14px 12px;
+  gap: 6px;
   position: relative;
+  transition: background 0.18s ease;
 }
-.row:last-child {
-  border-bottom: none;
+.row + .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 64px;
+  right: 14px;
+  height: 1px;
+  background: hsl(var(--border) / 0.55);
 }
 .row:hover {
-  background: color-mix(in srgb, hsl(var(--primary)) 3%, transparent);
+  background: hsl(var(--primary) / 0.025);
 }
 
 .mainLine {
@@ -25,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-left: 50px;
+  padding-left: 52px;
 }
 
 .catLabel {
@@ -33,15 +38,15 @@
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: var(--app-text-muted);
+  color: hsl(var(--muted-foreground));
   flex: 1;
   min-width: 0;
 }
 
 .catIcon {
-  width: 12px;
-  height: 12px;
-  opacity: 0.65;
+  width: 11px;
+  height: 11px;
+  opacity: 0.6;
   flex-shrink: 0;
 }
 
@@ -49,17 +54,18 @@
   background: transparent;
   border: none;
   font-size: 11px;
-  color: var(--app-text-muted);
+  color: hsl(var(--muted-foreground));
   cursor: pointer;
   padding: 2px 4px;
   border-radius: 6px;
   font-weight: 500;
   max-width: 140px;
+  letter-spacing: -0.005em;
 }
 .catSelect:hover,
 .catSelect:focus {
-  background: var(--app-surface-2);
-  color: var(--app-text);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
   outline: none;
 }
 
@@ -67,13 +73,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
-  color: var(--app-text-muted);
-  background: var(--app-surface-2);
-  padding: 4px 9px;
-  border-radius: 8px;
+  font-size: 11.5px;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 0.6);
+  padding: 4px 10px;
+  border-radius: 999px;
   flex-shrink: 0;
-  border: 1px solid var(--app-border);
 }
 .priceCurrency {
   font-weight: 700;
@@ -85,10 +90,11 @@
   border: none;
   background: transparent;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--app-text);
+  font-weight: 700;
+  color: hsl(var(--foreground));
   text-align: right;
   padding: 0;
+  font-feature-settings: "tnum";
   -moz-appearance: textfield;
 }
 .priceInput::-webkit-outer-spin-button,
@@ -96,54 +102,50 @@
   -webkit-appearance: none;
   margin: 0;
 }
-.priceInput:focus {
-  outline: none;
-}
+.priceInput:focus { outline: none; }
 
-.bought {
-  background: var(--app-bought-bg);
-}
-.skip {
-  background: var(--app-skip-bg);
-}
+.bought { background: hsl(var(--primary) / 0.04); }
+.skip { background: hsl(35 30% 55% / 0.06); }
 
 @keyframes itemFlash {
-  0%   { background: color-mix(in srgb, hsl(var(--primary)) 18%, transparent); }
-  60%  { background: color-mix(in srgb, hsl(var(--primary)) 10%, transparent); }
+  0%   { background: hsl(var(--primary) / 0.18); }
   100% { background: transparent; }
 }
 .highlight {
   animation: itemFlash 1.2s ease-out;
 }
 
-/* Botão de check (CircleCheckBig) */
+/* Toggle premium */
 .checkBtn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  border: 1px solid var(--app-border);
-  background: hsl(var(--background));
-  color: var(--app-icon-muted);
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  border: none;
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease,
-    color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.12s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 .checkBtn:hover {
-  border-color: color-mix(in srgb, hsl(var(--primary)) 45%, var(--app-border) 55%);
+  background: hsl(var(--primary) / 0.10);
   color: hsl(var(--primary));
 }
 .checkBtn:active {
   transform: scale(0.92);
 }
 .checkBtnOn {
-  background: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)) 86%);
-  border-color: color-mix(in srgb, hsl(var(--primary)) 55%, transparent);
-  color: hsl(var(--primary));
-  box-shadow: 0 0 0 3px color-mix(in srgb, hsl(var(--primary)) 12%, transparent);
+  background: var(--gradient-brand);
+  color: hsl(0 0% 100%);
+  box-shadow: 0 6px 16px -6px hsl(var(--primary) / 0.55);
+}
+.checkBtnOn:hover {
+  background: var(--gradient-brand);
+  color: hsl(0 0% 100%);
+  filter: brightness(1.05);
 }
 .checkBtn:disabled {
   cursor: not-allowed;
@@ -157,24 +159,24 @@
 .name {
   flex: 1;
   font-size: 15px;
-  font-weight: 500;
-  color: var(--app-text);
+  font-weight: 600;
+  color: hsl(var(--foreground));
   transition: all 0.2s;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: normal;
   word-break: break-word;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
 }
 .bought .name {
   text-decoration: line-through;
-  color: var(--app-bought-color);
-  font-weight: 400;
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
 }
 .skip .name {
-  color: var(--app-skip-color);
+  color: hsl(var(--muted-foreground));
   font-style: italic;
 }
 
@@ -183,11 +185,10 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: var(--app-skip-color);
-  background: var(--app-skip-surface);
+  color: hsl(35 30% 42%);
+  background: hsl(35 60% 92%);
   padding: 3px 8px;
   border-radius: 999px;
-  border: 1px solid var(--app-skip-border);
   flex-shrink: 0;
 }
 
@@ -195,40 +196,39 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  background: hsl(var(--background));
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
+  background: hsl(var(--muted) / 0.7);
+  border-radius: 999px;
   padding: 2px;
   flex-shrink: 0;
 }
 .qty button {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border: none;
-  border-radius: 9px;
+  border-radius: 999px;
   background: transparent;
-  color: var(--app-text-muted);
+  color: hsl(var(--muted-foreground));
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
-  flex-shrink: 0;
 }
 .qty button:hover {
-  background: var(--app-surface-2);
+  background: hsl(var(--card));
   color: hsl(var(--primary));
 }
 .qty button:active {
   transform: scale(0.9);
 }
 .qty span {
-  min-width: 22px;
+  min-width: 20px;
   text-align: center;
   font-size: 13px;
   font-weight: 700;
-  color: var(--app-text);
+  color: hsl(var(--foreground));
   letter-spacing: -0.02em;
+  font-feature-settings: "tnum";
 }
 
 .actions {
@@ -237,8 +237,8 @@
   flex-shrink: 0;
 }
 .actBtn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 10px;
   cursor: pointer;
@@ -247,22 +247,22 @@
   justify-content: center;
   transition: all 0.14s ease;
   background: transparent;
-  color: var(--app-icon-muted);
+  color: hsl(var(--muted-foreground));
   flex-shrink: 0;
 }
 .actBtn:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
 }
 .actBtn:active {
   transform: scale(0.88);
 }
 .skipAct.on,
 .skip .skipAct {
-  background: var(--app-skip-surface);
-  color: var(--app-skip-color);
+  background: hsl(35 60% 92%);
+  color: hsl(35 30% 42%);
 }
 .delAct:hover {
-  background: color-mix(in srgb, hsl(var(--destructive)) 14%, transparent);
+  background: hsl(var(--destructive) / 0.12);
   color: hsl(var(--destructive));
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tag, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
 import type { Category } from '../../types';
 
@@ -69,11 +69,15 @@ export default function AddForm({ categories, onAdd, onAddCategory }: AddFormPro
            <PopoverTrigger asChild>
              <button
                type="button"
-               className="shrink-0 inline-flex items-center gap-1.5 px-3 h-[46px] md:h-[52px] rounded-[12px] border-2 border-[var(--app-border)] bg-[var(--app-bg)] text-[var(--app-text)] text-xs font-semibold transition-colors hover:border-[var(--app-accent)]"
+                className="shrink-0 inline-flex items-center gap-1.5 pl-2.5 pr-3 h-9 rounded-full bg-muted/70 text-foreground text-xs font-semibold transition-colors hover:bg-muted"
                aria-label="Selecionar categoria"
                title={`Categoria: ${selectedCategory?.name ?? 'Outros'}`}
              >
-               <Tag className="h-4 w-4" style={{ color: selectedCategory?.color }} />
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: selectedCategory?.color }}
+                  aria-hidden
+                />
                <span className="max-w-[80px] truncate">{selectedCategory?.name ?? 'Categoria'}</span>
              </button>
            </PopoverTrigger>

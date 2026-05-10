@@ -7,7 +7,7 @@ import { formatMonth } from '../../utils/formatting/dateUtils';
 import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, BarChart3 } from 'lucide-react';
 import type { UseShoppingListResult, ItemHandlers } from './types';
 import type { AddItemResult, Item, Category } from '@/types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
@@ -51,12 +51,30 @@ export function ShoppingAppListView({
        <button
          type="button"
          onClick={onReportClick}
-         className="mx-4 mt-3 flex items-center justify-between rounded-xl border border-emerald-200 bg-muted/40 px-4 py-3 transition-colors hover:bg-emerald-50"
+         className="group mx-4 mt-4 flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5 text-left transition-all hover:-translate-y-px"
+         style={{
+           border: '1px solid hsl(var(--border))',
+           boxShadow: 'var(--shadow-soft)',
+         }}
        >
-         <span className="text-sm font-medium">
-           Relatório financeiro de {formatMonth()}
+         <span
+           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+           style={{
+             background: 'hsl(var(--primary-soft))',
+             color: 'hsl(var(--primary-deep))',
+           }}
+         >
+           <BarChart3 className="h-[18px] w-[18px]" strokeWidth={2.25} />
          </span>
-         <ChevronRight className="h-4 w-4 text-muted-foreground" />
+         <span className="flex flex-1 flex-col">
+           <span className="text-[10px] font-bold uppercase tracking-[0.6px] text-muted-foreground">
+             Visão analítica
+           </span>
+           <span className="text-[14.5px] font-semibold text-foreground leading-tight mt-0.5">
+             Relatório financeiro de {formatMonth()}
+           </span>
+         </span>
+         <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
        </button>
 
        <AddForm
