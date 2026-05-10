@@ -1,4 +1,4 @@
-import { CalendarCheck, Upload } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import { ParsedItem } from '@/lib/parseSimpleList';
 import { ImportButton } from '../ImportButton';
 
@@ -10,20 +10,21 @@ interface ListActionBarProps {
 
 export function ListActionBar({ onAddItem, onShowToast, onFinalizeClick }: ListActionBarProps) {
   return (
-    <div className="px-4 py-3 flex items-center justify-between border-b border-border/50">
-      {/* Botão Fechar Mês - CTA principal (esquerda) */}
+    <div className="mx-4 mt-3 flex items-center gap-2.5">
       {onFinalizeClick && (
         <button
           type="button"
           onClick={onFinalizeClick}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg transition-colors"
+          className="flex-1 inline-flex items-center justify-center gap-2 px-4 h-11 text-[13.5px] font-semibold text-primary-foreground rounded-2xl transition-all active:scale-[0.98]"
+          style={{
+            background: 'var(--gradient-brand)',
+            boxShadow: '0 8px 22px -10px hsl(var(--primary) / 0.55)',
+          }}
         >
-          <CalendarCheck className="h-4 w-4" />
+          <CalendarCheck className="h-4 w-4" strokeWidth={2.25} />
           <span>Fechar Mês</span>
         </button>
       )}
-      
-      {/* Botão Importar - usando componente original */}
       {onAddItem && (
         <ImportButton
           onAddItem={onAddItem}
