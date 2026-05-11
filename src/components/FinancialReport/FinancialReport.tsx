@@ -1,5 +1,6 @@
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { CategoryReport, ShoppingStats } from '../../types';
+import styles from './FinancialReport.module.css';
 
 interface FinancialReportProps {
   stats: ShoppingStats;
@@ -8,58 +9,43 @@ interface FinancialReportProps {
 
 export default function FinancialReport({ stats, categoryReports }: FinancialReportProps) {
   return (
-    <section className="px-4 pb-24 pt-2 space-y-4">
-      {/* Total gasto real — única métrica em destaque */}
-      <div className="grid grid-cols-1 gap-3">
-        <div className="rounded-xl border bg-card p-4 shadow-sm">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            Total Gasto Real
-          </div>
-          <div className="mt-1 text-2xl font-bold">{formatBRL(stats.spent)}</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {stats.bought} {stats.bought === 1 ? 'item comprado' : 'itens comprados'}
-          </div>
-        </div>
+    <section className={styles.section}>
+      <div className={styles.highlightCard}>
+        <span className={styles.highlightLabel}>Total Gasto Real</span>
+        <span className={styles.highlightValue}>{formatBRL(stats.spent)}</span>
+        <span className={styles.highlightMeta}>
+          {stats.bought} {stats.bought === 1 ? 'item comprado' : 'itens comprados'}
+        </span>
       </div>
 
-      {/* Resumo por Categoria */}
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide px-1">
-          Resumo por Categoria
-        </h3>
+      <div className={styles.categorySection}>
+        <h3 className={styles.sectionTitle}>Resumo por Categoria</h3>
 
         {categoryReports.length === 0 ? (
-          <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+          <div className={styles.emptyState}>
             Sem itens na lista — adicione algo para ver o resumo.
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className={styles.categoryList}>
             {categoryReports.map((r) => (
-              <li
-                key={r.categoryId}
-                className="rounded-xl border bg-card p-4 shadow-sm flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
+              <li key={r.categoryId} className={styles.categoryItem}>
+                <div className={styles.categoryLeft}>
                   <span
-                    className="h-3 w-3 rounded-full shrink-0"
+                    className={styles.categoryDot}
                     style={{ backgroundColor: r.color }}
                     aria-hidden
                   />
-                  <div className="min-w-0">
-                    <div className="font-medium truncate">{r.categoryName}</div>
-                    <div className="text-xs text-muted-foreground">
+                  <div className={styles.categoryInfo}>
+                    <span className={styles.categoryName}>{r.categoryName}</span>
+                    <span className={styles.categoryMeta}>
                       {r.itemCount} {r.itemCount === 1 ? 'item' : 'itens'}
                       {r.spent > 0 && ` • Gasto: ${formatBRL(r.spent)}`}
-                    </div>
+                    </span>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="font-semibold tabular-nums">
-                    {formatBRL(r.spent)}
-                  </div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    gasto
-                  </div>
+                <div className={styles.categoryRight}>
+                  <span className={styles.categorySpend}>{formatBRL(r.spent)}</span>
+                  <span className={styles.categorySpendLabel}>gasto</span>
                 </div>
               </li>
             ))}

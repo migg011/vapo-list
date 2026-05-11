@@ -14,7 +14,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 165 18% 12%;
 
-    --primary: 158 72% 32%;
+    --primary: 158 82% 34%;
     --primary-foreground: 0 0% 100%;
     --primary-soft: 152 60% 92%;
     --primary-deep: 162 78% 22%;
@@ -25,7 +25,7 @@
     --muted: 150 14% 95%;
     --muted-foreground: 165 8% 42%;
 
-    --accent: 158 72% 32%;
+    --accent: 158 82% 34%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 72% 52%;
@@ -33,25 +33,25 @@
 
     --border: 150 14% 90%;
     --input: 150 14% 90%;
-    --ring: 158 72% 32%;
+    --ring: 158 82% 34%;
 
     --radius: 1rem;
 
     /* Premium surfaces & gradients */
-    --gradient-brand: linear-gradient(140deg, hsl(162 78% 22%) 0%, hsl(158 72% 32%) 55%, hsl(150 70% 40%) 100%);
+    --gradient-brand: linear-gradient(135deg, hsl(158 88% 42%) 0%, hsl(158 82% 34%) 100%);
     --gradient-brand-soft: linear-gradient(160deg, hsl(150 40% 97%) 0%, hsl(155 35% 94%) 100%);
     --shadow-soft: 0 1px 2px hsl(165 25% 12% / 0.04), 0 6px 18px -6px hsl(165 25% 12% / 0.06);
-    --shadow-card: 0 1px 2px hsl(165 25% 12% / 0.05), 0 10px 30px -12px hsl(165 25% 12% / 0.10);
-    --shadow-brand: 0 10px 32px -10px hsl(162 78% 22% / 0.45);
+    --shadow-card: 0 4px 16px -4px hsl(0 0% 0% / 0.08);
+    --shadow-brand: 0 10px 32px -10px hsl(158 82% 34% / 0.45);
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 165 18% 12%;
-    --sidebar-primary: 158 72% 32%;
+    --sidebar-primary: 158 82% 34%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 150 18% 95%;
     --sidebar-accent-foreground: 165 18% 18%;
     --sidebar-border: 150 12% 92%;
-    --sidebar-ring: 158 72% 32%;
+    --sidebar-ring: 158 82% 34%;
   }
 
   .dark {
@@ -85,10 +85,10 @@
     --input: 220 10% 16%;
     --ring: 150 95% 52%;
 
-    --gradient-brand: linear-gradient(140deg, hsl(160 80% 14%) 0%, hsl(155 90% 28%) 55%, hsl(150 95% 42%) 100%);
+    --gradient-brand: linear-gradient(135deg, hsl(158 82% 34%) 0%, hsl(158 78% 28%) 100%);
     --gradient-brand-soft: linear-gradient(160deg, hsl(220 13% 10%) 0%, hsl(220 13% 12%) 100%);
     --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 18px -6px rgb(0 0 0 / 0.35);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.45);
+    --shadow-card: 0 4px 16px -4px rgb(0 0 0 / 0.25);
     --shadow-brand: 0 12px 36px -10px hsl(150 95% 30% / 0.55);
 
     --sidebar-background: 220 14% 8%;

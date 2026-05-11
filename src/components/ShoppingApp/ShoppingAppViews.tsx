@@ -1,15 +1,17 @@
 import React from 'react';
-import SecondaryHeader from '../Header/SecondaryHeader';
 import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
 import YearSummary from '../YearSummary/YearSummary';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
+import SecondaryHeader from '../Header/SecondaryHeader';
 import type { UseShoppingListResult } from './types';
-import { useShoppingAppState } from './useShoppingAppState';
+import styles from './ShoppingApp.module.css';
 
-interface ShoppingAppFinalizeViewProps {
+interface SecondaryViewProps {
   list: UseShoppingListResult;
   onBack: () => void;
-  onMenuClick: () => void;
+}
+
+interface ShoppingAppFinalizeViewProps extends SecondaryViewProps {
   onFinalizeMonth: () => void;
   onRemoveRecord: (id: string) => void;
 }
@@ -17,42 +19,37 @@ interface ShoppingAppFinalizeViewProps {
 export function ShoppingAppFinalizeView({
   list,
   onBack,
-  onMenuClick,
   onFinalizeMonth,
   onRemoveRecord,
 }: ShoppingAppFinalizeViewProps) {
-  const state = useShoppingAppState();
-
   return (
-    <>
+    <div className={styles.secondaryContainer}>
       <SecondaryHeader
-        title="Finalizar Mês"
-        onMenuClick={onMenuClick}
+        title="Fechar Mês"
+        onMenuClick={onBack}
         onCartClick={onBack}
       />
-      <FinalizeMonthView
-        history={list.history}
-        onFinalizeCurrentMonth={onFinalizeMonth}
-        onRemoveRecord={onRemoveRecord}
-      />
-    </>
+      <div className={styles.secondaryContent}>
+        <FinalizeMonthView
+          history={list.history}
+          onFinalizeCurrentMonth={onFinalizeMonth}
+          onRemoveRecord={onRemoveRecord}
+        />
+      </div>
+    </div>
   );
 }
 
-interface ShoppingAppYearViewProps {
-  list: UseShoppingListResult;
+interface ShoppingAppYearViewProps extends SecondaryViewProps {
   yearSelected: number;
   onYearChange: (year: number) => void;
-  onBack: () => void;
-  onMenuClick: () => void;
 }
 
 export function ShoppingAppYearView({
   list,
+  onBack,
   yearSelected,
   onYearChange,
-  onBack,
-  onMenuClick,
 }: ShoppingAppYearViewProps) {
   const yearSummary = list.getYearSummary(yearSelected);
   const availableYears = Array.from(
@@ -61,25 +58,24 @@ export function ShoppingAppYearView({
   const yearsForSelect = availableYears.length > 0 ? availableYears : [yearSelected];
 
   return (
-    <>
+    <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Resumo Anual"
-        onMenuClick={onMenuClick}
+        onMenuClick={onBack}
         onCartClick={onBack}
       />
-      <YearSummary
-        summary={yearSummary}
-        availableYears={yearsForSelect}
-        onChangeYear={onYearChange}
-      />
-    </>
+      <div className={styles.secondaryContent}>
+        <YearSummary
+          summary={yearSummary}
+          availableYears={yearsForSelect}
+          onChangeYear={onYearChange}
+        />
+      </div>
+    </div>
   );
 }
 
-interface ShoppingAppSettingsViewProps {
-  list: UseShoppingListResult;
-  onBack: () => void;
-  onMenuClick: () => void;
+interface ShoppingAppSettingsViewProps extends SecondaryViewProps {
   onSaveAsBase: () => void;
   onLoadFromBase: () => void;
   onClearBase: () => void;
@@ -91,7 +87,6 @@ interface ShoppingAppSettingsViewProps {
 export function ShoppingAppSettingsView({
   list,
   onBack,
-  onMenuClick,
   onSaveAsBase,
   onLoadFromBase,
   onClearBase,
@@ -113,23 +108,25 @@ export function ShoppingAppSettingsView({
   );
 
   return (
-    <>
+    <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Configurações"
-        onMenuClick={onMenuClick}
+        onMenuClick={onBack}
         onCartClick={onBack}
       />
-      <SettingsPanel
-        baseListCount={list.baseList.length}
-        itemsCount={list.items.length}
-        onSaveAsBase={onSaveAsBase}
-        onLoadFromBase={onLoadFromBase}
-        onClearBase={onClearBase}
-        onResetPreferences={onResetCustomCategories}
-        onExportPDF={onExportPDF}
-        categories={customCategories}
-        onRemoveCategory={onRemoveCategory}
-      />
-    </>
+      <div className={styles.secondaryContent}>
+        <SettingsPanel
+          baseListCount={list.baseList.length}
+          itemsCount={list.items.length}
+          onSaveAsBase={onSaveAsBase}
+          onLoadFromBase={onLoadFromBase}
+          onClearBase={onClearBase}
+          onResetPreferences={onResetCustomCategories}
+          onExportPDF={onExportPDF}
+          categories={customCategories}
+          onRemoveCategory={onRemoveCategory}
+        />
+      </div>
+    </div>
   );
 }

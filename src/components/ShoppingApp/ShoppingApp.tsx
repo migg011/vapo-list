@@ -55,14 +55,6 @@ export default function ShoppingApp() {
       return;
     }
 
-    // Primeiro cria o item via addItem padrão
-    list.addItem(item.name, item.categoryId);
-
-    // Depois adiciona ownerId ao documento existente
-    // O addItem cria o item com ID baseado em uid() local
-    // precisamos encontrar e atualizar
-    // Para simplificar, vamos criar diretamente com ownerId
-
     // Abordagem direta: criar item com ownerId no Firestore
     const db = getDb();
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -75,7 +67,7 @@ export default function ShoppingApp() {
       qty: item.qty,
       status: 'pending',
       createdAt: serverTimestamp(),
-      ownerId: uid, // ← ownerId注入
+      ownerId: uid,
     });
   }, [uid, list]);
 
@@ -136,7 +128,6 @@ export default function ShoppingApp() {
         <ShoppingAppReportView
           list={list}
           onBack={() => state.views.set('list')}
-          onMenuClick={() => state.sidebar.setOpen(true)}
         />
       )}
 
@@ -144,7 +135,6 @@ export default function ShoppingApp() {
         <ShoppingAppFinalizeView
           list={list}
           onBack={() => state.views.set('list')}
-          onMenuClick={() => state.sidebar.setOpen(true)}
           onFinalizeMonth={() =>
             handlers.handleFinalizeMonth(
               (record) => state.modals.overwriteMonth.setRecord(record),
@@ -158,10 +148,9 @@ export default function ShoppingApp() {
       {state.views.isYear && (
         <ShoppingAppYearView
           list={list}
+          onBack={() => state.views.set('list')}
           yearSelected={state.filters.yearSelected}
           onYearChange={state.filters.setYearSelected}
-          onBack={() => state.views.set('list')}
-          onMenuClick={() => state.sidebar.setOpen(true)}
         />
       )}
 
@@ -169,7 +158,6 @@ export default function ShoppingApp() {
         <ShoppingAppSettingsView
           list={list}
           onBack={() => state.views.set('list')}
-          onMenuClick={() => state.sidebar.setOpen(true)}
           onSaveAsBase={handlers.handleSaveAsBase}
           onLoadFromBase={() => state.modals.confirmLoadBase.setOpen(true)}
           onClearBase={handlers.handleClearBase}

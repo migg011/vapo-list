@@ -4,7 +4,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { ShoppingCart, ChartBar as FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
+import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
 import { formatMonth } from '../../utils/formatting/dateUtils';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
@@ -21,9 +21,9 @@ interface AppSidebarProps {
 }
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
-  { id: 'list', label: 'Lista Atual', Icon: ShoppingCart },
-  { id: 'report', label: 'Relatório Financeiro', Icon: FileBarChart2 },
-  { id: 'finalize', label: 'Finalizar Mês', Icon: CheckCircle },
+  { id: 'list', label: 'Lista', Icon: ShoppingCart },
+  { id: 'report', label: 'Relatório', Icon: FileBarChart2 },
+  { id: 'finalize', label: 'Fechar Mês', Icon: CheckCircle },
   { id: 'year', label: 'Resumo Anual', Icon: CalendarRange },
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
@@ -52,7 +52,7 @@ export default function AppSidebar({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col min-w-0">
                   <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
-                    Código da sala
+                    Sala
                   </span>
                   <button
                     type="button"

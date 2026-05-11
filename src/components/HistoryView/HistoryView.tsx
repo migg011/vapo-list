@@ -9,10 +9,7 @@ interface HistoryViewProps {
   onRemoveRecord: (id: string) => void;
 }
 
-export default function HistoryView({
-  history,
-  onRemoveRecord,
-}: HistoryViewProps) {
+export default function HistoryView({ history, onRemoveRecord }: HistoryViewProps) {
   const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -39,6 +36,7 @@ export default function HistoryView({
         onOpenChange={setIsModalOpen}
         record={selectedRecord}
         previousRecord={previousRecord ?? undefined}
+        onDeleteRecord={onRemoveRecord}
       />
       
       {/* Container visualmente separado do restante da tela */}
@@ -49,83 +47,83 @@ export default function HistoryView({
             Análise detalhada dos fechamentos mensais para controle financeiro.
           </p>
         </header>
-      </div>
+        
+        {history.length === 0 ? (
+          <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+            Nenhum mês finalizado ainda. Use "Finalizar mês atual" para registrar o primeiro.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Clique no ícone de visualização para analisar detalhadamente cada fechamento mensal.
+            </p>
+            <ol className="relative border-l-2 border-emerald-200 ml-3 space-y-4 pl-5">
+              {history.map((rec) => (
+                <li key={rec.id} className="relative">
+                  <span className="absolute -left-[27px] top-2 h-3 w-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+                  <article className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
+                    <header className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                          {rec.id}
+                        </div>
+                        <div className="font-semibold text-base capitalize truncate">
+                          {rec.monthName}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <div className="text-lg font-bold tabular-nums text-emerald-700">
+                            {formatBRL(rec.totalSpent)}
+                          </div>
+                          <div className="text-[10px] uppercase text-muted-foreground tracking-wide">
+                            gasto
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleViewDetails(rec)}
+                          className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                          title="Ver detalhes do mês"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </header>
 
-      {history.length === 0 ? (
-        <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-          Nenhum mês finalizado ainda. Use "Finalizar mês atual" para registrar o primeiro.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Clique no ícone de visualização para analisar detalhadamente cada fechamento mensal.
-          </p>
-          <ol className="relative border-l-2 border-emerald-200 ml-3 space-y-4 pl-5">
-            {history.map((rec) => (
-              <li key={rec.id} className="relative">
-                <span className="absolute -left-[27px] top-2 h-3 w-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
-                <article className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-                  <header className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {rec.id}
-                      </div>
-                      <div className="font-semibold text-base capitalize truncate">
-                        {rec.monthName}
-                      </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {rec.topCategoryName ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-xs font-medium border border-emerald-200">
+                          <Trophy className="h-3 w-3" />
+                          Maior gasto: {rec.topCategoryName}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Sem categoria de destaque</span>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {rec.itemsCount} {rec.itemsCount === 1 ? 'item' : 'itens'}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        Estimado: {formatBRL(rec.totalProjected)}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="text-right">
-                        <div className="text-lg font-bold tabular-nums text-emerald-700">
-                          {formatBRL(rec.totalSpent)}
-                        </div>
-                        <div className="text-[10px] uppercase text-muted-foreground tracking-wide">
-                          gasto
-                        </div>
-                      </div>
+
+                    <div className="mt-3 flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={() => handleViewDetails(rec)}
-                        className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                        title="Ver detalhes do mês"
+                        onClick={() => onRemoveRecord(rec.id)}
+                        className="text-xs text-destructive hover:underline"
                       >
-                        <Eye className="h-4 w-4" />
+                        Remover registro
                       </button>
                     </div>
-                  </header>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {rec.topCategoryName ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-xs font-medium border border-emerald-200">
-                        <Trophy className="h-3 w-3" />
-                        Maior gasto: {rec.topCategoryName}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Sem categoria de destaque</span>
-                    )}
-                    <span className="text-xs text-muted-foreground">
-                      {rec.itemsCount} {rec.itemsCount === 1 ? 'item' : 'itens'}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      Estimado: {formatBRL(rec.totalProjected)}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => onRemoveRecord(rec.id)}
-                      className="text-xs text-destructive hover:underline"
-                    >
-                      Remover registro
-                    </button>
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+                  </article>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { TrendingUp, Trophy, Flame } from 'lucide-react';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { YearSummary } from '../../types';
+import styles from './YearSummary.module.css';
 
 interface YearSummaryViewProps {
   summary: YearSummary;
@@ -10,89 +11,69 @@ interface YearSummaryViewProps {
 
 export default function YearSummaryView({
   summary,
-  onChangeYear,
-  availableYears,
 }: YearSummaryViewProps) {
   return (
-    <section className="px-4 pb-24 pt-2 space-y-4">
+    <section className={styles.section}>
       {summary.monthCount === 0 ? (
-        <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+        <div className={styles.emptyCard}>
           Nenhum mês registrado em {summary.year}. Finalize um mês no Histórico para começar.
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border bg-gradient-to-br from-emerald-500 to-emerald-600 text-white p-5 shadow-md">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider opacity-90">
+          <div className={styles.statsGrid}>
+            <div className={styles.totalCard}>
+              <div className={styles.statHeader}>
                 <TrendingUp className="h-4 w-4" />
-                Total gasto em {summary.year}
+                <span>Total gasto em {summary.year}</span>
               </div>
-              <div className="mt-2 text-3xl font-bold tabular-nums">
-                {formatBRL(summary.totalSpent)}
-              </div>
-              <div className="mt-1 text-xs opacity-80">
+              <span className={styles.totalValue}>{formatBRL(summary.totalSpent)}</span>
+              <span className={styles.totalMeta}>
                 {summary.monthCount} {summary.monthCount === 1 ? 'mês' : 'meses'} registrado{summary.monthCount === 1 ? '' : 's'}
-              </div>
+              </span>
             </div>
 
-            <div className="rounded-xl border bg-card p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
+            <div className={styles.peakCard}>
+              <div className={styles.statHeader}>
                 <Flame className="h-4 w-4 text-orange-500" />
-                Mês de pico
+                <span>Mês de pico</span>
               </div>
               {summary.peakMonth ? (
                 <>
-                  <div className="mt-2 text-2xl font-bold capitalize">
-                    {summary.peakMonth.monthName}
-                  </div>
-                  <div className="mt-1 text-sm text-emerald-700 font-semibold tabular-nums">
-                    {formatBRL(summary.peakMonth.totalSpent)}
-                  </div>
+                  <span className={styles.peakMonth}>{summary.peakMonth.monthName}</span>
+                  <span className={styles.peakSpend}>{formatBRL(summary.peakMonth.totalSpent)}</span>
                 </>
               ) : (
-                <div className="mt-2 text-sm text-muted-foreground">Sem dados</div>
+                <span className={styles.noData}>Sem dados</span>
               )}
             </div>
           </div>
 
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide px-1 flex items-center gap-2">
+          <div className={styles.topSection}>
+            <h3 className={styles.sectionTitle}>
               <Trophy className="h-4 w-4" />
               Top 3 categorias do ano
             </h3>
             {summary.topCategories.length === 0 ? (
-              <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+              <div className={styles.emptyCard}>
                 Nenhuma categoria com gastos registrados.
               </div>
             ) : (
-              <ul className="space-y-2">
+              <ul className={styles.topList}>
                 {summary.topCategories.map((c, idx) => (
-                  <li
-                    key={c.categoryId}
-                    className="rounded-xl border bg-card p-4 shadow-sm flex items-center gap-3"
-                  >
-                    <div className="text-2xl font-bold w-8 text-center text-muted-foreground tabular-nums">
-                      #{idx + 1}
-                    </div>
+                  <li key={c.categoryId} className={styles.topItem}>
+                    <span className={styles.topRank}>#{idx + 1}</span>
                     <span
-                      className="h-3 w-3 rounded-full shrink-0"
+                      className={styles.topDot}
                       style={{ backgroundColor: c.color }}
                       aria-hidden
                     />
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate">{c.name}</div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-semibold tabular-nums text-emerald-700">
-                        {formatBRL(c.spent)}
-                      </div>
-                    </div>
+                    <span className={styles.topName}>{c.name}</span>
+                    <span className={styles.topSpend}>{formatBRL(c.spent)}</span>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-
         </>
       )}
     </section>

@@ -1,8 +1,10 @@
 .app {
   min-height: 100vh;
   width: 100%;
+  background: hsl(var(--background));
 }
 
+/* Main content area for list view */
 .main {
   padding: 8px 8px 0;
   display: flex;
@@ -12,14 +14,22 @@
 
 @media (min-width: 768px) {
   .main {
-    padding: 12px 12px 0;
-    gap: 12px;
-  }
-}
-
-@media (min-width: 768px) {
-  .main {
     padding: 16px 16px 0;
     gap: 16px;
   }
+}
+
+/* Secondary views container */
+.secondaryContainer {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--background));
+}
+
+/* Secondary content area */
+.secondaryContent {
+  flex: 1;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
 }

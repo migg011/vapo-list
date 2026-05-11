@@ -1,9 +1,7 @@
 import { Save, Download, Trash2, FileDown, Sun, Moon, Monitor, X, RotateCcw } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
-
-const settingsCardClass =
-  'rounded-xl border border-border bg-card p-4 shadow-sm space-y-3';
+import styles from './SettingsPanel.module.css';
 
 interface SettingsPanelProps {
   baseListCount: number;
@@ -38,17 +36,13 @@ export default function SettingsPanel({
   if (!mounted) return null;
 
   return (
-    <section className="px-4 pb-24 pt-2 space-y-4">
-
-      {/* Tema */}
-      <div className={settingsCardClass}>
-        <div>
-          <h3 className="font-semibold">Tema</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Escolha o esquema de cores do aplicativo.
-          </p>
+    <section className={styles.section}>
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h3 className={styles.cardTitle}>Tema</h3>
+          <p className={styles.cardDescription}>Escolha o esquema de cores do aplicativo.</p>
         </div>
-        <div className="flex gap-2">
+        <div className={styles.themeButtons}>
           {[
             { value: 'light', label: 'Claro', icon: Sun },
             { value: 'dark', label: 'Escuro', icon: Moon },
@@ -58,11 +52,7 @@ export default function SettingsPanel({
               key={value}
               type="button"
               onClick={() => setTheme(value)}
-              className={`flex-1 rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 transition-colors text-sm font-medium ${
-                theme === value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border bg-background hover:bg-muted'
-              }`}
+              className={`${styles.themeBtn} ${theme === value ? styles.themeBtnActive : ''}`}
             >
               <Icon className="h-4 w-4" />
               {label}
@@ -71,26 +61,22 @@ export default function SettingsPanel({
         </div>
       </div>
 
-      {/* Lista Base */}
-      <div className={settingsCardClass}>
-        <div>
-          <h3 className="font-semibold">Lista Base (template permanente)</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Salve sua lista atual como modelo. Depois você pode recarregá-la a
-            qualquer momento — útil para a "lista do mês" ou compras recorrentes.
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h3 className={styles.cardTitle}>Lista Base (template permanente)</h3>
+          <p className={styles.cardDescription}>
+            Salve sua lista atual como modelo. Depois você pode recarregá-la a qualquer momento.
           </p>
-          <p className="text-xs text-muted-foreground mt-2">
-            Status atual: <strong>{baseListCount}</strong>{' '}
-            {baseListCount === 1 ? 'item salvo' : 'itens salvos'} na base.
+          <p className={styles.cardMeta}>
+            Status atual: <strong>{baseListCount}</strong> {baseListCount === 1 ? 'item salvo' : 'itens salvos'} na base.
           </p>
         </div>
-
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className={styles.buttonGroup}>
           <button
             type="button"
             onClick={onSaveAsBase}
             disabled={itemsCount === 0}
-            className="flex-1 rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity text-sm font-medium"
+            className={styles.primaryBtn}
           >
             <Save className="h-4 w-4" />
             Salvar lista atual como base
@@ -99,18 +85,17 @@ export default function SettingsPanel({
             type="button"
             onClick={onLoadFromBase}
             disabled={baseListCount === 0}
-            className="flex-1 rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+            className={styles.secondaryBtn}
           >
             <Download className="h-4 w-4" />
             Carregar da base
           </button>
         </div>
-
         {baseListCount > 0 && (
           <button
             type="button"
             onClick={onClearBase}
-            className="text-xs text-destructive hover:underline flex items-center gap-1"
+            className={styles.dangerLink}
           >
             <Trash2 className="h-3 w-3" />
             Limpar lista base
@@ -118,56 +103,48 @@ export default function SettingsPanel({
         )}
       </div>
 
-      {/* Exportação */}
-      <div className={settingsCardClass}>
-        <div>
-          <h3 className="font-semibold">Exportar</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gere um PDF profissional da sua lista atual com tabela completa,
-            quantidades, preços e total gasto.
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h3 className={styles.cardTitle}>Exportar</h3>
+          <p className={styles.cardDescription}>
+            Gere um PDF profissional da sua lista atual com tabela completa, quantidades, preços e total gasto.
           </p>
         </div>
         <button
           type="button"
           onClick={onExportPDF}
           disabled={itemsCount === 0}
-          className="w-full rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity text-sm font-medium"
+          className={styles.primaryBtn}
         >
           <FileDown className="h-4 w-4" />
           Exportar para PDF
         </button>
       </div>
 
-      {/* Categorias customizadas + reset do aprendizado (diferente de “Zerar lista” na tela principal) */}
-      <div className={settingsCardClass}>
-        <div>
-          <h3 className="font-semibold">Categorias Customizadas</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerencie as categorias que você criou. As categorias padrão não podem ser removidas.
-          </p>
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h3 className={styles.cardTitle}>Categorias Customizadas</h3>
+          <p className={styles.cardDescription}>Gerencie as categorias que você criou.</p>
         </div>
         {categories.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Nenhuma categoria customizada ainda.</p>
+          <p className={styles.emptyText}>Nenhuma categoria customizada ainda.</p>
         ) : (
-          <div className="space-y-2">
+          <div className={styles.categoryList}>
             {categories.map((cat) => (
-              <div
-                key={cat.id}
-                className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/50 border"
-              >
-                <div className="flex items-center gap-2">
+              <div key={cat.id} className={styles.categoryItem}>
+                <div className={styles.categoryInfo}>
                   <span
-                    className="h-3 w-3 rounded-full shrink-0"
+                    className={styles.categoryDot}
                     style={{ background: cat.color }}
                     aria-hidden
                   />
-                  <span className="text-sm font-medium">{cat.name}</span>
+                  <span className={styles.categoryName}>{cat.name}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onRemoveCategory(cat.id)}
                   title="Remover categoria"
-                  className="p-1 rounded hover:bg-destructive/20 text-destructive transition-colors"
+                  className={styles.categoryRemove}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -176,15 +153,14 @@ export default function SettingsPanel({
           </div>
         )}
 
-        <div className="pt-1 border-t border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-muted-foreground mb-2">
-            Limpa o aprendizado de categorias (modelo usado para sugerir seções). Não apaga itens
-            da lista; use &quot;Zerar lista manualmente&quot; na tela principal para isso.
+        <div className={styles.cardDivider}>
+          <p className={styles.resetInfo}>
+            Limpa o aprendizado de categorias (modelo usado para sugerir seções). Não apaga itens da lista.
           </p>
           <button
             type="button"
             onClick={onResetPreferences}
-            className="w-full rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 border border-slate-200 bg-secondary text-secondary-foreground hover:opacity-90 dark:border-slate-700 dark:bg-slate-800 transition-colors text-sm font-medium"
+            className={styles.secondaryBtn}
           >
             <RotateCcw className="h-4 w-4" />
             Resetar categorias aprendidas

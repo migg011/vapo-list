@@ -1,33 +1,31 @@
 import React from 'react';
-import SecondaryHeader from '../Header/SecondaryHeader';
 import FinancialReport from '../FinancialReport/FinancialReport';
-import { useShoppingAppState } from './useShoppingAppState';
+import SecondaryHeader from '../Header/SecondaryHeader';
 import type { UseShoppingListResult } from './types';
+import styles from './ShoppingApp.module.css';
 
 interface ShoppingAppReportViewProps {
   list: UseShoppingListResult;
   onBack: () => void;
-  onMenuClick: () => void;
 }
 
 export function ShoppingAppReportView({
   list,
   onBack,
-  onMenuClick,
 }: ShoppingAppReportViewProps) {
-  const state = useShoppingAppState();
-
   return (
-    <>
+    <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Relatório Financeiro"
-        onMenuClick={onMenuClick}
+        onMenuClick={onBack}
         onCartClick={onBack}
       />
-      <FinancialReport
-        stats={list.stats}
-        categoryReports={list.categoryReports}
-      />
-    </>
+      <div className={styles.secondaryContent}>
+        <FinancialReport
+          stats={list.stats}
+          categoryReports={list.categoryReports}
+        />
+      </div>
+    </div>
   );
 }

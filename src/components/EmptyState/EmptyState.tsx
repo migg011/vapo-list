@@ -7,11 +7,9 @@ export default function EmptyState() {
       <div className={styles.iconWrap} aria-hidden>
         <ShoppingBag className={styles.icon} strokeWidth={1.25} />
       </div>
-      <div className={styles.title}>Nada por aqui… ainda.</div>
+      <div className={styles.title}>Sua lista está vazia</div>
       <div className={styles.sub}>
-        Sua próxima compra começa aqui.
-        <br />
-        Adicione um item — a categoria é detectada automaticamente.
+        Adicione itens para começar suas compras.
       </div>
     </div>
   );

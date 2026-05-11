@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import styles from './FinalizeMonthView.module.css';
 
 interface FinalizeMonthViewProps {
   history: HistoryRecord[];
@@ -35,7 +36,7 @@ export default function FinalizeMonthView({
   const [selectedYear, setSelectedYear] = useState<string>('all');
 
   const sortedHistory = useMemo(() => {
-    return [...history].sort((a, b) => a.id.localeCompare(b.id));
+    return [...history].sort((a, b) => b.id.localeCompare(a.id));
   }, [history]);
 
   const availableYears = useMemo(() => {
@@ -69,19 +70,16 @@ export default function FinalizeMonthView({
     return Object.entries(record.categoryTotals)
       .sort(([, a], [, b]) => b.spent - a.spent)
       .slice(0, 3)
-      .map(([id, cat]) => cat.color);
+      .map(([, cat]) => cat.color);
   };
 
   const handleInfoClick = () => {
-    if (onInfoClick) {
-      onInfoClick();
-    } else {
-      setIsInfoOpen(true);
-    }
+    if (onInfoClick) onInfoClick();
+    else setIsInfoOpen(true);
   };
 
   return (
-    <section className="px-4 pb-24 pt-2 space-y-4">
+    <section className={styles.section}>
       <MonthDetailModal
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
@@ -90,24 +88,24 @@ export default function FinalizeMonthView({
         onDeleteRecord={onRemoveRecord}
       />
 
-      <div className="space-y-1 pt-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold tracking-tight">Finalizar Mês Atual</h2>
+      <div className={styles.header}>
+        <div className={styles.headerTop}>
+          <h2 className={styles.title}>Fechar Mês</h2>
           <Popover open={isInfoOpen} onOpenChange={setIsInfoOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
                 onClick={handleInfoClick}
                 aria-label="Informações sobre fechamento"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                className={styles.infoBtn}
               >
-                <Info className="h-5 w-5" />
+                <Info className="h-4 w-4" />
               </button>
             </PopoverTrigger>
             <PopoverContent className="w-80 p-4" align="end">
               <div className="space-y-3">
-                <h3 className="font-semibold text-slate-800">Como funciona o fechamento?</h3>
-                <ul className="text-sm text-slate-600 space-y-2">
+                <h3 className="font-semibold text-foreground">Como funciona o fechamento?</h3>
+                <ul className="text-sm text-muted-foreground space-y-2">
                   <li className="flex items-start gap-2">
                     <span className="text-emerald-600 mt-0.5">✓</span>
                     <span>Um snapshot do mês atual é salvo no histórico</span>
@@ -128,7 +126,7 @@ export default function FinalizeMonthView({
             </PopoverContent>
           </Popover>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className={styles.subtitle}>
           Registre um snapshot do mês atual para o histórico.
         </p>
       </div>
@@ -136,23 +134,22 @@ export default function FinalizeMonthView({
       <button
         type="button"
         onClick={onFinalizeCurrentMonth}
-        className="w-full rounded-lg px-4 py-3.5 flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 transition-opacity text-sm font-medium shadow-sm"
+        className={styles.finalizeBtn}
       >
-        <Calendar className="h-5 w-5" />
+        <Calendar className="h-4 w-4" />
         Finalizar Mês Atual
       </button>
 
       {history.length > 0 && (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mt-8">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-emerald-600" />
-              <h3 className="font-semibold text-lg">Histórico de Meses</h3>
+        <div className={styles.historySection}>
+          <div className={styles.historyHeader}>
+            <div className={styles.historyTitleRow}>
+              <CheckCircle className="h-4 w-4 text-emerald-600" />
+              <h3 className={styles.historyTitle}>Histórico de Meses</h3>
             </div>
-            
             {availableYears.length > 1 && (
               <Select value={selectedYear} onValueChange={setSelectedYear}>
-                <SelectTrigger className="w-28 h-9 text-sm">
+                <SelectTrigger className="w-24 h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -164,64 +161,59 @@ export default function FinalizeMonthView({
               </Select>
             )}
           </div>
-          
+
           {filteredHistory.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
+            <div className={styles.emptyHistory}>
               Nenhum mês encontrado para o período selecionado.
             </div>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground mb-4">
+              <p className={styles.historyHint}>
                 Clique em um mês para ver os detalhes completos.
               </p>
-              
-              <div className="space-y-3">
+              <div className={styles.historyList}>
                 {filteredHistory.map((rec) => {
                   const categoryColors = getTopCategoryColors(rec);
                   return (
-                    <div
+                    <button
                       key={rec.id}
+                      type="button"
                       onClick={() => handleViewDetails(rec)}
-                      className="group relative bg-white rounded-xl border border-slate-200 p-4 cursor-pointer hover:shadow-md hover:border-emerald-300 hover:scale-[1.01] transition-all duration-200"
+                      className={styles.historyCard}
                     >
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                            {rec.id}
-                          </div>
-                          <div className="font-semibold text-lg capitalize text-slate-800">{rec.monthName}</div>
-                          
-                          {categoryColors.length > 0 && (
-                            <div className="flex items-center gap-1 mt-2">
-                              {categoryColors.map((color, idx) => (
-                                <div
-                                  key={idx}
-                                  className="w-2.5 h-2.5 rounded-full"
-                                  style={{ backgroundColor: color }}
-                                />
-                              ))}
-                              <span className="text-xs text-muted-foreground ml-1">
-                                {rec.topCategoryName && `• ${rec.topCategoryName}`}
+                      <div className={styles.historyCardLeft}>
+                        <span className={styles.historyCardId}>{rec.id}</span>
+                        <span className={styles.historyCardName}>{rec.monthName}</span>
+                        {categoryColors.length > 0 && (
+                          <div className={styles.historyCardColors}>
+                            {categoryColors.map((color, idx) => (
+                              <span
+                                key={idx}
+                                className={styles.historyColorDot}
+                                style={{ backgroundColor: color }}
+                              />
+                            ))}
+                            {rec.topCategoryName && (
+                              <span className={styles.historyCardCategory}>
+                                • {rec.topCategoryName}
                               </span>
-                            </div>
-                          )}
-                          
-                          <div className="text-xs text-muted-foreground mt-1">
-                            {rec.itemsCount} {rec.itemsCount === 1 ? 'item' : 'itens'}
+                            )}
                           </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-3 shrink-0">
-                          <div className="text-right">
-                            <div className="text-2xl font-bold text-emerald-700">{formatBRL(rec.totalSpent)}</div>
-                            <div className="text-xs text-muted-foreground">gasto total</div>
-                          </div>
-                          <div className="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-emerald-100 flex items-center justify-center transition-colors">
-                            <ChevronRight className="h-5 w-5 text-slate-400 group-hover:text-emerald-600" />
-                          </div>
-                        </div>
+                        )}
+                        <span className={styles.historyCardMeta}>
+                          {rec.itemsCount} {rec.itemsCount === 1 ? 'item' : 'itens'}
+                        </span>
                       </div>
-                    </div>
+                      <div className={styles.historyCardRight}>
+                        <span className={styles.historyCardSpend}>
+                          {formatBRL(rec.totalSpent)}
+                        </span>
+                        <span className={styles.historyCardSpendLabel}>gasto total</span>
+                        <span className={styles.historyCardArrow}>
+                          <ChevronRight className="h-4 w-4" />
+                        </span>
+                      </div>
+                    </button>
                   );
                 })}
               </div>

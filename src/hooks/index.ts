@@ -20,5 +20,4 @@ export { useShoppingList } from './useShoppingList';
 export { useFeedbackToast } from './useFeedbackToast';
 export { useFeedback } from './useFeedback';
 export { useVoiceRecognition } from './useVoiceRecognition';
-export { useFirestoreSync } from './useFirestoreSync';
 export { useMediaQuery as useMobile } from './use-mobile';

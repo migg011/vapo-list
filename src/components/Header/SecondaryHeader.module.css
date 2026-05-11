@@ -1,0 +1,60 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  background: linear-gradient(160deg, hsl(158 90% 45%) 0%, hsl(158 85% 35%) 50%, hsl(158 80% 30%) 100%);
+  box-shadow: 0 8px 32px -8px hsl(158 90% 20% / 0.5), 0 2px 8px hsl(0 0% 0% / 0.15);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 100%;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, hsl(0 0% 100% / 0.25) 0%, hsl(0 0% 100% / 0.1) 100%);
+  color: hsl(0 0% 100%);
+  border: 1px solid hsl(0 0% 100% / 0.25);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px -2px hsl(0 0% 0% / 0.2), inset 0 1px 0 hsl(0 0% 100% / 0.2);
+}
+
+.btn:hover {
+  background: linear-gradient(135deg, hsl(0 0% 100% / 0.35) 0%, hsl(0 0% 100% / 0.2) 100%);
+  box-shadow: 0 4px 12px -2px hsl(0 0% 0% / 0.3);
+}
+
+.btn:active {
+  transform: scale(0.95);
+}
+
+.title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: hsl(0 0% 100%);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px hsl(0 0% 0% / 0.15);
+  min-width: 0;
+}
