@@ -13,6 +13,8 @@
  * - Resetar todos (voltar ao PENDING)
  * - Limpar todos
  *
+ * Suporta dois modos: "firebase" (Firestore) e "local" (localStorage).
+ *
  * Entrada: items[], customCategories, sharedListId, callbacks
  * Saída: funções para operar em items
  */
@@ -41,6 +43,8 @@ interface UseItemOperationsOptions {
   onItemUpdated?: () => void;
   onItemRemoved?: (name: string) => void;
   onItemMerged?: (name: string) => void;
+  syncMode?: "firebase" | "local";
+  persistItems?: (items: Item[]) => void;
 }
 
 interface UseItemOperationsResult {
@@ -78,7 +82,7 @@ export function useItemOperations(
   ready: boolean,
   options?: UseItemOperationsOptions,
 ): UseItemOperationsResult {
-  const { onError, onSuccess } = options || {};
+  const { onError, onSuccess, syncMode = "firebase", persistItems } = options || {};
 
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
@@ -92,6 +96,10 @@ export function useItemOperations(
     onSuccess?.(message);
   };
 
+  const applyLocalItems = (updated: Item[]) => {
+    persistItems?.(updated);
+  };
+
   // ── Adicionar item ────
   const addItem = useCallback(
     (name: string, fallbackCategoryId: string): AddItemResult => {
@@ -102,75 +110,74 @@ export function useItemOperations(
       const cleanName = validation.value;
       const key = normalizeName(cleanName);
 
-      // Verificar se item já existe (deduplicação)
       const existing = items.find((it) => normalizeName(it.name) === key);
       if (existing) {
+        if (syncMode === "local") {
+          const updated: Item = {
+            ...existing,
+            qty: existing.qty + 1,
+            status: ITEM_STATUS.PENDING,
+          };
+          applyLocalItems(items.map((it) => (it.id === existing.id ? updated : it)));
+          setHighlightedId(existing.id);
+          setTimeout(() => setHighlightedId(null), 1200);
+          return { kind: "merged", item: updated, categoryId: existing.categoryId };
+        }
         const updated: Item = {
           ...existing,
           qty: existing.qty + 1,
           status: ITEM_STATUS.PENDING,
         };
-        const updatePayload = updateItemPayload({
-          qty: updated.qty,
-          status: updated.status,
-        });
+        const updatePayload = updateItemPayload({ qty: updated.qty, status: updated.status });
         if (!updatePayload) {
           handleError("Falha ao normalizar atualização de item");
           return { kind: "error", error: "Falha ao normalizar dados" };
         }
         updateDoc(itemDoc(sharedListId!, existing.id), updatePayload)
-          .then(() => {
-            handleSuccess(`+1 ${cleanName}`);
-          })
-          .catch((err) => {
-            handleError(`Erro ao atualizar "${cleanName}"`, err);
-          });
+          .then(() => handleSuccess(`+1 ${cleanName}`))
+          .catch((err) => handleError(`Erro ao atualizar "${cleanName}"`, err));
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
-        return {
-          kind: "merged",
-          item: updated,
-          categoryId: existing.categoryId,
-        };
+        return { kind: "merged", item: updated, categoryId: existing.categoryId };
       }
 
-      // Detectar categoria (preferência do usuário ou auto-guess)
       const userPref = customCategories[categoryKey(cleanName)];
       const guessed = userPref ?? guessCategory(cleanName);
       const categoryId = guessed ?? fallbackCategoryId ?? "outros";
 
       const itemId = uid();
-      const payload = createItemPayload(
-        itemId,
-        cleanName,
-        categoryId,
-        1,
-        ITEM_STATUS.PENDING,
-        undefined,
-      );
-
-      if (!payload) {
-        handleError("Falha ao normalizar item");
-        return { kind: "error", error: "Falha ao normalizar dados" };
-      }
-
       const newItem: Item = {
         id: itemId,
         name: cleanName,
         categoryId,
         qty: 1,
         status: ITEM_STATUS.PENDING,
-        createdAt: Date.now(), // Local state only
+        createdAt: Date.now(),
         price: undefined,
       };
 
+      if (syncMode === "local") {
+        applyLocalItems([...items, newItem]);
+        setHighlightedId(newItem.id);
+        setTimeout(() => setHighlightedId(null), 1200);
+        return {
+          kind: "added",
+          item: newItem,
+          categoryId,
+          autoDetected: Boolean(guessed),
+          fromUserPref: Boolean(userPref),
+        };
+      }
+
+      const payload = createItemPayload(itemId, cleanName, categoryId, 1, ITEM_STATUS.PENDING, undefined);
+      if (!payload) {
+        handleError("Falha ao normalizar item");
+        return { kind: "error", error: "Falha ao normalizar dados" };
+      }
+
       setDoc(itemDoc(sharedListId!, itemId), payload)
-        .then(() => {
-          handleSuccess(`${cleanName} adicionado`);
-        })
-        .catch((err) => {
-          handleError(`Erro ao adicionar "${cleanName}"`, err);
-        });
+        .then(() => handleSuccess(`${cleanName} adicionado`))
+        .catch((err) => handleError(`Erro ao adicionar "${cleanName}"`, err));
 
       setHighlightedId(newItem.id);
       setTimeout(() => setHighlightedId(null), 1200);
@@ -183,7 +190,7 @@ export function useItemOperations(
         fromUserPref: Boolean(userPref),
       };
     },
-    [items, customCategories, sharedListId, ready],
+    [items, customCategories, syncMode, persistItems, ready],
   );
 
   // ── Remover item ────
@@ -193,6 +200,13 @@ export function useItemOperations(
       const item = items.find((it) => it.id === id);
       if (!item) return;
       const itemName = item.name;
+
+      if (syncMode === "local") {
+        applyLocalItems(items.filter((it) => it.id !== id));
+        handleSuccess(`${itemName} removido`);
+        return;
+      }
+
       try {
         await deleteDoc(itemDoc(sharedListId!, id));
         handleSuccess(`${itemName} removido`);
@@ -204,28 +218,35 @@ export function useItemOperations(
         handleError("Erro ao remover item", err);
       }
     },
-    [items, sharedListId, ready],
+    [items, sharedListId, syncMode, persistItems, ready],
   );
 
   // ── Atualizar quantidade ────
   const updateQty = useCallback(
     (id: string, delta: number) => {
       if (!ready) return;
+
+      if (syncMode === "local") {
+        applyLocalItems(
+          items.map((it) =>
+            it.id === id ? { ...it, qty: Math.max(1, it.qty + delta) } : it
+          )
+        );
+        handleSuccess("Quantidade atualizada");
+        return;
+      }
+
       updateDoc(itemDoc(sharedListId!, id), {
         qty: increment(delta),
         updatedAt: serverTimestamp(),
       })
-        .then(() => {
-          handleSuccess("Quantidade atualizada");
-        })
+        .then(() => handleSuccess("Quantidade atualizada"))
         .catch((err) => {
-          if (err instanceof Error && err.message.includes("not found")) {
-            return;
-          }
+          if (err instanceof Error && err.message.includes("not found")) return;
           handleError("Erro ao atualizar quantidade", err);
         });
     },
-    [sharedListId, ready],
+    [items, sharedListId, syncMode, persistItems, ready],
   );
 
   // ── Atualizar preço ────
@@ -233,23 +254,21 @@ export function useItemOperations(
     (id: string, price: number | undefined) => {
       if (!ready) return;
       const safe = sanitizePrice(price);
-      updateDoc(itemDoc(sharedListId!, id), {
-        price: safe,
-        updatedAt: serverTimestamp(),
-      })
-        .then(() => {
-          if (safe !== null) {
-            handleSuccess("Preço atualizado");
-          }
-        })
+
+      if (syncMode === "local") {
+        applyLocalItems(items.map((it) => (it.id === id ? { ...it, price } : it)));
+        if (safe !== null) handleSuccess("Preço atualizado");
+        return;
+      }
+
+      updateDoc(itemDoc(sharedListId!, id), { price: safe, updatedAt: serverTimestamp() })
+        .then(() => { if (safe !== null) handleSuccess("Preço atualizado"); })
         .catch((err) => {
-          if (err instanceof Error && err.message.includes("not found")) {
-            return;
-          }
+          if (err instanceof Error && err.message.includes("not found")) return;
           handleError("Erro ao atualizar preço", err);
         });
     },
-    [sharedListId, ready],
+    [items, sharedListId, syncMode, persistItems, ready],
   );
 
   // ── Marcar como comprado ────
@@ -258,25 +277,22 @@ export function useItemOperations(
       if (!ready) return;
       const item = items.find((it) => it.id === id);
       if (!item || item.status === ITEM_STATUS.SKIP) return;
-      const newStatus =
-        item.status === ITEM_STATUS.BOUGHT
-          ? ITEM_STATUS.PENDING
-          : ITEM_STATUS.BOUGHT;
-      updateDoc(itemDoc(sharedListId!, id), {
-        status: newStatus,
-        updatedAt: serverTimestamp(),
-      })
-        .then(() => {
-          handleSuccess("Item atualizado");
-        })
+      const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
+
+      if (syncMode === "local") {
+        applyLocalItems(items.map((it) => (it.id === id ? { ...it, status: newStatus } : it)));
+        handleSuccess("Item atualizado");
+        return;
+      }
+
+      updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
+        .then(() => handleSuccess("Item atualizado"))
         .catch((err) => {
-          if (err instanceof Error && err.message.includes("not found")) {
-            return;
-          }
+          if (err instanceof Error && err.message.includes("not found")) return;
           handleError("Erro ao marcar como comprado", err);
         });
     },
-    [items, sharedListId, ready],
+    [items, sharedListId, syncMode, persistItems, ready],
   );
 
   // ── Marcar como pulado ────
@@ -285,47 +301,56 @@ export function useItemOperations(
       if (!ready) return;
       const item = items.find((it) => it.id === id);
       if (!item) return;
-      const newStatus =
-        item.status === ITEM_STATUS.SKIP
-          ? ITEM_STATUS.PENDING
-          : ITEM_STATUS.SKIP;
-      updateDoc(itemDoc(sharedListId!, id), {
-        status: newStatus,
-        updatedAt: serverTimestamp(),
-      })
-        .then(() => {
-          handleSuccess("Item atualizado");
-        })
+      const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
+
+      if (syncMode === "local") {
+        applyLocalItems(items.map((it) => (it.id === id ? { ...it, status: newStatus } : it)));
+        handleSuccess("Item atualizado");
+        return;
+      }
+
+      updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
+        .then(() => handleSuccess("Item atualizado"))
         .catch((err) => {
-          if (err instanceof Error && err.message.includes("not found")) {
-            return;
-          }
+          if (err instanceof Error && err.message.includes("not found")) return;
           handleError("Erro ao pular item", err);
         });
     },
-    [items, sharedListId, ready],
+    [items, sharedListId, syncMode, persistItems, ready],
   );
 
   // ── Resetar todos (voltar ao PENDING) ────
   const resetAll = useCallback(async () => {
     if (!ready) return;
+
+    if (syncMode === "local") {
+      applyLocalItems(items.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
+      handleSuccess("Lista resetada");
+      return;
+    }
+
     try {
       const batch = writeBatch(getDb());
       items.forEach((it) => {
-        batch.update(itemDoc(sharedListId!, it.id), {
-          status: ITEM_STATUS.PENDING,
-        });
+        batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING });
       });
       await batch.commit();
       handleSuccess("Lista resetada");
     } catch (err) {
       handleError("Erro ao zerar lista", err);
     }
-  }, [items, sharedListId, ready]);
+  }, [items, sharedListId, syncMode, persistItems, ready]);
 
   // ── Limpar todos (deletar) ────
   const clearAll = useCallback(async () => {
     if (!ready) return;
+
+    if (syncMode === "local") {
+      applyLocalItems([]);
+      handleSuccess("Lista limpa");
+      return;
+    }
+
     try {
       const batch = writeBatch(getDb());
       items.forEach((it) => {
@@ -336,7 +361,7 @@ export function useItemOperations(
     } catch (err) {
       handleError("Erro ao limpar lista", err);
     }
-  }, [items, sharedListId, ready]);
+  }, [items, sharedListId, syncMode, persistItems, ready]);
 
   return {
     highlightedId,

@@ -8,7 +8,7 @@
  *
  * Composição:
  * - useRoomManagement: criar/entrar em salas + migração
- * - useFirebaseSync: sincronização realtime
+ * - useSyncManager: abstração entre local e Firebase
  * - useItemOperations: CRUD de items
  * - useCategoryManagement: CRUD de categorias
  * - useBaseListManagement: CRUD de template
@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRoomManagement } from "./core/useRoomManagement";
-import { useFirebaseSync } from "./core/useFirebaseSync";
+import { useSyncManager } from "./core/useSyncManager";
 import { useItemOperations } from "./items/useItemOperations";
 import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useBaseListManagement } from "./templates/useBaseListManagement";
@@ -61,78 +61,98 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     onMigrationError: (error) => showError(MESSAGES.migration.error),
   });
 
-  // ── 2. Firebase Sync (realtime listeners) ────
-  const firebaseSync = useFirebaseSync(roomMgmt.sharedListId);
+  // ── 2. Sync Manager (local ou Firebase) ────
+  const syncManager = useSyncManager(roomMgmt.sharedListId);
 
   // ── Computed flag: está pronto? ────
-  const ready = Boolean(roomMgmt.sharedListId) && firebaseSync.firebaseReady;
+  const ready = Boolean(roomMgmt.sharedListId) && syncManager.ready;
 
   // ── 3. Categories: state local para customCategories ────
   const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
 
-  // Sincronizar customCategories do Firebase
+  // Sincronizar customCategories do storage
   useEffect(() => {
-    setLocalCustomCategories(firebaseSync.customCategories);
-  }, [firebaseSync.customCategories]);
+    setLocalCustomCategories(syncManager.customCategories);
+  }, [syncManager.customCategories]);
 
-  // Usar categories do Firebase ou defaults
-  const categories: Category[] = firebaseSync.categories.length > 0
-    ? firebaseSync.categories
+  // Usar categories do storage ou defaults
+  const categories: Category[] = syncManager.categories.length > 0
+    ? syncManager.categories
     : (DEFAULT_CATEGORIES as Category[]);
 
   // ── 4. Item Operations ────
   const itemOps = useItemOperations(
-    firebaseSync.items,
+    syncManager.items,
     localCustomCategories,
     roomMgmt.sharedListId,
     ready,
     {
       onError,
       onSuccess,
+      syncMode: syncManager.mode,
+      persistItems: syncManager.persistItems,
     },
   );
 
   // ── 5. Category Management ────
   const categoryMgmt = useCategoryManagement(
-    firebaseSync.items,
+    syncManager.items,
     categories,
     localCustomCategories,
     roomMgmt.sharedListId,
     ready,
     setLocalCustomCategories,
-    { onError, onSuccess },
+    {
+      onError,
+      onSuccess,
+      syncMode: syncManager.mode,
+      persistCustomCategories: syncManager.persistCustomCategories,
+      persistCategories: undefined,
+    },
   );
 
   // ── 6. Base List Management ────
   const baseListMgmt = useBaseListManagement(
-    firebaseSync.items,
-    firebaseSync.baseList,
+    syncManager.items,
+    syncManager.baseList,
     roomMgmt.sharedListId,
     ready,
-    { onError, onSuccess },
+    {
+      onError,
+      onSuccess,
+      syncMode: syncManager.mode,
+      persistBaseList: syncManager.persistBaseList,
+      persistItems: syncManager.persistItems,
+    },
   );
 
   // ── 7. History Management ────
   const historyMgmt = useHistoryManagement(
-    firebaseSync.items,
+    syncManager.items,
     categories,
-    firebaseSync.history,
+    syncManager.history,
     roomMgmt.sharedListId,
     ready,
-    { onError, onSuccess },
+    {
+      onError,
+      onSuccess,
+      syncMode: syncManager.mode,
+      persistHistory: syncManager.persistHistory,
+      persistItems: syncManager.persistItems,
+    },
   );
 
   // ── 8. Stats (computed memoized) ────
-  const stats = useShoppingListStats(firebaseSync.items, categories);
+  const stats = useShoppingListStats(syncManager.items, categories);
 
   // ── Sorted history (memoized no componente original, agora aqui) ────
-  const sortedHistory = [...firebaseSync.history].sort((a, b) =>
+  const sortedHistory = [...syncManager.history].sort((a, b) =>
     a.id < b.id ? 1 : -1
   );
 
   // ── Flag composita: isLoading ────
   const isLoading =
-    firebaseSync.isLoading || roomMgmt.isInitializing;
+    syncManager.isLoading || roomMgmt.isInitializing;
 
   // ── Gerar link de convite ────
   const generateInviteLink = useCallback((listId: string): string => {
@@ -156,10 +176,10 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     generateInviteLink,
 
     // ── Dados
-    items: firebaseSync.items,
+    items: syncManager.items,
     categories,
     customCategories: localCustomCategories,
-    baseList: firebaseSync.baseList,
+    baseList: syncManager.baseList,
     stats: stats.stats,
     itemsByCategory: stats.itemsByCategory,
     categoryReports: stats.categoryReports,

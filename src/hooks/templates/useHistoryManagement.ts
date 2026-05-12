@@ -35,6 +35,9 @@ import type { Item, Category, HistoryRecord, YearSummary } from "../../types";
 interface UseHistoryManagementOptions {
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
+  syncMode?: "firebase" | "local";
+  persistHistory?: (records: HistoryRecord[]) => void;
+  persistItems?: (items: Item[]) => void;
 }
 
 interface UseHistoryManagementResult {
@@ -149,7 +152,13 @@ export function useHistoryManagement(
   ready: boolean,
   options?: UseHistoryManagementOptions,
 ): UseHistoryManagementResult {
-  const { onError, onSuccess } = options || {};
+  const {
+    onError,
+    onSuccess,
+    syncMode = "firebase",
+    persistHistory,
+    persistItems,
+  } = options || {};
 
   const [monthChanged, setMonthChanged] = useState(false);
 
@@ -178,20 +187,22 @@ export function useHistoryManagement(
   const acknowledgeMonthChange = useCallback(
     (shouldClearBought: boolean) => {
       if (shouldClearBought && ready) {
-        const batch = writeBatch(getDb());
-        items.forEach((it) => {
-          batch.update(itemDoc(sharedListId!, it.id), {
-            status: ITEM_STATUS.PENDING,
+        if (syncMode === "local") {
+          persistItems?.(items.map((it) => ({ ...it, status: ITEM_STATUS.PENDING })));
+        } else {
+          const batch = writeBatch(getDb());
+          items.forEach((it) => {
+            batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING });
           });
-        });
-        batch.commit().catch((err) => {
-          handleError("Erro ao resetar status do mês", err);
-        });
+          batch.commit().catch((err) => {
+            handleError("Erro ao resetar status do mês", err);
+          });
+        }
       }
       storage.set("MONTH", getCurrentMonthKey());
       setMonthChanged(false);
     },
-    [items, sharedListId, ready],
+    [items, sharedListId, syncMode, persistItems, ready],
   );
 
   // ── Finalizar mês ────
@@ -199,25 +210,63 @@ export function useHistoryManagement(
     (options?: { force?: boolean; monthKey?: string }) => {
       if (!ready) return { kind: "empty" as const };
       const monthKey = options?.monthKey ?? getCurrentMonthKey();
-      return finalizeMonth(monthKey, items, categories, history, sharedListId!, options?.force);
+
+      const snapshot = buildMonthSnapshot(monthKey, items, categories);
+      if (snapshot.itemsCount === 0) return { kind: "empty" as const };
+
+      const existing = history.find((h) => h.id === monthKey);
+      if (existing && !options?.force) {
+        return { kind: "exists" as const, record: existing };
+      }
+
+      if (syncMode === "local") {
+        const next = existing
+          ? history.map((h) => (h.id === monthKey ? snapshot : h))
+          : [...history, snapshot];
+        persistHistory?.(next);
+        return existing
+          ? ({ kind: "overwritten" as const, record: snapshot } as const)
+          : ({ kind: "saved" as const, record: snapshot } as const);
+      }
+
+      setDoc(historicoDoc(sharedListId!, monthKey), snapshot).catch((err) => {
+        console.error("Erro ao finalizar mês:", err);
+      });
+
+      return existing
+        ? ({ kind: "overwritten" as const, record: snapshot } as const)
+        : ({ kind: "saved" as const, record: snapshot } as const);
     },
-    [history, items, categories, sharedListId, ready],
+    [history, items, categories, sharedListId, syncMode, persistHistory, ready],
   );
 
   // ── Remover registro de histórico ────
   const removeHistoryRecord = useCallback(
     (id: string) => {
       if (!ready) return;
+
+      if (syncMode === "local") {
+        persistHistory?.(history.filter((h) => h.id !== id));
+        return;
+      }
+
       deleteDoc(historicoDoc(sharedListId!, id)).catch((err) => {
         handleError("Erro ao remover histórico", err);
       });
     },
-    [sharedListId, ready],
+    [history, sharedListId, syncMode, persistHistory, ready],
   );
 
   // ── Limpar histórico ────
   const clearHistory = useCallback(() => {
     if (!ready) return;
+
+    if (syncMode === "local") {
+      persistHistory?.([]);
+      handleSuccess("Histórico limpo");
+      return;
+    }
+
     const batch = writeBatch(getDb());
     history.forEach((h) => {
       batch.delete(historicoDoc(sharedListId!, h.id));
@@ -225,7 +274,7 @@ export function useHistoryManagement(
     batch.commit().catch((err) => {
       handleError("Erro ao limpar histórico", err);
     });
-  }, [history, sharedListId, ready]);
+  }, [history, sharedListId, syncMode, persistHistory, ready]);
 
   // ── Gerar resumo anual (memoizado) ────
   const getYearSummary = useCallback(

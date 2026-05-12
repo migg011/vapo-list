@@ -8,6 +8,8 @@
  * - Carregar template (substituir lista atual)
  * - Limpar template
  *
+ * Suporta dois modos: "firebase" (Firestore) e "local" (localStorage).
+ *
  * Entrada: items[], baseList[], sharedListId
  * Saída: funções para operar em templates
  */
@@ -28,6 +30,9 @@ import type { Item, BaseItem } from "../../types";
 interface UseBaseListManagementOptions {
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
+  syncMode?: "firebase" | "local";
+  persistBaseList?: (list: BaseItem[]) => void;
+  persistItems?: (items: Item[]) => void;
 }
 
 interface UseBaseListManagementResult {
@@ -54,7 +59,13 @@ export function useBaseListManagement(
   ready: boolean,
   options?: UseBaseListManagementOptions,
 ): UseBaseListManagementResult {
-  const { onError, onSuccess } = options || {};
+  const {
+    onError,
+    onSuccess,
+    syncMode = "firebase",
+    persistBaseList,
+    persistItems,
+  } = options || {};
 
   const handleError = (errorMsg: string, err?: unknown) => {
     const message = err instanceof Error ? err.message : errorMsg;
@@ -74,6 +85,13 @@ export function useBaseListManagement(
       categoryId: it.categoryId,
       qty: it.qty,
     }));
+
+    if (syncMode === "local") {
+      persistBaseList?.(snapshot);
+      handleSuccess(`${snapshot.length} itens salvos na base`);
+      return snapshot.length;
+    }
+
     const batch = writeBatch(getDb());
     baseList.forEach((_, i) => {
       batch.delete(baseDoc(sharedListId!, `${i}`));
@@ -85,25 +103,34 @@ export function useBaseListManagement(
       handleError("Erro ao salvar como base", err);
     });
     return snapshot.length;
-  }, [items, baseList, sharedListId, ready]);
+  }, [items, baseList, sharedListId, syncMode, persistBaseList, ready]);
 
   // ── Carregar template (substituir lista atual) ────
   const loadFromBase = useCallback(() => {
     if (!ready || baseList.length === 0) return 0;
+
+    if (syncMode === "local") {
+      const newItems: Item[] = baseList.map((b) => ({
+        id: uid(),
+        name: b.name,
+        categoryId: b.categoryId,
+        qty: b.qty,
+        status: ITEM_STATUS.PENDING,
+        createdAt: Date.now(),
+        price: undefined,
+      }));
+      persistItems?.(newItems);
+      handleSuccess(`${newItems.length} itens carregados da base`);
+      return newItems.length;
+    }
+
     const batch = writeBatch(getDb());
     items.forEach((it) => {
       batch.delete(itemDoc(sharedListId!, it.id));
     });
     baseList.forEach((b) => {
       const id = uid();
-      const payload = createItemPayload(
-        id,
-        b.name,
-        b.categoryId,
-        b.qty,
-        ITEM_STATUS.PENDING,
-        undefined,
-      );
+      const payload = createItemPayload(id, b.name, b.categoryId, b.qty, ITEM_STATUS.PENDING, undefined);
       if (payload) {
         batch.set(itemDoc(sharedListId!, id), payload);
       }
@@ -112,11 +139,18 @@ export function useBaseListManagement(
       handleError("Erro ao carregar da base", err);
     });
     return baseList.length;
-  }, [baseList, items, sharedListId, ready]);
+  }, [baseList, items, sharedListId, syncMode, persistItems, ready]);
 
   // ── Limpar template ────
   const clearBase = useCallback(() => {
     if (!ready) return;
+
+    if (syncMode === "local") {
+      persistBaseList?.([]);
+      handleSuccess("Template limpo");
+      return;
+    }
+
     const batch = writeBatch(getDb());
     baseList.forEach((_, i) => {
       batch.delete(baseDoc(sharedListId!, `${i}`));
@@ -124,7 +158,7 @@ export function useBaseListManagement(
     batch.commit().catch((err) => {
       handleError("Erro ao limpar base", err);
     });
-  }, [baseList, sharedListId, ready]);
+  }, [baseList, sharedListId, syncMode, persistBaseList, ready]);
 
   return {
     saveAsBase,

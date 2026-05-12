@@ -11,6 +11,8 @@
  * - Gerenciar localStorage para persistência de ID
  * - Associar salas ao ownerId do usuário autenticado
  *
+ * Suporta dois modos: "firebase" (Firestore) e "local" (sem dependência Firebase).
+ *
  * Entrada: callbacks de erro/sucesso (opcionais)
  * Saída: sharedListId + operações para criar/entrar/sair + migração
  */
@@ -25,7 +27,7 @@ import {
 } from "firebase/firestore";
 import { getDb, getFirebaseAuth, isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
 import { storage } from "../../utils/storage";
-import { 
+import {
   migrateItemPayload,
   migrateBaseItemPayload,
   migrateHistoryPayload,
@@ -179,73 +181,54 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
     onSuccess?.(message);
   };
 
-  // ── Inicialização: Aguardar Firebase pronto + buscar sharedListId ────
+  // ── Inicialização: Detectar modo local ou Firebase ────
   useEffect(() => {
     let isMounted = true;
 
     const initializeListId = async () => {
-      // Step 1: Verificar se Firebase está configurado
       if (!isFirebaseConfigured) {
-        console.warn("⚠️ Firebase não está configurado");
+        console.info("📱 Modo LOCAL ativo");
         if (isMounted) {
           setFirebaseReady(false);
           setIsInitializing(false);
+          const listId = localStorage.getItem("sharedListId");
+          setSharedListId(listId);
         }
         return;
       }
 
-      // Step 1b: Garantir usuário autenticado (login anônimo)
-      if (isMounted) {
-        setFirebaseReady(false); // Atualizar estado temporariamente
-      }
-
-      // Step 2: Aguardar Firebase estar realmente pronto
       const db = await waitForFirebaseReady(10000);
       if (!db) {
-        console.error("❌ Firestore não conseguiu inicializar após timeout");
+        console.warn("⚠️ Firebase não disponível, usando modo LOCAL");
         if (isMounted) {
           setFirebaseReady(false);
           setIsInitializing(false);
+          const listId = localStorage.getItem("sharedListId");
+          setSharedListId(listId);
         }
         return;
       }
 
       if (isMounted) {
         setFirebaseReady(true);
-      }
+        const listId = localStorage.getItem("sharedListId");
+        setSharedListId(listId);
 
-      // Step 3: Firebase pronto, buscar sharedListId do localStorage
-      if (!isMounted) return;
+        if (listId) {
+          const localItems = storage.get<Item[]>("ITEMS", []);
+          const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
+          const migrationCompleted = storage.get<boolean>(`MIGRATION_COMPLETE_${listId}`, false);
+          const hasLocalData =
+            (localItems.length > 0 || localBaseList.length > 0) &&
+            !migrationCompleted;
 
-      setFirebaseReady(true);
-      const listId = localStorage.getItem("sharedListId");
-      setSharedListId(listId);
-
-      // Step 4: Se já existe listId, verificar se há dados locais para migrar
-      if (listId) {
-        const localItems = storage.get<Item[]>("ITEMS", []);
-        const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
-        const migrationCompleted = storage.get<boolean>(
-          `MIGRATION_COMPLETE_${listId}`,
-          false,
-        );
-
-        const hasLocalData =
-          (localItems.length > 0 || localBaseList.length > 0) &&
-          !migrationCompleted;
-
-        if (hasLocalData && isMounted) {
-          setMigrationData({
-            items: localItems,
-            baseList: localBaseList,
-            hasData: true,
-          });
+          if (hasLocalData && isMounted) {
+            setMigrationData({ items: localItems, baseList: localBaseList, hasData: true });
+          }
         }
       }
 
-      if (isMounted) {
-        setIsInitializing(false);
-      }
+      if (isMounted) setIsInitializing(false);
     };
 
     initializeListId().catch((err) => {
@@ -256,9 +239,7 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
       }
     });
 
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
   // ── Monitorar autenticação e atualizar ownerId ────
@@ -312,8 +293,14 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
   // ── Operação: Criar nova sala ────
   const createRoom = useCallback(async (): Promise<string> => {
     if (!firebaseReady) {
-      throw new Error("Firebase não configurado");
+      const listId = generateListId();
+      localStorage.setItem("sharedListId", listId);
+      setSharedListId(listId);
+      setMigrationData(null);
+      onRoomCreated?.(listId);
+      return listId;
     }
+
     if (!ownerUid) {
       throw new Error("Usuário não autenticado");
     }
@@ -357,13 +344,17 @@ export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomMa
   const joinRoom = useCallback(
     async (listId: string): Promise<string> => {
       if (!firebaseReady) {
-        throw new Error("Firebase não configurado");
+        const trimmed = listId.trim().toUpperCase();
+        if (!trimmed) throw new Error("Código inválido");
+        localStorage.setItem("sharedListId", trimmed);
+        setSharedListId(trimmed);
+        setMigrationData(null);
+        onRoomJoined?.(trimmed);
+        return trimmed;
       }
 
       const trimmed = listId.trim().toUpperCase();
-      if (!trimmed) {
-        throw new Error("Código inválido");
-      }
+      if (!trimmed) throw new Error("Código inválido");
 
       const TIMEOUT_MS = 8000;
       const timeoutPromise = new Promise<never>((_, reject) =>

@@ -8,17 +8,22 @@ import styles from './ShoppingApp.module.css';
 
 interface SecondaryViewProps {
   list: UseShoppingListResult;
-  onBack: () => void;
+  onMenuClick: () => void;
+  onCartClick: () => void;
 }
 
-interface ShoppingAppFinalizeViewProps extends SecondaryViewProps {
+interface ShoppingAppFinalizeViewProps {
+  list: UseShoppingListResult;
+  onMenuClick: () => void;
+  onCartClick: () => void;
   onFinalizeMonth: () => void;
   onRemoveRecord: (id: string) => void;
 }
 
 export function ShoppingAppFinalizeView({
   list,
-  onBack,
+  onMenuClick,
+  onCartClick,
   onFinalizeMonth,
   onRemoveRecord,
 }: ShoppingAppFinalizeViewProps) {
@@ -26,8 +31,8 @@ export function ShoppingAppFinalizeView({
     <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Fechar Mês"
-        onMenuClick={onBack}
-        onCartClick={onBack}
+        onMenuClick={onMenuClick}
+        onCartClick={onCartClick}
       />
       <div className={styles.secondaryContent}>
         <FinalizeMonthView
@@ -40,14 +45,18 @@ export function ShoppingAppFinalizeView({
   );
 }
 
-interface ShoppingAppYearViewProps extends SecondaryViewProps {
+interface ShoppingAppYearViewProps {
+  list: UseShoppingListResult;
+  onMenuClick: () => void;
+  onCartClick: () => void;
   yearSelected: number;
   onYearChange: (year: number) => void;
 }
 
 export function ShoppingAppYearView({
   list,
-  onBack,
+  onMenuClick,
+  onCartClick,
   yearSelected,
   onYearChange,
 }: ShoppingAppYearViewProps) {
@@ -61,8 +70,8 @@ export function ShoppingAppYearView({
     <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Resumo Anual"
-        onMenuClick={onBack}
-        onCartClick={onBack}
+        onMenuClick={onMenuClick}
+        onCartClick={onCartClick}
       />
       <div className={styles.secondaryContent}>
         <YearSummary
@@ -75,7 +84,10 @@ export function ShoppingAppYearView({
   );
 }
 
-interface ShoppingAppSettingsViewProps extends SecondaryViewProps {
+interface ShoppingAppSettingsViewProps {
+  list: UseShoppingListResult;
+  onMenuClick: () => void;
+  onCartClick: () => void;
   onSaveAsBase: () => void;
   onLoadFromBase: () => void;
   onClearBase: () => void;
@@ -86,7 +98,8 @@ interface ShoppingAppSettingsViewProps extends SecondaryViewProps {
 
 export function ShoppingAppSettingsView({
   list,
-  onBack,
+  onMenuClick,
+  onCartClick,
   onSaveAsBase,
   onLoadFromBase,
   onClearBase,
@@ -111,8 +124,8 @@ export function ShoppingAppSettingsView({
     <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Configurações"
-        onMenuClick={onBack}
-        onCartClick={onBack}
+        onMenuClick={onMenuClick}
+        onCartClick={onCartClick}
       />
       <div className={styles.secondaryContent}>
         <SettingsPanel

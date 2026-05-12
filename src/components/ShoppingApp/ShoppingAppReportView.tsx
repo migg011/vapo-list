@@ -6,19 +6,21 @@ import styles from './ShoppingApp.module.css';
 
 interface ShoppingAppReportViewProps {
   list: UseShoppingListResult;
-  onBack: () => void;
+  onMenuClick: () => void;
+  onCartClick: () => void;
 }
 
 export function ShoppingAppReportView({
   list,
-  onBack,
+  onMenuClick,
+  onCartClick,
 }: ShoppingAppReportViewProps) {
   return (
     <div className={styles.secondaryContainer}>
       <SecondaryHeader
         title="Relatório Financeiro"
-        onMenuClick={onBack}
-        onCartClick={onBack}
+        onMenuClick={onMenuClick}
+        onCartClick={onCartClick}
       />
       <div className={styles.secondaryContent}>
         <FinancialReport

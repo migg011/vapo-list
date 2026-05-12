@@ -127,14 +127,16 @@ export default function ShoppingApp() {
       {state.views.isReport && (
         <ShoppingAppReportView
           list={list}
-          onBack={() => state.views.set('list')}
+          onMenuClick={() => state.sidebar.setOpen(true)}
+          onCartClick={() => state.views.set('list')}
         />
       )}
 
       {state.views.isFinalize && (
         <ShoppingAppFinalizeView
           list={list}
-          onBack={() => state.views.set('list')}
+          onMenuClick={() => state.sidebar.setOpen(true)}
+          onCartClick={() => state.views.set('list')}
           onFinalizeMonth={() =>
             handlers.handleFinalizeMonth(
               (record) => state.modals.overwriteMonth.setRecord(record),
@@ -148,7 +150,8 @@ export default function ShoppingApp() {
       {state.views.isYear && (
         <ShoppingAppYearView
           list={list}
-          onBack={() => state.views.set('list')}
+          onMenuClick={() => state.sidebar.setOpen(true)}
+          onCartClick={() => state.views.set('list')}
           yearSelected={state.filters.yearSelected}
           onYearChange={state.filters.setYearSelected}
         />
@@ -157,7 +160,8 @@ export default function ShoppingApp() {
       {state.views.isSettings && (
         <ShoppingAppSettingsView
           list={list}
-          onBack={() => state.views.set('list')}
+          onMenuClick={() => state.sidebar.setOpen(true)}
+          onCartClick={() => state.views.set('list')}
           onSaveAsBase={handlers.handleSaveAsBase}
           onLoadFromBase={() => state.modals.confirmLoadBase.setOpen(true)}
           onClearBase={handlers.handleClearBase}

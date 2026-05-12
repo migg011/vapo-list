@@ -105,4 +105,56 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01", "ss03";
   }
+
+  /* === App container - mobile-first centered === */
+  #root {
+    min-height: 100vh;
+    width: 100%;
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0 auto;
+  }
+
+  @media (min-width: 768px) {
+    body {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+  }
+
+  /* === Premium Focus - inputs only === */
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  select,
+  textarea {
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="search"]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: hsl(var(--primary) / 0.4);
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.15), 0 0 8px -2px hsl(var(--primary) / 0.08);
+  }
+
+  /* === Smooth scroll === */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* === Selection === */
+  ::selection {
+    background: hsl(var(--primary) / 0.15);
+    color: hsl(var(--foreground));
+  }
 }
