@@ -1,4 +1,4 @@
-import { Menu, Zap } from 'lucide-react';
+import { Menu, Zap, Cloud, CloudOff } from 'lucide-react';
 import styles from './Header.module.css';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { ShoppingStats } from '../../types';
@@ -25,6 +25,14 @@ export default function Header({ stats, onMenuClick, list }: HeaderProps) {
           <h1 className={styles.title}>
             Vapo<span className={styles.titleAccent}>List</span>
           </h1>
+          {list && (
+            <span className={styles.syncIndicator} title={list.isLocalMode ? 'Modo local' : 'Sincronizado'}>
+              {list.isLocalMode
+                ? <CloudOff className="h-[14px] w-[14px] text-white/50" />
+                : <Cloud className="h-[14px] w-[14px] text-white/80" />
+              }
+            </span>
+          )}
         </div>
         <div className={styles.iconBar}>
           {list && <HeaderActions list={list} />}

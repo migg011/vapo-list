@@ -1,20 +1,13 @@
 /**
  * useRoomManagement.ts
  *
- * RESPONSABILIDADE ÚNICA: Gerenciamento de salas compartilhadas
+ * ARQUITETURA: Local-first, Firebase é opcional.
  *
- * Este hook:
- * - Criar novas salas (generateListId)
- * - Entrar em salas existentes
- * - Sair de salas
- * - Migrar dados locais para a nuvem
- * - Gerenciar localStorage para persistência de ID
- * - Associar salas ao ownerId do usuário autenticado
- *
- * Suporta dois modos: "firebase" (Firestore) e "local" (sem dependência Firebase).
- *
- * Entrada: callbacks de erro/sucesso (opcionais)
- * Saída: sharedListId + operações para criar/entrar/sair + migração
+ * Comportamento:
+ * - Sempre inicia em modo LOCAL com listId gerado automaticamente
+ * - Firebase só ativa quando usuário clicar em "Sincronizar"
+ * - Nenhum bloqueio no primeiro uso
+ * - Dados persistem em localStorage, migram para Firebase quando solicitado
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -25,20 +18,11 @@ import {
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { getDb, getFirebaseAuth, isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
+import { getDb, getFirebaseAuth, isFirebaseConfigured, initializeFirebaseApp, waitForFirebaseReady } from "../../lib/firebase";
 import { storage } from "../../utils/storage";
-import {
-  migrateItemPayload,
-  migrateBaseItemPayload,
-  migrateHistoryPayload,
-} from "../../utils/validation/firestorePayloadValidator";
-import { onAuthStateChanged, User } from "firebase/auth";
-import type {
-  Item,
-  Category,
-  BaseItem,
-  HistoryRecord,
-} from "../../types";
+import { migrateItemPayload } from "../../utils/validation/firestorePayloadValidator";
+import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
+import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
@@ -46,28 +30,7 @@ interface UseRoomManagementOptions {
   onRoomCreated?: (roomId: string) => void;
   onRoomJoined?: (roomId: string) => void;
   onRoomLeft?: () => void;
-  onMigrationStarted?: () => void;
-  onMigrationComplete?: () => void;
-  onMigrationSkipped?: () => void;
-  onMigrationError?: (error: string) => void;
-}
-
-interface UseRoomManagementResult {
-  sharedListId: string | null;
-  isInitializing: boolean;
-  isMigrating: boolean;
-  ownerId: string | null;
-  migrationData: {
-    items: Item[];
-    baseList: BaseItem[];
-    hasData: boolean;
-  } | null;
-  hasMigrationData: boolean;
-  createRoom: () => Promise<string>;
-  joinRoom: (listId: string) => Promise<string>;
-  leaveRoom: () => void;
-  migrateLocalData: () => Promise<void>;
-  skipMigration: () => void;
+  onSyncEnabled?: () => void;
 }
 
 const generateListId = () => {
@@ -81,24 +44,16 @@ const generateListId = () => {
   return `${part1}-${part2}`;
 };
 
-/**
- * Migra dados locais (localStorage) para a nuvem (Firestore)
- * com atomicidade garantida via writeBatch.
- */
 async function migrateLocalDataToList(listId: string, ownerId: string) {
   const items = storage.get<Item[]>("ITEMS", []);
   const baseList = storage.get<BaseItem[]>("BASE_LIST", []);
   const categories = storage.get<Category[]>("CATEGORIES", []);
-  const customCategories = storage.get<Record<string, string>>(
-    "CUSTOM_CATEGORIES",
-    {},
-  );
+  const customCategories = storage.get<Record<string, string>>("CUSTOM_CATEGORIES", {});
   const history = storage.get<HistoryRecord[]>("HISTORY", []);
 
   const batch = writeBatch(getDb());
   const listRef = doc(getDb(), "salas", listId);
 
-  // Stage 1: Preparar operações do batch
   batch.set(listRef, {
     createdAt: serverTimestamp(),
     customCategories,
@@ -106,7 +61,6 @@ async function migrateLocalDataToList(listId: string, ownerId: string) {
     ownerId,
   });
 
-  // ── Migrar items com validação stricta ──
   items.forEach((it) => {
     const payload = migrateItemPayload(it.id, {
       name: it.name,
@@ -131,13 +85,8 @@ async function migrateLocalDataToList(listId: string, ownerId: string) {
     batch.set(ref, h);
   });
 
-  // Stage 2: Commit atomicamente
   await batch.commit();
-
-  // Stage 3: Marcar migração como completa (flag atômica)
   storage.set(`MIGRATION_COMPLETE_${listId}`, true);
-
-  // Stage 4: Limpar dados locais SÓ após sucesso
   storage.remove("ITEMS");
   storage.remove("BASE_LIST");
   storage.remove("CATEGORIES");
@@ -145,266 +94,150 @@ async function migrateLocalDataToList(listId: string, ownerId: string) {
   storage.remove("HISTORY");
 }
 
-const salaDoc = (id: string) => doc(getDb(), "salas", id);
-
-export function useRoomManagement(options?: UseRoomManagementOptions): UseRoomManagementResult {
+export function useRoomManagement(options?: UseRoomManagementOptions): {
+  sharedListId: string | null;
+  isLocalMode: boolean;
+  isInitializing: boolean;
+  isMigrating: boolean;
+  ownerId: string | null;
+  createRoom: () => Promise<string>;
+  joinRoom: (listId: string) => Promise<string>;
+  leaveRoom: () => void;
+  enableSync: () => Promise<void>;
+} {
   const {
     onError,
     onSuccess,
     onRoomCreated,
     onRoomJoined,
     onRoomLeft,
-    onMigrationStarted,
-    onMigrationComplete,
-    onMigrationSkipped,
-    onMigrationError,
+    onSyncEnabled,
   } = options || {};
 
   const [sharedListId, setSharedListId] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isMigrating, setIsMigrating] = useState(false);
   const [ownerUid, setOwnerUid] = useState<string | null>(null);
-  const [migrationData, setMigrationData] = useState<{
-    items: Item[];
-    baseList: BaseItem[];
-    hasData: boolean;
-  } | null>(null);
-  const [firebaseReady, setFirebaseReady] = useState(false);
+  const [isLocalMode, setIsLocalMode] = useState(true);
 
-  const handleError = (errorMsg: string, err?: unknown) => {
-    const message = err instanceof Error ? err.message : errorMsg;
-    console.error(message, err);
-    onError?.(message);
-  };
-
-  const handleSuccess = (message: string) => {
-    onSuccess?.(message);
-  };
-
-  // ── Inicialização: Detectar modo local ou Firebase ────
   useEffect(() => {
-    let isMounted = true;
-
-    const initializeListId = async () => {
-      if (!isFirebaseConfigured) {
-        console.info("📱 Modo LOCAL ativo");
-        if (isMounted) {
-          setFirebaseReady(false);
-          setIsInitializing(false);
-          const listId = localStorage.getItem("sharedListId");
-          setSharedListId(listId);
-        }
-        return;
-      }
-
-      const db = await waitForFirebaseReady(10000);
-      if (!db) {
-        console.warn("⚠️ Firebase não disponível, usando modo LOCAL");
-        if (isMounted) {
-          setFirebaseReady(false);
-          setIsInitializing(false);
-          const listId = localStorage.getItem("sharedListId");
-          setSharedListId(listId);
-        }
-        return;
-      }
-
-      if (isMounted) {
-        setFirebaseReady(true);
-        const listId = localStorage.getItem("sharedListId");
-        setSharedListId(listId);
-
-        if (listId) {
-          const localItems = storage.get<Item[]>("ITEMS", []);
-          const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
-          const migrationCompleted = storage.get<boolean>(`MIGRATION_COMPLETE_${listId}`, false);
-          const hasLocalData =
-            (localItems.length > 0 || localBaseList.length > 0) &&
-            !migrationCompleted;
-
-          if (hasLocalData && isMounted) {
-            setMigrationData({ items: localItems, baseList: localBaseList, hasData: true });
-          }
-        }
-      }
-
-      if (isMounted) setIsInitializing(false);
-    };
-
-    initializeListId().catch((err) => {
-      console.error("Erro na inicialização:", err);
-      if (isMounted) {
-        setFirebaseReady(false);
-        setIsInitializing(false);
-      }
-    });
-
-    return () => { isMounted = false; };
-  }, []);
-
-  // ── Monitorar autenticação e atualizar ownerId ────
-  useEffect(() => {
-    let isMounted = true;
-
-    if (!isFirebaseConfigured) {
-      return;
-    }
-
-    const auth = getFirebaseAuth();
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (isMounted) {
-        setOwnerUid(user?.uid ?? null);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, []);
-
-  // ── Operação: Migrar dados locais para a nuvem ────
-  const migrateLocalData = useCallback(async () => {
-    if (!sharedListId || !firebaseReady || !migrationData || !ownerUid) return;
-
-    setIsMigrating(true);
-    onMigrationStarted?.();
-    try {
-      await migrateLocalDataToList(sharedListId, ownerUid);
-      setMigrationData(null);
-      onMigrationComplete?.();
-    } catch (error) {
-      console.error("Erro na migração:", error);
-      onMigrationError?.(error instanceof Error ? error.message : "Erro desconhecido");
-      throw error;
-    } finally {
-      setIsMigrating(false);
-    }
-  }, [sharedListId, firebaseReady, migrationData, ownerUid, onMigrationStarted, onMigrationComplete, onMigrationError]);
-
-  // ── Operação: Pular migração ────
-  const skipMigration = useCallback(() => {
-    if (!sharedListId) return;
-    storage.set(`MIGRATION_COMPLETE_${sharedListId}`, true);
-    setMigrationData(null);
-    onMigrationSkipped?.();
-  }, [sharedListId, onMigrationSkipped]);
-
-  // ── Operação: Criar nova sala ────
-  const createRoom = useCallback(async (): Promise<string> => {
-    if (!firebaseReady) {
-      const listId = generateListId();
-      localStorage.setItem("sharedListId", listId);
-      setSharedListId(listId);
-      setMigrationData(null);
-      onRoomCreated?.(listId);
-      return listId;
-    }
-
-    if (!ownerUid) {
-      throw new Error("Usuário não autenticado");
-    }
-
-    const listId = generateListId();
-
-    const localItems = storage.get<Item[]>("ITEMS", []);
-    const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
-    const hasLocalData = localItems.length > 0 || localBaseList.length > 0;
-
-    if (hasLocalData) {
-      setIsMigrating(true);
-      onMigrationStarted?.();
-      try {
-        await migrateLocalDataToList(listId, ownerUid);
-        onMigrationComplete?.();
-      } catch (error) {
-        console.error("Erro na migração:", error);
-        setIsMigrating(false);
-        onMigrationError?.(error instanceof Error ? error.message : "Erro desconhecido");
-        throw error;
-      } finally {
-        setIsMigrating(false);
-      }
+    const stored = localStorage.getItem("sharedListId");
+    if (stored) {
+      setSharedListId(stored);
     } else {
-      await setDoc(salaDoc(listId), {
-        createdAt: serverTimestamp(),
-        customCategories: {},
-        ownerId: ownerUid,
-      });
+      const newId = generateListId();
+      localStorage.setItem("sharedListId", newId);
+      setSharedListId(newId);
     }
+    setIsInitializing(false);
+  }, []);
 
+  const createRoom = useCallback(async (): Promise<string> => {
+    const listId = generateListId();
     localStorage.setItem("sharedListId", listId);
     setSharedListId(listId);
-    setMigrationData(null);
     onRoomCreated?.(listId);
     return listId;
-  }, [firebaseReady, ownerUid, onRoomCreated, onMigrationStarted, onMigrationComplete, onMigrationError]);
+  }, [onRoomCreated]);
 
-  // ── Operação: Entrar em sala existente ────
   const joinRoom = useCallback(
     async (listId: string): Promise<string> => {
-      if (!firebaseReady) {
-        const trimmed = listId.trim().toUpperCase();
-        if (!trimmed) throw new Error("Código inválido");
-        localStorage.setItem("sharedListId", trimmed);
-        setSharedListId(trimmed);
-        setMigrationData(null);
-        onRoomJoined?.(trimmed);
-        return trimmed;
-      }
-
       const trimmed = listId.trim().toUpperCase();
       if (!trimmed) throw new Error("Código inválido");
 
-      const TIMEOUT_MS = 8000;
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("TIMEOUT_ERROR")), TIMEOUT_MS)
-      );
-
-      try {
-        const snap = await Promise.race([
-          getDoc(salaDoc(trimmed)),
-          timeoutPromise,
-        ]);
-
-        if (!snap.exists()) {
-          throw new Error("Lista não encontrada");
-        }
-
+      if (!isFirebaseConfigured) {
         localStorage.setItem("sharedListId", trimmed);
         setSharedListId(trimmed);
-        setMigrationData(null);
         onRoomJoined?.(trimmed);
         return trimmed;
-      } catch (err) {
-        if (err instanceof Error && err.message === "TIMEOUT_ERROR") {
-          throw new Error("Conexão lenta. Tente novamente.");
-        }
-        throw err;
       }
+
+      await initializeFirebaseApp();
+      const db = await waitForFirebaseReady(5000);
+      if (!db) throw new Error("Firebase não disponível");
+
+      const snap = await getDoc(doc(getDb(), "salas", trimmed));
+      if (!snap.exists()) throw new Error("Lista não encontrada");
+
+      localStorage.setItem("sharedListId", trimmed);
+      setSharedListId(trimmed);
+      onRoomJoined?.(trimmed);
+      return trimmed;
     },
-    [firebaseReady, onRoomJoined],
+    [onRoomJoined],
   );
 
-  // ── Operação: Sair da sala ────
   const leaveRoom = useCallback(() => {
     localStorage.removeItem("sharedListId");
-    setSharedListId(null);
-    setMigrationData(null);
+    const newId = generateListId();
+    localStorage.setItem("sharedListId", newId);
+    setSharedListId(newId);
+    setIsLocalMode(true);
     onRoomLeft?.();
   }, [onRoomLeft]);
 
+  const enableSync = useCallback(async () => {
+    if (!isFirebaseConfigured) {
+      throw new Error("Firebase não configurado");
+    }
+
+    if (!sharedListId) {
+      throw new Error("Lista não encontrada");
+    }
+
+    setIsMigrating(true);
+
+    try {
+      // Initialize Firebase app + auth on demand
+      await initializeFirebaseApp();
+
+      // Get authenticated user
+      const auth = getFirebaseAuth();
+      let uid = ownerUid;
+
+      if (!uid) {
+        // Sign in anonymously and get uid
+        const result = await signInAnonymously(auth);
+        uid = result.user?.uid ?? null;
+        if (!uid) throw new Error("Falha na autenticação");
+        setOwnerUid(uid);
+      }
+
+      // Check sala exists via migration
+      const localItems = storage.get<Item[]>("ITEMS", []);
+      const localBaseList = storage.get<BaseItem[]>("BASE_LIST", []);
+      const hasLocalData = localItems.length > 0 || localBaseList.length > 0;
+
+      if (hasLocalData) {
+        await migrateLocalDataToList(sharedListId, uid);
+      } else {
+        await setDoc(doc(getDb(), "salas", sharedListId), {
+          createdAt: serverTimestamp(),
+          customCategories: {},
+          ownerId: uid,
+        }, { merge: true });
+      }
+
+      setIsLocalMode(false);
+      onSyncEnabled?.();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro ao sincronizar";
+      onError?.(msg);
+      throw err;
+    } finally {
+      setIsMigrating(false);
+    }
+  }, [sharedListId, ownerUid, onSyncEnabled]);
+
   return {
     sharedListId,
+    isLocalMode,
     isInitializing,
     isMigrating,
     ownerId: ownerUid,
-    migrationData,
-    hasMigrationData: migrationData?.hasData === true,
     createRoom,
     joinRoom,
     leaveRoom,
-    migrateLocalData,
-    skipMigration,
+    enableSync,
   };
 }

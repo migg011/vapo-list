@@ -5,7 +5,6 @@ import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { initializeFirebaseApp } from "@/lib/firebase";
 import { AuthProvider, useAuth } from "@/lib/authProvider";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
@@ -21,17 +20,6 @@ const queryClient = new QueryClient({
   },
 });
 
-function LoadingScreen() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-        <p className="text-muted-foreground">Inicializando...</p>
-      </div>
-    </div>
-  );
-}
-
 function AuthLoader({ children }: { children: React.ReactNode }) {
   const { loading } = useAuth();
   const [mounted, setMounted] = useState(false);
@@ -41,19 +29,20 @@ function AuthLoader({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!mounted || loading) {
-    return <LoadingScreen />;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Inicializando...</p>
+        </div>
+      </div>
+    );
   }
 
   return <>{children}</>;
 }
 
 const App = () => {
-  useEffect(() => {
-    initializeFirebaseApp().catch((err) => {
-      console.error("Failed to initialize Firebase:", err);
-    });
-  }, []);
-
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -84,5 +73,3 @@ const App = () => {
 };
 
 export default App;
-
-

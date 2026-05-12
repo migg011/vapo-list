@@ -1,23 +1,15 @@
 /**
- * useShoppingList.ts - REFATORADO
+ * useShoppingList.ts
  *
- * ARQUITETURA: Orquestração de responsabilidades separadas
+ * Arquitetura: Local-first puro.
  *
- * Este hook agora apenas COMPÕE hooks especializados, mantendo a mesma
- * interface pública para não quebrar componentes existentes.
- *
- * Composição:
- * - useRoomManagement: criar/entrar em salas + migração
- * - useSyncManager: abstração entre local e Firebase
- * - useItemOperations: CRUD de items
- * - useCategoryManagement: CRUD de categorias
- * - useBaseListManagement: CRUD de template
- * - useHistoryManagement: histórico + analytics
- * - useShoppingListStats: stats memoizados
- * - useFeedback: sistema de toasts e feedback visual
+ * - Modo local: SEMPRE ativo por padrão
+ * - Modo Firebase: ATIVADO SOMENTE após usuário clicar em "Ativar sincronização"
+ * - Nenhum listener Firestore ativo em modo local
+ * - Nenhum estado visual de erro em modo local
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRoomManagement } from "./core/useRoomManagement";
 import { useSyncManager } from "./core/useSyncManager";
 import { useItemOperations } from "./items/useItemOperations";
@@ -37,7 +29,6 @@ interface UseShoppingListOptions {
 export function useShoppingList(options?: UseShoppingListOptions) {
   const { onError, onSuccess } = options || {};
 
-  // ── Feedback System (Toasts) ────
   const {
     showSuccess,
     showError,
@@ -48,134 +39,101 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     isSyncing,
   } = useFeedback();
 
-  // ── 1. Room Management ────
   const roomMgmt = useRoomManagement({
     onError,
     onSuccess,
-    onRoomCreated: () => showSuccess(MESSAGES.room.created),
-    onRoomJoined: () => showSuccess(MESSAGES.room.joined),
-    onRoomLeft: () => showInfo(MESSAGES.room.left),
-    onMigrationStarted: () => showLoading(MESSAGES.migration.started),
-    onMigrationComplete: () => showSuccess(MESSAGES.migration.completed),
-    onMigrationSkipped: () => showInfo(MESSAGES.migration.skipped),
-    onMigrationError: (error) => showError(MESSAGES.migration.error),
+    onSyncEnabled: () => showSuccess("Lista sincronizada!"),
   });
 
-  // ── 2. Sync Manager (local ou Firebase) ────
-  const syncManager = useSyncManager(roomMgmt.sharedListId);
+  const syncManager = useSyncManager(roomMgmt.sharedListId, roomMgmt.isLocalMode ? "local" : "firebase");
 
-  // ── Computed flag: está pronto? ────
-  const ready = Boolean(roomMgmt.sharedListId) && syncManager.ready;
-
-  // ── 3. Categories: state local para customCategories ────
   const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
 
-  // Sincronizar customCategories do storage
-  useEffect(() => {
-    setLocalCustomCategories(syncManager.customCategories);
-  }, [syncManager.customCategories]);
-
-  // Usar categories do storage ou defaults
   const categories: Category[] = syncManager.categories.length > 0
     ? syncManager.categories
     : (DEFAULT_CATEGORIES as Category[]);
 
-  // ── 4. Item Operations ────
   const itemOps = useItemOperations(
     syncManager.items,
     localCustomCategories,
     roomMgmt.sharedListId,
-    ready,
+    roomMgmt.sharedListId !== null,
     {
       onError,
       onSuccess,
-      syncMode: syncManager.mode,
+      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
       persistItems: syncManager.persistItems,
     },
   );
 
-  // ── 5. Category Management ────
   const categoryMgmt = useCategoryManagement(
     syncManager.items,
     categories,
     localCustomCategories,
     roomMgmt.sharedListId,
-    ready,
+    roomMgmt.sharedListId !== null,
     setLocalCustomCategories,
     {
       onError,
       onSuccess,
-      syncMode: syncManager.mode,
+      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
       persistCustomCategories: syncManager.persistCustomCategories,
-      persistCategories: undefined,
     },
   );
 
-  // ── 6. Base List Management ────
   const baseListMgmt = useBaseListManagement(
     syncManager.items,
     syncManager.baseList,
     roomMgmt.sharedListId,
-    ready,
+    roomMgmt.sharedListId !== null,
     {
       onError,
       onSuccess,
-      syncMode: syncManager.mode,
+      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
       persistBaseList: syncManager.persistBaseList,
       persistItems: syncManager.persistItems,
     },
   );
 
-  // ── 7. History Management ────
   const historyMgmt = useHistoryManagement(
     syncManager.items,
     categories,
     syncManager.history,
     roomMgmt.sharedListId,
-    ready,
+    roomMgmt.sharedListId !== null,
     {
       onError,
       onSuccess,
-      syncMode: syncManager.mode,
+      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
       persistHistory: syncManager.persistHistory,
       persistItems: syncManager.persistItems,
     },
   );
 
-  // ── 8. Stats (computed memoized) ────
   const stats = useShoppingListStats(syncManager.items, categories);
 
-  // ── Sorted history (memoized no componente original, agora aqui) ────
   const sortedHistory = [...syncManager.history].sort((a, b) =>
     a.id < b.id ? 1 : -1
   );
 
-  // ── Flag composita: isLoading ────
-  const isLoading =
-    syncManager.isLoading || roomMgmt.isInitializing;
+  const isLoading = syncManager.isLoading || roomMgmt.isInitializing;
 
-  // ── Gerar link de convite ────
   const generateInviteLink = useCallback((listId: string): string => {
     const baseUrl = window.location.origin;
     return `${baseUrl}/join/${listId}`;
   }, []);
 
-  // ── API Pública (mesma interface do original) ────
   return {
-    // ── Estado da sala
     sharedListId: roomMgmt.sharedListId,
+    isLocalMode: roomMgmt.isLocalMode,
     isInitializing: roomMgmt.isInitializing,
     isMigrating: roomMgmt.isMigrating,
-    migrationData: roomMgmt.migrationData,
-    hasMigrationData: roomMgmt.hasMigrationData,
-    migrateLocalData: roomMgmt.migrateLocalData,
-    skipMigration: roomMgmt.skipMigration,
     createRoom: roomMgmt.createRoom,
     joinRoom: roomMgmt.joinRoom,
     leaveRoom: roomMgmt.leaveRoom,
+    enableSync: roomMgmt.enableSync,
     generateInviteLink,
 
-    // ── Dados
     items: syncManager.items,
     categories,
     customCategories: localCustomCategories,
@@ -192,7 +150,6 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     highlightedId: itemOps.highlightedId,
     acknowledgeMonthChange: historyMgmt.acknowledgeMonthChange,
 
-    // ── Operações em items
     addItem: itemOps.addItem,
     removeItem: itemOps.removeItem,
     updateQty: itemOps.updateQty,
@@ -202,21 +159,16 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     resetAll: itemOps.resetAll,
     clearAll: itemOps.clearAll,
 
-    // ── Operações em categorias
     resetCustomCategories: categoryMgmt.resetCustomCategories,
     addCategory: categoryMgmt.addCategory,
     removeCategory: categoryMgmt.removeCategory,
     setItemCategory: categoryMgmt.setItemCategory,
 
-    // ── Operações em lista base
     saveAsBase: baseListMgmt.saveAsBase,
     loadFromBase: baseListMgmt.loadFromBase,
     clearBase: baseListMgmt.clearBase,
 
-    // ── Estado de loading
     isLoading,
-
-    // ── Estado de conexão (novo)
     isOnline,
     isSyncing,
   } as const;

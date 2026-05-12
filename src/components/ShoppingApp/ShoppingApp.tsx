@@ -1,10 +1,6 @@
-import { useEffect, useCallback } from 'react';
-import Toast from '../Toast/Toast';
+import { useCallback } from 'react';
 import AppSidebar from '../AppSidebar/AppSidebar';
-import RoomManager from '../RoomManager/RoomManager';
 import { useShoppingList } from '@/hooks/useShoppingList';
-import { useFeedbackToast } from '@/hooks/useFeedbackToast';
-import { useAuth } from '@/lib/authProvider';
 import { useShoppingAppState } from './useShoppingAppState';
 import { useShoppingAppHandlers } from './useShoppingAppHandlers';
 import { ShoppingAppModals } from './ShoppingAppModals';
@@ -15,51 +11,22 @@ import {
   ShoppingAppYearView,
   ShoppingAppSettingsView,
 } from './ShoppingAppViews';
-import type { UseShoppingListResult } from './types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
 import { getDb } from '@/lib/firebase';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
 
-/**
- * ShoppingApp - Componente orquestrador principal.
- *
- * RESPONSABILIDADE: Compor sub-componentes e gerenciar fluxo geral.
- * NÃO contém: lógica de negócio, cálculos, múltiplas renderizações condicionais.
- *
- * O arquivo foi reduzido de 586 para ~120 linhas.
- * Cada responsabilidade está isolada em seu próprio módulo.
- */
 export default function ShoppingApp() {
-  // ========== HOOKS ==========
-  const { toast, showToast } = useFeedbackToast();
-  const { uid } = useAuth();
   const state = useShoppingAppState();
-  const list = useShoppingList({
-    onError: (error: string) => showToast(error, 'error'),
-    onSuccess: (message: string) => showToast(message),
-  });
+  const list = useShoppingList({});
 
-  const handlers = useShoppingAppHandlers(
-    list,
-    showToast,
-    () => state.modals.migration.setOpen(true),
-    () => state.modals.migration.setOpen(false),
-    () => {}, // erro não precisa fazer nada special
-  );
+  const handlers = useShoppingAppHandlers(list);
 
-  // ========== IMPORT HANDLER (com ownerId) ==========
   const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
-    if (!uid || !list.sharedListId) {
-      console.error('[BulkImport] uid ou listId não disponível');
-      return;
-    }
-
-    // Abordagem direta: criar item com ownerId no Firestore
+    if (!list.sharedListId || list.isLocalMode) return;
     const db = getDb();
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const itemRef = doc(db, 'salas', list.sharedListId, 'items', itemId);
-
     await setDoc(itemRef, {
       id: itemId,
       name: item.name,
@@ -67,19 +34,17 @@ export default function ShoppingApp() {
       qty: item.qty,
       status: 'pending',
       createdAt: serverTimestamp(),
-      ownerId: uid,
     });
-  }, [uid, list]);
+  }, [list]);
 
-  // ========== EFFECTS ==========
-  useEffect(() => {
-    // Sincronizar migration modal com estado do hook
-    if (list.hasMigrationData && !list.isInitializing) {
-      state.modals.migration.setOpen(true);
+  const handleSyncClick = useCallback(async () => {
+    try {
+      await list.enableSync();
+    } catch {
+      // Silencioso — modo local continua funcionando
     }
-  }, [list.hasMigrationData, list.isInitializing]);
+  }, [list]);
 
-  // ========== CONDITIONAL RENDERS ==========
   if (list.isInitializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -88,14 +53,8 @@ export default function ShoppingApp() {
     );
   }
 
-  if (!list.sharedListId) {
-    return <RoomManager onJoined={() => window.location.reload()} />;
-  }
-
-  // ========== RENDER ==========
   return (
     <div className={styles.app}>
-      {/* Sidebar Navigation */}
       <AppSidebar
         open={state.sidebar.open}
         onOpenChange={state.sidebar.setOpen}
@@ -105,9 +64,11 @@ export default function ShoppingApp() {
         listId={list.sharedListId ?? undefined}
         onCopyCode={handlers.handleCopyCode}
         onLeaveList={handlers.handleLeaveList}
+        isLocalMode={list.isLocalMode}
+        onSyncClick={handleSyncClick}
+        isMigrating={list.isMigrating}
       />
 
-      {/* Views - Renderização condicional simples */}
       {state.views.isList && (
         <ShoppingAppListView
           list={list}
@@ -118,7 +79,6 @@ export default function ShoppingApp() {
           onRequestRemove={(item) => state.modals.removeItem.setItem(item)}
           itemHandlers={handlers.itemHandlers}
           onAddItem={handleBulkImportItem}
-          onShowToast={showToast}
           onFinalizeClick={() => state.views.set('finalize')}
           onReportClick={() => state.views.set('report')}
         />
@@ -171,13 +131,7 @@ export default function ShoppingApp() {
         />
       )}
 
-      {/* Modals - Centralizados */}
       <ShoppingAppModals
-        migrationOpen={state.modals.migration.open}
-        migrationData={list.migrationData}
-        sharedListId={list.sharedListId}
-        onMigrateConfirm={handlers.handleMigrateData}
-        onMigrateSkip={handlers.handleSkipMigration}
         resetOpen={state.modals.reset.open}
         onResetClose={() => state.modals.reset.setOpen(false)}
         onResetConfirm={() => {
@@ -225,9 +179,6 @@ export default function ShoppingApp() {
           state.modals.clearAfterFinalize.setData(null);
         }}
       />
-
-      {/* Toast - Feedback visual */}
-      <Toast message={toast} />
     </div>
   );
 }

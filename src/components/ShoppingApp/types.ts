@@ -1,20 +1,16 @@
 import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary, BaseItem } from '@/types';
 
 export interface UseShoppingListResult {
-  // Estado da sala
   sharedListId: string | null;
+  isLocalMode: boolean;
   isInitializing: boolean;
   isMigrating: boolean;
-  migrationData: { items: Item[]; baseList: BaseItem[]; hasData: boolean } | null;
-  hasMigrationData: boolean;
-  migrateLocalData: () => Promise<void>;
-  skipMigration: () => void;
   createRoom: () => Promise<string>;
   joinRoom: (code: string) => Promise<string>;
   leaveRoom: () => void;
+  enableSync: () => Promise<void>;
   generateInviteLink: (listId: string) => string;
 
-  // Dados
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
@@ -24,7 +20,7 @@ export interface UseShoppingListResult {
   categoryReports: CategoryReport[];
   history: HistoryRecord[];
   getYearSummary: (year: number) => YearSummary;
-  finalizeCurrentMonth: (options?: { force?: boolean }) => 
+  finalizeCurrentMonth: (options?: { force?: boolean }) =>
     | { kind: 'future' }
     | { kind: 'empty' }
     | { kind: 'exists'; record: HistoryRecord }
@@ -36,7 +32,6 @@ export interface UseShoppingListResult {
   highlightedId: string | null;
   acknowledgeMonthChange: (clear: boolean) => void;
 
-  // Operações em items
   addItem: (name: string, fallbackCategory?: string) => AddItemResult;
   removeItem: (id: string) => void;
   updateQty: (id: string, delta: number) => void;
@@ -46,21 +41,16 @@ export interface UseShoppingListResult {
   resetAll: () => void;
   clearAll: () => void;
 
-  // Operações em categorias
   resetCustomCategories: () => void;
   addCategory: (name: string) => string | null;
   removeCategory: (id: string) => void;
   setItemCategory: (itemId: string, categoryId: string) => void;
 
-  // Operações em lista base
   saveAsBase: () => number;
   loadFromBase: () => number;
   clearBase: () => void;
 
-  // Estado de loading
   isLoading: boolean;
-
-  // Estado de conexão
   isOnline: boolean;
   isSyncing: boolean;
 }
@@ -79,5 +69,4 @@ export interface ShowToastFn {
   (message: string, type?: 'success' | 'error' | 'info'): void;
 }
 
-// Re-export types for convenience
 export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary, BaseItem };

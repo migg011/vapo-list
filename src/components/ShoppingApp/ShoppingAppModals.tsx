@@ -4,13 +4,6 @@ import { formatMonth } from '@/utils/formatting/dateUtils';
 import type { HistoryRecord, Item, BaseItem } from '@/types';
 
 interface ShoppingAppModalsProps {
-  // Migration
-  migrationOpen: boolean;
-  migrationData: { items: Item[]; baseList: BaseItem[] } | undefined;
-  sharedListId: string | undefined;
-  onMigrateConfirm: () => Promise<void>;
-  onMigrateSkip: () => void;
-
   // Reset
   resetOpen: boolean;
   onResetClose: () => void;
@@ -59,12 +52,6 @@ interface ShoppingAppModalsProps {
  * Remove 200+ linhas de JSX de modal do ShoppingApp principal.
  */
 export function ShoppingAppModals({
-  migrationOpen,
-  migrationData,
-  sharedListId,
-  onMigrateConfirm,
-  onMigrateSkip,
-
   resetOpen,
   onResetClose,
   onResetConfirm,
@@ -100,35 +87,6 @@ export function ShoppingAppModals({
 }: ShoppingAppModalsProps) {
   return (
     <>
-      {/* Modal — Migração de dados locais */}
-      <Modal
-        open={migrationOpen}
-        onClose={() => {}}
-        icon="☁️"
-        title="Migrar dados locais para a nuvem?"
-        actions={
-          <>
-            <Modal.Button
-              variant="cancel"
-              onClick={onMigrateSkip}
-            >
-              Manter local apenas
-            </Modal.Button>
-            <Modal.Button
-              variant="confirm"
-              onClick={onMigrateConfirm}
-            >
-              Migrar agora
-            </Modal.Button>
-          </>
-        }
-      >
-        Encontramos {migrationData?.items?.length ?? 0} itens e{" "}
-        {migrationData?.baseList?.length ?? 0} itens da lista base
-        armazenados localmente. Deseja migrá-los para a sala compartilhada{" "}
-        <strong>{sharedListId}</strong> na nuvem?
-      </Modal>
-
       {/* Modal — Zerar lista */}
       <Modal
         open={resetOpen}

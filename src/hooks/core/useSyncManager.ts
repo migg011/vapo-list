@@ -1,114 +1,69 @@
 /**
  * useSyncManager.ts
  *
- * RESPONSABILIDADE ÚNICA: Abstração entre local e Firebase.
- *
- * Verifica disponibilidade do Firebase e retorna a implementação
- * adequada (local ou Firebase), mantendo interface uniforme.
+ * Responsabilidade: fornecer dados baseado no modo atual.
+ * mode="local": usa useLocalSync (SEMPRE pronto)
+ * mode="firebase": usa useFirebaseSync (requer enable=true)
  */
 
-import { useState, useEffect } from "react";
-import { isFirebaseConfigured, waitForFirebaseReady } from "../../lib/firebase";
-import { useFirebaseSync } from "./useFirebaseSync";
+import { useMemo } from "react";
 import { useLocalSync } from "./useLocalSync";
+import { useFirebaseSync } from "./useFirebaseSync";
 import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
-
-type SyncResult =
-  | (ReturnType<typeof useFirebaseSync> & { mode: "firebase" })
-  | (ReturnType<typeof useLocalSync> & { mode: "local" });
 
 interface SyncManagerResult {
   mode: "firebase" | "local";
-  ready: boolean;
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
   baseList: BaseItem[];
   history: HistoryRecord[];
-  itemsLoaded: boolean;
-  categoriesLoaded: boolean;
-  baseListLoaded: boolean;
-  historyLoaded: boolean;
   isLoading: boolean;
+  isReady: boolean;
   persistItems?: (items: Item[]) => void;
   persistCustomCategories?: (cats: Record<string, string>) => void;
   persistBaseList?: (list: BaseItem[]) => void;
   persistHistory?: (records: HistoryRecord[]) => void;
 }
 
-export function useSyncManager(sharedListId: string | null): SyncManagerResult {
-  const [mode, setMode] = useState<"firebase" | "local">("local");
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const detect = async () => {
-      if (!isFirebaseConfigured) {
-        if (isMounted) setMode("local");
-        return;
-      }
-
-      const db = await waitForFirebaseReady(5000);
-      if (!db || !isMounted) {
-        if (isMounted) setMode("local");
-        return;
-      }
-
-      if (isMounted) setMode("firebase");
-    };
-
-    detect().catch(() => {
-      if (isMounted) setMode("local");
-    });
-
-    return () => { isMounted = false; };
-  }, []);
-
+export function useSyncManager(
+  sharedListId: string | null,
+  mode: "firebase" | "local"
+): SyncManagerResult {
   const localSync = useLocalSync();
-  const firebaseSync = useFirebaseSync(sharedListId);
+  const firebaseSync = useFirebaseSync(sharedListId, mode === "firebase");
 
-  useEffect(() => {
+  return useMemo(() => {
     if (mode === "firebase") {
-      setReady(firebaseSync.firebaseReady && Boolean(sharedListId));
-    } else {
-      setReady(true);
+      return {
+        mode: "firebase" as const,
+        items: firebaseSync.items,
+        categories: firebaseSync.categories,
+        customCategories: firebaseSync.customCategories,
+        baseList: firebaseSync.baseList,
+        history: firebaseSync.history,
+        isLoading: firebaseSync.isLoading,
+        isReady: firebaseSync.isReady,
+        persistItems: undefined,
+        persistCustomCategories: undefined,
+        persistBaseList: undefined,
+        persistHistory: undefined,
+      };
     }
-  }, [mode, firebaseSync.firebaseReady, sharedListId]);
 
-  if (mode === "firebase") {
     return {
-      mode: "firebase",
-      ready,
-      items: firebaseSync.items,
-      categories: firebaseSync.categories,
-      customCategories: firebaseSync.customCategories,
-      baseList: firebaseSync.baseList,
-      history: firebaseSync.history,
-      itemsLoaded: firebaseSync.itemsLoaded,
-      categoriesLoaded: firebaseSync.categoriesLoaded,
-      baseListLoaded: firebaseSync.baseListLoaded,
-      historyLoaded: firebaseSync.historyLoaded,
-      isLoading: firebaseSync.isLoading,
+      mode: "local" as const,
+      items: localSync.items,
+      categories: localSync.categories,
+      customCategories: localSync.customCategories,
+      baseList: localSync.baseList,
+      history: localSync.history,
+      isLoading: false,
+      isReady: true,
+      persistItems: localSync.persistItems,
+      persistCustomCategories: localSync.persistCustomCategories,
+      persistBaseList: localSync.persistBaseList,
+      persistHistory: localSync.persistHistory,
     };
-  }
-
-  return {
-    mode: "local",
-    ready,
-    items: localSync.items,
-    categories: localSync.categories,
-    customCategories: localSync.customCategories,
-    baseList: localSync.baseList,
-    history: localSync.history,
-    itemsLoaded: localSync.itemsLoaded,
-    categoriesLoaded: localSync.categoriesLoaded,
-    baseListLoaded: localSync.baseListLoaded,
-    historyLoaded: localSync.historyLoaded,
-    isLoading: localSync.isLoading,
-    persistItems: localSync.persistItems,
-    persistCustomCategories: localSync.persistCustomCategories,
-    persistBaseList: localSync.persistBaseList,
-    persistHistory: localSync.persistHistory,
-  };
+  }, [mode, localSync, firebaseSync]);
 }

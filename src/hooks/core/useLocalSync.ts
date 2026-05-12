@@ -1,16 +1,12 @@
 /**
  * useLocalSync.ts
  *
- * RESPONSABILIDADE ÚNICA: Persistência local via localStorage.
- *
- * Funciona como fallback quando Firebase não está configurado.
- * Mantém a mesma interface de dados que useFirebaseSync para
- * que a troca entre modos seja transparente.
+ * ÚNICO modo: Persistência local via localStorage.
+ * SEMPRE ativo inicialmente. NUNCA roda Firebase.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
-import { ITEM_STATUS } from "../../constants/categories";
 
 const KEYS = {
   items: "vapolist_items",
@@ -32,31 +28,11 @@ function safeJsonStringify(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
-    console.error(`[useLocalSync] Erro ao salvar ${key}:`, e);
+    console.warn(`[LocalSync] Falha ao salvar ${key}`, e);
   }
 }
 
-interface UseLocalSyncResult {
-  isLocalMode: true;
-  firebaseReady: false;
-  isInitializing: false;
-  items: Item[];
-  categories: Category[];
-  customCategories: Record<string, string>;
-  baseList: BaseItem[];
-  history: HistoryRecord[];
-  itemsLoaded: boolean;
-  categoriesLoaded: boolean;
-  baseListLoaded: boolean;
-  historyLoaded: boolean;
-  isLoading: boolean;
-  persistItems: (items: Item[]) => void;
-  persistCustomCategories: (cats: Record<string, string>) => void;
-  persistBaseList: (list: BaseItem[]) => void;
-  persistHistory: (records: HistoryRecord[]) => void;
-}
-
-export function useLocalSync(): UseLocalSyncResult {
+export function useLocalSync() {
   const [items, setItems] = useState<Item[]>(() =>
     safeJsonParse<Item[]>(KEYS.items, [])
   );
@@ -69,11 +45,6 @@ export function useLocalSync(): UseLocalSyncResult {
   const [history, setHistory] = useState<HistoryRecord[]>(() =>
     safeJsonParse<HistoryRecord[]>(KEYS.history, [])
   );
-
-  const [itemsLoaded, setItemsLoaded] = useState(true);
-  const [categoriesLoaded, setCategoriesLoaded] = useState(true);
-  const [baseListLoaded, setBaseListLoaded] = useState(true);
-  const [historyLoaded, setHistoryLoaded] = useState(true);
 
   const persistItems = useCallback((newItems: Item[]) => {
     setItems(newItems);
@@ -95,35 +66,12 @@ export function useLocalSync(): UseLocalSyncResult {
     safeJsonStringify(KEYS.history, records);
   }, []);
 
-  useEffect(() => {
-    safeJsonStringify(KEYS.items, items);
-  }, [items]);
-
-  useEffect(() => {
-    safeJsonStringify(KEYS.customCategories, customCategories);
-  }, [customCategories]);
-
-  useEffect(() => {
-    safeJsonStringify(KEYS.baseList, baseList);
-  }, [baseList]);
-
-  useEffect(() => {
-    safeJsonStringify(KEYS.history, history);
-  }, [history]);
-
   return {
-    isLocalMode: true as const,
-    firebaseReady: false as const,
-    isInitializing: false as const,
     items,
-    categories: [],
+    categories: [] as Category[],
     customCategories,
     baseList,
     history,
-    itemsLoaded,
-    categoriesLoaded,
-    baseListLoaded,
-    historyLoaded,
     isLoading: false,
     persistItems,
     persistCustomCategories,

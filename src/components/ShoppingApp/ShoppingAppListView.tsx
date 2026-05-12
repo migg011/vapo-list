@@ -3,7 +3,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Header from '../Header/Header';
 import AddForm from '../AddForm/AddForm';
 import { ListActionBar } from '../ListActionBar/ListActionBar';
-import { formatMonth } from '../../utils/formatting/dateUtils';
 import CategorySection from '../CategorySection/CategorySection';
 import BottomBar from '../BottomBar/BottomBar';
 import EmptyState from '../EmptyState/EmptyState';
@@ -40,8 +39,6 @@ export function ShoppingAppListView({
   onFinalizeClick,
   onReportClick,
 }: ShoppingAppListViewProps) {
-  const currentMonthLabel = useMemo(() => formatMonth(list.currentMonth), [list.currentMonth]);
-
   return (
     <>
       <Header
@@ -61,7 +58,7 @@ export function ShoppingAppListView({
               <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             </div>
             <span className="text-sm font-semibold text-emerald-800 dark:text-emerald-200 tracking-tight">
-              Relatório de {currentMonthLabel}
+              Relatório deste mês
             </span>
           </div>
           <ChevronRight className="h-4 w-4 text-emerald-500 dark:text-emerald-500" />

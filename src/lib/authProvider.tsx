@@ -2,25 +2,25 @@
  * authProvider.ts
  *
  * Centraliza a autenticação anônima do Firebase.
- * Garante que todos os fluxos e operações tenham um usuário autenticado.
+ * NÃO inicializa autenticação automaticamente. Apenas fornece meios de login quando solicitado.
  */
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import {
   onAuthStateChanged,
   signInAnonymously,
   signOut,
   User,
-  AuthError,
+  getAuth,
 } from "firebase/auth";
-import { getFirebaseAuth, isFirebaseConfigured } from "./firebase";
+import { isFirebaseConfigured } from "./firebase";
 
 interface AuthContextType {
   user: User | null;
   uid: string | null;
   isAuthenticated: boolean;
   loading: boolean;
-  signIn: () => Promise<void>;
+  initialize: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -30,101 +30,60 @@ const AUTH_STORAGE_KEY = "firebase_anon_user_id";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [initialized, setInitialized] = useState(false);
 
   const uid = user?.uid ?? null;
   const isAuthenticated = user !== null;
 
-  // Inicializa o auth apenas se Firebase estiver configurado
-  useEffect(() => {
+  const initialize = async () => {
     if (!isFirebaseConfigured) {
       setLoading(false);
-      console.warn("Firebase não configurado - autenticação desativada");
       return;
     }
+    if (initialized) return;
 
-    const auth = getFirebaseAuth();
-    let isMounted = true;
-
-    // Tentar restaurar usuário do localStorage
-    const storedUid = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (storedUid) {
-      setUser({ uid: storedUid } as User);
-      setLoading(false);
-    }
-
-    // Monitora o estado de autenticação
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      (user) => {
-        if (!isMounted) return;
-
-        if (user) {
-          setUser(user);
-          localStorage.setItem(AUTH_STORAGE_KEY, user.uid);
-          setLoading(false);
-        } else {
-          // Não autenticado → tentar login anônimo
-          signInAnonymously(auth)
-            .then(({ user }) => {
-              if (!isMounted) return;
-              setUser(user);
-              localStorage.setItem(AUTH_STORAGE_KEY, user.uid);
-              setLoading(false);
-            })
-            .catch((err: AuthError) => {
-              if (!isMounted) return;
-              console.error("Login anônimo falhou:", err);
-              setLoading(false);
-            });
-        }
-      },
-      (err) => {
-        if (!isMounted) return;
-        console.error("Erro monitorando autenticação:", err);
+    setLoading(true);
+    try {
+      const auth = getAuth();
+      const storedUid = localStorage.getItem(AUTH_STORAGE_KEY);
+      
+      if (storedUid) {
+        setUser({ uid: storedUid } as User);
         setLoading(false);
-      },
-    );
+        setInitialized(true);
+        return;
+      }
 
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, []);
-
-  const signIn = async () => {
-    if (!isFirebaseConfigured) {
-      console.warn("Firebase não configurado - não é possível fazer login");
-      return;
+      const result = await signInAnonymously(auth);
+      if (result.user) {
+        setUser(result.user);
+        localStorage.setItem(AUTH_STORAGE_KEY, result.user.uid);
+        setInitialized(true);
+      }
+    } catch {
+      // Silent error - continue without auth
+    } finally {
+      setLoading(false);
     }
-
-    const auth = getFirebaseAuth();
-    await signInAnonymously(auth)
-      .then(({ user }) => {
-        setUser(user);
-        localStorage.setItem(AUTH_STORAGE_KEY, user.uid);
-      })
-      .catch((err) => {
-        console.error("Login anônimo falhou:", err);
-      });
   };
 
   const handleSignOut = async () => {
-    if (!isFirebaseConfigured) {
-      console.warn("Firebase não configurado - não é possível fazer logout");
-      return;
+    if (!user) return;
+    try {
+      await signOut(getAuth());
+    } catch {
+      // Silent
+    } finally {
+      setUser(null);
+      localStorage.removeItem(AUTH_STORAGE_KEY);
     }
-
-    const auth = getFirebaseAuth();
-    await signOut(auth)
-      .then(() => {
-        setUser(null);
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-      })
-      .catch((err) => {
-        console.error("Logout falhou:", err);
-      });
   };
+
+  useEffect(() => {
+    // Only set initialized to true without DoS auth
+    setInitialized(true);
+  }, []);
 
   return (
     <AuthContext.Provider
@@ -133,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         uid,
         isAuthenticated,
         loading,
-        signIn,
+        initialize,
         signOut: handleSignOut,
       }}
     >
