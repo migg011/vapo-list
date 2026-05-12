@@ -5,7 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider, useAuth } from "@/lib/authProvider";
+import { AuthProvider } from "@/lib/authProvider";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
 import FinalizePage from "./pages/FinalizePage";
@@ -13,32 +13,14 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5,
-      gcTime: 1000 * 60 * 10,
-    },
+    queries: { staleTime: 1000 * 60 * 5, gcTime: 1000 * 60 * 10 },
   },
 });
 
-function AuthLoader({ children }: { children: React.ReactNode }) {
-  const { loading } = useAuth();
+function HydrationSafe({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Inicializando...</p>
-        </div>
-      </div>
-    );
-  }
-
+  useEffect(() => { setMounted(true); }, []);
+  if (!mounted) return <div className="min-h-screen bg-background" />;
   return <>{children}</>;
 }
 
@@ -50,20 +32,15 @@ const App = () => {
           <TooltipProvider>
             <Toaster />
             <Sonner />
-            <BrowserRouter
-              future={{
-                v7_startTransition: true,
-                v7_relativeSplatPath: true,
-              }}
-            >
-              <AuthLoader>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <HydrationSafe>
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/join/:id" element={<JoinRoomPage />} />
                   <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
-              </AuthLoader>
+              </HydrationSafe>
             </BrowserRouter>
           </TooltipProvider>
         </ThemeProvider>

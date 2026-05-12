@@ -1,18 +1,7 @@
-import { initializeApp, FirebaseApp } from "firebase/app";
-import {
-  initializeFirestore,
-  persistentLocalCache,
-  persistentSingleTabManager,
-  Firestore,
-  CACHE_SIZE_UNLIMITED,
-} from "firebase/firestore";
-import { getAuth, Auth } from "firebase/auth";
+import { initializeApp, getApps, FirebaseApp } from "firebase/app";
+import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore, CACHE_SIZE_UNLIMITED } from "firebase/firestore";
+import { getAuth, Auth, connectAuthEmulator } from "firebase/auth";
 
-/**
- * CRÍTICO: Todas as variáveis de ambiente são lidas ESTATICAMENTE aqui.
- * O Vite PRECISA ver o nome completo (import.meta.env.VITE_FIREBASE_*) durante a compilação.
- * Não use loops, Object.entries ou acesso dinâmico como import.meta.env[key].
- */
 const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
 const ENV_FIREBASE_AUTH_DOMAIN = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
 const ENV_FIREBASE_PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID;
@@ -20,54 +9,17 @@ const ENV_FIREBASE_STORAGE_BUCKET = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET
 const ENV_FIREBASE_MESSAGING_SENDER_ID = import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID;
 const ENV_FIREBASE_APP_ID = import.meta.env.VITE_FIREBASE_APP_ID;
 
-/**
- * Valida que todas as variáveis de ambiente Firebase estão presentes e não estão vazias.
- * Retorna a lista EXATA de chaves que faltam, para debug na Vercel.
- */
 function validateFirebaseConfig(): { valid: boolean; missingKeys: string[] } {
   const missingKeys: string[] = [];
-
-  // Validar cada chave INDIVIDUALMENTE (sem loops)
-  if (!ENV_FIREBASE_API_KEY || ENV_FIREBASE_API_KEY.trim() === "") {
-    missingKeys.push("VITE_FIREBASE_API_KEY");
-  }
-
-  if (!ENV_FIREBASE_AUTH_DOMAIN || ENV_FIREBASE_AUTH_DOMAIN.trim() === "") {
-    missingKeys.push("VITE_FIREBASE_AUTH_DOMAIN");
-  }
-
-  if (!ENV_FIREBASE_PROJECT_ID || ENV_FIREBASE_PROJECT_ID.trim() === "") {
-    missingKeys.push("VITE_FIREBASE_PROJECT_ID");
-  }
-
-  if (!ENV_FIREBASE_STORAGE_BUCKET || ENV_FIREBASE_STORAGE_BUCKET.trim() === "") {
-    missingKeys.push("VITE_FIREBASE_STORAGE_BUCKET");
-  }
-
-  if (!ENV_FIREBASE_MESSAGING_SENDER_ID || ENV_FIREBASE_MESSAGING_SENDER_ID.trim() === "") {
-    missingKeys.push("VITE_FIREBASE_MESSAGING_SENDER_ID");
-  }
-
-  if (!ENV_FIREBASE_APP_ID || ENV_FIREBASE_APP_ID.trim() === "") {
-    missingKeys.push("VITE_FIREBASE_APP_ID");
-  }
-
-  if (missingKeys.length > 0) {
-    console.error(
-      `❌ Firebase configuration incomplete. Missing or empty environment variables:\n` +
-      `   ${missingKeys.map((k) => `- ${k}`).join("\n   ")}\n` +
-      `   Please set these in your .env.local (local) or Vercel project settings (production).`
-    );
-    return { valid: false, missingKeys };
-  }
-
-  return { valid: true, missingKeys: [] };
+  if (!ENV_FIREBASE_API_KEY || ENV_FIREBASE_API_KEY.trim() === "") missingKeys.push("VITE_FIREBASE_API_KEY");
+  if (!ENV_FIREBASE_AUTH_DOMAIN || ENV_FIREBASE_AUTH_DOMAIN.trim() === "") missingKeys.push("VITE_FIREBASE_AUTH_DOMAIN");
+  if (!ENV_FIREBASE_PROJECT_ID || ENV_FIREBASE_PROJECT_ID.trim() === "") missingKeys.push("VITE_FIREBASE_PROJECT_ID");
+  if (!ENV_FIREBASE_STORAGE_BUCKET || ENV_FIREBASE_STORAGE_BUCKET.trim() === "") missingKeys.push("VITE_FIREBASE_STORAGE_BUCKET");
+  if (!ENV_FIREBASE_MESSAGING_SENDER_ID || ENV_FIREBASE_MESSAGING_SENDER_ID.trim() === "") missingKeys.push("VITE_FIREBASE_MESSAGING_SENDER_ID");
+  if (!ENV_FIREBASE_APP_ID || ENV_FIREBASE_APP_ID.trim() === "") missingKeys.push("VITE_FIREBASE_APP_ID");
+  return { valid: missingKeys.length === 0, missingKeys };
 }
 
-/**
- * Constrói a configuração do Firebase a partir das variáveis de ambiente já lidas.
- * Garante que cada campo terá um valor (nunca undefined).
- */
 function getFirebaseConfig() {
   return {
     apiKey: ENV_FIREBASE_API_KEY || "",
@@ -79,188 +31,58 @@ function getFirebaseConfig() {
   };
 }
 
-/**
- * Valida a configuração no momento da importação do módulo.
- * Executa uma única vez quando firebase.ts é carregado.
- */
 const firebaseValidation = validateFirebaseConfig();
 export const isFirebaseConfigured = firebaseValidation.valid;
 
 let app: FirebaseApp | null = null;
-let dbInstance: Firestore | null = null;
-let authInstance: Auth | null = null;
-let initializationPromise: Promise<Firestore | null> | null = null;
-let initializationMode: 'offline' | 'online' | 'failed' = 'failed';
+let db: Firestore | null = null;
+let auth: Auth | null = null;
 
-/**
- * Retorna instância de Auth garantindo que a app Firebase existe primeiro.
- * Evita race condition entre inicialização assíncrona e acesso ao Auth.
- */
-export function getFirebaseAuth(): Auth {
-  if (!isFirebaseConfigured) {
-    throw new Error("Firebase não configurado. Verifique variáveis de ambiente.");
-  }
-
-  if (!app) {
-    app = initializeApp(getFirebaseConfig());
-  }
-
-  if (!authInstance) {
-    authInstance = getAuth(app);
-  }
-
-  return authInstance;
-}
-
-/**
- * Initializes Firestore in three phases:
- * 1. Try offline cache with mobile optimizations
- * 2. Fallback to online-only mode
- * 3. Never fail - always provide a working instance
- */
-export async function initializeFirebaseApp(): Promise<Firestore | null> {
-  if (dbInstance) {
-    return dbInstance;
-  }
-
-  if (initializationPromise) {
-    return initializationPromise;
-  }
-
-  initializationPromise = (async () => {
-    if (!isFirebaseConfigured) {
-      console.error("Firebase config invalid:", firebaseValidation.missingKeys);
-      return null;
+// Initialize eagerly at module level
+if (isFirebaseConfigured && typeof window !== "undefined") {
+  try {
+    if (getApps().length === 0) {
+      app = initializeApp(getFirebaseConfig());
+    } else {
+      app = getApps()[0];
     }
 
-    if (typeof window === "undefined") {
-      console.warn("Firebase skipped: non-browser environment");
-      return null;
-    }
+    auth = getAuth(app);
 
-    const config = getFirebaseConfig();
-
-    // Phase 1: Try offline persistence with mobile optimizations
+    // Firestore with offline persistence
     try {
-      if (!app) {
-        app = initializeApp(config);
-      }
-
-      const cache = persistentLocalCache({
-        tabManager: persistentSingleTabManager(),
-        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-      });
-
-      dbInstance = initializeFirestore(app, {
-        localCache: cache,
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({
+          tabManager: persistentSingleTabManager(),
+          cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+        }),
         experimentalAutoDetectLongPolling: true,
         useFetchStreams: false,
       });
-
-      initializationMode = 'offline';
-      console.log("Firebase: offline cache enabled");
-      return dbInstance;
-    } catch (offlineErr) {
-      console.warn("Firebase offline init failed, trying online mode:", offlineErr);
-    }
-
-    // Phase 2: Fallback to online-only with long polling
-    try {
-      if (!app) {
-        app = initializeApp(config);
+    } catch {
+      try {
+        db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true, useFetchStreams: false });
+      } catch {
+        db = initializeFirestore(app, {});
       }
-
-      dbInstance = initializeFirestore(app, {
-        experimentalAutoDetectLongPolling: true,
-        useFetchStreams: false,
-      });
-
-      initializationMode = 'online';
-      console.log("Firebase: online-only mode (long polling)");
-      return dbInstance;
-    } catch (onlineErr) {
-      console.error("Firebase online init also failed:", onlineErr);
     }
-
-    // Phase 3: Emergency fallback - force init without any options
-    try {
-      if (!app) {
-        app = initializeApp(config);
-      }
-
-      dbInstance = initializeFirestore(app, {});
-      initializationMode = 'online';
-      console.log("Firebase: emergency fallback mode");
-      return dbInstance;
-    } catch (emergencyErr) {
-      console.error("Firebase emergency fallback failed:", emergencyErr);
-      return null;
-    }
-  })();
-
-  return initializationPromise;
+  } catch (err) {
+    console.error("Firebase initialization failed:", err);
+  }
 }
 
-/**
- * Getter sincronizável para Firestore.
- * Se não estiver inicializado, lança erro claro.
- * 
- * ⚠️ Use apenas APÓS chamar initializeFirebaseApp()
- */
+export { app, db, auth };
+
 export function getDb(): Firestore {
-  if (!dbInstance) {
-    throw new Error(
-      "Firestore not initialized. Make sure initializeFirebaseApp() was called in your App startup."
-    );
-  }
-  return dbInstance;
+  if (!db) throw new Error("Firestore not initialized. Check Firebase configuration.");
+  return db;
 }
 
-/**
- * Verifica se o Firebase está pronto para uso.
- * Use isso em componentes que precisam saber o status.
- */
+export function getAuthInstance(): Auth {
+  if (!auth) throw new Error("Firebase Auth not initialized. Check Firebase configuration.");
+  return auth;
+}
+
 export function isFirebaseReady(): boolean {
-  return dbInstance !== null && isFirebaseConfigured;
+  return db !== null && auth !== null;
 }
-
-export function getFirebaseMode(): 'offline' | 'online' | 'failed' {
-  return initializationMode;
-}
-
-/**
- * Aguarda até que o Firebase esteja pronto.
- * Use em componentes que dependem do Firestore.
- * 
- * @param maxWaitMs Tempo máximo de espera em milissegundos (default: 10000)
- * @returns Promise<Firestore | null> - instância do Firestore ou null se timeout
- */
-export async function waitForFirebaseReady(maxWaitMs = 10000): Promise<Firestore | null> {
-  const startTime = Date.now();
-
-  while (Date.now() - startTime < maxWaitMs) {
-    if (dbInstance) {
-      return dbInstance;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-
-  console.error(`❌ Firebase not ready after ${maxWaitMs}ms`);
-  return null;
-}
-
-/**
- * Exporta proxy para 'db' — compatibilidade com código existente.
- * Lança erro claro se tentarem usar antes da inicialização.
- */
-export const db = new Proxy<Firestore>({} as Firestore, {
-  get: (target, prop: PropertyKey) => {
-    if (!dbInstance) {
-      throw new Error(
-        "Firestore not initialized. Call initializeFirebaseApp() in App.tsx before rendering components."
-      );
-    }
-    // Since we're proxying a Firestore instance, we can safely access its properties
-    return (dbInstance as Firestore)[prop];
-  },
-});

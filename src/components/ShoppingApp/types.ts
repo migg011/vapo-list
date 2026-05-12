@@ -2,13 +2,11 @@ import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, Hist
 
 export interface UseShoppingListResult {
   sharedListId: string | null;
-  isLocalMode: boolean;
   isInitializing: boolean;
-  isMigrating: boolean;
+  ownerId: string | null;
   createRoom: () => Promise<string>;
   joinRoom: (code: string) => Promise<string>;
   leaveRoom: () => void;
-  enableSync: () => Promise<void>;
   generateInviteLink: (listId: string) => string;
 
   items: Item[];
@@ -63,10 +61,6 @@ export interface ItemHandlers {
   onRequestRemove: (item: Item) => void;
   onChangeCategory: (itemId: string, categoryId: string) => void;
   onUpdatePrice: (id: string, price: number | null) => void;
-}
-
-export interface ShowToastFn {
-  (message: string, type?: 'success' | 'error' | 'info'): void;
 }
 
 export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary, BaseItem };

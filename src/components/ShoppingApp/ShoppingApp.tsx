@@ -12,7 +12,7 @@ import {
   ShoppingAppSettingsView,
 } from './ShoppingAppViews';
 import type { ParsedItem } from '@/lib/parseSimpleList';
-import { getDb } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
 
@@ -23,26 +23,13 @@ export default function ShoppingApp() {
   const handlers = useShoppingAppHandlers(list);
 
   const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
-    if (!list.sharedListId || list.isLocalMode) return;
-    const db = getDb();
+    if (!list.sharedListId) return;
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const itemRef = doc(db, 'salas', list.sharedListId, 'items', itemId);
     await setDoc(itemRef, {
-      id: itemId,
-      name: item.name,
-      categoryId: item.categoryId,
-      qty: item.qty,
-      status: 'pending',
-      createdAt: serverTimestamp(),
+      id: itemId, name: item.name, categoryId: item.categoryId, qty: item.qty,
+      status: 'pending', createdAt: serverTimestamp(),
     });
-  }, [list]);
-
-  const handleSyncClick = useCallback(async () => {
-    try {
-      await list.enableSync();
-    } catch {
-      // Silencioso — modo local continua funcionando
-    }
   }, [list]);
 
   if (list.isInitializing) {
@@ -64,9 +51,6 @@ export default function ShoppingApp() {
         listId={list.sharedListId ?? undefined}
         onCopyCode={handlers.handleCopyCode}
         onLeaveList={handlers.handleLeaveList}
-        isLocalMode={list.isLocalMode}
-        onSyncClick={handleSyncClick}
-        isMigrating={list.isMigrating}
       />
 
       {state.views.isList && (
@@ -85,11 +69,7 @@ export default function ShoppingApp() {
       )}
 
       {state.views.isReport && (
-        <ShoppingAppReportView
-          list={list}
-          onMenuClick={() => state.sidebar.setOpen(true)}
-          onCartClick={() => state.views.set('list')}
-        />
+        <ShoppingAppReportView list={list} onMenuClick={() => state.sidebar.setOpen(true)} onCartClick={() => state.views.set('list')} />
       )}
 
       {state.views.isFinalize && (
@@ -97,12 +77,10 @@ export default function ShoppingApp() {
           list={list}
           onMenuClick={() => state.sidebar.setOpen(true)}
           onCartClick={() => state.views.set('list')}
-          onFinalizeMonth={() =>
-            handlers.handleFinalizeMonth(
-              (record) => state.modals.overwriteMonth.setRecord(record),
-              (data) => state.modals.clearAfterFinalize.setData(data),
-            )
-          }
+          onFinalizeMonth={() => handlers.handleFinalizeMonth(
+            (record) => state.modals.overwriteMonth.setRecord(record),
+            (data) => state.modals.clearAfterFinalize.setData(data),
+          )}
           onRemoveRecord={handlers.handleRemoveHistoryRecord}
         />
       )}
@@ -134,10 +112,7 @@ export default function ShoppingApp() {
       <ShoppingAppModals
         resetOpen={state.modals.reset.open}
         onResetClose={() => state.modals.reset.setOpen(false)}
-        onResetConfirm={() => {
-          handlers.handleConfirmReset();
-          state.modals.reset.setOpen(false);
-        }}
+        onResetConfirm={() => { handlers.handleConfirmReset(); state.modals.reset.setOpen(false); }}
         newCatOpen={state.modals.newCategory.open}
         newCatName={state.modals.newCategory.name}
         onNewCatClose={() => state.modals.newCategory.setOpen(false)}
@@ -151,33 +126,21 @@ export default function ShoppingApp() {
         removeItemOpen={state.modals.removeItem.open}
         removeItem={state.modals.removeItem.item}
         onRemoveItemClose={() => state.modals.removeItem.setItem(null)}
-        onRemoveItemConfirm={() => {
-          handlers.handleConfirmRemove(state.modals.removeItem.item);
-          state.modals.removeItem.setItem(null);
-        }}
+        onRemoveItemConfirm={() => { handlers.handleConfirmRemove(state.modals.removeItem.item); state.modals.removeItem.setItem(null); }}
         confirmLoadBaseOpen={state.modals.confirmLoadBase.open}
         baseListLength={list.baseList.length}
         onConfirmLoadBaseClose={() => state.modals.confirmLoadBase.setOpen(false)}
-        onConfirmLoadBaseConfirm={() => {
-          handlers.handleLoadFromBaseConfirmed();
-          state.modals.confirmLoadBase.setOpen(false);
-        }}
+        onConfirmLoadBaseConfirm={() => { handlers.handleLoadFromBaseConfirmed(); state.modals.confirmLoadBase.setOpen(false); }}
         monthChanged={list.monthChanged}
         onMonthChangeClose={(clear) => list.acknowledgeMonthChange(clear)}
         overwriteOpen={state.modals.overwriteMonth.open}
         overwriteRecord={state.modals.overwriteMonth.record}
         onOverwriteClose={() => state.modals.overwriteMonth.setRecord(null)}
-        onOverwriteConfirm={() => {
-          handlers.handleConfirmOverwrite();
-          state.modals.overwriteMonth.setRecord(null);
-        }}
+        onOverwriteConfirm={() => { handlers.handleConfirmOverwrite(); state.modals.overwriteMonth.setRecord(null); }}
         clearAfterFinalizeOpen={state.modals.clearAfterFinalize.open}
         clearAfterFinalizeMonth={state.modals.clearAfterFinalize.data?.monthName ?? null}
         onClearAfterFinalizeClose={() => state.modals.clearAfterFinalize.setData(null)}
-        onClearAfterFinalizeConfirm={() => {
-          handlers.handleConfirmClearAfterFinalize();
-          state.modals.clearAfterFinalize.setData(null);
-        }}
+        onClearAfterFinalizeConfirm={() => { handlers.handleConfirmClearAfterFinalize(); state.modals.clearAfterFinalize.setData(null); }}
       />
     </div>
   );

@@ -1,23 +1,25 @@
 /**
- * useShoppingList.ts
+ * useShoppingList.ts — Firebase-first, sem bloqueio.
  *
- * Arquitetura: Local-first puro.
- *
- * - Modo local: SEMPRE ativo por padrão
- * - Modo Firebase: ATIVADO SOMENTE após usuário clicar em "Ativar sincronização"
- * - Nenhum listener Firestore ativo em modo local
- * - Nenhum estado visual de erro em modo local
+ * Composição:
+ * - useRoomManagement: cria/recupera sala automaticamente + Firebase auth
+ * - useFirebaseSync: sincronização realtime via Firestore
+ * - useItemOperations: CRUD de items (sempre em Firestore)
+ * - useCategoryManagement: CRUD de categorias (Firestore)
+ * - useBaseListManagement: CRUD de template (Firestore)
+ * - useHistoryManagement: histórico + analytics (Firestore)
+ * - useShoppingListStats: stats memoizados
  */
 
 import { useCallback, useState } from "react";
 import { useRoomManagement } from "./core/useRoomManagement";
-import { useSyncManager } from "./core/useSyncManager";
+import { useFirebaseSync } from "./core/useFirebaseSync";
 import { useItemOperations } from "./items/useItemOperations";
 import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useBaseListManagement } from "./templates/useBaseListManagement";
 import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
-import { useFeedback, MESSAGES } from "./useFeedback";
+import { useFeedback } from "./useFeedback";
 import { DEFAULT_CATEGORIES } from "../constants/categories";
 import type { Category } from "../types";
 
@@ -28,95 +30,61 @@ interface UseShoppingListOptions {
 
 export function useShoppingList(options?: UseShoppingListOptions) {
   const { onError, onSuccess } = options || {};
+  const { isOnline, isSyncing } = useFeedback();
 
-  const {
-    showSuccess,
-    showError,
-    showWarning,
-    showInfo,
-    showLoading,
-    isOnline,
-    isSyncing,
-  } = useFeedback();
-
-  const roomMgmt = useRoomManagement({
-    onError,
-    onSuccess,
-    onSyncEnabled: () => showSuccess("Lista sincronizada!"),
-  });
-
-  const syncManager = useSyncManager(roomMgmt.sharedListId, roomMgmt.isLocalMode ? "local" : "firebase");
+  const roomMgmt = useRoomManagement({ onError, onSuccess });
+  const firebaseSync = useFirebaseSync(roomMgmt.sharedListId);
 
   const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
 
-  const categories: Category[] = syncManager.categories.length > 0
-    ? syncManager.categories
+  const categories: Category[] = firebaseSync.categories.length > 0
+    ? firebaseSync.categories
     : (DEFAULT_CATEGORIES as Category[]);
 
+  const ready = Boolean(roomMgmt.sharedListId) && firebaseSync.isReady;
+
   const itemOps = useItemOperations(
-    syncManager.items,
+    firebaseSync.items,
     localCustomCategories,
     roomMgmt.sharedListId,
-    roomMgmt.sharedListId !== null,
-    {
-      onError,
-      onSuccess,
-      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
-      persistItems: syncManager.persistItems,
-    },
+    ready,
+    { onError, onSuccess },
   );
 
   const categoryMgmt = useCategoryManagement(
-    syncManager.items,
+    firebaseSync.items,
     categories,
     localCustomCategories,
     roomMgmt.sharedListId,
-    roomMgmt.sharedListId !== null,
+    ready,
     setLocalCustomCategories,
-    {
-      onError,
-      onSuccess,
-      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
-      persistCustomCategories: syncManager.persistCustomCategories,
-    },
+    { onError, onSuccess },
   );
 
   const baseListMgmt = useBaseListManagement(
-    syncManager.items,
-    syncManager.baseList,
+    firebaseSync.items,
+    firebaseSync.baseList,
     roomMgmt.sharedListId,
-    roomMgmt.sharedListId !== null,
-    {
-      onError,
-      onSuccess,
-      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
-      persistBaseList: syncManager.persistBaseList,
-      persistItems: syncManager.persistItems,
-    },
+    ready,
+    { onError, onSuccess },
   );
 
   const historyMgmt = useHistoryManagement(
-    syncManager.items,
+    firebaseSync.items,
     categories,
-    syncManager.history,
+    firebaseSync.history,
     roomMgmt.sharedListId,
-    roomMgmt.sharedListId !== null,
-    {
-      onError,
-      onSuccess,
-      syncMode: roomMgmt.isLocalMode ? "local" : "firebase",
-      persistHistory: syncManager.persistHistory,
-      persistItems: syncManager.persistItems,
-    },
+    ready,
+    { onError, onSuccess },
   );
 
-  const stats = useShoppingListStats(syncManager.items, categories);
+  const stats = useShoppingListStats(firebaseSync.items, categories);
 
-  const sortedHistory = [...syncManager.history].sort((a, b) =>
+  const sortedHistory = [...firebaseSync.history].sort((a, b) =>
     a.id < b.id ? 1 : -1
   );
 
-  const isLoading = syncManager.isLoading || roomMgmt.isInitializing;
+  const isLoading = firebaseSync.isLoading || roomMgmt.isInitializing;
 
   const generateInviteLink = useCallback((listId: string): string => {
     const baseUrl = window.location.origin;
@@ -125,19 +93,17 @@ export function useShoppingList(options?: UseShoppingListOptions) {
 
   return {
     sharedListId: roomMgmt.sharedListId,
-    isLocalMode: roomMgmt.isLocalMode,
     isInitializing: roomMgmt.isInitializing,
-    isMigrating: roomMgmt.isMigrating,
+    ownerId: roomMgmt.ownerId,
     createRoom: roomMgmt.createRoom,
     joinRoom: roomMgmt.joinRoom,
     leaveRoom: roomMgmt.leaveRoom,
-    enableSync: roomMgmt.enableSync,
     generateInviteLink,
 
-    items: syncManager.items,
+    items: firebaseSync.items,
     categories,
     customCategories: localCustomCategories,
-    baseList: syncManager.baseList,
+    baseList: firebaseSync.baseList,
     stats: stats.stats,
     itemsByCategory: stats.itemsByCategory,
     categoryReports: stats.categoryReports,
