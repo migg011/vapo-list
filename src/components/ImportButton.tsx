@@ -23,7 +23,6 @@ import type { ParsedItem } from '@/lib/parseSimpleList';
 interface ImportButtonProps {
   onAddItem: (item: ParsedItem) => Promise<void>;
   onImportSuccess?: (count: number) => void;
-  onShowToast?: (message: string, type?: 'success' | 'error' | 'warning') => void;
   variant?: 'default' | 'outline' | 'ghost' | 'secondary';
   size?: 'default' | 'sm' | 'lg' | 'icon';
   showLabel?: boolean;
@@ -32,7 +31,6 @@ interface ImportButtonProps {
 export function ImportButton({
   onAddItem,
   onImportSuccess,
-  onShowToast,
   variant = 'outline',
   size = 'sm',
   showLabel = true,
@@ -57,7 +55,6 @@ export function ImportButton({
         onOpenChange={setIsModalOpen}
         onAddItem={onAddItem}
         onImportSuccess={onImportSuccess}
-        onShowToast={onShowToast}
       />
     </>
   );

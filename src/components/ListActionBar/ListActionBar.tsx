@@ -5,11 +5,10 @@ import styles from './ListActionBar.module.css';
 
 interface ListActionBarProps {
   onAddItem?: (item: ParsedItem) => Promise<void>;
-  onShowToast?: (message: string, type?: 'success' | 'error' | 'warning') => void;
   onFinalizeClick?: () => void;
 }
 
-export function ListActionBar({ onAddItem, onShowToast, onFinalizeClick }: ListActionBarProps) {
+export function ListActionBar({ onAddItem, onFinalizeClick }: ListActionBarProps) {
   return (
     <div className={styles.bar}>
       {onFinalizeClick && (
@@ -25,7 +24,6 @@ export function ListActionBar({ onAddItem, onShowToast, onFinalizeClick }: ListA
       {onAddItem && (
         <ImportButton
           onAddItem={onAddItem}
-          onShowToast={onShowToast}
           size="sm"
           showLabel={true}
         />

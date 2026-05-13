@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useShoppingAppState } from './useShoppingAppState';
@@ -13,23 +13,45 @@ import {
 } from './ShoppingAppViews';
 import type { ParsedItem } from '@/lib/parseSimpleList';
 import { db } from '@/lib/firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
+
+function normalizeImportName(s: string) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+}
 
 export default function ShoppingApp() {
   const state = useShoppingAppState();
   const list = useShoppingList({});
+  const importLockRef = useRef(false);
 
   const handlers = useShoppingAppHandlers(list);
 
   const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
-    if (!list.sharedListId) return;
-    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    const itemRef = doc(db, 'salas', list.sharedListId, 'items', itemId);
-    await setDoc(itemRef, {
-      id: itemId, name: item.name, categoryId: item.categoryId, qty: item.qty,
-      status: 'pending', createdAt: serverTimestamp(),
-    });
+    if (!list.sharedListId || importLockRef.current) return;
+    importLockRef.current = true;
+    try {
+      const key = normalizeImportName(item.name);
+      const existing = list.items.find((it) => normalizeImportName(it.name) === key);
+
+      if (existing) {
+        await updateDoc(doc(db, 'salas', list.sharedListId, 'items', existing.id), {
+          qty: increment(item.qty),
+          price: item.price ?? existing.price ?? null,
+          status: 'pending',
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+        await setDoc(doc(db, 'salas', list.sharedListId, 'items', itemId), {
+          id: itemId, name: item.name, categoryId: item.categoryId,
+          qty: item.qty, price: item.price ?? null,
+          status: 'pending', createdAt: serverTimestamp(),
+        });
+      }
+    } finally {
+      importLockRef.current = false;
+    }
   }, [list]);
 
   if (list.isInitializing) {

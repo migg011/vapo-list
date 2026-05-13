@@ -1,22 +1,4 @@
-/**
- * ImportListModal.tsx
- *
- * Modal para importação em massa de itens a partir de texto bruto.
- *
- * RESPONSABILIDADES:
- * - Exibir/ocultar modal
- * - Fornecer textarea para input bruto
- * - Botões: Cancelar, Importar
- * - Exibir estado (loading, progresso, resultado)
- * - Delegar lógica de parsing/criação ao hook
- *
- * NÃO FAZ:
- * - Não contém lógica de parsing (parseList via hook)
- * - Não contém lógica de criação de item (addItem via hook)
- * - Não manipula estado global além de modal open/close
- */
-
-import { useState } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -26,220 +8,128 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
-import { useListImport, formatImportResult, logImportErrors } from '@/hooks/useListImport';
-import type { ParsedItem } from '@/lib/parseSimpleList';
-
-// ============================================================================
-// TIPOS
-// ============================================================================
+import { Loader2, Edit3 } from 'lucide-react';
+import { useListImport, logImportErrors } from '@/hooks/useListImport';
+import { parseList, type ParsedItem } from '@/lib/parseSimpleList';
+import { formatBRL } from '@/utils/formatting/formatCurrency';
 
 interface ImportListModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onAddItem: (item: ParsedItem) => Promise<void>;
   onImportSuccess?: (count: number) => void;
-  onShowToast?: (message: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
-// ============================================================================
-// COMPONENTE
-// ============================================================================
-
-export function ImportListModal({
-  isOpen,
-  onOpenChange,
-  onAddItem,
-  onImportSuccess,
-  onShowToast,
-}: ImportListModalProps) {
+export function ImportListModal({ isOpen, onOpenChange, onAddItem, onImportSuccess }: ImportListModalProps) {
+  const [step, setStep] = useState<'input' | 'preview'>('input');
   const [textInput, setTextInput] = useState('');
-  const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
 
-  // Hook com lógica de importação
-  const { importFromText, isImporting, lastResult } = useListImport(
-    onAddItem,
-    {
-      onSuccess: (result) => {
-        const formatted = formatImportResult(result);
-        onShowToast?.(formatted.message, formatted.type);
-        
-        if (formatted.details) {
-          console.info(`[ImportModal] ${formatted.details}`);
-        }
+  const parsedItems = useMemo(() => {
+    if (!textInput.trim()) return [];
+    return parseList(textInput);
+  }, [textInput]);
 
-        logImportErrors(result.errors);
-        onImportSuccess?.(result.imported);
-
-        // Limpa modal após sucesso
-        setTimeout(() => {
-          setTextInput('');
-          setImportProgress({ current: 0, total: 0 });
-          onOpenChange(false);
-        }, 500);
-      },
-      onError: (error) => {
-        onShowToast?.(
-          `Erro na importação: ${error.message}`,
-          'error'
-        );
-      },
-      onProgress: (current, total) => {
-        setImportProgress({ current, total });
-      },
-    }
+  const incompleteCount = useMemo(() =>
+    parsedItems.filter((i) => !i.price).length,
+    [parsedItems]
   );
 
-  // ────────────────────────────────────────────────────
-  // HANDLERS
-  // ────────────────────────────────────────────────────
+  const { importFromText, isImporting } = useListImport(onAddItem, {
+    onSuccess: (result) => {
+      const formatted = formatImportResult(result);
+      logImportErrors(result.errors);
+      onImportSuccess?.(result.imported);
+      setTimeout(() => { setTextInput(''); setStep('input'); onOpenChange(false); }, 500);
+    },
+  });
 
-  const handleImportClick = async () => {
-    if (!textInput.trim()) {
-      onShowToast?.('Cole uma lista antes de importar', 'warning');
-      return;
-    }
+  const handleParse = useCallback(() => {
+    if (parsedItems.length === 0) return;
+    setStep('preview');
+  }, [parsedItems.length]);
 
+  const handleImport = useCallback(async () => {
+    setStep('input');
     await importFromText(textInput);
-  };
+  }, [textInput, importFromText]);
 
-  const handleCancel = () => {
+  const handleBack = useCallback(() => setStep('input'), []);
+
+  const handleClose = useCallback(() => {
     setTextInput('');
-    setImportProgress({ current: 0, total: 0 });
+    setStep('input');
     onOpenChange(false);
-  };
-
-  const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    // Deixa o comportamento padrão do paste funcionar
-    // Mas podia fazer pré-processamento aqui se necessário
-  };
-
-  // ────────────────────────────────────────────────────
-  // RENDERIZAÇÃO
-  // ────────────────────────────────────────────────────
+  }, [onOpenChange]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleClose(); }}>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Importar Lista de Compras</DialogTitle>
+          <DialogTitle>{step === 'input' ? 'Importar lista' : 'Revisar itens'}</DialogTitle>
           <DialogDescription>
-            Cole uma lista multilinha (WhatsApp, email, etc) e o sistema
-            processará automaticamente cada linha.
+            {step === 'input'
+              ? 'Cole sua lista de compras abaixo para importar em massa.'
+              : `${parsedItems.length} ${parsedItems.length === 1 ? 'item encontrado' : 'itens encontrados'}${incompleteCount > 0 ? ` · ${incompleteCount} sem preço` : ''}`
+            }
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* ── TEXTAREA ── */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Lista (texto bruto)</label>
+        {step === 'input' ? (
+          <>
             <textarea
+              className="w-full h-40 p-3 rounded-lg border border-border bg-background text-sm resize-none focus:outline-none focus:border-primary/60 transition-colors"
+              placeholder={"Ex: arroz 3 4,99\nmacarrão 2 5,50\ncoca 12\ndetergente"}
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              onPaste={handlePaste}
-              disabled={isImporting}
-              placeholder={`Cole aqui sua lista:\n[ ] Maçã 2\n[ ] Leite\n🍊 Laranja 3\n• Detergente`}
-              className="min-h-[200px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm font-mono placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-          </div>
-
-          {/* ── PROGRESSO ── */}
-          {isImporting && importProgress.total > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">
-                  Importando {importProgress.current} de {importProgress.total}
-                </span>
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              </div>
-              <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary transition-all"
-                  style={{
-                    width: `${(importProgress.current / importProgress.total) * 100}%`,
-                  }}
-                />
-              </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={handleClose}>Cancelar</Button>
+              <Button onClick={handleParse} disabled={parsedItems.length === 0}>
+                Revisar ({parsedItems.length})
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <div className="max-h-64 overflow-x-auto overflow-y-auto border rounded-lg -mx-1">
+              <table className="w-full text-sm min-w-[300px]">
+                <thead className="bg-muted/50 sticky top-0">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground w-auto min-w-0">Item</th>
+                    <th className="text-center px-3 py-2 font-semibold text-muted-foreground w-14 shrink-0">Qtd</th>
+                    <th className="text-right px-3 py-2 font-semibold text-muted-foreground w-24 shrink-0">Valor</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {parsedItems.map((item, i) => (
+                    <tr key={i} className={`${!item.price ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}`}>
+                      <td className="px-3 py-2 capitalize truncate max-w-0 min-w-0">{item.name}</td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">{item.qty}</td>
+                      <td className={`px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap ${item.price ? '' : 'text-muted-foreground/50'}`}>
+                        {item.price ? formatBRL(item.price) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
 
-          {/* ── RESULTADO ── */}
-          {lastResult && !isImporting && (
-            <div
-              className={`rounded-lg border p-3 space-y-2 ${
-                lastResult.failed === 0
-                  ? 'border-green-200 bg-green-50 dark:bg-green-950'
-                  : 'border-yellow-200 bg-yellow-50 dark:bg-yellow-950'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {lastResult.failed === 0 ? (
-                  <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
-                ) : (
-                  <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
-                )}
-                <span className="font-medium">
-                  {lastResult.imported} item{lastResult.imported !== 1 ? 's' : ''}{' '}
-                  importado{lastResult.imported !== 1 ? 's' : ''}
-                </span>
+            {incompleteCount > 0 && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
+                <Edit3 className="h-3 w-3" />
+                Itens sem valor podem ser editados após a importação
               </div>
-
-              {lastResult.failed > 0 && (
-                <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                  {lastResult.failed} erro{lastResult.failed !== 1 ? 's' : ''} (verifique
-                  o console)
-                </p>
-              )}
-
-              {lastResult.skipped > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {lastResult.skipped} item{lastResult.skipped !== 1 ? 's' : ''} vazio
-                  {lastResult.skipped !== 1 ? 's' : ''} ignorado
-                  {lastResult.skipped !== 1 ? 's' : ''}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* ── DICA ── */}
-          {!isImporting && (
-            <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground space-y-1">
-              <p>
-                💡 <strong>Dica:</strong> Você pode colar:
-              </p>
-              <ul className="ml-6 list-disc space-y-1">
-                <li>Listas do WhatsApp com checkboxes</li>
-                <li>Listas com emojis e símbolos</li>
-                <li>Textos com quantidade e unidades (kg, g, ml)</li>
-                <li>Qualquer formato multilinha de compras</li>
-              </ul>
-            </div>
-          )}
-        </div>
-
-        {/* ── FOOTER / BUTTONS ── */}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={handleCancel}
-            disabled={isImporting}
-          >
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleImportClick}
-            disabled={isImporting || !textInput.trim()}
-          >
-            {isImporting ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Importando...
-              </>
-            ) : (
-              'Importar'
             )}
-          </Button>
-        </DialogFooter>
+
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={handleBack}>Voltar</Button>
+              <Button onClick={handleImport} disabled={isImporting}>
+                {isImporting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                {isImporting ? 'Importando...' : `Importar ${parsedItems.length} ${parsedItems.length === 1 ? 'item' : 'itens'}`}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

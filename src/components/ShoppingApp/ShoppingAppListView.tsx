@@ -21,7 +21,6 @@ interface ShoppingAppListViewProps {
   onRequestRemove: (item: Item) => void;
   itemHandlers: ItemHandlers;
   onAddItem?: (item: ParsedItem) => Promise<void>;
-  onShowToast?: (message: string, type?: 'success' | 'error' | 'warning') => void;
   onFinalizeClick?: () => void;
   onReportClick: () => void;
 }
@@ -35,7 +34,6 @@ export function ShoppingAppListView({
   onRequestRemove,
   itemHandlers,
   onAddItem,
-  onShowToast,
   onFinalizeClick,
   onReportClick,
 }: ShoppingAppListViewProps) {
@@ -73,7 +71,6 @@ export function ShoppingAppListView({
 
       <ListActionBar
         onAddItem={onAddItem}
-        onShowToast={onShowToast}
         onFinalizeClick={onFinalizeClick}
       />
 

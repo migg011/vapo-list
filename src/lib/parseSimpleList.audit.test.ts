@@ -1,0 +1,167 @@
+import { describe, it, expect } from 'vitest';
+import { parseList } from './parseSimpleList';
+
+describe('Audit - Preço e Quantidade Heurística', () => {
+
+  it('arroz 3 4,99 → nome=arroz qty=3 price=4.99', () => {
+    const r = parseList("arroz 3 4,99");
+    expect(r[0].name).toBe("arroz");
+    expect(r[0].qty).toBe(3);
+    expect(r[0].price).toBe(4.99);
+  });
+
+  it('frango 1kg 12,90 → nome=frango qty=1 price=12.90', () => {
+    const r = parseList("frango 1kg 12,90");
+    expect(r[0].name).toBe("frango");
+    expect(r[0].qty).toBe(1);
+    expect(r[0].price).toBe(12.90);
+  });
+
+  it('álcool 70% → nome=álcool qty=70 price=undefined', () => {
+    const r = parseList("álcool 70%");
+    expect(r[0].name).toBe("álcool");
+    expect(r[0].qty).toBe(70);
+    expect(r[0].price).toBeUndefined();
+  });
+
+  it('tomate2 → nome=tomate qty=2', () => {
+    const r = parseList("tomate2");
+    expect(r[0].name).toBe("tomate");
+    expect(r[0].qty).toBe(2);
+  });
+
+  it('coca 12 → nome=coca qty=12 price=undefined', () => {
+    const r = parseList("coca 12");
+    expect(r[0].name).toBe("coca");
+    expect(r[0].qty).toBe(12);
+    expect(r[0].price).toBeUndefined();
+  });
+
+  it('banana prata 6 13,49 → nome=banana prata qty=6 price=13.49', () => {
+    const r = parseList("banana prata 6 13,49");
+    expect(r[0].name).toBe("banana prata");
+    expect(r[0].qty).toBe(6);
+    expect(r[0].price).toBe(13.49);
+  });
+
+  it('amaciante 2l 18,90 → nome=amaciante qty=2 price=18.90', () => {
+    const r = parseList("amaciante 2l 18,90");
+    expect(r[0].name).toBe("amaciante");
+    expect(r[0].qty).toBe(2);
+    expect(r[0].price).toBe(18.90);
+  });
+
+  it('óleo 900ml → nome=óleo qty=900 price=undefined', () => {
+    const r = parseList("óleo 900ml");
+    expect(r[0].name).toBe("óleo");
+    expect(r[0].qty).toBe(900);
+    expect(r[0].price).toBeUndefined();
+  });
+
+  it('nescau 1 14 → nescau qty=1 price=undefined (14 não é decimal)', () => {
+    const r = parseList("nescau 1 14");
+    expect(r[0].name).toBe("nescau");
+    expect(r[0].qty).toBe(1);
+    expect(r[0].price).toBeUndefined();
+  });
+
+  it('sabão em pó 2kg 25,90 → sabão em pó qty=2 price=25.90', () => {
+    const r = parseList("sabão em pó 2kg 25,90");
+    expect(r[0].name).toBe("sabão em pó");
+    expect(r[0].qty).toBe(2);
+    expect(r[0].price).toBe(25.90);
+  });
+
+  it('R$ prefixado: arroz 5 R$ 4,99', () => {
+    const r = parseList("arroz 5 R$ 4,99");
+    expect(r[0].name).toBe("arroz");
+    expect(r[0].qty).toBe(5);
+    expect(r[0].price).toBe(4.99);
+  });
+
+  it('preço com ponto: arroz 3 4.99', () => {
+    const r = parseList("arroz 3 4.99");
+    expect(r[0].price).toBe(4.99);
+  });
+
+  it('emoji + checkbox + preço', () => {
+    const r = parseList("[x] 🍊 laranja 3 2,99");
+    expect(r[0].name).toBe("laranja");
+    expect(r[0].price).toBe(2.99);
+  });
+
+  it('linhas múltiplas: lista completa', () => {
+    const input = "arroz 3 4,99\nmacarrão 2 5,50\ncoca 12\ndetergente 1 3,50";
+    const r = parseList(input);
+    expect(r).toHaveLength(4);
+    expect(r[0].name).toBe("arroz");
+    expect(r[0].price).toBe(4.99);
+    expect(r[2].name).toBe("coca");
+    expect(r[2].price).toBeUndefined();
+  });
+
+  it('preço zero vírgula alguma coisa: agua 0,50', () => {
+    const r = parseList("agua 0,50");
+    expect(r[0].name).toBe("agua");
+    expect(r[0].qty).toBe(1);
+    expect(r[0].price).toBe(0.50);
+  });
+
+  it('dois números sem decimal: nescau 1 14', () => {
+    // "14" não tem decimal, então não é preço. "1" é qty.
+    const r = parseList("nescau 1 14");
+    expect(r[0].name).toBe("nescau");
+    expect(r[0].qty).toBe(1);
+    expect(r[0].price).toBeUndefined();
+  });
+
+  it('preço com milhar: queijo 1 2.500,99 → 2500.99', () => {
+    const r = parseList("queijo 1 2.500,99");
+    // normalizeCurrency remove "." (thousands) and replaces "," → "."
+    // "2.500,99" → "2500,99" → "2500.99"
+    expect(r[0].price).toBe(2500.99);
+  });
+
+  it('input vazio retorna array vazio', () => {
+    expect(parseList("")).toEqual([]);
+    expect(parseList("   ")).toEqual([]);
+  });
+
+  it('linha só com símbolo é ignorada', () => {
+    expect(parseList("---\n***")).toEqual([]);
+  });
+
+  it('200 itens não quebra', () => {
+    const lines = Array.from({ length: 200 }, (_, i) => `item ${i + 1} 1 ${(i + 1) % 2 === 0 ? `${((i % 10) + 1).toFixed(2)}` : ""}`);
+    const r = parseList(lines.join("\n").replace(/\b0\.00\b/g, ""));
+    expect(r.length).toBeGreaterThan(0);
+  });
+
+  it('whatsapp real: copia de grupo', () => {
+    const input = `📋 *LISTA COMPRAS*
+    
+[ ]  Arroz 5kg  28,90
+[ ]  Feijão 1kg  8,49
+[x]  Óleo 900ml  7,99
+    Leite 3  4,50
+    •  Café 500g  18,90`;
+    const r = parseList(input);
+    expect(r.length).toBeGreaterThanOrEqual(4);
+    expect(r.some(i => i.name.includes("arroz"))).toBe(true);
+    expect(r.some(i => i.price === 28.90)).toBe(true);
+  });
+
+  it('nome composto sem preço', () => {
+    const r = parseList("sabão em pó 2kg");
+    expect(r[0].name).toBe("sabão em pó");
+    expect(r[0].qty).toBe(2);
+    expect(r[0].price).toBeUndefined();
+  });
+
+  it('unidade g: queijo 200g 8,50', () => {
+    const r = parseList("queijo 200g 8,50");
+    expect(r[0].name).toBe("queijo");
+    expect(r[0].qty).toBe(200);
+    expect(r[0].price).toBe(8.50);
+  });
+});
