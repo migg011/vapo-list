@@ -27,6 +27,7 @@ function cleanVisualMarkers(line: string): string {
     .replace(/^\s*[•\-·*]\s+/g, "")
     .replace(/\s+[•\-·*]\s+/g, " ")
     .replace(/[\u{1F300}-\u{1F9FF}]/gu, "")
+    .replace(/[.,\-\s]{3,}/g, " ")  // decorator sequences: "....", "---", "...," etc.
     .trim();
 }
 
@@ -79,24 +80,40 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
   let qty = 1;
   let qtyIndex = -1;
 
-  // Price was already removed from tokens, so the first integer found is the quantity
   for (let i = 0; i < tokens.length; i++) {
     const match = tokens[i].match(/(\d+)/);
     if (!match) continue;
     const num = parseInt(match[1], 10);
-    if (num > 0 && num <= 9999) {
-      qty = num;
-      qtyIndex = i;
-      break;
+    if (num <= 0 || num > 9999) continue;
+
+    const afterDigit = tokens[i].replace(/\d+/, "").trim().toLowerCase();
+
+    if (!afterDigit) {
+      // Pure integer token
+      // Large numbers without units are model numbers ("Xbox 360")
+      if (num > 200) continue;
+      // If next token starts with a letter, number is part of name ("Café 3 Corações", "7 Belo")
+      if (i + 1 < tokens.length && /[a-záàâãéèêíïóôõöúç]/i.test(tokens[i + 1][0])) continue;
+    } else if (/^[%gmlk]+$/.test(afterDigit)) {
+      // Has unit suffix — always a quantity ("1kg", "2L", "1000ml")
+    } else {
+      // Has non-unit text after digits
+      // If digits at END of token, treat as quantity ("tomate2")
+      // If digits at START/MID, treat as part of name ("7belo")
+      if (!/\d+$/.test(tokens[i])) continue;
+      if (num > 200) continue;
     }
+
+    qty = num;
+    qtyIndex = i;
+    break;
   }
 
   for (let i = 0; i < tokens.length; i++) {
     if (i === qtyIndex) {
       const cleaned = tokens[i].replace(/\d+/, "").trim().toLowerCase();
-      // Filter: empty, bare symbols, or common units (kg, g, ml, l, %)
       if (!cleaned || /^[%gmlk]+$/.test(cleaned)) continue;
-      if (cleaned && /[a-záàâãéèêíïóôõöúç]/i.test(cleaned)) remaining.push(cleaned);
+      if (/[a-záàâãéèêíïóôõöúç]/i.test(cleaned)) remaining.push(cleaned);
     } else {
       remaining.push(tokens[i]);
     }
@@ -136,13 +153,10 @@ export function parseList(textoBruto: string): ParsedItem[] {
     const { price, remaining: afterPrice } = extractPrice(tokens);
     const { qty, remaining: afterQty } = extractQuantity(afterPrice);
 
-    // Build name: strip leftover bare integers (they are not useful as name text)
-    let cleanedName = afterQty
-      .filter(t => !/^\d+$/.test(t))
-      .join(" ")
-      .trim();
-
-    if (cleanedName.length === 0) continue;
+    // Build name from remaining tokens
+    let cleanedName = afterQty.join(" ").trim();
+    // Skip lines that resulted in only numbers (garbage input)
+    if (cleanedName.length === 0 || /^\d+$/.test(cleanedName)) continue;
 
     const categoryId = categorizeItem(cleanedName);
     const finalName = cleanedName.toLowerCase();

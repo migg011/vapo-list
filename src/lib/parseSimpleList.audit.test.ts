@@ -58,9 +58,9 @@ describe('Audit - Preço e Quantidade Heurística', () => {
     expect(r[0].price).toBeUndefined();
   });
 
-  it('nescau 1 14 → nescau qty=1 price=undefined (14 não é decimal)', () => {
+  it('nescau 1 14 → nescau qty=1 price=undefined (14 não é decimal, fica no nome)', () => {
     const r = parseList("nescau 1 14");
-    expect(r[0].name).toBe("nescau");
+    expect(r[0].name).toBe("nescau 14");
     expect(r[0].qty).toBe(1);
     expect(r[0].price).toBeUndefined();
   });
@@ -108,9 +108,8 @@ describe('Audit - Preço e Quantidade Heurística', () => {
   });
 
   it('dois números sem decimal: nescau 1 14', () => {
-    // "14" não tem decimal, então não é preço. "1" é qty.
     const r = parseList("nescau 1 14");
-    expect(r[0].name).toBe("nescau");
+    expect(r[0].name).toBe("nescau 14");
     expect(r[0].qty).toBe(1);
     expect(r[0].price).toBeUndefined();
   });
@@ -163,5 +162,55 @@ describe('Audit - Preço e Quantidade Heurística', () => {
     expect(r[0].name).toBe("queijo");
     expect(r[0].qty).toBe(200);
     expect(r[0].price).toBe(8.50);
+  });
+
+  // === Semantic numbers in names ===
+
+  it('shampoo 2 em 1 → qty=1, números ficam no nome', () => {
+    const r = parseList("shampoo 2 em 1");
+    expect(r[0].name).toBe("shampoo 2 em");
+    expect(r[0].qty).toBe(1);
+  });
+
+  it('café 3 corações → qty=1, 3 fica no nome', () => {
+    const r = parseList("café 3 corações");
+    expect(r[0].name).toBe("café 3 corações");
+    expect(r[0].qty).toBe(1);
+  });
+
+  it('xbox 360 → qty=1, 360 fica no nome', () => {
+    const r = parseList("xbox 360");
+    expect(r[0].name).toBe("xbox 360");
+    expect(r[0].qty).toBe(1);
+  });
+
+  it('7 belo → qty=1, 7 fica no nome', () => {
+    const r = parseList("7 belo");
+    expect(r[0].name).toBe("7 belo");
+    expect(r[0].qty).toBe(1);
+  });
+
+  it('refri 2L → qty=2, L é unidade', () => {
+    const r = parseList("refri 2L");
+    expect(r[0].name).toBe("refri");
+    expect(r[0].qty).toBe(2);
+  });
+
+  it('frango 1kg → qty=1, kg é unidade', () => {
+    const r = parseList("frango 1kg");
+    expect(r[0].name).toBe("frango");
+    expect(r[0].qty).toBe(1);
+  });
+
+  // === Decorator sequences ===
+
+  it('arroz ..... 5,99 → dots decorativos removidos, preço extraído', () => {
+    const r = parseList("arroz ..... 5,99");
+    expect(r[0].name).toBe("arroz");
+    expect(r[0].price).toBe(5.99);
+  });
+
+  it('linha com ... sem nome é ignorada', () => {
+    expect(parseList("........ 8,90")).toEqual([]);
   });
 });
