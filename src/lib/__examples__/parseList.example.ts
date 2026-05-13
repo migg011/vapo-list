@@ -163,14 +163,14 @@ console.log("✓ 'café 1kg' → qty: 1 (unidade ignorada)");
 
 console.log("\n\n=== CASO 6: Entradas Inválidas ===\n");
 
-const emptyInputs = [
+const emptyInputs: unknown[] = [
   "",
   "   ",
   "\n\n\n",
   "[ ][ ][ ]",
   "🎉🎊🎈",
-  null as any,
-  undefined as any,
+  null,
+  undefined,
 ];
 
 for (const input of emptyInputs) {

@@ -31,6 +31,9 @@ export function useCategoryManagement(
 ): UseCategoryManagementResult {
   const { onError, onSuccess } = options || {};
 
+  const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
+  const errorToast = useCallback((msg: string) => onError?.(msg), [onError]);
+
   const setItemCategory = useCallback((id: string, categoryId: string) => {
     if (!ready) return;
     const item = items.find((it) => it.id === id);
@@ -44,9 +47,9 @@ export function useCategoryManagement(
       .catch((err) => console.error("Erro ao atualizar categoria customizada", err));
 
     updateDoc(itemDoc(sharedListId!, id), { categoryId, updatedAt: serverTimestamp() })
-      .then(() => onSuccess?.("Categoria atualizada"))
-      .catch((err) => { if (!err.message.includes("not found")) onError?.("Erro ao atualizar categoria"); });
-  }, [items, customCategories, sharedListId, ready]);
+      .then(() => successToast("Categoria atualizada"))
+      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria"); });
+  }, [items, customCategories, sharedListId, ready, successToast, errorToast, onSetCustomCategories]);
 
   const addCategory = useCallback((name: string) => {
     const trimmed = (name ?? "").trim();
@@ -73,7 +76,7 @@ export function useCategoryManagement(
     onSetCustomCategories?.({});
     setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true })
       .catch((err) => console.error("Erro ao resetar categorias", err));
-  }, [sharedListId, ready]);
+  }, [sharedListId, ready, onSetCustomCategories]);
 
   return { setItemCategory, addCategory, removeCategory, resetCustomCategories };
 }

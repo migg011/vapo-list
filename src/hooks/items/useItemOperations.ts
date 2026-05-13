@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   doc,
   updateDoc,
@@ -53,13 +53,12 @@ export function useItemOperations(
   const { onError, onSuccess } = options || {};
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
-  const handleError = (errorMsg: string, err?: unknown) => {
-    const message = err instanceof Error ? err.message : errorMsg;
+  const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
+  const errorToast = useCallback((msg: string, err?: unknown) => {
+    const message = err instanceof Error ? err.message : msg;
     console.error(message, err);
     onError?.(message);
-  };
-
-  const handleSuccess = (message: string) => onSuccess?.(message);
+  }, [onError]);
 
   const addItem = useCallback(
     (name: string, fallbackCategoryId: string): AddItemResult => {
@@ -76,7 +75,7 @@ export function useItemOperations(
           qty: increment(1),
           status: ITEM_STATUS.PENDING,
           updatedAt: serverTimestamp(),
-        }).catch((err) => handleError(`Erro ao atualizar "${cleanName}"`, err));
+        }).catch((err) => { if (!err.message.includes("not found")) errorToast(`Erro ao atualizar "${cleanName}"`, err); });
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
         return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
@@ -95,8 +94,8 @@ export function useItemOperations(
       }
 
       setDoc(itemDoc(sharedListId!, itemId), payload)
-        .then(() => handleSuccess(`${cleanName} adicionado`))
-        .catch((err) => handleError(`Erro ao adicionar "${cleanName}"`, err));
+        .then(() => successToast(`${cleanName} adicionado`))
+        .catch((err) => { if (!err.message.includes("not found")) errorToast(`Erro ao adicionar "${cleanName}"`, err); });
 
       setHighlightedId(itemId);
       setTimeout(() => setHighlightedId(null), 1200);
@@ -109,7 +108,7 @@ export function useItemOperations(
         fromUserPref: Boolean(userPref),
       };
     },
-    [items, customCategories, sharedListId, ready],
+    [items, customCategories, sharedListId, ready, errorToast, successToast],
   );
 
   const removeItem = useCallback(async (id: string) => {
@@ -118,27 +117,27 @@ export function useItemOperations(
     if (!item) return;
     try {
       await deleteDoc(itemDoc(sharedListId!, id));
-      handleSuccess(`${item.name} removido`);
+      successToast(`${item.name} removido`);
     } catch (err) {
       if (err instanceof Error && err.message.includes("not found")) return;
-      handleError("Erro ao remover item", err);
+      errorToast("Erro ao remover item", err);
     }
-  }, [items, sharedListId, ready]);
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
   const updateQty = useCallback((id: string, delta: number) => {
     if (!ready) return;
     updateDoc(itemDoc(sharedListId!, id), { qty: increment(delta), updatedAt: serverTimestamp() })
-      .then(() => handleSuccess("Quantidade atualizada"))
-      .catch((err) => { if (!err.message.includes("not found")) handleError("Erro ao atualizar quantidade", err); });
-  }, [sharedListId, ready]);
+      .then(() => successToast("Quantidade atualizada"))
+      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar quantidade", err); });
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
     const safe = sanitizePrice(price);
     updateDoc(itemDoc(sharedListId!, id), { price: safe, updatedAt: serverTimestamp() })
-      .then(() => { if (safe !== null) handleSuccess("Preço atualizado"); })
-      .catch((err) => { if (!err.message.includes("not found")) handleError("Erro ao atualizar preço", err); });
-  }, [sharedListId, ready]);
+      .then(() => { if (safe !== null) successToast("Preço atualizado"); })
+      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar preço", err); });
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const toggleBought = useCallback((id: string) => {
     if (!ready) return;
@@ -146,9 +145,9 @@ export function useItemOperations(
     if (!item || item.status === ITEM_STATUS.SKIP) return;
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
     updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
-      .then(() => handleSuccess("Item atualizado"))
-      .catch((err) => { if (!err.message.includes("not found")) handleError("Erro ao marcar como comprado", err); });
-  }, [items, sharedListId, ready]);
+      .then(() => successToast("Item atualizado"))
+      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao marcar como comprado", err); });
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
   const toggleSkip = useCallback((id: string) => {
     if (!ready) return;
@@ -156,29 +155,27 @@ export function useItemOperations(
     if (!item) return;
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
     updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
-      .then(() => handleSuccess("Item atualizado"))
-      .catch((err) => { if (!err.message.includes("not found")) handleError("Erro ao pular item", err); });
-  }, [items, sharedListId, ready]);
+      .then(() => successToast("Item atualizado"))
+      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao pular item", err); });
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
-  const resetAll = useCallback(async () => {
+const resetAll = useCallback(async () => {
     if (!ready) return;
-    try {
-      const batch = writeBatch(db);
-      items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
-      await batch.commit();
-      handleSuccess("Lista resetada");
-    } catch (err) { handleError("Erro ao zerar lista", err); }
-  }, [items, sharedListId, ready]);
+    const batch = writeBatch(db);
+    items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
+    batch.commit()
+      .then(() => successToast("Lista resetada"))
+      .catch((err) => { errorToast("Erro ao zerar lista", err); });
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
-    try {
-      const batch = writeBatch(db);
-      items.forEach((it) => batch.delete(itemDoc(sharedListId!, it.id)));
-      await batch.commit();
-      handleSuccess("Lista limpa");
-    } catch (err) { handleError("Erro ao limpar lista", err); }
-  }, [items, sharedListId, ready]);
+    const batch = writeBatch(db);
+    items.forEach((it) => batch.delete(itemDoc(sharedListId!, it.id)));
+    batch.commit()
+      .then(() => successToast("Lista limpa"))
+      .catch((err) => { errorToast("Erro ao limpar lista", err); });
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
   return { highlightedId, addItem, removeItem, updateQty, updatePrice, toggleBought, toggleSkip, resetAll, clearAll };
 }

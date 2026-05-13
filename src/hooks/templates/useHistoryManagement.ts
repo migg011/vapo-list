@@ -77,15 +77,17 @@ export function useHistoryManagement(
     if (saved !== current) setMonthChanged(true);
   }, []);
 
+  const errorToast = useCallback((msg: string) => onError?.(msg), [onError]);
+
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought && ready) {
       const batch = writeBatch(db);
       items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
-      batch.commit().catch((err) => onError?.("Erro ao resetar status do mês"));
+      batch.commit().catch(() => errorToast("Erro ao resetar status do mês"));
     }
     storage.set("MONTH", getCurrentMonthKey());
     setMonthChanged(false);
-  }, [items, sharedListId, ready]);
+  }, [items, sharedListId, ready, errorToast]);
 
   const finalizeCurrentMonth = useCallback((options?: { force?: boolean; monthKey?: string }) => {
     if (!ready) return { kind: "empty" as const };
@@ -95,15 +97,15 @@ export function useHistoryManagement(
 
   const removeHistoryRecord = useCallback((id: string) => {
     if (!ready) return;
-    deleteDoc(historicoDoc(sharedListId!, id)).catch((err) => onError?.("Erro ao remover histórico"));
-  }, [sharedListId, ready]);
+    deleteDoc(historicoDoc(sharedListId!, id)).catch(() => errorToast("Erro ao remover histórico"));
+  }, [sharedListId, ready, errorToast]);
 
   const clearHistory = useCallback(() => {
     if (!ready) return;
     const batch = writeBatch(db);
     history.forEach((h) => batch.delete(historicoDoc(sharedListId!, h.id)));
-    batch.commit().catch((err) => onError?.("Erro ao limpar histórico"));
-  }, [history, sharedListId, ready]);
+    batch.commit().catch(() => errorToast("Erro ao limpar histórico"));
+  }, [history, sharedListId, ready, errorToast]);
 
   const getYearSummary = useCallback((year: number = new Date().getFullYear()): YearSummary => {
     const yearPrefix = `${year}-`;

@@ -33,15 +33,17 @@ export function useBaseListManagement(
 ): UseBaseListManagementResult {
   const { onError, onSuccess } = options || {};
 
+  const errorToast = useCallback((msg: string) => onError?.(msg), [onError]);
+
   const saveAsBase = useCallback(() => {
     if (!ready) return 0;
     const snapshot: BaseItem[] = items.map((it) => ({ name: it.name, categoryId: it.categoryId, qty: it.qty }));
     const batch = writeBatch(db);
     baseList.forEach((_, i) => batch.delete(baseDoc(sharedListId!, `${i}`)));
     snapshot.forEach((b, i) => batch.set(baseDoc(sharedListId!, `${i}`), b));
-    batch.commit().catch((err) => onError?.("Erro ao salvar como base"));
+    batch.commit().catch(() => errorToast("Erro ao salvar como base"));
     return snapshot.length;
-  }, [items, baseList, sharedListId, ready]);
+  }, [items, baseList, sharedListId, ready, errorToast]);
 
   const loadFromBase = useCallback(() => {
     if (!ready || baseList.length === 0) return 0;
@@ -52,16 +54,16 @@ export function useBaseListManagement(
       const payload = createItemPayload(id, b.name, b.categoryId, b.qty, ITEM_STATUS.PENDING, undefined);
       if (payload) batch.set(itemDoc(sharedListId!, id), payload);
     });
-    batch.commit().catch((err) => onError?.("Erro ao carregar da base"));
+    batch.commit().catch(() => errorToast("Erro ao carregar da base"));
     return baseList.length;
-  }, [baseList, items, sharedListId, ready]);
+  }, [baseList, items, sharedListId, ready, errorToast]);
 
   const clearBase = useCallback(() => {
     if (!ready) return;
     const batch = writeBatch(db);
     baseList.forEach((_, i) => batch.delete(baseDoc(sharedListId!, `${i}`)));
-    batch.commit().catch((err) => onError?.("Erro ao limpar base"));
-  }, [baseList, sharedListId, ready]);
+    batch.commit().catch(() => errorToast("Erro ao limpar base"));
+  }, [baseList, sharedListId, ready, errorToast]);
 
   return { saveAsBase, loadFromBase, clearBase };
 }

@@ -148,13 +148,13 @@ export function parseList(textoBruto: string): ParsedItem[] {
     // Skip lines without any word letter (pure symbols: "---", "***", etc.)
     if (!/[a-záàâãéèêíïóôõöúç0-9]/i.test(normalized)) continue;
 
-    let tokens = normalized.split(/\s+/);
+    const tokens = normalized.split(/\s+/);
 
     const { price, remaining: afterPrice } = extractPrice(tokens);
     const { qty, remaining: afterQty } = extractQuantity(afterPrice);
 
     // Build name from remaining tokens
-    let cleanedName = afterQty.join(" ").trim();
+    const cleanedName = afterQty.join(" ").trim();
     // Skip lines that resulted in only numbers (garbage input)
     if (cleanedName.length === 0 || /^\d+$/.test(cleanedName)) continue;
 

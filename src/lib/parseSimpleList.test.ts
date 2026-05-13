@@ -29,8 +29,8 @@ describe("parseList - Básicos", () => {
   });
 
   it("deve retornar array vazio para entrada inválida", () => {
-    expect(parseList(null as any)).toEqual([]);
-    expect(parseList(undefined as any)).toEqual([]);
+    expect(parseList(null as unknown as string)).toEqual([]);
+    expect(parseList(undefined as unknown as string)).toEqual([]);
   });
 
   it("deve ignorar linhas vazias", () => {

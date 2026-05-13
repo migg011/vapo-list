@@ -33,7 +33,7 @@ const CategorySectionComponent = ({
 
   const stableCategories = useMemo(
     () => categories,
-    [categoryMap]
+    [categories]
   );
 
   return (
