@@ -3,6 +3,7 @@ import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { categoryKey } from "../../utils/data/guessCategory";
 import { DEFAULT_CATEGORIES } from "../../constants/categories";
+import { touchRoom } from "../../lib/firebaseUtils";
 import type { Category, Item } from "../../types";
 
 interface UseCategoryManagementOptions {
@@ -47,7 +48,7 @@ export function useCategoryManagement(
       .catch((err) => console.error("Erro ao atualizar categoria customizada", err));
 
     updateDoc(itemDoc(sharedListId!, id), { categoryId, updatedAt: serverTimestamp() })
-      .then(() => successToast("Categoria atualizada"))
+      .then(() => { successToast("Categoria atualizada"); touchRoom(sharedListId!); })
       .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria"); });
   }, [items, customCategories, sharedListId, ready, successToast, errorToast, onSetCustomCategories]);
 
@@ -59,6 +60,7 @@ export function useCategoryManagement(
     const next = [...categories, { id, name: trimmed, color: "#8A867C" }];
     setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true })
       .catch((err) => console.error("Erro ao criar categoria", err));
+    touchRoom(sharedListId!);
     return id;
   }, [categories, sharedListId, ready]);
 
@@ -69,6 +71,7 @@ export function useCategoryManagement(
     const next = categories.filter((c) => c.id !== categoryId);
     setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true })
       .catch((err) => console.error("Erro ao remover categoria", err));
+    touchRoom(sharedListId!);
   }, [categories, sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
@@ -76,6 +79,7 @@ export function useCategoryManagement(
     onSetCustomCategories?.({});
     setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true })
       .catch((err) => console.error("Erro ao resetar categorias", err));
+    touchRoom(sharedListId!);
   }, [sharedListId, ready, onSetCustomCategories]);
 
   return { setItemCategory, addCategory, removeCategory, resetCustomCategories };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "../../lib/firebase";
+import { db } from "../../lib/firebase";
 import { ITEM_STATUS } from "../../constants/categories";
 import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
 
@@ -12,6 +12,9 @@ export function useFirebaseSync(sharedListId: string | null): {
   history: HistoryRecord[];
   isLoading: boolean;
   isReady: boolean;
+  roomOwnerId: string | null;
+  roomOwnerName: string | null;
+  roomStatus: string | null;
 } {
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -20,6 +23,9 @@ export function useFirebaseSync(sharedListId: string | null): {
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [roomOwnerId, setRoomOwnerId] = useState<string | null>(null);
+  const [roomOwnerName, setRoomOwnerName] = useState<string | null>(null);
+  const [roomStatus, setRoomStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!sharedListId || !db) {
@@ -46,6 +52,9 @@ export function useFirebaseSync(sharedListId: string | null): {
       if (data.customCategories && typeof data.customCategories === "object") {
         setCustomCategories(data.customCategories as Record<string, string>);
       }
+      setRoomOwnerId(data.ownerId ?? null);
+      setRoomOwnerName(data.ownerName ?? null);
+      setRoomStatus(data.status ?? null);
       setIsReady(true);
       setIsLoading(false);
     });
@@ -86,5 +95,5 @@ export function useFirebaseSync(sharedListId: string | null): {
     };
   }, [sharedListId]);
 
-  return { items, categories, customCategories, baseList, history, isLoading, isReady };
+  return { items, categories, customCategories, baseList, history, isLoading, isReady, roomOwnerId, roomOwnerName, roomStatus };
 }

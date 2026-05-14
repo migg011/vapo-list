@@ -1,5 +1,5 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
+import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
 import { formatMonth } from '../../utils/formatting/dateUtils';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
@@ -12,7 +12,10 @@ interface AppSidebarProps {
   onExportPDF: () => void;
   listId?: string;
   onCopyCode?: () => void;
+  onDeleteList?: () => void;
   onLeaveList?: () => void;
+  isOwner?: boolean;
+  ownerName?: string | null;
 }
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
@@ -23,7 +26,16 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
-export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onLeaveList }: AppSidebarProps) {
+export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, isOwner, ownerName }: AppSidebarProps) {
+  const handleExit = () => {
+    onOpenChange(false);
+    if (isOwner) {
+      onDeleteList?.();
+    } else {
+      onLeaveList?.();
+    }
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="w-[280px] p-0 bg-background flex flex-col">
@@ -40,12 +52,21 @@ export default function AppSidebar({ open, onOpenChange, current, onNavigate, on
                   <span className="truncate">{listId}</span>
                   <Copy className="h-3 w-3 shrink-0" />
                 </button>
+                {ownerName && (
+                  <span className="text-xs text-muted-foreground mt-0.5">
+                    {isOwner ? 'Sua lista' : `Lista de ${ownerName}`}
+                  </span>
+                )}
               </div>
-              {onLeaveList && (
-                <button type="button" onClick={() => { onLeaveList(); onOpenChange(false); }} title="Sair da sala" aria-label="Sair da sala" className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-destructive transition-colors shrink-0">
-                  <LogOut className="h-4 w-4" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleExit}
+                title={isOwner ? "Excluir lista" : "Sair da sala"}
+                aria-label={isOwner ? "Excluir lista" : "Sair da sala"}
+                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-destructive transition-colors shrink-0"
+              >
+                {isOwner ? <Trash2 className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
+              </button>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground capitalize">
               <CalendarDays className="h-3.5 w-3.5" />

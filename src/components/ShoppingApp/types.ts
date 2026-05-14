@@ -7,7 +7,14 @@ export interface UseShoppingListResult {
   createRoom: () => Promise<string>;
   joinRoom: (code: string) => Promise<string>;
   leaveRoom: () => void;
+  deleteRoom: () => Promise<boolean>;
   generateInviteLink: (listId: string) => string;
+
+  displayName: string | null;
+  setDisplayName: (name: string) => void;
+  isOwner: boolean;
+  isDeleting: boolean;
+  roomOwnerName: string | null;
 
   items: Item[];
   categories: Category[];

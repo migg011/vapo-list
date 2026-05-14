@@ -1,5 +1,6 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import AppSidebar from '../AppSidebar/AppSidebar';
+import { DisplayNameModal } from '../DisplayNameModal';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useShoppingAppState } from './useShoppingAppState';
 import { useShoppingAppHandlers } from './useShoppingAppHandlers';
@@ -11,10 +12,21 @@ import {
   ShoppingAppYearView,
   ShoppingAppSettingsView,
 } from './ShoppingAppViews';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from '@/components/ui/alert-dialog';
 import type { ParsedItem } from '@/lib/parseSimpleList';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
+import { touchRoom } from '@/lib/firebaseUtils';
 
 function normalizeImportName(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
@@ -24,6 +36,8 @@ export default function ShoppingApp() {
   const state = useShoppingAppState();
   const list = useShoppingList({});
   const importLockRef = useRef(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
 
@@ -49,21 +63,43 @@ export default function ShoppingApp() {
           status: 'pending', createdAt: serverTimestamp(),
         });
       }
+      touchRoom(list.sharedListId);
     } finally {
       importLockRef.current = false;
     }
   }, [list]);
 
+  const handleConfirmDelete = async () => {
+    const ok = await list.deleteRoom();
+    if (ok) {
+      window.location.reload();
+    }
+  };
+
+  const handleConfirmLeave = () => {
+    list.leaveRoom();
+    window.location.reload();
+  };
+
   if (list.isInitializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="animate-pulse text-muted-foreground">Carregando...</div>
+        <DisplayNameModal
+          open={!list.displayName}
+          onConfirm={list.setDisplayName}
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.app}>
+      <DisplayNameModal
+        open={!list.displayName}
+        onConfirm={list.setDisplayName}
+      />
+
       <AppSidebar
         open={state.sidebar.open}
         onOpenChange={state.sidebar.setOpen}
@@ -72,8 +108,49 @@ export default function ShoppingApp() {
         onExportPDF={handlers.handleExportPDF}
         listId={list.sharedListId ?? undefined}
         onCopyCode={handlers.handleCopyCode}
-        onLeaveList={handlers.handleLeaveList}
+        onDeleteList={() => setDeleteDialogOpen(true)}
+        onLeaveList={() => setLeaveDialogOpen(true)}
+        isOwner={list.isOwner}
+        ownerName={list.roomOwnerName}
       />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir lista permanentemente?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você é o proprietário desta lista. Ao sair, todos os dados compartilhados serão removidos para todos os participantes, incluindo itens, histórico mensal e relatórios financeiros. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={list.isDeleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={list.isDeleting}
+              onClick={handleConfirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {list.isDeleting ? "Excluindo..." : "Excluir para todos"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sair da lista?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você deixará de acompanhar esta lista compartilhada. Os itens continuarão disponíveis para os outros participantes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmLeave}>
+              Sair da lista
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {state.views.isList && (
         <ShoppingAppListView

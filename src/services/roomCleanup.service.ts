@@ -1,0 +1,53 @@
+import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
+
+const SUBCOLLECTIONS = ["items", "historico", "listaBase"] as const;
+
+const BATCH_LIMIT = 500;
+
+async function deleteSubcollectionInBatches(
+  listId: string,
+  subCol: string,
+): Promise<void> {
+  while (true) {
+    const snap = await getDocs(
+      collection(db, "salas", listId, subCol),
+    );
+    if (snap.empty) return;
+
+    const batch = writeBatch(db);
+    let count = 0;
+
+    for (const docSnap of snap.docs) {
+      if (count >= BATCH_LIMIT) break;
+      batch.delete(docSnap.ref);
+      count++;
+    }
+
+    await batch.commit();
+
+    if (count < BATCH_LIMIT) return;
+  }
+}
+
+export interface CascadeDeleteResult {
+  success: boolean;
+  error?: string;
+}
+
+export function cascadeDeleteRoom(listId: string): Promise<CascadeDeleteResult> {
+  return (async () => {
+    try {
+      for (const subCol of SUBCOLLECTIONS) {
+        await deleteSubcollectionInBatches(listId, subCol);
+      }
+
+      await deleteDoc(doc(db, "salas", listId));
+      return { success: true };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erro desconhecido ao excluir sala";
+      console.error("[RoomCleanup] Cascade delete failed:", message, err);
+      return { success: false, error: message };
+    }
+  })();
+}

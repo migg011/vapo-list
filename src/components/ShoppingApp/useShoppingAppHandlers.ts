@@ -64,10 +64,6 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     }
   };
 
-  const handleLeaveList = () => {
-    list.leaveRoom();
-  };
-
   const handleSaveAsBase = () => {
     const n = list.saveAsBase();
     showSuccess(`${n} ${n === 1 ? 'item' : 'itens'} salvo como base`);
@@ -147,7 +143,6 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     handleConfirmRemove,
     handleExportPDF,
     handleCopyCode,
-    handleLeaveList,
     handleSaveAsBase,
     handleLoadFromBaseConfirmed,
     handleClearBase,

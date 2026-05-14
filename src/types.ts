@@ -92,3 +92,12 @@ export interface YearSummary {
   /** Mês com maior totalSpent do ano. */
   peakMonth?: { id: string; monthName: string; totalSpent: number };
 }
+
+/** Metadados de governança da sala. */
+export interface RoomMetadata {
+  ownerId: string | null;
+  ownerName: string | null;
+  createdAt: number;
+  lastActivity: number;
+  status: 'active' | 'deleted';
+}

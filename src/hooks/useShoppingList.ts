@@ -1,17 +1,7 @@
-/**
- * useShoppingList.ts — Firebase-first, sem bloqueio.
- *
- * Composição:
- * - useRoomManagement: cria/recupera sala automaticamente + Firebase auth
- * - useFirebaseSync: sincronização realtime via Firestore
- * - useItemOperations: CRUD de items (sempre em Firestore)
- * - useCategoryManagement: CRUD de categorias (Firestore)
- * - useBaseListManagement: CRUD de template (Firestore)
- * - useHistoryManagement: histórico + analytics (Firestore)
- * - useShoppingListStats: stats memoizados
- */
-
 import { useCallback, useState } from "react";
+import { useAuth } from "../lib/useAuth";
+import { useDisplayName } from "./useDisplayName";
+import { useRoomOwnership } from "./useRoomOwnership";
 import { useRoomManagement } from "./core/useRoomManagement";
 import { useFirebaseSync } from "./core/useFirebaseSync";
 import { useItemOperations } from "./items/useItemOperations";
@@ -31,9 +21,17 @@ interface UseShoppingListOptions {
 export function useShoppingList(options?: UseShoppingListOptions) {
   const { onError, onSuccess } = options || {};
   const { isOnline, isSyncing } = useFeedback();
+  const { uid } = useAuth();
+  const { displayName, setDisplayName } = useDisplayName();
 
-  const roomMgmt = useRoomManagement({ onError, onSuccess });
+  const roomMgmt = useRoomManagement(uid, displayName, { onError, onSuccess });
   const firebaseSync = useFirebaseSync(roomMgmt.sharedListId);
+
+  const ownership = useRoomOwnership(
+    roomMgmt.sharedListId,
+    roomMgmt.currentUserId,
+    firebaseSync.roomOwnerId,
+  );
 
   const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
 
@@ -94,11 +92,18 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   return {
     sharedListId: roomMgmt.sharedListId,
     isInitializing: roomMgmt.isInitializing,
-    ownerId: roomMgmt.ownerId,
+    ownerId: roomMgmt.currentUserId,
     createRoom: roomMgmt.createRoom,
     joinRoom: roomMgmt.joinRoom,
     leaveRoom: roomMgmt.leaveRoom,
     generateInviteLink,
+
+    displayName,
+    setDisplayName,
+    isOwner: ownership.isOwner,
+    isDeleting: ownership.isDeleting,
+    roomOwnerName: firebaseSync.roomOwnerName,
+    deleteRoom: ownership.deleteRoom,
 
     items: firebaseSync.items,
     categories,

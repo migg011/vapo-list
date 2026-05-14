@@ -4,6 +4,7 @@ import { db } from "../../lib/firebase";
 import { getCurrentMonthKey, formatMonth, isFutureMonth } from "../../utils/formatting/dateUtils";
 import { storage } from "../../utils/storage";
 import { ITEM_STATUS } from "../../constants/categories";
+import { touchRoom } from "../../lib/firebaseUtils";
 import type { Item, Category, HistoryRecord, YearSummary } from "../../types";
 
 interface UseHistoryManagementOptions {
@@ -56,6 +57,7 @@ function finalizeMonth(monthKey: string, items: Item[], categories: Category[], 
   const existing = history.find((h) => h.id === monthKey);
   if (existing && !force) return { kind: "exists" as const, record: existing };
   setDoc(historicoDoc(sharedListId, monthKey), snapshot).catch((err) => console.error("Erro ao finalizar mês:", err));
+  touchRoom(sharedListId);
   return existing ? ({ kind: "overwritten" as const, record: snapshot } as const) : ({ kind: "saved" as const, record: snapshot } as const);
 }
 
@@ -84,6 +86,7 @@ export function useHistoryManagement(
       const batch = writeBatch(db);
       items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
       batch.commit().catch(() => errorToast("Erro ao resetar status do mês"));
+      touchRoom(sharedListId!);
     }
     storage.set("MONTH", getCurrentMonthKey());
     setMonthChanged(false);
@@ -98,6 +101,7 @@ export function useHistoryManagement(
   const removeHistoryRecord = useCallback((id: string) => {
     if (!ready) return;
     deleteDoc(historicoDoc(sharedListId!, id)).catch(() => errorToast("Erro ao remover histórico"));
+    touchRoom(sharedListId!);
   }, [sharedListId, ready, errorToast]);
 
   const clearHistory = useCallback(() => {
@@ -105,6 +109,7 @@ export function useHistoryManagement(
     const batch = writeBatch(db);
     history.forEach((h) => batch.delete(historicoDoc(sharedListId!, h.id)));
     batch.commit().catch(() => errorToast("Erro ao limpar histórico"));
+    touchRoom(sharedListId!);
   }, [history, sharedListId, ready, errorToast]);
 
   const getYearSummary = useCallback((year: number = new Date().getFullYear()): YearSummary => {

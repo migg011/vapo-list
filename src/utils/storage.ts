@@ -5,6 +5,7 @@ const KEYS = {
   CUSTOM_CATEGORIES: 'shopping:customCategories',
   BASE_LIST: 'shopping:baseList',
   HISTORY: 'shopping:history',
+  DISPLAY_NAME: 'shopping:displayName',
 } as const;
 
 type StorageKey = typeof KEYS[keyof typeof KEYS];

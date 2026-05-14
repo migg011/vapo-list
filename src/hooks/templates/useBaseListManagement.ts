@@ -3,6 +3,7 @@ import { doc, writeBatch, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { createItemPayload } from "../../utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
+import { touchRoom } from "../../lib/firebaseUtils";
 import type { Item, BaseItem } from "../../types";
 
 interface UseBaseListManagementOptions {
@@ -42,6 +43,7 @@ export function useBaseListManagement(
     baseList.forEach((_, i) => batch.delete(baseDoc(sharedListId!, `${i}`)));
     snapshot.forEach((b, i) => batch.set(baseDoc(sharedListId!, `${i}`), b));
     batch.commit().catch(() => errorToast("Erro ao salvar como base"));
+    touchRoom(sharedListId!);
     return snapshot.length;
   }, [items, baseList, sharedListId, ready, errorToast]);
 
@@ -55,6 +57,7 @@ export function useBaseListManagement(
       if (payload) batch.set(itemDoc(sharedListId!, id), payload);
     });
     batch.commit().catch(() => errorToast("Erro ao carregar da base"));
+    touchRoom(sharedListId!);
     return baseList.length;
   }, [baseList, items, sharedListId, ready, errorToast]);
 
@@ -63,6 +66,7 @@ export function useBaseListManagement(
     const batch = writeBatch(db);
     baseList.forEach((_, i) => batch.delete(baseDoc(sharedListId!, `${i}`)));
     batch.commit().catch(() => errorToast("Erro ao limpar base"));
+    touchRoom(sharedListId!);
   }, [baseList, sharedListId, ready, errorToast]);
 
   return { saveAsBase, loadFromBase, clearBase };

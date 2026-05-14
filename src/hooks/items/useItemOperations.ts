@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   doc,
   updateDoc,
@@ -13,6 +13,7 @@ import { guessCategory, categoryKey } from "../../utils/data/guessCategory";
 import { validateItemName, sanitizePrice } from "../../utils/validation/validateItemName";
 import { createItemPayload } from "../../utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
+import { touchRoom } from "../../lib/firebaseUtils";
 import type { Item, AddItemResult } from "../../types";
 
 interface UseItemOperationsOptions {
@@ -76,6 +77,7 @@ export function useItemOperations(
           status: ITEM_STATUS.PENDING,
           updatedAt: serverTimestamp(),
         }).catch((err) => { if (!err.message.includes("not found")) errorToast(`Erro ao atualizar "${cleanName}"`, err); });
+        touchRoom(sharedListId!);
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
         return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
@@ -94,7 +96,7 @@ export function useItemOperations(
       }
 
       setDoc(itemDoc(sharedListId!, itemId), payload)
-        .then(() => successToast(`${cleanName} adicionado`))
+        .then(() => { successToast(`${cleanName} adicionado`); touchRoom(sharedListId!); })
         .catch((err) => { if (!err.message.includes("not found")) errorToast(`Erro ao adicionar "${cleanName}"`, err); });
 
       setHighlightedId(itemId);
@@ -117,6 +119,7 @@ export function useItemOperations(
     if (!item) return;
     try {
       await deleteDoc(itemDoc(sharedListId!, id));
+      touchRoom(sharedListId!);
       successToast(`${item.name} removido`);
     } catch (err) {
       if (err instanceof Error && err.message.includes("not found")) return;
@@ -127,7 +130,7 @@ export function useItemOperations(
   const updateQty = useCallback((id: string, delta: number) => {
     if (!ready) return;
     updateDoc(itemDoc(sharedListId!, id), { qty: increment(delta), updatedAt: serverTimestamp() })
-      .then(() => successToast("Quantidade atualizada"))
+      .then(() => { successToast("Quantidade atualizada"); touchRoom(sharedListId!); })
       .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar quantidade", err); });
   }, [sharedListId, ready, errorToast, successToast]);
 
@@ -135,7 +138,7 @@ export function useItemOperations(
     if (!ready) return;
     const safe = sanitizePrice(price);
     updateDoc(itemDoc(sharedListId!, id), { price: safe, updatedAt: serverTimestamp() })
-      .then(() => { if (safe !== null) successToast("Preço atualizado"); })
+      .then(() => { if (safe !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); } })
       .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar preço", err); });
   }, [sharedListId, ready, errorToast, successToast]);
 
@@ -145,7 +148,7 @@ export function useItemOperations(
     if (!item || item.status === ITEM_STATUS.SKIP) return;
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
     updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
-      .then(() => successToast("Item atualizado"))
+      .then(() => { successToast("Item atualizado"); touchRoom(sharedListId!); })
       .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao marcar como comprado", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
@@ -155,7 +158,7 @@ export function useItemOperations(
     if (!item) return;
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
     updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
-      .then(() => successToast("Item atualizado"))
+      .then(() => { successToast("Item atualizado"); touchRoom(sharedListId!); })
       .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao pular item", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
@@ -164,7 +167,7 @@ const resetAll = useCallback(async () => {
     const batch = writeBatch(db);
     items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
     batch.commit()
-      .then(() => successToast("Lista resetada"))
+      .then(() => { successToast("Lista resetada"); touchRoom(sharedListId!); })
       .catch((err) => { errorToast("Erro ao zerar lista", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
@@ -173,7 +176,7 @@ const resetAll = useCallback(async () => {
     const batch = writeBatch(db);
     items.forEach((it) => batch.delete(itemDoc(sharedListId!, it.id)));
     batch.commit()
-      .then(() => successToast("Lista limpa"))
+      .then(() => { successToast("Lista limpa"); touchRoom(sharedListId!); })
       .catch((err) => { errorToast("Erro ao limpar lista", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 

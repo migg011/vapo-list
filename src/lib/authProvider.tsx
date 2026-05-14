@@ -1,15 +1,7 @@
-import { createContext, useEffect, useState, ReactNode } from "react";
+import { useEffect, useState, ReactNode } from "react";
 import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "./firebase";
-
-interface AuthContextType {
-  user: User | null;
-  uid: string | null;
-  isAuthenticated: boolean;
-  loading: boolean;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext } from "./authContext";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
