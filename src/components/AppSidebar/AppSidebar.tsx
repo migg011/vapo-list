@@ -1,5 +1,5 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle } from 'lucide-react';
+import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser } from 'lucide-react';
 import { formatMonth } from '../../utils/formatting/dateUtils';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
@@ -16,6 +16,8 @@ interface AppSidebarProps {
   onLeaveList?: () => void;
   isOwner?: boolean;
   ownerName?: string | null;
+  onResetItems?: () => void;
+  onClearAllItems?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
@@ -26,7 +28,7 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
-export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, isOwner, ownerName }: AppSidebarProps) {
+export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, isOwner, ownerName, onResetItems, onClearAllItems }: AppSidebarProps) {
   const handleExit = () => {
     onOpenChange(false);
     if (isOwner) {
@@ -86,6 +88,34 @@ export default function AppSidebar({ open, onOpenChange, current, onNavigate, on
               </button>
             );
           })}
+
+          {(onResetItems || onClearAllItems) && (
+            <div className="pt-3 mt-3 border-t border-border space-y-1">
+              <p className="px-3 py-1 text-[10px] uppercase tracking-wider font-bold text-muted-foreground/70">
+                Ações da lista
+              </p>
+              {onResetItems && (
+                <button
+                  type="button"
+                  onClick={() => { onResetItems(); onOpenChange(false); }}
+                  className="w-full text-left rounded-lg px-3 py-2.5 flex items-center gap-3 transition-colors hover:bg-muted/60 text-muted-foreground"
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" />
+                  <span className="text-sm font-medium">Desmarcar todos</span>
+                </button>
+              )}
+              {onClearAllItems && (
+                <button
+                  type="button"
+                  onClick={() => { onClearAllItems(); onOpenChange(false); }}
+                  className="w-full text-left rounded-lg px-3 py-2.5 flex items-center gap-3 transition-colors hover:bg-destructive/10 text-destructive"
+                >
+                  <Eraser className="h-4 w-4 shrink-0" />
+                  <span className="text-sm font-medium">Excluir todos os itens</span>
+                </button>
+              )}
+            </div>
+          )}
         </nav>
 
         <div className="p-3 border-t">
