@@ -125,6 +125,8 @@ export default function ShoppingApp() {
         onLeaveList={() => setLeaveDialogOpen(true)}
         isOwner={list.isOwner}
         ownerName={list.roomOwnerName}
+        onResetItems={() => state.modals.reset.setOpen(true)}
+        onClearAllItems={() => setClearAllItemsOpen(true)}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
