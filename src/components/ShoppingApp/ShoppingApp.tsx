@@ -38,6 +38,7 @@ export default function ShoppingApp() {
   const importLockRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [clearAllItemsOpen, setClearAllItemsOpen] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
 
@@ -86,6 +87,11 @@ export default function ShoppingApp() {
   const handleConfirmLeave = () => {
     list.leaveRoom();
     window.location.reload();
+  };
+
+  const handleConfirmClearAll = () => {
+    list.clearAll();
+    setClearAllItemsOpen(false);
   };
 
   if (list.isInitializing) {
@@ -166,6 +172,7 @@ export default function ShoppingApp() {
           onAddCategory={() => state.modals.newCategory.setOpen(true)}
           onAdd={handlers.handleAdd}
           onRequestReset={() => state.modals.reset.setOpen(true)}
+          onRequestClearAll={() => setClearAllItemsOpen(true)}
           onRequestRemove={(item) => state.modals.removeItem.setItem(item)}
           itemHandlers={handlers.itemHandlers}
           onAddItem={handleBulkImportItem}
@@ -247,6 +254,9 @@ export default function ShoppingApp() {
         clearAfterFinalizeMonth={state.modals.clearAfterFinalize.data?.monthName ?? null}
         onClearAfterFinalizeClose={() => state.modals.clearAfterFinalize.setData(null)}
         onClearAfterFinalizeConfirm={() => { handlers.handleConfirmClearAfterFinalize(); state.modals.clearAfterFinalize.setData(null); }}
+        clearAllItemsOpen={clearAllItemsOpen}
+        onClearAllItemsClose={() => setClearAllItemsOpen(false)}
+        onClearAllItemsConfirm={handleConfirmClearAll}
       />
     </div>
   );

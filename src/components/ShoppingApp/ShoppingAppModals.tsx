@@ -4,10 +4,15 @@ import { formatMonth } from '@/utils/formatting/dateUtils';
 import type { HistoryRecord, Item, BaseItem } from '@/types';
 
 interface ShoppingAppModalsProps {
-  // Reset
+  // Reset (uncheck all)
   resetOpen: boolean;
   onResetClose: () => void;
   onResetConfirm: () => void;
+
+  // Clear All Items (destructive)
+  clearAllItemsOpen: boolean;
+  onClearAllItemsClose: () => void;
+  onClearAllItemsConfirm: () => void;
 
   // New Category
   newCatOpen: boolean;
@@ -84,28 +89,51 @@ export function ShoppingAppModals({
   clearAfterFinalizeMonth,
   onClearAfterFinalizeClose,
   onClearAfterFinalizeConfirm,
+
+  clearAllItemsOpen,
+  onClearAllItemsClose,
+  onClearAllItemsConfirm,
 }: ShoppingAppModalsProps) {
   return (
     <>
-      {/* Modal — Zerar lista */}
+      {/* Modal — Desmarcar todos os itens */}
       <Modal
         open={resetOpen}
         onClose={onResetClose}
         icon="🗑️"
-        title="Zerar a lista?"
+        title="Desmarcar todos os itens?"
         actions={
           <>
             <Modal.Button variant="cancel" onClick={onResetClose}>
               Cancelar
             </Modal.Button>
             <Modal.Button variant="destructive" onClick={onResetConfirm}>
-              Zerar tudo
+              Desmarcar tudo
             </Modal.Button>
           </>
         }
       >
-        Todos os itens serão desmarcados e os itens em "Pular" voltarão ao
-        estado normal. Os itens não serão excluídos.
+        Todos os itens comprados ou em "Pular" voltarão ao estado pendente. Os itens não serão excluídos.
+      </Modal>
+
+      {/* Modal — Excluir todos os itens */}
+      <Modal
+        open={clearAllItemsOpen}
+        onClose={onClearAllItemsClose}
+        icon="🗑️"
+        title="Excluir todos os itens?"
+        actions={
+          <>
+            <Modal.Button variant="cancel" onClick={onClearAllItemsClose}>
+              Cancelar
+            </Modal.Button>
+            <Modal.Button variant="destructive" onClick={onClearAllItemsConfirm}>
+              Sim, excluir tudo
+            </Modal.Button>
+          </>
+        }
+      >
+        Todos os itens serão <strong>removidos permanentemente</strong>. A lista ficará vazia, mas a sala, o histórico mensal e as configurações serão mantidos. Esta ação não pode ser desfeita.
       </Modal>
 
       {/* Modal — Virada de mês */}

@@ -18,6 +18,7 @@ interface ShoppingAppListViewProps {
   onAddCategory: () => void;
   onAdd: (name: string, fallback: string) => AddItemResult;
   onRequestReset: () => void;
+  onRequestClearAll: () => void;
   onRequestRemove: (item: Item) => void;
   itemHandlers: ItemHandlers;
   onAddItem?: (item: ParsedItem) => Promise<void>;
@@ -31,6 +32,7 @@ export function ShoppingAppListView({
   onAddCategory,
   onAdd,
   onRequestReset,
+  onRequestClearAll,
   onRequestRemove,
   itemHandlers,
   onAddItem,
@@ -101,7 +103,7 @@ export function ShoppingAppListView({
         )}
       </main>
 
-      <BottomBar onReset={onRequestReset} />
+      <BottomBar onReset={onRequestReset} onClearAll={onRequestClearAll} />
     </>
   );
 }
