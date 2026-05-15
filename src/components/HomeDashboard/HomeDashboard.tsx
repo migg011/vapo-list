@@ -126,7 +126,7 @@ export function HomeDashboard({
 
       {onAddItem && (
         <ImportListModal
-          open={importOpen}
+          isOpen={importOpen}
           onOpenChange={setImportOpen}
           onAddItem={onAddItem}
         />
