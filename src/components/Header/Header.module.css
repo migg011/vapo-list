@@ -1,21 +1,21 @@
 .header {
   position: relative;
-  background: linear-gradient(160deg, hsl(158 88% 42%) 0%, hsl(158 82% 34%) 50%, hsl(158 78% 28%) 100%);
+  background: linear-gradient(165deg, hsl(158 88% 40%) 0%, hsl(158 82% 30%) 100%);
   color: hsl(0 0% 100%);
-  padding: 10px 16px 14px;
+  padding: 10px 16px 12px;
   padding-top: max(10px, env(safe-area-inset-top));
-  border-radius: 0 0 24px 24px;
-  box-shadow: 0 10px 40px -10px hsl(158 88% 25% / 0.5), 0 4px 12px hsl(0 0% 0% / 0.12);
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 8px 28px -10px hsl(158 88% 22% / 0.45);
   overflow: hidden;
   isolation: isolate;
 }
 
 .glow {
   position: absolute;
-  inset: -50% -30% auto auto;
-  width: 360px;
-  height: 360px;
-  background: radial-gradient(circle, hsl(150 100% 85% / 0.3) 0%, hsl(150 100% 70% / 0.12) 30%, transparent 70%);
+  inset: -60% -40% auto auto;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, hsl(150 100% 85% / 0.22) 0%, hsl(150 100% 70% / 0.08) 30%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -26,7 +26,7 @@
 }
 
 @media (min-width: 768px) {
-  .header { padding: 16px 20px 18px; padding-top: max(16px, env(safe-area-inset-top)); }
+  .header { padding: 14px 20px 14px; padding-top: max(14px, env(safe-area-inset-top)); }
 }
 
 .topRow {
@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 
 .brand {
@@ -59,10 +59,10 @@
 }
 
 .title {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 800;
   color: hsl(0 0% 100%);
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   line-height: 1;
 }
 .titleAccent {
