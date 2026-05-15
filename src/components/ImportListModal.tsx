@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, Edit3 } from 'lucide-react';
-import { useListImport, logImportErrors } from '@/hooks/useListImport';
+import { toast } from 'sonner';
 import { parseList, type ParsedItem } from '@/lib/parseSimpleList';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 
@@ -17,12 +17,13 @@ interface ImportListModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onAddItem: (item: ParsedItem) => Promise<void>;
-  onImportSuccess?: (count: number) => void;
 }
 
-export function ImportListModal({ isOpen, onOpenChange, onAddItem, onImportSuccess }: ImportListModalProps) {
+export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListModalProps) {
   const [step, setStep] = useState<'input' | 'preview'>('input');
   const [textInput, setTextInput] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  const importingRef = useRef(false);
 
   const parsedItems = useMemo(() => {
     if (!textInput.trim()) return [];
@@ -34,14 +35,12 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem, onImportSucce
     [parsedItems]
   );
 
-  const { importFromText, isImporting } = useListImport(onAddItem, {
-    onSuccess: (result) => {
-      const formatted = formatImportResult(result);
-      logImportErrors(result.errors);
-      onImportSuccess?.(result.imported);
-      setTimeout(() => { setTextInput(''); setStep('input'); onOpenChange(false); }, 500);
-    },
-  });
+  const handleClose = useCallback(() => {
+    if (importingRef.current) return;
+    setTextInput('');
+    setStep('input');
+    onOpenChange(false);
+  }, [onOpenChange]);
 
   const handleParse = useCallback(() => {
     if (parsedItems.length === 0) return;
@@ -49,21 +48,56 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem, onImportSucce
   }, [parsedItems.length]);
 
   const handleImport = useCallback(async () => {
-    setStep('input');
-    await importFromText(textInput);
-  }, [textInput, importFromText]);
+    if (importingRef.current || parsedItems.length === 0) return;
+    importingRef.current = true;
+    setIsImporting(true);
+
+    let successCount = 0;
+    let errorCount = 0;
+
+    try {
+      for (const item of parsedItems) {
+        if (!item.name || item.qty < 1) continue;
+        try {
+          await onAddItem(item);
+          successCount++;
+        } catch {
+          errorCount++;
+        }
+      }
+
+      const hasErrors = errorCount > 0;
+
+      if (hasErrors) {
+        toast.warning(
+          `${successCount} item${successCount !== 1 ? 's' : ''} importado${successCount !== 1 ? 's' : ''} (${errorCount} falha${errorCount !== 1 ? 's' : ''})`,
+          { duration: 4000 },
+        );
+      } else {
+        toast.success(
+          `${successCount} item${successCount !== 1 ? 's' : ''} adicionado${successCount !== 1 ? 's' : ''}`,
+          { duration: 3000 },
+        );
+      }
+
+      setTextInput('');
+      setStep('input');
+      onOpenChange(false);
+    } finally {
+      importingRef.current = false;
+      setIsImporting(false);
+    }
+  }, [parsedItems, onAddItem, onOpenChange]);
 
   const handleBack = useCallback(() => setStep('input'), []);
 
-  const handleClose = useCallback(() => {
-    setTextInput('');
-    setStep('input');
-    onOpenChange(false);
-  }, [onOpenChange]);
-
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleClose(); }}>
-      <DialogContent className="sm:max-w-2xl">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !importingRef.current) handleClose(); }}>
+      <DialogContent
+        className="sm:max-w-2xl"
+        onInteractOutside={(e) => { if (isImporting) e.preventDefault(); }}
+        onEscapeKeyDown={(e) => { if (isImporting) e.preventDefault(); }}
+      >
         <DialogHeader>
           <DialogTitle>{step === 'input' ? 'Importar lista' : 'Revisar itens'}</DialogTitle>
           <DialogDescription>
@@ -77,14 +111,17 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem, onImportSucce
         {step === 'input' ? (
           <>
             <textarea
-              className="w-full h-40 p-3 rounded-lg border border-border bg-background text-sm resize-none focus:outline-none focus:border-primary/60 transition-colors"
+              className="w-full h-40 p-3 rounded-lg border border-border bg-background text-sm resize-none focus:outline-none focus:border-primary/60 transition-colors disabled:opacity-50"
               placeholder={"Ex: arroz 3 4,99\nmacarrão 2 5,50\ncoca 12\ndetergente"}
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
+              disabled={isImporting}
             />
             <DialogFooter>
-              <Button variant="outline" onClick={handleClose}>Cancelar</Button>
-              <Button onClick={handleParse} disabled={parsedItems.length === 0}>
+              <Button variant="outline" onClick={handleClose} disabled={isImporting}>
+                Cancelar
+              </Button>
+              <Button onClick={handleParse} disabled={parsedItems.length === 0 || isImporting}>
                 Revisar ({parsedItems.length})
               </Button>
             </DialogFooter>
@@ -122,7 +159,9 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem, onImportSucce
             )}
 
             <DialogFooter className="gap-2">
-              <Button variant="outline" onClick={handleBack}>Voltar</Button>
+              <Button variant="outline" onClick={handleBack} disabled={isImporting}>
+                Voltar
+              </Button>
               <Button onClick={handleImport} disabled={isImporting}>
                 {isImporting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
                 {isImporting ? 'Importando...' : `Importar ${parsedItems.length} ${parsedItems.length === 1 ? 'item' : 'itens'}`}

@@ -41,15 +41,22 @@ export default function ShoppingApp() {
 
   const handlers = useShoppingAppHandlers(list);
 
+  // Stable refs for handleBulkImportItem — avoids stale closure
+  const sharedListIdRef = useRef(list.sharedListId);
+  sharedListIdRef.current = list.sharedListId;
+  const itemsRef = useRef(list.items);
+  itemsRef.current = list.items;
+
   const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
-    if (!list.sharedListId || importLockRef.current) return;
+    const listId = sharedListIdRef.current;
+    if (!listId || importLockRef.current) return;
     importLockRef.current = true;
     try {
       const key = normalizeImportName(item.name);
-      const existing = list.items.find((it) => normalizeImportName(it.name) === key);
+      const existing = itemsRef.current.find((it) => normalizeImportName(it.name) === key);
 
       if (existing) {
-        await updateDoc(doc(db, 'salas', list.sharedListId, 'items', existing.id), {
+        await updateDoc(doc(db, 'salas', listId, 'items', existing.id), {
           qty: increment(item.qty),
           price: item.price ?? existing.price ?? null,
           status: 'pending',
@@ -57,17 +64,17 @@ export default function ShoppingApp() {
         });
       } else {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        await setDoc(doc(db, 'salas', list.sharedListId, 'items', itemId), {
+        await setDoc(doc(db, 'salas', listId, 'items', itemId), {
           id: itemId, name: item.name, categoryId: item.categoryId,
           qty: item.qty, price: item.price ?? null,
           status: 'pending', createdAt: serverTimestamp(),
         });
       }
-      touchRoom(list.sharedListId);
+      touchRoom(listId);
     } finally {
       importLockRef.current = false;
     }
-  }, [list]);
+  }, []);
 
   const handleConfirmDelete = async () => {
     const ok = await list.deleteRoom();
