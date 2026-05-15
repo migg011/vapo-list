@@ -1,7 +1,8 @@
-import { memo } from 'react';
-import { CircleCheckBig, Circle, Trash2, SkipForward, Tag, Minus, Plus } from 'lucide-react';
+import { memo, useState } from 'react';
+import { CircleCheckBig, Circle, Trash2, SkipForward, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from './ItemRow.module.css';
 import { ITEM_STATUS } from '../../constants/categories';
+import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { Item, Category } from '../../types';
 
 interface ItemRowProps {
@@ -37,6 +38,7 @@ function ItemRowComponent({
   const isBought = item.status === ITEM_STATUS.BOUGHT;
   const isSkip = item.status === ITEM_STATUS.SKIP;
   const stateClass = isBought ? styles.bought : isSkip ? styles.skip : '';
+  const [expanded, setExpanded] = useState(false);
 
   const handleDecrement = () => {
     if (item.qty <= 1) {
@@ -45,6 +47,8 @@ function ItemRowComponent({
     }
     onUpdateQty(item.id, -1);
   };
+
+  const totalPrice = item.price ? item.price * item.qty : null;
 
   return (
     <div
@@ -67,9 +71,22 @@ function ItemRowComponent({
           )}
         </button>
 
-        <span className={styles.name}>{item.name}</span>
-
-        {isSkip && <span className={styles.skipBadge}>Pular</span>}
+        <button
+          type="button"
+          className={styles.nameZone}
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+        >
+          <span className={styles.name}>{item.name}</span>
+          {(totalPrice || isSkip) && (
+            <span className={styles.metaLine}>
+              {isSkip && <span className={styles.skipBadge}>Pulado</span>}
+              {totalPrice && (
+                <span className={styles.priceTag}>{formatBRL(totalPrice)}</span>
+              )}
+            </span>
+          )}
+        </button>
 
         <div className={styles.qty}>
           <button
@@ -77,7 +94,7 @@ function ItemRowComponent({
             onClick={handleDecrement}
             aria-label={item.qty <= 1 ? 'Remover item' : 'Diminuir quantidade'}
           >
-            <Minus className="h-4 w-4" strokeWidth={2.25} />
+            <Minus className="h-3.5 w-3.5" strokeWidth={2.25} />
           </button>
           <span>{item.qty}</span>
           <button
@@ -85,66 +102,77 @@ function ItemRowComponent({
             onClick={() => onUpdateQty(item.id, +1)}
             aria-label="Aumentar quantidade"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.25} />
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
           </button>
         </div>
 
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={`${styles.actBtn} ${styles.skipAct} ${isSkip ? styles.on : ''}`}
-            onClick={() => onToggleSkip(item.id)}
-            aria-label={isSkip ? 'Voltar item' : 'Pular item'}
-            title="Pular este mês"
-          >
-            <SkipForward className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.actBtn} ${styles.delAct}`}
-            onClick={() => onRemove(item.id)}
-            aria-label={`Remover ${item.name}`}
-          >
-            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+        <button
+          type="button"
+          className={`${styles.expandBtn} ${expanded ? styles.expandBtnOpen : ''}`}
+          onClick={() => setExpanded((v) => !v)}
+          aria-label={expanded ? 'Recolher detalhes' : 'Expandir detalhes'}
+        >
+          <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.25} />
+        </button>
+      </div>
+
+      {expanded && (
+        <div className={styles.subLine}>
+          <label className={styles.catLabel}>
+            <Tag className={styles.catIcon} strokeWidth={1.75} />
+            <select
+              className={styles.catSelect}
+              value={item.categoryId}
+              onChange={(e) => onChangeCategory(item.id, e.target.value)}
+              aria-label={`Categoria de ${item.name}`}
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className={styles.priceLabel}>
+            <span className={styles.priceCurrency}>R$</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              placeholder="0,00"
+              className={styles.priceInput}
+              value={item.price ?? ''}
+              onChange={(e) => {
+                const v = e.target.value;
+                onUpdatePrice(item.id, v === '' ? undefined : Number(v));
+              }}
+              aria-label={`Preço unitário de ${item.name}`}
+            />
+          </label>
+
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={`${styles.actBtn} ${styles.skipAct} ${isSkip ? styles.on : ''}`}
+              onClick={() => onToggleSkip(item.id)}
+              aria-label={isSkip ? 'Voltar item' : 'Pular item'}
+              title="Pular este mês"
+            >
+              <SkipForward className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              className={`${styles.actBtn} ${styles.delAct}`}
+              onClick={() => onRemove(item.id)}
+              aria-label={`Remover ${item.name}`}
+            >
+              <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          </div>
         </div>
-      </div>
-
-      <div className={styles.subLine}>
-        <label className={styles.catLabel}>
-          <Tag className={styles.catIcon} strokeWidth={1.75} />
-          <select
-            className={styles.catSelect}
-            value={item.categoryId}
-            onChange={(e) => onChangeCategory(item.id, e.target.value)}
-            aria-label={`Categoria de ${item.name}`}
-          >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className={styles.priceLabel}>
-          <span className={styles.priceCurrency}>R$</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            placeholder="0,00"
-            className={styles.priceInput}
-            value={item.price ?? ''}
-            onChange={(e) => {
-              const v = e.target.value;
-              onUpdatePrice(item.id, v === '' ? undefined : Number(v));
-            }}
-            aria-label={`Preço unitário de ${item.name}`}
-          />
-        </label>
-      </div>
+      )}
     </div>
   );
 }
@@ -157,13 +185,13 @@ const categoriesEqual = (prev: ItemRowProps, next: ItemRowProps): boolean => {
   if (prev.item.categoryId !== next.item.categoryId) return false;
   if (prev.item.price !== next.item.price) return false;
   if (prev.highlighted !== next.highlighted) return false;
-  
+
   if (prev.categories.length !== next.categories.length) return false;
   for (let i = 0; i < prev.categories.length; i++) {
     if (prev.categories[i].id !== next.categories[i].id) return false;
     if (prev.categories[i].name !== next.categories[i].name) return false;
   }
-  
+
   return prev.onToggleBought === next.onToggleBought &&
     prev.onToggleSkip === next.onToggleSkip &&
     prev.onUpdateQty === next.onUpdateQty &&
