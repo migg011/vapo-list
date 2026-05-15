@@ -38,7 +38,7 @@ function MonthDetailModalComponent({
 
   const categoryData = useMemo(() => {
     if (!record?.categoryTotals) return [];
-    
+
     return Object.entries(record.categoryTotals)
       .map(([id, cat]) => ({
         id,
@@ -52,12 +52,12 @@ function MonthDetailModalComponent({
 
   const comparison = useMemo(() => {
     if (!previousRecord || !record) return null;
-    
+
     const diff = record.totalSpent - previousRecord.totalSpent;
-    const pctChange = previousRecord.totalSpent > 0 
-      ? ((diff / previousRecord.totalSpent) * 100) 
+    const pctChange = previousRecord.totalSpent > 0
+      ? ((diff / previousRecord.totalSpent) * 100)
       : 0;
-    
+
     return { diff, pctChange, direction: diff > 0 ? 'up' : diff < 0 ? 'down' : 'same' };
   }, [record, previousRecord]);
 
@@ -73,21 +73,10 @@ function MonthDetailModalComponent({
 
   if (!record) return null;
 
-  const getCategoryBarColor = (index: number) => {
-    const colors = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500', 'bg-cyan-500'];
-    return colors[index % colors.length];
-  };
-
-  const getCategoryBg = (index: number) => {
-    const bgs = ['bg-blue-50', 'bg-emerald-50', 'bg-amber-50', 'bg-purple-50', 'bg-rose-50', 'bg-cyan-50'];
-    return bgs[index % bgs.length];
-  };
-
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-6">
-          {/* Botão X premium no header */}
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-6 sm:p-7">
           <button
             onClick={() => onOpenChange(false)}
             className="absolute right-4 top-4 w-8 h-8 rounded-full bg-emerald-100 hover:bg-emerald-200 flex items-center justify-center transition-colors z-10"
@@ -95,7 +84,7 @@ function MonthDetailModalComponent({
             <X className="h-4 w-4 text-emerald-700" />
           </button>
 
-          <DialogHeader className="pb-4 border-b border-border pr-12">
+          <DialogHeader className="pb-5 border-b border-border pr-12">
             <DialogTitle className="text-xl font-semibold tracking-tight flex items-center gap-3">
               <div className="p-2 rounded-lg bg-emerald-100">
                 <BarChart3 className="h-5 w-5 text-emerald-700" />
@@ -104,52 +93,53 @@ function MonthDetailModalComponent({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-5 pt-4">
-            {/* Cards com bordas coloridas no topo */}
-            <div className="grid grid-cols-3 gap-3">
-              {/* Projetado - borda azul */}
+          <div className="space-y-6 pt-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-blue-500" />
-                <div className="p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <BarChart3 className="h-4 w-4 text-blue-500" />
-                    <span className="text-xs uppercase tracking-wide text-muted-foreground">Projetado</span>
+                <div className="p-5 flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5 text-blue-500 shrink-0" />
+                    <span className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">Projetado</span>
                   </div>
-                  <div className="text-2xl font-bold text-slate-800">{formatBRL(record.totalProjected)}</div>
+                  <div className="text-2xl font-extrabold tabular-nums tracking-tight text-slate-800 leading-none">
+                    {formatBRL(record.totalProjected)}
+                  </div>
                 </div>
               </div>
-              
-              {/* Gasto - borda verde */}
+
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-emerald-500" />
-                <div className="p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Wallet className="h-4 w-4 text-emerald-500" />
-                    <span className="text-xs uppercase tracking-wide text-muted-foreground">Total Gasto</span>
+                <div className="p-5 flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="h-5 w-5 text-emerald-500 shrink-0" />
+                    <span className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">Total Gasto</span>
                   </div>
-                  <div className="text-2xl font-bold text-emerald-700">{formatBRL(record.totalSpent)}</div>
+                  <div className="text-2xl font-extrabold tabular-nums tracking-tight text-emerald-700 leading-none">
+                    {formatBRL(record.totalSpent)}
+                  </div>
                 </div>
               </div>
-              
-              {/* Itens - borda roxa */}
+
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-purple-500" />
-                <div className="p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Package className="h-4 w-4 text-purple-500" />
-                    <span className="text-xs uppercase tracking-wide text-muted-foreground">Itens</span>
+                <div className="p-5 flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <Package className="h-5 w-5 text-purple-500 shrink-0" />
+                    <span className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">Itens</span>
                   </div>
-                  <div className="text-2xl font-bold text-slate-800">{record.itemsCount}</div>
+                  <div className="text-2xl font-extrabold tabular-nums tracking-tight text-slate-800 leading-none">
+                    {record.itemsCount}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Comparação mensal como mini insight card */}
             {comparison && (
-              <div className="flex items-center gap-3 px-4 py-3 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="flex items-center gap-4 px-5 py-4 bg-slate-50 rounded-lg border border-slate-200">
                 {comparison.direction === 'up' && (
                   <>
-                    <div className="p-1.5 rounded-full bg-red-100">
+                    <div className="p-1.5 rounded-full bg-red-100 shrink-0">
                       <TrendingUp className="h-4 w-4 text-red-600" />
                     </div>
                     <span className="text-sm text-slate-600">
@@ -159,7 +149,7 @@ function MonthDetailModalComponent({
                 )}
                 {comparison.direction === 'down' && (
                   <>
-                    <div className="p-1.5 rounded-full bg-emerald-100">
+                    <div className="p-1.5 rounded-full bg-emerald-100 shrink-0">
                       <TrendingDown className="h-4 w-4 text-emerald-600" />
                     </div>
                     <span className="text-sm text-slate-600">
@@ -169,7 +159,7 @@ function MonthDetailModalComponent({
                 )}
                 {comparison.direction === 'same' && (
                   <>
-                    <div className="p-1.5 rounded-full bg-slate-200">
+                    <div className="p-1.5 rounded-full bg-slate-200 shrink-0">
                       <TrendingDown className="h-4 w-4 text-slate-500" />
                     </div>
                     <span className="text-sm text-slate-600">
@@ -180,24 +170,30 @@ function MonthDetailModalComponent({
               </div>
             )}
 
-            {/* Categorias com layout corrigido */}
             {topCategories.length > 0 && (
-              <div className="space-y-3">
-                <div className="text-sm font-semibold text-slate-700">Gastos por categoria</div>
-                <div className="space-y-2">
-                  {topCategories.map((cat, index) => (
-                    <div 
-                      key={cat.id} 
-                      className={`${getCategoryBg(index)} rounded-lg p-3`}
+              <div className="space-y-4">
+                <h3 className="text-sm font-bold tracking-wide text-slate-700">Gastos por categoria</h3>
+                <div className="space-y-2.5">
+                  {topCategories.map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-medium text-slate-800 truncate min-w-0">{cat.name}</span>
-                        <span className="font-bold text-slate-800 whitespace-nowrap">{formatBRL(cat.spent)}</span>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="font-semibold text-slate-800 truncate min-w-0 text-sm">
+                          {cat.name}
+                        </span>
+                        <span className="font-extrabold text-slate-800 whitespace-nowrap tabular-nums text-sm">
+                          {formatBRL(cat.spent)}
+                        </span>
                       </div>
-                      <div className="mt-2 h-2 bg-white/50 rounded-full overflow-hidden">
-                        <div 
-                          className={`h-full rounded-full ${getCategoryBarColor(index)}`}
-                          style={{ width: `${Math.min(cat.percentage, 100)}%` }}
+                      <div className="mt-3 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.min(cat.percentage, 100)}%`,
+                            backgroundColor: cat.color,
+                          }}
                         />
                       </div>
                     </div>
@@ -207,9 +203,8 @@ function MonthDetailModalComponent({
             )}
           </div>
 
-          {/* Rodapé com ação de exclusão discreta */}
           {onDeleteRecord && (
-            <div className="pt-4 mt-4 border-t border-border flex justify-end">
+            <div className="pt-5 mt-6 border-t border-border flex justify-end">
               <button
                 onClick={() => setShowDeleteConfirm(true)}
                 className="flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors"
@@ -222,7 +217,6 @@ function MonthDetailModalComponent({
         </DialogContent>
       </Dialog>
 
-      {/* Modal de confirmação de exclusão */}
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
@@ -234,7 +228,7 @@ function MonthDetailModalComponent({
             </div>
           </AlertDialogHeader>
           <AlertDialogDescription className="text-slate-600">
-            O histórico de <span className="font-semibold text-slate-800">{record?.monthName}</span> será removido permanentemente. 
+            O histórico de <span className="font-semibold text-slate-800">{record?.monthName}</span> será removido permanentemente.
             Todos os dados financeiros, categorias e informações relacionadas a este mês serão perdidos.
           </AlertDialogDescription>
           <AlertDialogFooter className="mt-4">
