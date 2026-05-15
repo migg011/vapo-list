@@ -178,6 +178,8 @@ export default function ShoppingApp() {
           onAddItem={handleBulkImportItem}
           onFinalizeClick={() => state.views.set('finalize')}
           onReportClick={() => state.views.set('report')}
+          onHistoryClick={() => state.views.set('year')}
+          onExportPDF={handlers.handleExportPDF}
         />
       )}
 
