@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../../lib/firebase";
-import { ITEM_STATUS } from "../../constants/categories";
+import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "../../constants/categories";
 import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
+import type { UserPreferences } from "../../services/categorization/types";
 
 export function useFirebaseSync(sharedListId: string | null): {
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
+  categorizationPreferences: UserPreferences | null;
   baseList: BaseItem[];
   history: HistoryRecord[];
   isLoading: boolean;
@@ -19,6 +21,7 @@ export function useFirebaseSync(sharedListId: string | null): {
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [customCategories, setCustomCategories] = useState<Record<string, string>>({});
+  const [categorizationPreferences, setCategorizationPreferences] = useState<UserPreferences | null>(null);
   const [baseList, setBaseList] = useState<BaseItem[]>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [isReady, setIsReady] = useState(false);
@@ -31,11 +34,21 @@ export function useFirebaseSync(sharedListId: string | null): {
     if (!sharedListId || !db) {
       setIsReady(false);
       setIsLoading(false);
+      setItems([]);
+      setCategories([]);
+      setCustomCategories({});
+      setCategorizationPreferences(null);
+      setBaseList([]);
+      setHistory([]);
+      setRoomOwnerId(null);
+      setRoomOwnerName(null);
+      setRoomStatus(null);
       return;
     }
 
     let isMounted = true;
     setIsLoading(true);
+    setCategorizationPreferences(null);
 
     const salaDoc = doc(db, "salas", sharedListId);
     const itemsCol = collection(db, "salas", sharedListId, "items");
@@ -52,6 +65,9 @@ export function useFirebaseSync(sharedListId: string | null): {
       if (data.customCategories && typeof data.customCategories === "object") {
         setCustomCategories(data.customCategories as Record<string, string>);
       }
+      if (data.categorizationPreferences && typeof data.categorizationPreferences === "object") {
+        setCategorizationPreferences(data.categorizationPreferences as UserPreferences);
+      }
       setRoomOwnerId(data.ownerId ?? null);
       setRoomOwnerName(data.ownerName ?? null);
       setRoomStatus(data.status ?? null);
@@ -63,10 +79,11 @@ export function useFirebaseSync(sharedListId: string | null): {
       if (!isMounted) return;
       const remote: Item[] = snap.docs.map((d) => {
         const data = d.data() as Partial<Item> & { price?: number | null };
+        const rawCategoryId = data.categoryId ?? "outros";
         return {
           id: d.id,
           name: data.name ?? "",
-          categoryId: data.categoryId ?? "outros",
+          categoryId: LEGACY_CATEGORY_MAP[rawCategoryId] ?? rawCategoryId,
           qty: data.qty ?? 1,
           status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
           createdAt: data.createdAt ?? Date.now(),
@@ -95,5 +112,5 @@ export function useFirebaseSync(sharedListId: string | null): {
     };
   }, [sharedListId]);
 
-  return { items, categories, customCategories, baseList, history, isLoading, isReady, roomOwnerId, roomOwnerName, roomStatus };
+  return { items, categories, customCategories, categorizationPreferences, baseList, history, isLoading, isReady, roomOwnerId, roomOwnerName, roomStatus };
 }

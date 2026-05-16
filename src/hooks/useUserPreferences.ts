@@ -1,0 +1,53 @@
+import { useCallback } from 'react';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { normalizeKey } from '@/services/categorization/normalizer';
+import {
+  createPreference,
+  incrementPreference,
+  mergePreferences,
+} from '@/services/categorization/userPreferences';
+import type { UserPreferences, UserPrefEntry } from '@/services/categorization/types';
+
+const ROOM_DOC = (roomId: string) => doc(db, 'salas', roomId);
+
+interface UseUserPreferencesOptions {
+  sharedListId: string | null;
+  ready: boolean;
+  userPreferences: UserPreferences | null;
+  onPreferencesChange: (prefs: UserPreferences) => void;
+}
+
+export function useUserPreferences({
+  sharedListId,
+  ready,
+  userPreferences,
+  onPreferencesChange,
+}: UseUserPreferencesOptions) {
+  const recordPreference = useCallback(
+    (itemName: string, categoryId: string) => {
+      if (!ready || !sharedListId) return;
+      const key = normalizeKey(itemName);
+      const existing = userPreferences?.[key];
+      const entry: UserPrefEntry = existing
+        ? incrementPreference(existing, categoryId)
+        : createPreference(categoryId);
+
+      const next = mergePreferences(userPreferences, key, entry);
+      onPreferencesChange(next);
+
+      setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true })
+        .catch(() => {});
+    },
+    [sharedListId, ready, userPreferences, onPreferencesChange],
+  );
+
+  const resetPreferences = useCallback(() => {
+    if (!ready || !sharedListId) return;
+    onPreferencesChange({});
+    setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true })
+      .catch(() => {});
+  }, [sharedListId, ready, onPreferencesChange]);
+
+  return { recordPreference, resetPreferences };
+}

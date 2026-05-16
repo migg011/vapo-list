@@ -118,7 +118,8 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
 
   const handleResetCustomCategories = () => {
     list.resetCustomCategories();
-    showSuccess('Categorias resetadas');
+    list.resetPreferences();
+    showSuccess('Preferências de categoria resetadas');
   };
 
   const handleRemoveCategory = (id: string) => {

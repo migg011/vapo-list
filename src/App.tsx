@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/authProvider";
 import { useVersionCheck } from "@/hooks/useVersionCheck";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { TopToastProvider } from "@/contexts/TopToastContext";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
 import FinalizePage from "./pages/FinalizePage";
@@ -49,20 +50,22 @@ const App = () => {
       <AuthProvider>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>
-            <Toaster />
-            <Sonner />
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <HydrationSafe>
-                <VersionCheckProvider>
-                  <Routes>
-                    <Route path="/" element={<Index />} />
-                    <Route path="/join/:id" element={<JoinRoomPage />} />
-                    <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
-                    <Route path="*" element={<NotFound />} />
-                  </Routes>
-                </VersionCheckProvider>
-              </HydrationSafe>
-            </BrowserRouter>
+            <TopToastProvider>
+              <Toaster />
+              <Sonner />
+              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                <HydrationSafe>
+                  <VersionCheckProvider>
+                    <Routes>
+                      <Route path="/" element={<Index />} />
+                      <Route path="/join/:id" element={<JoinRoomPage />} />
+                      <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
+                      <Route path="*" element={<NotFound />} />
+                    </Routes>
+                  </VersionCheckProvider>
+                </HydrationSafe>
+              </BrowserRouter>
+            </TopToastProvider>
           </TooltipProvider>
         </ThemeProvider>
       </AuthProvider>

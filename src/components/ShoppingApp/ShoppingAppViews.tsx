@@ -110,12 +110,12 @@ export function ShoppingAppSettingsView({
   const customCategories = list.categories.filter(
     (c) =>
       ![
-        'frutas',
-        'verduras',
-        'carnes',
-        'bebidas',
+        'hortifruti',
+        'laticinios',
+        'mercearia',
         'limpeza',
         'higiene',
+        'bebidas',
         'outros',
       ].includes(c.id),
   );

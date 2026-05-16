@@ -3,8 +3,10 @@ import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { categoryKey } from "../../utils/data/guessCategory";
 import { DEFAULT_CATEGORIES } from "../../constants/categories";
+import { useUserPreferences } from "../useUserPreferences";
 import { touchRoom } from "../../lib/firebaseUtils";
 import type { Category, Item } from "../../types";
+import type { UserPreferences } from "../../services/categorization/types";
 
 interface UseCategoryManagementOptions {
   onError?: (error: string) => void;
@@ -16,6 +18,7 @@ interface UseCategoryManagementResult {
   addCategory: (name: string) => string | null;
   removeCategory: (categoryId: string) => void;
   resetCustomCategories: () => void;
+  resetPreferences: () => void;
 }
 
 const salaDoc = (id: string) => doc(db, "salas", id);
@@ -25,12 +28,21 @@ export function useCategoryManagement(
   items: Item[],
   categories: Category[],
   customCategories: Record<string, string>,
+  categorizationPreferences: UserPreferences | null,
   sharedListId: string | null,
   ready: boolean,
   onSetCustomCategories?: (newCustom: Record<string, string>) => void,
+  onSetPreferences?: (prefs: UserPreferences) => void,
   options?: UseCategoryManagementOptions,
 ): UseCategoryManagementResult {
   const { onError, onSuccess } = options || {};
+
+  const { recordPreference, resetPreferences } = useUserPreferences({
+    sharedListId,
+    ready,
+    userPreferences: categorizationPreferences,
+    onPreferencesChange: (prefs) => onSetPreferences?.(prefs),
+  });
 
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
   const errorToast = useCallback((msg: string) => onError?.(msg), [onError]);
@@ -48,9 +60,13 @@ export function useCategoryManagement(
       .catch((err) => console.error("Erro ao atualizar categoria customizada", err));
 
     updateDoc(itemDoc(sharedListId!, id), { categoryId, updatedAt: serverTimestamp() })
-      .then(() => { successToast("Categoria atualizada"); touchRoom(sharedListId!); })
+      .then(() => {
+        successToast("Categoria atualizada");
+        touchRoom(sharedListId!);
+        recordPreference(item.name, categoryId);
+      })
       .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria"); });
-  }, [items, customCategories, sharedListId, ready, successToast, errorToast, onSetCustomCategories]);
+  }, [items, customCategories, sharedListId, ready, successToast, errorToast, onSetCustomCategories, recordPreference]);
 
   const addCategory = useCallback((name: string) => {
     const trimmed = (name ?? "").trim();
@@ -82,5 +98,5 @@ export function useCategoryManagement(
     touchRoom(sharedListId!);
   }, [sharedListId, ready, onSetCustomCategories]);
 
-  return { setItemCategory, addCategory, removeCategory, resetCustomCategories };
+  return { setItemCategory, addCategory, removeCategory, resetCustomCategories, resetPreferences };
 }

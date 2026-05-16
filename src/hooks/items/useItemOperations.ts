@@ -9,12 +9,14 @@ import {
   increment,
 } from "firebase/firestore";
 import { db } from "../../lib/firebase";
-import { guessCategory, categoryKey } from "../../utils/data/guessCategory";
+import { categorize } from "../../services/categorization/categorizer";
+import { categoryKey } from "../../utils/data/guessCategory";
 import { validateItemName, sanitizePrice } from "../../utils/validation/validateItemName";
 import { createItemPayload } from "../../utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "../../constants/categories";
 import { touchRoom } from "../../lib/firebaseUtils";
 import type { Item, AddItemResult } from "../../types";
+import type { UserPreferences } from "../../services/categorization/types";
 
 interface UseItemOperationsOptions {
   onError?: (error: string) => void;
@@ -47,6 +49,7 @@ const itemDoc = (listId: string, itemId: string) =>
 export function useItemOperations(
   items: Item[],
   customCategories: Record<string, string>,
+  categorizationPreferences: UserPreferences | null,
   sharedListId: string | null,
   ready: boolean,
   options?: UseItemOperationsOptions,
@@ -84,8 +87,8 @@ export function useItemOperations(
       }
 
       const userPref = customCategories[categoryKey(cleanName)];
-      const guessed = userPref ?? guessCategory(cleanName);
-      const categoryId = guessed ?? fallbackCategoryId ?? "outros";
+      const guessed = userPref ?? categorize(cleanName, categorizationPreferences).categoryId;
+      const categoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const itemId = uid();
 
       const payload = createItemPayload(itemId, cleanName, categoryId, 1, ITEM_STATUS.PENDING, undefined);
@@ -110,7 +113,7 @@ export function useItemOperations(
         fromUserPref: Boolean(userPref),
       };
     },
-    [items, customCategories, sharedListId, ready, errorToast, successToast],
+    [items, customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast],
   );
 
   const removeItem = useCallback(async (id: string) => {

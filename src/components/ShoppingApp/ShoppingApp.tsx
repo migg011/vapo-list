@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useTopToast } from '@/contexts/TopToastContext';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -35,6 +35,7 @@ function normalizeImportName(s: string) {
 }
 
 export default function ShoppingApp() {
+  const { showToast } = useTopToast();
   const state = useShoppingAppState();
   const list = useShoppingList({});
   const importLockRef = useRef(false);
@@ -103,7 +104,7 @@ export default function ShoppingApp() {
     try {
       await list.createRoom();
     } catch {
-      toast.error("Erro ao criar lista");
+      showToast("Erro ao criar lista", "error");
     } finally {
       setIsCreating(false);
     }
@@ -114,10 +115,10 @@ export default function ShoppingApp() {
     setIsJoining(true);
     try {
       await list.joinRoom(code);
-      toast.success("Conectado à sala");
+      showToast("Conectado à sala", "success");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao entrar na sala";
-      toast.error(message);
+      showToast(message, "error");
     } finally {
       setIsJoining(false);
     }

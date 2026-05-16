@@ -12,6 +12,7 @@ import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./useFeedback";
 import { DEFAULT_CATEGORIES } from "../constants/categories";
 import type { Category } from "../types";
+import type { UserPreferences } from "../services/categorization/types";
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
@@ -34,6 +35,9 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   );
 
   const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
+  const [localPreferences, setLocalPreferences] = useState<UserPreferences | null>(null);
+
+  const categorizationPreferences = firebaseSync.categorizationPreferences ?? localPreferences ?? null;
 
   const categories: Category[] = firebaseSync.categories.length > 0
     ? firebaseSync.categories
@@ -44,6 +48,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const itemOps = useItemOperations(
     firebaseSync.items,
     localCustomCategories,
+    categorizationPreferences,
     roomMgmt.sharedListId,
     ready,
     { onError, onSuccess },
@@ -53,9 +58,11 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     firebaseSync.items,
     categories,
     localCustomCategories,
+    categorizationPreferences,
     roomMgmt.sharedListId,
     ready,
     setLocalCustomCategories,
+    setLocalPreferences,
     { onError, onSuccess },
   );
 
@@ -108,6 +115,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     items: firebaseSync.items,
     categories,
     customCategories: localCustomCategories,
+    categorizationPreferences,
     baseList: firebaseSync.baseList,
     stats: stats.stats,
     itemsByCategory: stats.itemsByCategory,
@@ -131,6 +139,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     clearAll: itemOps.clearAll,
 
     resetCustomCategories: categoryMgmt.resetCustomCategories,
+    resetPreferences: categoryMgmt.resetPreferences,
     addCategory: categoryMgmt.addCategory,
     removeCategory: categoryMgmt.removeCategory,
     setItemCategory: categoryMgmt.setItemCategory,

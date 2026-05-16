@@ -10,7 +10,7 @@
  * 3. Ou importe em testes com: import './parseList.example'
  */
 
-import { parseList, getCategoryKeywords } from "./parseSimpleList";
+import { parseList } from "./parseSimpleList";
 
 // ============================================================================
 // CASO 1: Lista do WhatsApp (Real)
@@ -276,10 +276,20 @@ export function ImportListView() {
 
 console.log("\n\n=== CASO 9: Categorias Disponíveis ===\n");
 
-const keywords = getCategoryKeywords();
+console.log("\n\n=== CASO 9: Categorias Disponíveis ===\n");
+
+const DEFAULT_CATEGORIES = [
+  { id: 'hortifruti', name: 'Hortifrúti' },
+  { id: 'laticinios', name: 'Laticínios' },
+  { id: 'mercearia',  name: 'Mercearia' },
+  { id: 'limpeza',    name: 'Limpeza' },
+  { id: 'higiene',    name: 'Higiene' },
+  { id: 'bebidas',    name: 'Bebidas' },
+  { id: 'outros',     name: 'Outros' },
+];
 console.log("Categorias registradas:");
-for (const [catId, keywords_list] of Object.entries(keywords)) {
-  console.log(`  ${catId}: ${keywords_list.slice(0, 3).join(", ")} ...`);
+for (const cat of DEFAULT_CATEGORIES) {
+  console.log(`  ${cat.id}: ${cat.name}`);
 }
 
 // ============================================================================

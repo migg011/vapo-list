@@ -47,6 +47,7 @@ export interface UseShoppingListResult {
   clearAll: () => void;
 
   resetCustomCategories: () => void;
+  resetPreferences: () => void;
   addCategory: (name: string) => string | null;
   removeCategory: (id: string) => void;
   setItemCategory: (itemId: string, categoryId: string) => void;

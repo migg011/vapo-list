@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, Edit3 } from 'lucide-react';
-import { toast } from 'sonner';
+import { useTopToast } from '@/contexts/TopToastContext';
 import { parseList, type ParsedItem } from '@/lib/parseSimpleList';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 
@@ -20,6 +20,7 @@ interface ImportListModalProps {
 }
 
 export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListModalProps) {
+  const { showToast } = useTopToast();
   const [step, setStep] = useState<'input' | 'preview'>('input');
   const [textInput, setTextInput] = useState('');
   const [isImporting, setIsImporting] = useState(false);
@@ -69,14 +70,16 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
       const hasErrors = errorCount > 0;
 
       if (hasErrors) {
-        toast.warning(
+        showToast(
           `${successCount} item${successCount !== 1 ? 's' : ''} importado${successCount !== 1 ? 's' : ''} (${errorCount} falha${errorCount !== 1 ? 's' : ''})`,
-          { duration: 4000 },
+          "warning",
+          4000,
         );
       } else {
-        toast.success(
+        showToast(
           `${successCount} item${successCount !== 1 ? 's' : ''} adicionado${successCount !== 1 ? 's' : ''}`,
-          { duration: 3000 },
+          "success",
+          3000,
         );
       }
 
@@ -87,7 +90,7 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
       importingRef.current = false;
       setIsImporting(false);
     }
-  }, [parsedItems, onAddItem, onOpenChange]);
+  }, [parsedItems, onAddItem, onOpenChange, showToast]);
 
   const handleBack = useCallback(() => setStep('input'), []);
 

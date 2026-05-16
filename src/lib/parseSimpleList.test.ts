@@ -11,9 +11,6 @@
 import { describe, it, expect } from "vitest";
 import {
   parseList,
-  getCategoryKeywords,
-  registerCategoryKeywords,
-  unregisterCategory,
   type ParsedItem,
 } from "./parseSimpleList";
 
@@ -50,7 +47,7 @@ describe("parseList - Básicos", () => {
     expect(result[0]).toEqual({
       name: "tomate",
       qty: 1,
-      categoryId: "verduras",
+      categoryId: "hortifruti",
     });
   });
 });
@@ -126,7 +123,7 @@ describe("parseList - Extração de Quantidade", () => {
 
   it("deve ignorar unidades após número (g)", () => {
     const result = parseList("tomate 500g");
-    expect(result[0].qty).toBe(500);
+    expect(result[0].qty).toBe(1);
     expect(result[0].name).toBe("tomate");
   });
 
@@ -138,13 +135,13 @@ describe("parseList - Extração de Quantidade", () => {
 
   it("deve ignorar unidades após número (ml)", () => {
     const result = parseList("leite 1000ml");
-    expect(result[0].qty).toBe(1000);
+    expect(result[0].qty).toBe(1);
     expect(result[0].name).toBe("leite");
   });
 
   it("deve ignorar unidades após número (%)", () => {
     const result = parseList("álcool 70%");
-    expect(result[0].qty).toBe(70);
+    expect(result[0].qty).toBe(1);
     expect(result[0].name).toBe("álcool");
   });
 
@@ -168,7 +165,7 @@ describe("parseList - Categorização", () => {
     `);
 
     for (const item of items) {
-      expect(item.categoryId).toBe("frutas");
+      expect(item.categoryId).toBe("hortifruti");
     }
   });
 
@@ -181,7 +178,7 @@ describe("parseList - Categorização", () => {
     `);
 
     for (const item of items) {
-      expect(item.categoryId).toBe("verduras");
+      expect(item.categoryId).toBe("hortifruti");
     }
   });
 
@@ -193,7 +190,7 @@ describe("parseList - Categorização", () => {
     `);
 
     for (const item of items) {
-      expect(item.categoryId).toBe("raizes");
+      expect(item.categoryId).toBe("hortifruti");
     }
   });
 
@@ -206,7 +203,7 @@ describe("parseList - Categorização", () => {
     `);
 
     for (const item of items) {
-      expect(item.categoryId).toBe("proteinas");
+      expect(item.categoryId).toBe("mercearia");
     }
   });
 
@@ -219,7 +216,7 @@ describe("parseList - Categorização", () => {
     `);
 
     for (const item of items) {
-      expect(item.categoryId).toBe("laticinio");
+      expect(item.categoryId).toBe("laticinios");
     }
   });
 
@@ -257,19 +254,19 @@ describe("parseList - Categorização", () => {
     `);
 
     for (const item of items) {
-      expect(item.categoryId).toBe("verduras");
+      expect(item.categoryId).toBe("hortifruti");
       expect(item.name).toBe("tomate");
     }
   });
 
   it("deve fazer match por substring (parcial)", () => {
     const result = parseList("batata doce");
-    expect(result[0].categoryId).toBe("raizes");
+    expect(result[0].categoryId).toBe("hortifruti");
   });
 
-  it("deve usar fallback mercearia para item desconhecido", () => {
+  it("deve usar fallback outros para item desconhecido", () => {
     const result = parseList("quirera");
-    expect(result[0].categoryId).toBe("mercearia");
+    expect(result[0].categoryId).toBe("outros");
   });
 
   it("deve usar fallback mercearia para apenas número", () => {
@@ -297,17 +294,17 @@ describe("parseList - Casos Complexos", () => {
     expect(result[0]).toEqual({
       name: "maçã",
       qty: 2,
-      categoryId: "frutas",
+      categoryId: "hortifruti",
     });
     expect(result[1]).toEqual({
       name: "leite",
       qty: 1,
-      categoryId: "laticinio",
+      categoryId: "laticinios",
     });
     expect(result[2]).toEqual({
       name: "laranja",
       qty: 3,
-      categoryId: "frutas",
+      categoryId: "hortifruti",
     });
     expect(result[3]).toEqual({
       name: "detergente",
@@ -390,25 +387,23 @@ describe("parseList - Casos Complexos", () => {
 });
 
 // ============================================================================
-// TESTES DE INTEGRAÇÕES COM EXTENSÕES
+// TESTES DE CATEGORIZAÇÃO SEMÂNTICA
 // ============================================================================
 
-describe("parseList - Extensões", () => {
-  it("deve retornar keywords", () => {
-    const keywords = getCategoryKeywords();
-    expect(keywords).toBeDefined();
-    expect(keywords.frutas).toBeDefined();
-    expect(keywords.frutas).toContain("maçã");
+describe("parseList - Categorização Semântica", () => {
+  it("deve categorizar laticínios corretamente", () => {
+    const result = parseList("leite em po");
+    expect(result[0].categoryId).toBe("laticinios");
   });
 
-  it("deve permitir registrar novo categoria", () => {
-    registerCategoryKeywords("teste_cat", ["teste_palavra"]);
-    const result = parseList("teste_palavra");
+  it("deve categorizar hortifrúti corretamente", () => {
+    const result = parseList("banana");
+    expect(result[0].categoryId).toBe("hortifruti");
+  });
 
-    expect(result[0].categoryId).toBe("teste_cat");
-
-    // Limpa para não afetar outros testes
-    unregisterCategory("teste_cat");
+  it("deve categorizar achocolatado como bebida por padrão", () => {
+    const result = parseList("nescau");
+    expect(result[0].categoryId).toBe("bebidas");
   });
 });
 

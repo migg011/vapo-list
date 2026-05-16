@@ -17,10 +17,10 @@ describe('Audit - Preço e Quantidade Heurística', () => {
     expect(r[0].price).toBe(12.90);
   });
 
-  it('álcool 70% → nome=álcool qty=70 price=undefined', () => {
+  it('álcool 70% → nome=álcool qty=1 (70% é especificação)', () => {
     const r = parseList("álcool 70%");
     expect(r[0].name).toBe("álcool");
-    expect(r[0].qty).toBe(70);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBeUndefined();
   });
 
@@ -44,17 +44,17 @@ describe('Audit - Preço e Quantidade Heurística', () => {
     expect(r[0].price).toBe(13.49);
   });
 
-  it('amaciante 2l 18,90 → nome=amaciante qty=2 price=18.90', () => {
+  it('amaciante 2l 18,90 → nome=amaciante qty=1 price=18.90 (2l é especificação)', () => {
     const r = parseList("amaciante 2l 18,90");
     expect(r[0].name).toBe("amaciante");
-    expect(r[0].qty).toBe(2);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBe(18.90);
   });
 
-  it('óleo 900ml → nome=óleo qty=900 price=undefined', () => {
+  it('óleo 900ml → nome=óleo qty=1 (900ml é especificação)', () => {
     const r = parseList("óleo 900ml");
     expect(r[0].name).toBe("óleo");
-    expect(r[0].qty).toBe(900);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBeUndefined();
   });
 
@@ -65,10 +65,10 @@ describe('Audit - Preço e Quantidade Heurística', () => {
     expect(r[0].price).toBeUndefined();
   });
 
-  it('sabão em pó 2kg 25,90 → sabão em pó qty=2 price=25.90', () => {
+  it('sabão em pó 2kg 25,90 → sabão em pó qty=1 price=25.90 (2kg é especificação)', () => {
     const r = parseList("sabão em pó 2kg 25,90");
     expect(r[0].name).toBe("sabão em pó");
-    expect(r[0].qty).toBe(2);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBe(25.90);
   });
 
@@ -153,14 +153,14 @@ describe('Audit - Preço e Quantidade Heurística', () => {
   it('nome composto sem preço', () => {
     const r = parseList("sabão em pó 2kg");
     expect(r[0].name).toBe("sabão em pó");
-    expect(r[0].qty).toBe(2);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBeUndefined();
   });
 
   it('unidade g: queijo 200g 8,50', () => {
     const r = parseList("queijo 200g 8,50");
     expect(r[0].name).toBe("queijo");
-    expect(r[0].qty).toBe(200);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBe(8.50);
   });
 
@@ -190,10 +190,10 @@ describe('Audit - Preço e Quantidade Heurística', () => {
     expect(r[0].qty).toBe(1);
   });
 
-  it('refri 2L → qty=2, L é unidade', () => {
+  it('refri 2L → qty=1, L é unidade técnica', () => {
     const r = parseList("refri 2L");
     expect(r[0].name).toBe("refri");
-    expect(r[0].qty).toBe(2);
+    expect(r[0].qty).toBe(1);
   });
 
   it('frango 1kg → qty=1, kg é unidade', () => {

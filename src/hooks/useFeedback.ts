@@ -1,21 +1,7 @@
-/**
- * useFeedback.ts
- *
- * Sistema centralizado de feedback visual para VapoList.
- * Utiliza Sonner Toast para notificações consistentes.
- *
- * Tipos de feedback:
- * - success: operações bem-sucedidas
- * - error: falhas e erros
- * - warning: avisos e alertas
- * - info: informações gerais
- * - loading: indica operação em andamento
- */
-
-import { toast } from "sonner";
 import { useCallback, useEffect, useState } from "react";
+import { useTopToast, type ToastType } from "@/contexts/TopToastContext";
 
-export type FeedbackType = "success" | "error" | "warning" | "info";
+export type FeedbackType = ToastType;
 
 interface FeedbackOptions {
   duration?: number;
@@ -25,7 +11,6 @@ interface FeedbackOptions {
 const DEFAULT_DURATION = 3000;
 
 const MESSAGES = {
-  // Room Management
   room: {
     created: "Sala criada com sucesso!",
     joined: "Conectado à sala compartilhada",
@@ -36,7 +21,6 @@ const MESSAGES = {
     networkError: "Erro de conexão. Verifique sua internet.",
     invalidCode: "Código de sala inválido",
   },
-  // Items
   items: {
     added: (name: string) => `${name} adicionado`,
     updated: "Item atualizado",
@@ -44,33 +28,28 @@ const MESSAGES = {
     merged: (name: string) => `+1 ${name}`,
     error: "Erro ao processar item",
   },
-  // Categories
   category: {
     added: "Categoria criada",
     removed: "Categoria removida",
     updated: "Categoria atualizada",
     reset: "Categorias resetadas",
   },
-  // Base List
   baseList: {
     saved: (count: number) => `${count} itens salvos como base`,
     loaded: "Lista base carregada",
     cleared: "Lista base limpa",
   },
-  // History
   history: {
     finalized: "Mês finalizado com sucesso",
     removed: "Registro removido",
     cleared: "Histórico limpo",
   },
-  // Migration
   migration: {
     started: "Migrando dados para a nuvem...",
     completed: "Dados migrados com sucesso",
     skipped: "Migração ignorada",
     error: "Erro na migração de dados",
   },
-  // Connection
   connection: {
     online: "Conexão restaurada",
     offline: "Conexão perdida. Tentando reconectar...",
@@ -80,47 +59,20 @@ const MESSAGES = {
   },
 };
 
-function getToastOptions(type: FeedbackType, options?: FeedbackOptions) {
-  return {
-    duration: options?.duration ?? DEFAULT_DURATION,
-    ...(options?.description && { description: options.description }),
-  };
-}
-
-function getToastStyle(type: FeedbackType) {
-  switch (type) {
-    case "success":
-      return { backgroundColor: "#10B981", color: "white" };
-    case "error":
-      return { backgroundColor: "#EF4444", color: "white" };
-    case "warning":
-      return { backgroundColor: "#F59E0B", color: "white" };
-    case "info":
-      return { backgroundColor: "#3B82F6", color: "white" };
-    default:
-      return {};
-  }
-}
-
 export function useFeedback() {
+  const { showToast, dismissToast } = useTopToast();
   const [isOnline, setIsOnline] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      toast.success(MESSAGES.connection.online, {
-        style: getToastStyle("success"),
-        duration: 2000,
-      });
+      showToast(MESSAGES.connection.online, "success", 2000);
     };
 
     const handleOffline = () => {
       setIsOnline(false);
-      toast.error(MESSAGES.connection.offline, {
-        style: getToastStyle("error"),
-        duration: 4000,
-      });
+      showToast(MESSAGES.connection.offline, "error", 4000);
     };
 
     window.addEventListener("online", handleOnline);
@@ -132,49 +84,49 @@ export function useFeedback() {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, []);
+  }, [showToast]);
 
-  const showSuccess = useCallback((message: string, options?: FeedbackOptions) => {
-    toast.success(message, {
-      ...getToastOptions("success", options),
-      style: getToastStyle("success"),
-    });
-  }, []);
+  const showSuccess = useCallback(
+    (message: string, options?: FeedbackOptions) => {
+      showToast(message, "success", options?.duration);
+    },
+    [showToast],
+  );
 
-  const showError = useCallback((message: string, options?: FeedbackOptions) => {
-    toast.error(message, {
-      ...getToastOptions("error", options),
-      style: getToastStyle("error"),
-    });
-  }, []);
+  const showError = useCallback(
+    (message: string, options?: FeedbackOptions) => {
+      showToast(message, "error", options?.duration);
+    },
+    [showToast],
+  );
 
-  const showWarning = useCallback((message: string, options?: FeedbackOptions) => {
-    toast.warning(message, {
-      ...getToastOptions("warning", options),
-      style: getToastStyle("warning"),
-    });
-  }, []);
+  const showWarning = useCallback(
+    (message: string, options?: FeedbackOptions) => {
+      showToast(message, "warning", options?.duration);
+    },
+    [showToast],
+  );
 
-  const showInfo = useCallback((message: string, options?: FeedbackOptions) => {
-    toast.info(message, {
-      ...getToastOptions("info", options),
-      style: getToastStyle("info"),
-    });
-  }, []);
+  const showInfo = useCallback(
+    (message: string, options?: FeedbackOptions) => {
+      showToast(message, "info", options?.duration);
+    },
+    [showToast],
+  );
 
-  const showLoading = useCallback((message: string) => {
-    return toast.loading(message, {
-      style: { backgroundColor: "#3B82F6", color: "white" },
-    });
-  }, []);
+  const showLoading = useCallback(
+    (message: string) => {
+      return showToast(message, "info", 9999999);
+    },
+    [showToast],
+  );
 
-  const dismissToast = useCallback((id?: string) => {
-    if (id) {
-      toast.dismiss(id);
-    } else {
-      toast.dismiss();
-    }
-  }, []);
+  const dismissCurrentToast = useCallback(
+    (id?: string) => {
+      dismissToast(id);
+    },
+    [dismissToast],
+  );
 
   const startSync = useCallback(() => {
     setIsSyncing(true);
@@ -194,7 +146,7 @@ export function useFeedback() {
     showWarning,
     showInfo,
     showLoading,
-    dismissToast,
+    dismissToast: dismissCurrentToast,
     startSync,
     endSync,
   };

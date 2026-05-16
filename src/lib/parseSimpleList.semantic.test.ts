@@ -50,22 +50,22 @@ describe('Semantic - Quantidade Contextual', () => {
     expect(r[0].qty).toBe(12);
   });
 
-  it('cerveja 350ml 12 38,00 → qty=12 nome=cerveja 350ml price=38.00', () => {
+  it('cerveja 350ml 12 38,00 → qty=12 nome=cerveja price=38.00 (350ml é especificação)', () => {
     const r = parseList("Cerveja 350ml 12 38,00");
-    expect(r[0].name).toBe("cerveja 350ml");
+    expect(r[0].name).toBe("cerveja");
     expect(r[0].qty).toBe(12);
     expect(r[0].price).toBe(38.00);
   });
 
-  it('água 500ml 6 → qty=6 nome=água 500ml', () => {
+  it('água 500ml 6 → qty=6 nome=água (500ml é especificação)', () => {
     const r = parseList("água 500ml 6");
-    expect(r[0].name).toBe("água 500ml");
+    expect(r[0].name).toBe("água");
     expect(r[0].qty).toBe(6);
   });
 
-  it('refri 2L 6 un → qty=6 nome=refri 2l (2L é especificação técnica)', () => {
+  it('refri 2L 6 un → qty=6 nome=refri (2L é especificação técnica)', () => {
     const r = parseList("refri 2L 6 un");
-    expect(r[0].name).toBe("refri 2l");
+    expect(r[0].name).toBe("refri");
     expect(r[0].qty).toBe(6);
   });
 
@@ -75,15 +75,15 @@ describe('Semantic - Quantidade Contextual', () => {
     expect(r[0].qty).toBe(30);
   });
 
-  it('cerveja 350ml lata 6 → qty=6 nome=cerveja 350ml lata', () => {
+  it('cerveja 350ml lata 6 → qty=6 nome=cerveja lata (350ml é especificação)', () => {
     const r = parseList("Cerveja 350ml lata 6");
-    expect(r[0].name).toBe("cerveja 350ml lata");
+    expect(r[0].name).toBe("cerveja lata");
     expect(r[0].qty).toBe(6);
   });
 
-  it('cerveja 350ml 12 latas → qty=12 nome=cerveja 350ml', () => {
+  it('cerveja 350ml 12 latas → qty=12 nome=cerveja (350ml é especificação)', () => {
     const r = parseList("Cerveja 350ml 12 latas");
-    expect(r[0].name).toBe("cerveja 350ml");
+    expect(r[0].name).toBe("cerveja");
     expect(r[0].qty).toBe(12);
   });
 });
@@ -112,10 +112,10 @@ describe('Semantic - Parênteses', () => {
 
 describe('Semantic - Volume vs Quantidade', () => {
 
-  it('óleo 900ml → qty=900 nome=óleo (unit-only, sem pure int depois)', () => {
+  it('óleo 900ml → qty=1 (900ml é especificação técnica)', () => {
     const r = parseList("óleo 900ml");
     expect(r[0].name).toBe("óleo");
-    expect(r[0].qty).toBe(900);
+    expect(r[0].qty).toBe(1);
   });
 
   it('frango 1kg 12,90 → qty=1 nome=frango price=12.90 (unit-only)', () => {
@@ -125,16 +125,16 @@ describe('Semantic - Volume vs Quantidade', () => {
     expect(r[0].price).toBe(12.90);
   });
 
-  it('queijo 200g → qty=200 nome=queijo', () => {
+  it('queijo 200g → qty=1 (200g é especificação)', () => {
     const r = parseList("queijo 200g");
     expect(r[0].name).toBe("queijo");
-    expect(r[0].qty).toBe(200);
+    expect(r[0].qty).toBe(1);
   });
 
-  it('arroz 5kg 25,00 → qty=5 nome=arroz price=25.00', () => {
+  it('arroz 5kg 25,00 → qty=1 nome=arroz price=25.00 (5kg é especificação)', () => {
     const r = parseList("arroz 5kg 25,00");
     expect(r[0].name).toBe("arroz");
-    expect(r[0].qty).toBe(5);
+    expect(r[0].qty).toBe(1);
     expect(r[0].price).toBe(25.00);
   });
 });
