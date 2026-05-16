@@ -129,13 +129,16 @@ export default function ShoppingApp() {
 
   if (list.isInitializing) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-pulse text-muted-foreground">Carregando...</div>
+      <>
         <DisplayNameModal
           open={!list.displayName}
           onConfirm={list.setDisplayName}
         />
-      </div>
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <div className="animate-pulse text-muted-foreground">Carregando...</div>
+        </div>
+        <SessionEndedModal />
+      </>
     );
   }
 
@@ -153,6 +156,7 @@ export default function ShoppingApp() {
           isJoining={isJoining}
           canCreate={Boolean(list.displayName)}
         />
+        <SessionEndedModal />
       </>
     );
   }

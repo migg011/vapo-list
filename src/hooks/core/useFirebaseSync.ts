@@ -36,6 +36,8 @@ export function useFirebaseSync(
   const [roomStatus, setRoomStatus] = useState<string | null>(null);
   const onSessionEndRef = useRef(onSessionEnd);
   onSessionEndRef.current = onSessionEnd;
+  const sharedListIdRef = useRef(sharedListId);
+  sharedListIdRef.current = sharedListId;
 
   useEffect(() => {
     if (!sharedListId || !db) {
@@ -61,7 +63,7 @@ export function useFirebaseSync(
     setCategorizationPreferences(null);
 
     const triggerSessionEnd = (reason: SessionEndReason) => {
-      if (isMounted && !sessionEnded) {
+      if (isMounted && !sessionEnded && sharedListIdRef.current) {
         sessionEnded = true;
         if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
         onSessionEndRef.current?.(reason);
