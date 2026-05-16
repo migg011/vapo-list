@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
+import { OnboardingView } from '../OnboardingView';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useShoppingAppState } from './useShoppingAppState';
 import { useShoppingAppHandlers } from './useShoppingAppHandlers';
@@ -39,6 +41,8 @@ export default function ShoppingApp() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [clearAllItemsOpen, setClearAllItemsOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
 
@@ -80,18 +84,43 @@ export default function ShoppingApp() {
   const handleConfirmDelete = async () => {
     const ok = await list.deleteRoom();
     if (ok) {
-      window.location.reload();
+      list.leaveRoom();
     }
   };
 
   const handleConfirmLeave = () => {
     list.leaveRoom();
-    window.location.reload();
   };
 
   const handleConfirmClearAll = () => {
     list.clearAll();
     setClearAllItemsOpen(false);
+  };
+
+  const handleCreateRoom = async () => {
+    if (isCreating) return;
+    setIsCreating(true);
+    try {
+      await list.createRoom();
+    } catch {
+      toast.error("Erro ao criar lista");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleJoinRoom = async (code: string) => {
+    if (isJoining) return;
+    setIsJoining(true);
+    try {
+      await list.joinRoom(code);
+      toast.success("Conectado à sala");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erro ao entrar na sala";
+      toast.error(message);
+    } finally {
+      setIsJoining(false);
+    }
   };
 
   if (list.isInitializing) {
@@ -103,6 +132,24 @@ export default function ShoppingApp() {
           onConfirm={list.setDisplayName}
         />
       </div>
+    );
+  }
+
+  if (!list.sharedListId) {
+    return (
+      <>
+        <DisplayNameModal
+          open={!list.displayName}
+          onConfirm={list.setDisplayName}
+        />
+        <OnboardingView
+          onCreate={handleCreateRoom}
+          onJoin={handleJoinRoom}
+          isCreating={isCreating}
+          isJoining={isJoining}
+          canCreate={Boolean(list.displayName)}
+        />
+      </>
     );
   }
 
