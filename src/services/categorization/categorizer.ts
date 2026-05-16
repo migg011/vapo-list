@@ -37,7 +37,7 @@ export function categorize(
   // Stage 2: Pattern matching (multi-word, high precision)
   const patternTotals: Record<string, number> = {};
   for (const entry of PATTERNS) {
-    if (entry.pattern.test(name)) {
+    if (entry.pattern.test(normalized)) {
       for (const [catId, score] of Object.entries(entry.scores)) {
         patternTotals[catId] = (patternTotals[catId] ?? 0) + score;
       }

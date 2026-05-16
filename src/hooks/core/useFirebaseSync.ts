@@ -73,6 +73,9 @@ export function useFirebaseSync(sharedListId: string | null): {
       setRoomStatus(data.status ?? null);
       setIsReady(true);
       setIsLoading(false);
+    }, (err) => {
+      console.error("[FirebaseSync] Sala listener error:", err);
+      if (isMounted) { setIsLoading(false); }
     });
 
     const unsubItems = onSnapshot(itemsCol, (snap) => {
@@ -92,18 +95,24 @@ export function useFirebaseSync(sharedListId: string | null): {
       });
       remote.sort((a, b) => a.createdAt - b.createdAt);
       setItems(remote);
+    }, (err) => {
+      console.error("[FirebaseSync] Items listener error:", err);
     });
 
     const unsubHistorico = onSnapshot(historicoCol, (snap) => {
       if (!isMounted) return;
       const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
       setHistory(remote);
+    }, (err) => {
+      console.error("[FirebaseSync] Historico listener error:", err);
     });
 
     const unsubBase = onSnapshot(baseCol, (snap) => {
       if (!isMounted) return;
       const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
       setBaseList(remote);
+    }, (err) => {
+      console.error("[FirebaseSync] Base listener error:", err);
     });
 
     return () => {

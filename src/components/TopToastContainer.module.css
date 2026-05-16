@@ -46,11 +46,11 @@
 }
 
 .warning {
-  background: #f59e0b;
+  background: #d97706;
 }
 
 .info {
-  background: #3b82f6;
+  background: #2563eb;
 }
 
 @keyframes toastEnter {

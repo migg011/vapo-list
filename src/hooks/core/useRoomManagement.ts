@@ -54,20 +54,24 @@ export function useRoomManagement(
   }, []);
 
   const createRoom = useCallback(async (): Promise<string> => {
+    const ownerId = uid ?? auth?.currentUser?.uid;
+    if (!ownerId) throw new Error("Autenticação necessária para criar lista");
+    if (!db) throw new Error("Firebase não disponível");
+
     const listId = generateListId();
+    const ownerName = displayName || "Sem nome";
+
+    await setDoc(doc(db, "salas", listId), {
+      ownerId,
+      ownerName,
+      createdAt: serverTimestamp(),
+      lastActivity: serverTimestamp(),
+      status: "active",
+      customCategories: {},
+    });
+
     localStorage.setItem("sharedListId", listId);
     setSharedListId(listId);
-    if (db) {
-      const ownerId = uid ?? auth?.currentUser?.uid ?? null;
-      await setDoc(doc(db, "salas", listId), {
-        ownerId,
-        ownerName: displayName,
-        createdAt: serverTimestamp(),
-        lastActivity: serverTimestamp(),
-        status: "active",
-        customCategories: {},
-      }).catch(() => {});
-    }
     onRoomCreated?.(listId);
     return listId;
   }, [uid, displayName, onRoomCreated]);

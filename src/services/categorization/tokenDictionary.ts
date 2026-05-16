@@ -123,6 +123,8 @@ export const TOKEN_SCORES: Record<string, { categoryId: string; score: number }[
   shoyu: [{ categoryId: 'mercearia', score: 75 }],
   goiabada: [{ categoryId: 'mercearia', score: 70 }],
   doce: [{ categoryId: 'mercearia', score: 50 }, { categoryId: 'hortifruti', score: 10 }],
+  balas: [{ categoryId: 'mercearia', score: 70 }],
+  chiclete: [{ categoryId: 'mercearia', score: 70 }],
   pudim: [{ categoryId: 'mercearia', score: 60 }, { categoryId: 'laticinios', score: 15 }],
   sorvete: [{ categoryId: 'mercearia', score: 50 }, { categoryId: 'laticinios', score: 20 }],
   gelatina: [{ categoryId: 'mercearia', score: 65 }],
@@ -140,6 +142,7 @@ export const TOKEN_SCORES: Record<string, { categoryId: string; score: number }[
   peixe: [{ categoryId: 'mercearia', score: 60 }],
   linguica: [{ categoryId: 'mercearia', score: 65 }],
   salsicha: [{ categoryId: 'mercearia', score: 65 }],
+  mortadela: [{ categoryId: 'mercearia', score: 80 }],
   bacon: [{ categoryId: 'mercearia', score: 65 }],
   file: [{ categoryId: 'mercearia', score: 55 }],
   costela: [{ categoryId: 'mercearia', score: 60 }],
@@ -206,6 +209,7 @@ export const TOKEN_SCORES: Record<string, { categoryId: string; score: number }[
   toalha: [{ categoryId: 'higiene', score: 20 }, { categoryId: 'limpeza', score: 25 }],
   lenco: [{ categoryId: 'higiene', score: 60 }],
   umedecido: [{ categoryId: 'higiene', score: 55 }],
+  guardanapo: [{ categoryId: 'higiene', score: 80 }],
   maquiagem: [{ categoryId: 'higiene', score: 60 }],
 
   // ── BEBIDAS ─────────────────────────────────

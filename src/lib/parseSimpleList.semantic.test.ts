@@ -147,9 +147,9 @@ describe('Semantic - Pure Integer + Regular Word (no regression)', () => {
     expect(r[0].qty).toBe(1);
   });
 
-  it('shampoo 2 em 1 → qty=1 nome=shampoo 2 em', () => {
+  it('shampoo 2 em 1 → qty=1 nome=shampoo 2 em 1 (números ficam no nome)', () => {
     const r = parseList("shampoo 2 em 1");
-    expect(r[0].name).toBe("shampoo 2 em");
+    expect(r[0].name).toBe("shampoo 2 em 1");
     expect(r[0].qty).toBe(1);
   });
 

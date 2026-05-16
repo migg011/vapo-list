@@ -1,4 +1,4 @@
-import { ChevronRight, Upload, BarChart3, CalendarCheck, History, FileDown } from 'lucide-react';
+import { Upload, BarChart3, CalendarCheck, History, FileDown } from 'lucide-react';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { ShoppingStats } from '@/types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
@@ -34,7 +34,7 @@ export function HomeDashboard({
 
   const actions: QuickAction[] = [
     { id: 'import', label: 'Importar', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
-    { id: 'report', label: 'Relatório', Icon: BarChart3, onClick: onReportClick },
+    { id: 'report', label: 'Relatório do Mês', Icon: BarChart3, onClick: onReportClick },
     { id: 'finalize', label: 'Fechar Mês', Icon: CalendarCheck, onClick: onFinalizeClick },
     { id: 'history', label: 'Histórico', Icon: History, onClick: onHistoryClick },
     { id: 'pdf', label: 'Exportar PDF', Icon: FileDown, onClick: onExportPDF },
@@ -43,7 +43,7 @@ export function HomeDashboard({
   const progressPct = Math.round(stats.progress * 100);
 
   return (
-    <div className="px-4 -mt-3 relative z-10 space-y-3">
+    <div className="px-4 -mt-3 relative z-10 space-y-2">
       {/* Métricas compactas */}
       <div className="bg-card border border-border/60 rounded-2xl shadow-[0_4px_16px_-4px_hsl(0_0%_0%/0.06)] p-3.5">
         <div className="flex items-end justify-between gap-3">
@@ -111,18 +111,6 @@ export function HomeDashboard({
           </button>
         ))}
       </div>
-
-      {/* Atalho relatório completo (chevron card) */}
-      <button
-        type="button"
-        onClick={onReportClick}
-        className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary/5 to-primary/10 border border-primary/15 hover:from-primary/10 hover:to-primary/15 transition-all group"
-      >
-        <span className="text-[12.5px] font-semibold text-foreground/80 tracking-tight">
-          Ver relatório completo deste mês
-        </span>
-        <ChevronRight className="h-4 w-4 text-primary group-hover:translate-x-0.5 transition-transform" />
-      </button>
 
       {onAddItem && (
         <ImportListModal

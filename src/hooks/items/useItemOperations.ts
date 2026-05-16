@@ -59,10 +59,12 @@ export function useItemOperations(
 
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
   const errorToast = useCallback((msg: string, err?: unknown) => {
-    const message = err instanceof Error ? err.message : msg;
+    const message = err instanceof Error ? err.message : String(err ?? msg);
     console.error(message, err);
     onError?.(message);
   }, [onError]);
+
+  const isNotFound = (err: unknown) => err instanceof Error && err.message.includes("not found");
 
   const addItem = useCallback(
     (name: string, fallbackCategoryId: string): AddItemResult => {
@@ -79,7 +81,7 @@ export function useItemOperations(
           qty: increment(1),
           status: ITEM_STATUS.PENDING,
           updatedAt: serverTimestamp(),
-        }).catch((err) => { if (!err.message.includes("not found")) errorToast(`Erro ao atualizar "${cleanName}"`, err); });
+        }).catch((err) => { if (!isNotFound(err)) errorToast(`Erro ao atualizar "${cleanName}"`, err); });
         touchRoom(sharedListId!);
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
@@ -94,13 +96,13 @@ export function useItemOperations(
       const payload = createItemPayload(itemId, cleanName, categoryId, 1, ITEM_STATUS.PENDING, undefined);
 
       if (!payload) {
-        handleError("Falha ao normalizar item");
+        errorToast("Falha ao normalizar item");
         return { kind: "error", error: "Falha ao normalizar dados" };
       }
 
       setDoc(itemDoc(sharedListId!, itemId), payload)
         .then(() => { successToast(`${cleanName} adicionado`); touchRoom(sharedListId!); })
-        .catch((err) => { if (!err.message.includes("not found")) errorToast(`Erro ao adicionar "${cleanName}"`, err); });
+        .catch((err) => { if (!isNotFound(err)) errorToast(`Erro ao adicionar "${cleanName}"`, err); });
 
       setHighlightedId(itemId);
       setTimeout(() => setHighlightedId(null), 1200);
@@ -125,7 +127,7 @@ export function useItemOperations(
       touchRoom(sharedListId!);
       successToast(`${item.name} removido`);
     } catch (err) {
-      if (err instanceof Error && err.message.includes("not found")) return;
+      if (isNotFound(err)) return;
       errorToast("Erro ao remover item", err);
     }
   }, [items, sharedListId, ready, errorToast, successToast]);
@@ -134,7 +136,7 @@ export function useItemOperations(
     if (!ready) return;
     updateDoc(itemDoc(sharedListId!, id), { qty: increment(delta), updatedAt: serverTimestamp() })
       .then(() => { successToast("Quantidade atualizada"); touchRoom(sharedListId!); })
-      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar quantidade", err); });
+      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao atualizar quantidade", err); });
   }, [sharedListId, ready, errorToast, successToast]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
@@ -142,7 +144,7 @@ export function useItemOperations(
     const safe = sanitizePrice(price);
     updateDoc(itemDoc(sharedListId!, id), { price: safe, updatedAt: serverTimestamp() })
       .then(() => { if (safe !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); } })
-      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar preço", err); });
+      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao atualizar preço", err); });
   }, [sharedListId, ready, errorToast, successToast]);
 
   const toggleBought = useCallback((id: string) => {
@@ -152,7 +154,7 @@ export function useItemOperations(
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
     updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
       .then(() => { successToast("Item atualizado"); touchRoom(sharedListId!); })
-      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao marcar como comprado", err); });
+      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao marcar como comprado", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
   const toggleSkip = useCallback((id: string) => {
@@ -162,7 +164,7 @@ export function useItemOperations(
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
     updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
       .then(() => { successToast("Item atualizado"); touchRoom(sharedListId!); })
-      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao pular item", err); });
+      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao pular item", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
 const resetAll = useCallback(async () => {

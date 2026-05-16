@@ -14,6 +14,8 @@ const QUANTITY_WORDS = new Set([
   "dúzias", "dúzia", "duzias", "duzia",
 ]);
 
+const BRIDGE_WORDS = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou"]);
+
 function cleanVisualMarkers(line: string): string {
   return line
     .replace(/\[\s*[xX]?\s*\]/g, "")
@@ -56,7 +58,7 @@ function extractPrice(tokens: string[]): { price: number | undefined; remaining:
 
     if (!isNaN(num) && normalized.includes(".")) {
       const decimalPart = normalized.split(".")[1];
-      if (decimalPart && decimalPart.length <= 2 && num > 0) {
+      if (decimalPart && decimalPart.length <= 2 && num >= 0) {
         price = num;
         priceIndex = i;
         break;
@@ -89,12 +91,15 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
     const match = tokens[i].match(/(\d+)/);
     if (!match) continue;
     const num = parseInt(match[1], 10);
-    if (num <= 0 || num > 9999) continue;
+    if (num < 0 || num > 9999) continue;
 
     const afterDigit = tokens[i].replace(/\d+/, "").trim().toLowerCase();
     const isPureInt = !afterDigit;
     const isParens = /^\(\d+\)$/.test(tokens[i]);
     const isEmbeddedEnd = /\d+$/.test(tokens[i]) && !isPureInt;
+
+    // ── Zero: remove from name, never qty ──
+    if (num === 0) { toRemove.add(i); continue; }
 
     // ── PHASE 1: Neutralize technical product specifications ──
     // These are NEVER quantity — removed from name too (clean products)
@@ -105,8 +110,12 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
       toRemove.add(i); toRemove.add(i + 1);
       continue;
     }
-    // Embedded unit abbreviations: "12un", "3cx", "2pct"
-    if (afterDigit && /^(un|und|cx|pct|pacote)$/.test(afterDigit)) { toRemove.add(i); continue; }
+    // Embedded purchase abbreviations: "12un", "3cx", "2pct" → qty, not spec
+    if (afterDigit && /^(un|und|cx|pct|pacote)$/.test(afterDigit)) {
+      if (!qtyFound && num <= 999) { qty = num; qtyFound = true; }
+      toRemove.add(i);
+      continue;
+    }
 
     // ── PHASE 2: Extract purchase quantity ──
     if (isParens) {
@@ -116,16 +125,21 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
     }
 
     if (isPureInt) {
-      if (num > 200) continue;
+      if (num > 999) continue;
       const nextIsQtyWord = i + 1 < tokens.length && QUANTITY_WORDS.has(tokens[i + 1].toLowerCase());
+      const prevIsBridge = i > 0 && BRIDGE_WORDS.has(tokens[i - 1].toLowerCase());
       // "Café 3 Corações" — skip if next is a regular word
       if (i + 1 < tokens.length && /[a-záàâãéèêíïóôõöúç]/i.test(tokens[i + 1][0]) && !nextIsQtyWord) continue;
+      // "2 em 1" — skip numbers after bridge words
+      if (prevIsBridge) continue;
       if (nextIsQtyWord) {
         qty = num; qtyFound = true;
         toRemove.add(i);
         toRemove.add(i + 1);
         continue;
       }
+      // Numbers > 200 without qty word → likely model numbers, keep in name
+      if (num > 200) continue;
       if (!qtyFound) {
         qty = num; qtyFound = true;
         toRemove.add(i);
