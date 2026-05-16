@@ -9,6 +9,7 @@ import { AuthProvider } from "@/lib/authProvider";
 import { useVersionCheck } from "@/hooks/useVersionCheck";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { TopToastProvider } from "@/contexts/TopToastContext";
+import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
 import FinalizePage from "./pages/FinalizePage";
@@ -51,20 +52,22 @@ const App = () => {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>
             <TopToastProvider>
-              <Toaster />
-              <Sonner />
-              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-                <HydrationSafe>
-                  <VersionCheckProvider>
-                    <Routes>
-                      <Route path="/" element={<Index />} />
-                      <Route path="/join/:id" element={<JoinRoomPage />} />
-                      <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
-                      <Route path="*" element={<NotFound />} />
-                    </Routes>
-                  </VersionCheckProvider>
-                </HydrationSafe>
-              </BrowserRouter>
+              <SessionIntegrityProvider>
+                <Toaster />
+                <Sonner />
+                <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                  <HydrationSafe>
+                    <VersionCheckProvider>
+                      <Routes>
+                        <Route path="/" element={<Index />} />
+                        <Route path="/join/:id" element={<JoinRoomPage />} />
+                        <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
+                        <Route path="*" element={<NotFound />} />
+                      </Routes>
+                    </VersionCheckProvider>
+                  </HydrationSafe>
+                </BrowserRouter>
+              </SessionIntegrityProvider>
             </TopToastProvider>
           </TooltipProvider>
         </ThemeProvider>

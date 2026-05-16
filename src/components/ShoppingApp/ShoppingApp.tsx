@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
+import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
+import { SessionEndedModal } from '@/components/SessionEndedModal';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -36,8 +38,9 @@ function normalizeImportName(s: string) {
 
 export default function ShoppingApp() {
   const { showToast } = useTopToast();
+  const { endSession } = useSessionIntegrity();
   const state = useShoppingAppState();
-  const list = useShoppingList({});
+  const list = useShoppingList({ onSessionEnd: endSession });
   const importLockRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
@@ -310,6 +313,7 @@ export default function ShoppingApp() {
         onClearAllItemsClose={() => setClearAllItemsOpen(false)}
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
+      <SessionEndedModal />
     </div>
   );
 }

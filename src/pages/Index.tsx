@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import ShoppingApp from '@/components/ShoppingApp/ShoppingApp';
+import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import '@/styles/global.css';
 
 const Index = () => {
-  // Garante que NENHUM service worker antigo persista no preview do Lovable
-  // (PWA real só ativa em build de produção via vite-plugin-pwa).
+  const { sessionKey } = useSessionIntegrity();
+
   useEffect(() => {
     const isInIframe = (() => {
       try {
@@ -25,7 +26,7 @@ const Index = () => {
     }
   }, []);
 
-  return <ShoppingApp />;
+  return <ShoppingApp key={sessionKey} />;
 };
 
 export default Index;

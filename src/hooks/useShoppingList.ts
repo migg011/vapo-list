@@ -3,7 +3,7 @@ import { useAuth } from "../lib/useAuth";
 import { useDisplayName } from "./useDisplayName";
 import { useRoomOwnership } from "./useRoomOwnership";
 import { useRoomManagement } from "./core/useRoomManagement";
-import { useFirebaseSync } from "./core/useFirebaseSync";
+import { useFirebaseSync, type SessionEndReason } from "./core/useFirebaseSync";
 import { useItemOperations } from "./items/useItemOperations";
 import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useBaseListManagement } from "./templates/useBaseListManagement";
@@ -17,16 +17,17 @@ import type { UserPreferences } from "../services/categorization/types";
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
+  onSessionEnd?: (reason: SessionEndReason) => void;
 }
 
 export function useShoppingList(options?: UseShoppingListOptions) {
-  const { onError, onSuccess } = options || {};
+  const { onError, onSuccess, onSessionEnd } = options || {};
   const { isOnline, isSyncing } = useFeedback();
   const { uid } = useAuth();
   const { displayName, setDisplayName } = useDisplayName();
 
   const roomMgmt = useRoomManagement(uid, displayName, { onError, onSuccess });
-  const firebaseSync = useFirebaseSync(roomMgmt.sharedListId);
+  const firebaseSync = useFirebaseSync(roomMgmt.sharedListId, onSessionEnd);
 
   const ownership = useRoomOwnership(
     roomMgmt.sharedListId,

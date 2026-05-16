@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "../../constants/categories";
 import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
 import type { UserPreferences } from "../../services/categorization/types";
 
-export function useFirebaseSync(sharedListId: string | null): {
+export type SessionEndReason = "owner_deleted" | "not_found";
+
+export function useFirebaseSync(
+  sharedListId: string | null,
+  onSessionEnd?: (reason: SessionEndReason) => void,
+): {
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
@@ -29,6 +34,8 @@ export function useFirebaseSync(sharedListId: string | null): {
   const [roomOwnerId, setRoomOwnerId] = useState<string | null>(null);
   const [roomOwnerName, setRoomOwnerName] = useState<string | null>(null);
   const [roomStatus, setRoomStatus] = useState<string | null>(null);
+  const onSessionEndRef = useRef(onSessionEnd);
+  onSessionEndRef.current = onSessionEnd;
 
   useEffect(() => {
     if (!sharedListId || !db) {
@@ -47,8 +54,26 @@ export function useFirebaseSync(sharedListId: string | null): {
     }
 
     let isMounted = true;
+    let sessionEnded = false;
+    let bootstrapConfirmed = false;
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
     setIsLoading(true);
     setCategorizationPreferences(null);
+
+    const triggerSessionEnd = (reason: SessionEndReason) => {
+      if (isMounted && !sessionEnded) {
+        sessionEnded = true;
+        if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
+        onSessionEndRef.current?.(reason);
+      }
+    };
+
+    // Grace period: don't declare room "not found" during bootstrap window
+    graceTimer = setTimeout(() => {
+      if (isMounted && !sessionEnded && !bootstrapConfirmed) {
+        triggerSessionEnd("not_found");
+      }
+    }, 4000);
 
     const salaDoc = doc(db, "salas", sharedListId);
     const itemsCol = collection(db, "salas", sharedListId, "items");
@@ -56,9 +81,26 @@ export function useFirebaseSync(sharedListId: string | null): {
     const baseCol = collection(db, "salas", sharedListId, "listaBase");
 
     const unsubSala = onSnapshot(salaDoc, (snap) => {
-      if (!isMounted) return;
+      if (!isMounted || sessionEnded) return;
+
+      if (!snap.exists()) {
+        if (bootstrapConfirmed) {
+          triggerSessionEnd("owner_deleted");
+        }
+        return;
+      }
+
       const data = snap.data();
       if (!data) return;
+
+      if (data.status === "deleted") {
+        triggerSessionEnd("owner_deleted");
+        return;
+      }
+
+      bootstrapConfirmed = true;
+      if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
+
       if (Array.isArray(data.categories) && data.categories.length > 0) {
         setCategories(data.categories as Category[]);
       }
@@ -117,6 +159,7 @@ export function useFirebaseSync(sharedListId: string | null): {
 
     return () => {
       isMounted = false;
+      if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
       unsubSala(); unsubItems(); unsubHistorico(); unsubBase();
     };
   }, [sharedListId]);
