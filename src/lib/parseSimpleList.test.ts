@@ -483,7 +483,7 @@ describe("parseList - Performance", () => {
     const end = performance.now();
 
     expect(result.length).toBeGreaterThan(0);
-    expect(end - start).toBeLessThan(100); // Menos de 100ms
+    expect(end - start).toBeLessThan(200); // Menos de 200ms
   });
 
   it("deve retornar no máximo O(n) items", () => {

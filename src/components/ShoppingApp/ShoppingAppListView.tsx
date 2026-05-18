@@ -7,6 +7,7 @@ import { HomeDashboard } from '../HomeDashboard/HomeDashboard';
 import type { UseShoppingListResult, ItemHandlers } from './types';
 import type { AddItemResult, Item, Category } from '@/types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
+import type { ItemSegment } from '@/lib/detectItemSegments';
 import styles from './ShoppingApp.module.css';
 
 interface ShoppingAppListViewProps {
@@ -19,6 +20,7 @@ interface ShoppingAppListViewProps {
   onRequestRemove: (item: Item) => void;
   itemHandlers: ItemHandlers;
   onAddItem?: (item: ParsedItem) => Promise<void>;
+  onMultiDetect?: (segments: ItemSegment[]) => void;
   onFinalizeClick?: () => void;
   onReportClick: () => void;
   onHistoryClick: () => void;
@@ -32,6 +34,7 @@ export function ShoppingAppListView({
   onAdd,
   itemHandlers,
   onAddItem,
+  onMultiDetect,
   onFinalizeClick,
   onReportClick,
   onHistoryClick,
@@ -59,6 +62,7 @@ export function ShoppingAppListView({
           categories={list.categories}
           onAdd={onAdd}
           onAddCategory={onAddCategory}
+          onMultiDetect={onMultiDetect}
         />
       </div>
 

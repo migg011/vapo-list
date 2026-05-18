@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
+import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -27,6 +28,7 @@ import {
   AlertDialogAction,
 } from '@/components/ui/alert-dialog';
 import type { ParsedItem } from '@/lib/parseSimpleList';
+import type { ItemSegment } from '@/lib/detectItemSegments';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
@@ -47,6 +49,7 @@ export default function ShoppingApp() {
   const [clearAllItemsOpen, setClearAllItemsOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
+  const [batchSegments, setBatchSegments] = useState<ItemSegment[] | null>(null);
 
   const handlers = useShoppingAppHandlers(list);
 
@@ -126,6 +129,21 @@ export default function ShoppingApp() {
       setIsJoining(false);
     }
   };
+
+  const handleMultiDetect = useCallback((segments: ItemSegment[]) => {
+    setBatchSegments(segments);
+  }, []);
+
+  const handleBatchConfirm = useCallback(async (items: ParsedItem[]) => {
+    for (const item of items) {
+      await handleBulkImportItem(item);
+    }
+    setBatchSegments(null);
+  }, [handleBulkImportItem]);
+
+  const handleBatchCancel = useCallback(() => {
+    setBatchSegments(null);
+  }, []);
 
   if (list.isInitializing) {
     return (
@@ -233,6 +251,7 @@ export default function ShoppingApp() {
           onRequestRemove={(item) => state.modals.removeItem.setItem(item)}
           itemHandlers={handlers.itemHandlers}
           onAddItem={handleBulkImportItem}
+          onMultiDetect={handleMultiDetect}
           onFinalizeClick={() => state.views.set('finalize')}
           onReportClick={() => state.views.set('report')}
           onHistoryClick={() => state.views.set('year')}
@@ -318,6 +337,13 @@ export default function ShoppingApp() {
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
       <SessionEndedModal />
+      <BatchPreviewModal
+        open={batchSegments !== null}
+        onOpenChange={(open) => { if (!open) handleBatchCancel(); }}
+        items={batchSegments ?? []}
+        onConfirm={handleBatchConfirm}
+        onCancel={handleBatchCancel}
+      />
     </div>
   );
 }

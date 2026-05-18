@@ -3,14 +3,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
 import type { Category } from '../../types';
+import { detectItemSegments, type ItemSegment } from '@/lib/detectItemSegments';
 
 interface AddFormProps {
   categories: Category[];
   onAdd: (name: string, categoryId: string) => unknown;
   onAddCategory: () => void;
+  onMultiDetect?: (segments: ItemSegment[]) => void;
 }
 
-export default function AddForm({ categories, onAdd, onAddCategory }: AddFormProps) {
+export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetect }: AddFormProps) {
   const [name, setName] = useState('');
   const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
   const [error, setError] = useState('');
@@ -37,6 +39,15 @@ export default function AddForm({ categories, onAdd, onAddCategory }: AddFormPro
       setError('Nome do item não pode estar vazio');
       return;
     }
+
+    const segmentation = detectItemSegments(sanitizedName);
+    if (segmentation.isMulti && onMultiDetect) {
+      onMultiDetect(segmentation.items);
+      setName('');
+      setError('');
+      return;
+    }
+
     const result = onAdd(sanitizedName, selectedCat);
     if (result && typeof result === 'object' && 'error' in result && result.error) {
       setError(String(result.error));
