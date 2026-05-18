@@ -22,16 +22,16 @@ VapoList elimina a necessidade de listas em papel e garante sincronização em t
 
 ## Stack Técnico
 
-| Tecnologia | Propósito |
-|-----------|----------|
-| **React 18** | Framework UI |
-| **Vite** | Build tool e dev server |
-| **TypeScript** | Tipagem estática |
-| **Tailwind CSS** | Estilização utility-first |
-| **Firebase Firestore** | Banco de dados em tempo real |
-| **React Router** | Roteamento |
-| **React Hook Form + Zod** | Validação de formulários |
-| **PWA Plugin** | Capacidades offline |
+| Tecnologia                | Propósito                    |
+| ------------------------- | ---------------------------- |
+| **React 18**              | Framework UI                 |
+| **Vite**                  | Build tool e dev server      |
+| **TypeScript**            | Tipagem estática             |
+| **Tailwind CSS**          | Estilização utility-first    |
+| **Firebase Firestore**    | Banco de dados em tempo real |
+| **React Router**          | Roteamento                   |
+| **React Hook Form + Zod** | Validação de formulários     |
+| **PWA Plugin**            | Capacidades offline          |
 
 ## Pré-requisitos
 
@@ -147,6 +147,7 @@ firebase deploy --only firestore:rules
 ```
 
 **Regras atuais permitem**:
+
 - Leitura/escrita em salas públicas com código de acesso
 - Dados isolados por sala (sem acesso cross-room)
 
@@ -166,6 +167,7 @@ firebase deploy --only firestore:rules
 2. Hospede a pasta `dist/` em seu servidor
 
 Exemplo com Firebase Hosting:
+
 ```bash
 npm install -g firebase-tools
 firebase init hosting
@@ -183,6 +185,7 @@ firebase deploy
 ```
 
 **Tipos**:
+
 - `feat`: Nova funcionalidade
 - `fix`: Correção de bug
 - `refactor`: Mudança de código sem alterar comportamento
@@ -192,6 +195,7 @@ firebase deploy
 - `chore`: Build, dependências
 
 **Exemplo**:
+
 ```
 feat(shopping-list): adicionar validação de itens duplicados
 
@@ -205,6 +209,7 @@ feat(shopping-list): adicionar validação de itens duplicados
 ### Firebase não inicializa
 
 Verifique se `.env.local` contém todas as variáveis necessárias:
+
 ```bash
 grep VITE_FIREBASE .env.local
 ```
@@ -212,6 +217,7 @@ grep VITE_FIREBASE .env.local
 ### Build falha com erros de tipo
 
 Execute `npm run lint` para identificar problemas de TypeScript:
+
 ```bash
 npm run lint -- --fix
 ```
@@ -232,4 +238,4 @@ MIT
 
 ## Contato
 
-Para dúvidas ou sugestões, abra uma [issue](https://github.com/seu-usuario/VapoList/issues).
+Para dúvidas ou sugestões, abra uma [issue](https://github.com/seu-usuario/VapoList/issues)..
