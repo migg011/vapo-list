@@ -1,6 +1,7 @@
 # ANÁLISE ARQUITETURAL COMPLETA - VapoList
 
 ## ÍNDICE
+
 1. Estrutura de Componentes
 2. Hooks de Dados (Camada de Lógica)
 3. Estrutura Firestore
@@ -85,14 +86,16 @@ src/components/
 ## 2.1 Orquestrador Principal
 
 ### `useShoppingList()` (203 linhas)
+
 **Responsabilidade:** Compor todos os hooks especializados em uma API única.
 
 **Composição:**
+
 ```
 useShoppingList
 ├── useFeedback()                    - Toasts e feedback visual
 ├── useRoomManagement()              - Criar/entrar/sair de salas + migração
-├── useFirebaseSync()                - Sincronização realtime com Firestore
+├── ()                - Sincronização realtime com Firestore
 ├── useItemOperations()              - CRUD de items
 ├── useCategoryManagement()          - CRUD de categorias
 ├── useBaseListManagement()          - CRUD de templates (lista base)
@@ -102,6 +105,7 @@ useShoppingList
 ```
 
 **Retorna 66 propriedades/métodos:**
+
 - Estado da sala: `sharedListId`, `isInitializing`, `isMigrating`
 - Dados: `items`, `categories`, `baseList`, `stats`, `history`
 - Operações: `addItem`, `removeItem`, `updateQty`, etc.
@@ -112,9 +116,11 @@ useShoppingList
 ## 2.2 Hook de Gerenciamento de Salas
 
 ### `useRoomManagement()` - Camada Core
+
 **Arquivo:** `/src/hooks/core/useRoomManagement.ts` (419 linhas)
 
 **Responsabilidades:**
+
 1. Gerar ID de sala aleatório (XXXX-XXXX format)
 2. Criar nova sala no Firestore
 3. Entrar em sala existente
@@ -122,6 +128,7 @@ useShoppingList
 5. Migrar dados locais para nuvem com atomicidade
 
 **Key Features:**
+
 ```typescript
 interface UseRoomManagementResult {
   sharedListId: string | null;
@@ -144,6 +151,7 @@ interface UseRoomManagementResult {
 **Persistência:** Salva `sharedListId` em localStorage (chave "LIST_ID")
 
 **Migração:** Usa `writeBatch()` para garantir atomicidade
+
 ```
 Migration Flow:
 ├── Ler dados do localStorage
@@ -162,15 +170,18 @@ Migration Flow:
 ## 2.3 Hook de Sincronização Firebase
 
 ### `useFirebaseSync()` - Camada Core
+
 **Arquivo:** `/src/hooks/core/useFirebaseSync.ts` (226 linhas)
 
 **Responsabilidades:**
+
 1. Ativar `onSnapshot()` listeners para 4 coleções
 2. Normalizar dados recebidos
 3. Gerenciar flags de loading granulares
 4. NÃO fazer mutações (read-only)
 
 **Listeners ativados:**
+
 ```
 Sala doc: salas/{sharedListId}
 ├── Lê: categories, customCategories, updatedAt
@@ -187,12 +198,13 @@ History collection: salas/{sharedListId}/historico
 ```
 
 **Loading Flags:**
+
 ```typescript
 itemsLoaded: boolean;
 categoriesLoaded: boolean;
 baseListLoaded: boolean;
 historyLoaded: boolean;
-isLoading: boolean;  // Composite flag
+isLoading: boolean; // Composite flag
 ```
 
 ---
@@ -200,9 +212,11 @@ isLoading: boolean;  // Composite flag
 ## 2.4 Hooks de Operações com Items
 
 ### `useItemOperations()` - Camada Items
+
 **Arquivo:** `/src/hooks/items/useItemOperations.ts` (352 linhas)
 
 **Responsabilidades:**
+
 1. Adicionar item (com deduplicação e auto-detecção de categoria)
 2. Remover item
 3. Atualizar quantidade (delta)
@@ -215,12 +229,13 @@ isLoading: boolean;  // Composite flag
 **Key Operations:**
 
 #### ADD ITEM (com deduplicação):
+
 ```typescript
 // Normalizar nome: lowercase, remove acentos, trim
 // Verificar duplicata (caso-insensitivo)
 if (existing) {
-  updateDoc(itemRef, { qty: qty + 1, status: PENDING })
-  return { kind: 'merged', item, categoryId }
+  updateDoc(itemRef, { qty: qty + 1, status: PENDING });
+  return { kind: "merged", item, categoryId };
 }
 // Caso novo:
 // 1. Auto-detectar categoria (guessCategory)
@@ -229,6 +244,7 @@ if (existing) {
 ```
 
 #### RESET ALL:
+
 ```typescript
 // Itera sobre todos os items
 // updateDoc para cada um com status: PENDING
@@ -237,6 +253,7 @@ if (existing) {
 ```
 
 #### CLEAR ALL:
+
 ```typescript
 // Itera sobre todos os items
 // delete para cada um (remove documento)
@@ -245,6 +262,7 @@ if (existing) {
 ```
 
 **Validação:**
+
 ```
 createItemPayload() - Valida structure
 updateItemPayload() - Valida updates
@@ -257,15 +275,18 @@ sanitizePrice() - Valida número
 ## 2.5 Hooks de Categorias
 
 ### `useCategoryManagement()` - Camada Items
+
 **Arquivo:** `/src/hooks/items/useCategoryManagement.ts`
 
 **Responsabilidades:**
+
 1. Adicionar categoria customizada
 2. Remover categoria (move items para "outros")
 3. Mover item para categoria diferente
 4. Resetar preferências de aprendizado (customCategories)
 
 **customCategories Structure:**
+
 ```typescript
 {
   "leite": "laticinio",           // preferência do usuário
@@ -279,9 +300,11 @@ sanitizePrice() - Valida número
 ## 2.6 Hooks de Histórico
 
 ### `useHistoryManagement()` - Camada Templates
+
 **Arquivo:** `/src/hooks/templates/useHistoryManagement.ts` (287 linhas)
 
 **Responsabilidades:**
+
 1. Compilar snapshot do mês atual
 2. Finalizar mês (salvar no histórico)
 3. Remover registro de histórico
@@ -292,51 +315,54 @@ sanitizePrice() - Valida número
 **Key Flows:**
 
 #### FINALIZE MONTH:
+
 ```typescript
 function finalizeMonth(monthKey, items, categories, history, listId, force) {
   // monthKey format: "2026-04"
-  
+
   // Verificar se é mês futuro
-  if (isFutureMonth(monthKey)) return { kind: 'future' }
-  
+  if (isFutureMonth(monthKey)) return { kind: "future" };
+
   // Compilar snapshot
-  const snapshot = buildMonthSnapshot(monthKey, items, categories)
+  const snapshot = buildMonthSnapshot(monthKey, items, categories);
   // Acumula: totalSpent, totalProjected, categoryTotals, topCategory
-  
+
   // Verificar se tem dados
-  if (snapshot.itemsCount === 0) return { kind: 'empty' }
-  
+  if (snapshot.itemsCount === 0) return { kind: "empty" };
+
   // Verificar se já existe
-  if (existing && !force) return { kind: 'exists', record: existing }
-  
+  if (existing && !force) return { kind: "exists", record: existing };
+
   // Salvar em Firestore
-  setDoc(doc(db, "salas", listId, "historico", monthKey), snapshot)
-  
-  return force ? { kind: 'overwritten' } : { kind: 'saved' }
+  setDoc(doc(db, "salas", listId, "historico", monthKey), snapshot);
+
+  return force ? { kind: "overwritten" } : { kind: "saved" };
 }
 ```
 
 #### DETECT MONTH CHANGE:
+
 ```typescript
 useEffect(() => {
-  const current = getCurrentMonthKey()    // "2026-05"
-  const saved = storage.get("MONTH")       // "2026-04"
-  
+  const current = getCurrentMonthKey(); // "2026-05"
+  const saved = storage.get("MONTH"); // "2026-04"
+
   if (!saved) {
-    storage.set("MONTH", current)
-    return
+    storage.set("MONTH", current);
+    return;
   }
-  
+
   if (saved !== current) {
-    setMonthChanged(true)
+    setMonthChanged(true);
     // Modal vai aparecer pedindo para:
     // 1. Finalizar mês atual
     // 2. Resetar status dos items
   }
-}, [])
+}, []);
 ```
 
 #### YEAR SUMMARY:
+
 ```typescript
 function getYearSummary(year: number) {
   // Filtra históricos que começam com "2026-"
@@ -345,7 +371,7 @@ function getYearSummary(year: number) {
   // - totalProjected agregado
   // - Top 3 categorias por spent
   // - Peak month (maior gasto)
-  // 
+  //
   // Retorna YearSummary agregado
 }
 ```
@@ -355,14 +381,17 @@ function getYearSummary(year: number) {
 ## 2.7 Hook de Lista Base
 
 ### `useBaseListManagement()` - Camada Templates
+
 **Arquivo:** `/src/hooks/templates/useBaseListManagement.ts`
 
 **Responsabilidades:**
+
 1. Salvar lista atual como template
 2. Carregar template para lista atual
 3. Limpar template
 
 **Flow:**
+
 ```
 SAVE:
 ├── Itera items
@@ -387,14 +416,17 @@ CLEAR:
 ## 2.8 Hook de Stats Calculado
 
 ### `useShoppingListStats()` - Computed
+
 **Arquivo:** `/src/hooks/computed/useShoppingListStats.ts`
 
 **Responsabilidades:**
+
 1. Calcular stats memoizados (pending, bought, skip count, progress)
 2. Agrupar items por categoria
 3. Compilar relatório por categoria
 
 **Outputs:**
+
 ```typescript
 {
   stats: {
@@ -402,12 +434,12 @@ CLEAR:
     bought: number;
     skip: number;
     total: number;
-    progress: number;      // bought / (bought + pending) %
-    spent: number;         // price * qty apenas BOUGHT
-    projected: number;     // price * qty todos (exceto SKIP)
-  };
-  itemsByCategory: Array<{ category, items }>;
-  categoryReports: Array<{ categoryId, itemCount, spent, projected }>
+    progress: number; // bought / (bought + pending) %
+    spent: number; // price * qty apenas BOUGHT
+    projected: number; // price * qty todos (exceto SKIP)
+  }
+  itemsByCategory: Array<{ category; items }>;
+  categoryReports: Array<{ categoryId; itemCount; spent; projected }>;
 }
 ```
 
@@ -416,17 +448,20 @@ CLEAR:
 ## 2.9 Hook de Feedback (Toasts)
 
 ### `useFeedback()` - Utilidades
+
 **Arquivo:** `/src/hooks/useFeedback.ts`
 
 **Responsabilidades:**
+
 1. Mostrar toasts (success, error, warning, info, loading)
 2. Detectar status online/offline
 3. Detectar status de sincronização
 
 **Retorna:**
+
 ```typescript
 {
-  showSuccess, showError, showWarning, showInfo, showLoading;
+  (showSuccess, showError, showWarning, showInfo, showLoading);
   isOnline: boolean;
   isSyncing: boolean;
 }
@@ -606,6 +641,7 @@ Firebase Firestore
 ## 5.1 Caminho Completo: Do Clique ao Firestore
 
 ### Step 1: UI Trigger (BottomBar)
+
 ```typescript
 // src/components/BottomBar/BottomBar.tsx
 <button onClick={onReset}>
@@ -617,6 +653,7 @@ Firebase Firestore
 ```
 
 ### Step 2: Modal Confirmação (ShoppingAppModals)
+
 ```typescript
 // src/components/ShoppingApp/ShoppingAppModals.tsx
 <Modal
@@ -628,32 +665,34 @@ Firebase Firestore
 ```
 
 ### Step 3: Handler de Confirmação (useShoppingAppHandlers)
+
 ```typescript
 // src/components/ShoppingApp/useShoppingAppHandlers.ts
 const handleConfirmReset = () => {
-  list.resetAll();           // ← Chama o hook
-  showToast('Lista zerada');
+  list.resetAll(); // ← Chama o hook
+  showToast("Lista zerada");
 };
 ```
 
 ### Step 4: resetAll Hook (useItemOperations)
+
 ```typescript
 // src/hooks/items/useItemOperations.ts
 const resetAll = useCallback(async () => {
   if (!ready) return;
-  
+
   try {
     const batch = writeBatch(getDb());
-    
+
     // Itera cada item
     items.forEach((it) => {
       batch.update(
         doc(getDb(), "salas", sharedListId!, "items", it.id),
-        { status: ITEM_STATUS.PENDING }  // ← Apenas muda status
+        { status: ITEM_STATUS.PENDING }, // ← Apenas muda status
       );
     });
-    
-    await batch.commit();    // ← Operação atômica
+
+    await batch.commit(); // ← Operação atômica
     handleSuccess("Lista zerada");
   } catch (err) {
     handleError("Erro ao zerar lista", err);
@@ -662,6 +701,7 @@ const resetAll = useCallback(async () => {
 ```
 
 ### Step 5: Firestore Atualização
+
 ```
 writeBatch executa:
 ├── Atualiza salas/{salaId}/items/{itemId}
@@ -675,6 +715,7 @@ writeBatch executa:
 ```
 
 ### Step 6: Real-time Sync (useFirebaseSync)
+
 ```
 Firebase dispara onSnapshot no items collection
 │
@@ -690,6 +731,7 @@ Firebase dispara onSnapshot no items collection
 ```
 
 ### Step 7: Componentes Rerender
+
 ```
 ShoppingApp rerenderiza
 │
@@ -751,30 +793,38 @@ resetAll()
 ## 6.1 Gerenciamento de Views
 
 ### useShoppingAppState Hook
+
 ```typescript
 // src/components/ShoppingApp/useShoppingAppState.ts
 
-type SidebarView = 'list' | 'report' | 'finalize' | 'history' | 'year' | 'settings';
+type SidebarView =
+  | "list"
+  | "report"
+  | "finalize"
+  | "history"
+  | "year"
+  | "settings";
 
 export function useShoppingAppState() {
-  const [view, setView] = useState<SidebarView>('list');
-  
+  const [view, setView] = useState<SidebarView>("list");
+
   return {
     views: {
       current: view,
       set: setView,
-      isList: view === 'list',
-      isReport: view === 'report',
-      isFinalize: view === 'finalize',
-      isHistory: view === 'history',
-      isYear: view === 'year',
-      isSettings: view === 'settings',
-    }
+      isList: view === "list",
+      isReport: view === "report",
+      isFinalize: view === "finalize",
+      isHistory: view === "history",
+      isYear: view === "year",
+      isSettings: view === "settings",
+    },
   };
 }
 ```
 
 ### AppSidebar Navigation
+
 ```typescript
 // src/components/AppSidebar/AppSidebar.tsx
 
@@ -795,6 +845,7 @@ onNavigate(viewId)  // ShoppingApp.tsx
 ```
 
 ### Views Renderizadas Condicionalmente
+
 ```typescript
 // src/components/ShoppingApp/ShoppingApp.tsx
 
@@ -1300,4 +1351,3 @@ src/
 7. NAVEGAR
    Click menu → state.views.set(viewId) → renderização condicional
 ```
-
