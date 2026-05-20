@@ -16,6 +16,7 @@ const QUANTITY_WORDS = new Set([
 ]);
 
 const BRIDGE_WORDS = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou"]);
+const PRODUCT_VARIANT_WORDS = new Set(["tipo", "série", "serie", "pack", "kit", "modelo", "versão", "versao"]);
 
 const TECHNICAL_UNIT_SUFFIX_RE = /^(g|kg|mg|ml|l|lt|lts|%)$/;
 const TECHNICAL_UNIT_WORDS = new Set([
@@ -23,7 +24,7 @@ const TECHNICAL_UNIT_WORDS = new Set([
   "litro", "litros", "grama", "gramas",
 ]);
 
-const PRICE_RE = /(?:R\$\s*)?(?:\d{1,3}(?:\.\d{3})*|\d+)[.,]\d{2}\b/g;
+export const PRICE_RE = /(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+)[.,]\d{2})\b/g;
 
 function cleanVisualMarkers(line: string): string {
   return line
@@ -66,7 +67,9 @@ function normalizeLexicalBoundaries(text: string): string {
 
 function normalizeLine(line: string): string {
   const cleaned = cleanVisualMarkers(line);
-  const { text: protected_text, prices } = protectPrices(cleaned);
+  // Strip parens from around quantity+unit specs: (5kg) → 5kg
+  const noParenUnits = cleaned.replace(/\((\d+)\s*(g|kg|mg|ml|l|lt|lts|%|un|und|unid|cx|pct)\)/gi, "$1 $2");
+  const { text: protected_text, prices } = protectPrices(noParenUnits);
   const normalized = normalizeLexicalBoundaries(protected_text);
   const restored = restorePrices(normalized, prices);
   return restored.replace(/\s+/g, " ").trim();
@@ -75,6 +78,7 @@ function normalizeLine(line: string): string {
 function sanitizeName(name: string): string {
   return name
     .replace(/\s+/g, " ")
+    .replace(/[,:;]/g, " ")
     .replace(/^[\]\s.,\-_*(){}[]+/g, "")
     .replace(/[\]\s.,\-_*(){}[]+$/g, "")
     .trim();
@@ -103,7 +107,7 @@ function extractPrice(tokens: string[]): { price: number | undefined; remaining:
 
     if (!isNaN(num) && normalized.includes(".")) {
       const decimalPart = normalized.split(".")[1];
-      if (decimalPart && decimalPart.length <= 2 && num >= 0) {
+      if (decimalPart && decimalPart.length === 2 && num >= 0) {
         price = num;
         priceIndex = i;
         break;
@@ -172,6 +176,10 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
 
       if (prevIsBridge) continue;
 
+      // If previous word indicates a product variant, skip (e.g. "Tipo 1 5kg")
+      const prevIsVariant = i > 0 && PRODUCT_VARIANT_WORDS.has(tokens[i - 1].toLowerCase());
+      if (prevIsVariant) continue;
+
       if (nextIsQtyWord || nextIsShortSuffix) {
         if (!qtyFound && num <= 999) { qty = num; qtyFound = true; }
         toRemove.add(i);
@@ -198,6 +206,10 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
           tokens[i] = cleaned;
         } else {
           toRemove.add(i);
+        }
+        // Consume next token if it's a technical unit (e.g. "2,5kg" → "kg" after "2,5" removed)
+        if (i + 1 < tokens.length && TECHNICAL_UNIT_WORDS.has(tokens[i + 1].toLowerCase())) {
+          toRemove.add(i + 1);
         }
       }
     }

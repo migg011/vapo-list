@@ -1,4 +1,4 @@
-import { parseList, type ParsedItem } from "./parseSimpleList";
+import { parseList, PRICE_RE, type ParsedItem } from "./parseSimpleList";
 
 export interface ItemSegment {
   raw: string;
@@ -14,8 +14,6 @@ export interface SegmentationResult {
 const BRIDGE_WORDS = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou", "para", "por", "com", "sem"]);
 
 const TECHNICAL_UNITS = new Set(["g", "kg", "mg", "ml", "l", "lt", "lts", "%"]);
-
-const PRICE_RE = /(?:R\$\s*)?(\d+[.,]\d{2})\b/g;
 
 function findPrices(text: string): Array<{ value: number; index: number; end: number; raw: string }> {
   const results: Array<{ value: number; index: number; end: number; raw: string }> = [];

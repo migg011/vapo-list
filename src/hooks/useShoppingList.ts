@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../lib/useAuth";
 import { useDisplayName } from "./useDisplayName";
 import { useRoomOwnership } from "./useRoomOwnership";
@@ -37,6 +37,21 @@ export function useShoppingList(options?: UseShoppingListOptions) {
 
   const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
   const [localPreferences, setLocalPreferences] = useState<UserPreferences | null>(null);
+  const syncedFromFirestore = useRef(false);
+
+  // Sync Firestore custom categories and preferences into local state on initial load
+  useEffect(() => {
+    if (firebaseSync.isReady && !syncedFromFirestore.current) {
+      if (firebaseSync.customCategories && Object.keys(firebaseSync.customCategories).length > 0) {
+        setLocalCustomCategories(firebaseSync.customCategories);
+      }
+      if (firebaseSync.categorizationPreferences
+          && Object.keys(firebaseSync.categorizationPreferences).length > 0) {
+        setLocalPreferences(firebaseSync.categorizationPreferences);
+      }
+      syncedFromFirestore.current = true;
+    }
+  }, [firebaseSync.isReady, firebaseSync.customCategories, firebaseSync.categorizationPreferences]);
 
   const categorizationPreferences = firebaseSync.categorizationPreferences ?? localPreferences ?? null;
 

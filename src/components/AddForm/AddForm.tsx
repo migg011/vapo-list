@@ -10,9 +10,10 @@ interface AddFormProps {
   onAdd: (name: string, categoryId: string) => unknown;
   onAddCategory: () => void;
   onMultiDetect?: (segments: ItemSegment[]) => void;
+  isAdding?: boolean;
 }
 
-export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetect }: AddFormProps) {
+export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetect, isAdding = false }: AddFormProps) {
   const [name, setName] = useState('');
   const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
   const [error, setError] = useState('');
@@ -26,14 +27,15 @@ export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetec
       sanitized = sanitized.replace(new RegExp(char, 'g'), '');
     }
     sanitized = sanitized.replace(/\x7F/g, '');
-    if (sanitized.length > 100) {
-      sanitized = sanitized.substring(0, 100);
+    if (sanitized.length > 500) {
+      sanitized = sanitized.substring(0, 500);
     }
     return sanitized;
   };
 
   const submit = (e: React.FormEvent): void => {
     e.preventDefault();
+    if (isAdding) return;
     const sanitizedName = sanitizeInput(name);
     if (sanitizedName === '') {
       setError('Nome do item não pode estar vazio');
@@ -74,7 +76,7 @@ export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetec
              placeholder="Ex: arroz, detergente, maçã…"
              aria-label="Nome do item"
              aria-invalid={Boolean(error)}
-             maxLength={100}
+              maxLength={500}
            />
          <Popover open={catOpen} onOpenChange={setCatOpen}>
            <PopoverTrigger asChild>

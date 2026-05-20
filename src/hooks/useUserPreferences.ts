@@ -37,7 +37,9 @@ export function useUserPreferences({
       onPreferencesChange(next);
 
       setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true })
-        .catch(() => {});
+        .catch((err) => {
+          if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao salvar preferência:", err);
+        });
     },
     [sharedListId, ready, userPreferences, onPreferencesChange],
   );
@@ -46,7 +48,9 @@ export function useUserPreferences({
     if (!ready || !sharedListId) return;
     onPreferencesChange({});
     setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true })
-      .catch(() => {});
+      .catch((err) => {
+        if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao resetar preferências:", err);
+      });
   }, [sharedListId, ready, onPreferencesChange]);
 
   return { recordPreference, resetPreferences };

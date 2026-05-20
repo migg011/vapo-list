@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useCallback, useState } from "react";
+import { createContext, useContext, useCallback, useRef, useState } from "react";
 
 export type SessionEndReason = "owner_deleted" | "not_found";
 
@@ -21,6 +21,7 @@ const SessionIntegrityContext = createContext<SessionIntegrityValue | null>(null
 export function SessionIntegrityProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<SessionState>({ status: "active", reason: null });
   const [sessionKey, setSessionKey] = useState(0);
+  const cancelledRef = useRef<{ current: boolean } | null>(null);
 
   const clearSessionData = useCallback(() => {
     localStorage.removeItem("sharedListId");
@@ -28,13 +29,17 @@ export function SessionIntegrityProvider({ children }: { children: React.ReactNo
 
   const endSession = useCallback((reason: SessionEndReason) => {
     clearSessionData();
+    const cancelled = { current: false };
+    cancelledRef.current = cancelled;
     setSession({ status: "ending", reason });
     requestAnimationFrame(() => {
+      if (cancelled.current) return;
       setSession({ status: "ended", reason });
     });
   }, [clearSessionData]);
 
   const resetSession = useCallback(() => {
+    if (cancelledRef.current) cancelledRef.current.current = true;
     clearSessionData();
     setSessionKey((k) => k + 1);
     setSession({ status: "active", reason: null });

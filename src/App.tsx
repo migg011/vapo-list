@@ -10,6 +10,7 @@ import { useVersionCheck } from "@/hooks/useVersionCheck";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { TopToastProvider } from "@/contexts/TopToastContext";
 import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
 import FinalizePage from "./pages/FinalizePage";
@@ -57,14 +58,16 @@ const App = () => {
                 <Sonner />
                 <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                   <HydrationSafe>
-                    <VersionCheckProvider>
-                      <Routes>
-                        <Route path="/" element={<Index />} />
-                        <Route path="/join/:id" element={<JoinRoomPage />} />
-                        <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
-                        <Route path="*" element={<NotFound />} />
-                      </Routes>
-                    </VersionCheckProvider>
+                    <ErrorBoundary>
+                      <VersionCheckProvider>
+                        <Routes>
+                          <Route path="/" element={<Index />} />
+                          <Route path="/join/:id" element={<JoinRoomPage />} />
+                          <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
+                          <Route path="*" element={<NotFound />} />
+                        </Routes>
+                      </VersionCheckProvider>
+                    </ErrorBoundary>
                   </HydrationSafe>
                 </BrowserRouter>
               </SessionIntegrityProvider>

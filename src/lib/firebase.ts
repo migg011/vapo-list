@@ -1,5 +1,5 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
-import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore, CACHE_SIZE_UNLIMITED } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore } from "firebase/firestore";
 import { getAuth, Auth, connectAuthEmulator } from "firebase/auth";
 
 const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -54,7 +54,7 @@ if (isFirebaseConfigured && typeof window !== "undefined") {
       db = initializeFirestore(app, {
         localCache: persistentLocalCache({
           tabManager: persistentSingleTabManager(),
-          cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+          cacheSizeBytes: 100 * 1024 * 1024, // 100 MB limit
         }),
         experimentalAutoDetectLongPolling: true,
         useFetchStreams: false,

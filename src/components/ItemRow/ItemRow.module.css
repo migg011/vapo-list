@@ -223,8 +223,8 @@
   flex-shrink: 0;
 }
 .qty button {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -253,8 +253,8 @@
 }
 
 .expandBtn {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border: none;
   background: transparent;
   color: hsl(var(--muted-foreground));
@@ -282,8 +282,8 @@
   margin-left: auto;
 }
 .actBtn {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   border: none;
   border-radius: 9px;
   cursor: pointer;

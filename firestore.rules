@@ -27,10 +27,10 @@ service cloud.firestore {
       // Criação exige autenticação
       allow create: if isAuthenticated() && isServerTimestamp('createdAt');
       
-      // Update apenas para categorias ou updatedAt
+      // Update apenas para campos permitidos
       allow update: if isAuthenticated() && 
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['categories', 'customCategories', 'updatedAt']);
+          .hasOnly(['categories', 'customCategories', 'categorizationPreferences', 'lastActivity', 'updatedAt']);
          
       allow delete: if false;
 
@@ -48,14 +48,19 @@ service cloud.firestore {
           request.resource.data.status in ['pending', 'bought', 'skip'] &&
           (request.resource.data.price == null || request.resource.data.price is number) &&
           isString(request.resource.data.get('categoryId', '')) &&
-          isString(request.resource.data.get('id', ''));
+          request.resource.data.get('categoryId', '').size() <= 50 &&
+          isString(request.resource.data.get('id', '')) &&
+          request.resource.data.id == itemId;
 
         allow delete: if isAuthenticated();
       }
 
       // Templates de Lista Base
       match /listaBase/{docId} {
-        allow read, write: if isAuthenticated();
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidName(request.resource.data.name);
+        allow update: if isAuthenticated() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'categoryId', 'qty']);
+        allow delete: if isAuthenticated();
       }
 
       // Histórico Mensal

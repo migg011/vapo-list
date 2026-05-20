@@ -41,7 +41,7 @@ export function ShoppingAppListView({
   onExportPDF,
 }: ShoppingAppListViewProps) {
   return (
-    <div className="pb-24">
+    <div>
       <Header
         stats={list.stats}
         onMenuClick={onMenuClick}
