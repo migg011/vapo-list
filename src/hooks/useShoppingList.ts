@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/useAuth";
 import { useDisplayName } from "./useDisplayName";
 import { useRoomOwnership } from "./useRoomOwnership";
