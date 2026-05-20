@@ -12,11 +12,20 @@ interface UseHistoryManagementOptions {
   onSuccess?: (message: string) => void;
 }
 
+type FinalizeResult =
+  | { kind: "future" }
+  | { kind: "empty" }
+  | { kind: "exists"; record: HistoryRecord }
+  | { kind: "saved"; record: HistoryRecord }
+  | { kind: "overwritten"; record: HistoryRecord }
+  | { kind: "error"; error: string };
+
 interface UseHistoryManagementResult {
   history: HistoryRecord[];
   monthChanged: boolean;
   acknowledgeMonthChange: (shouldClearBought: boolean) => void;
-  finalizeCurrentMonth: (options?: { force?: boolean; monthKey?: string }) => ReturnType<typeof finalizeMonth>;
+  finalizeCurrentMonth: (options?: { force?: boolean; monthKey?: string }) => Promise<FinalizeResult>;
+  isFinalizing: boolean;
   removeHistoryRecord: (id: string) => void;
   clearHistory: () => void;
   getYearSummary: (year?: number) => YearSummary;
@@ -54,17 +63,6 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
   return { id: monthKey, monthName: formatMonth(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== ITEM_STATUS.SKIP).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
 }
 
-function finalizeMonth(monthKey: string, items: Item[], categories: Category[], history: HistoryRecord[], sharedListId: string, force?: boolean) {
-  if (isFutureMonth(monthKey)) return { kind: "future" as const };
-  const snapshot = buildMonthSnapshot(monthKey, items, categories);
-  if (snapshot.itemsCount === 0) return { kind: "empty" as const };
-  const existing = history.find((h) => h.id === monthKey);
-  if (existing && !force) return { kind: "exists" as const, record: existing };
-  setDoc(historicoDoc(sharedListId, monthKey), snapshot).catch((err) => console.error("Erro ao finalizar mês:", err));
-  touchRoom(sharedListId);
-  return existing ? ({ kind: "overwritten" as const, record: snapshot } as const) : ({ kind: "saved" as const, record: snapshot } as const);
-}
-
 export function useHistoryManagement(
   items: Item[],
   categories: Category[],
@@ -75,6 +73,7 @@ export function useHistoryManagement(
 ): UseHistoryManagementResult {
   const { onError, onSuccess } = options || {};
   const [monthChanged, setMonthChanged] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
 
   useEffect(() => {
     const current = getCurrentMonthKey();
@@ -84,36 +83,60 @@ export function useHistoryManagement(
   }, []);
 
   const errorToast = useCallback((msg: string) => onError?.(msg), [onError]);
+  const successToast = useCallback((msg: string) => onSuccess?.(msg), [onSuccess]);
 
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
-    if (shouldClearBought && ready) {
+    if (shouldClearBought && ready && sharedListId) {
       const batch = writeBatch(db);
-      items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
+      items.forEach((it) => batch.update(itemDoc(sharedListId, it.id), { status: ITEM_STATUS.PENDING }));
       batch.commit().catch(() => errorToast("Erro ao resetar status do mês"));
-      touchRoom(sharedListId!);
+      touchRoom(sharedListId);
     }
     storage.set("MONTH", getCurrentMonthKey());
     setMonthChanged(false);
   }, [items, sharedListId, ready, errorToast]);
 
-  const finalizeCurrentMonth = useCallback((options?: { force?: boolean; monthKey?: string }) => {
-    if (!ready) return { kind: "empty" as const };
+  const finalizeCurrentMonth = useCallback(async (options?: { force?: boolean; monthKey?: string }): Promise<FinalizeResult> => {
+    if (isFinalizing) return { kind: "error", error: "Fechamento em andamento" };
+    if (!ready || !sharedListId) return { kind: "empty" };
+
     const monthKey = options?.monthKey ?? getCurrentMonthKey();
-    return finalizeMonth(monthKey, items, categories, history, sharedListId!, options?.force);
-  }, [history, items, categories, sharedListId, ready]);
+
+    if (isFutureMonth(monthKey)) return { kind: "future" };
+
+    const snapshot = buildMonthSnapshot(monthKey, items, categories);
+    if (snapshot.itemsCount === 0) return { kind: "empty" };
+
+    const existing = history.find((h) => h.id === monthKey);
+    if (existing && !options?.force) return { kind: "exists", record: existing };
+
+    setIsFinalizing(true);
+    try {
+      await setDoc(historicoDoc(sharedListId, monthKey), snapshot);
+      touchRoom(sharedListId);
+      successToast(`${snapshot.monthName} registrado no histórico`);
+      return existing ? { kind: "overwritten", record: snapshot } : { kind: "saved", record: snapshot };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erro desconhecido ao salvar histórico";
+      errorToast(`Falha ao fechar mês: ${message}`);
+      return { kind: "error", error: message };
+    } finally {
+      setIsFinalizing(false);
+    }
+  }, [history, items, categories, sharedListId, ready, isFinalizing, errorToast, successToast]);
 
   const removeHistoryRecord = useCallback((id: string) => {
-    if (!ready) return;
-    deleteDoc(historicoDoc(sharedListId!, id)).catch(() => errorToast("Erro ao remover histórico"));
-    touchRoom(sharedListId!);
+    if (!ready || !sharedListId) return;
+    deleteDoc(historicoDoc(sharedListId, id)).catch(() => errorToast("Erro ao remover histórico"));
+    touchRoom(sharedListId);
   }, [sharedListId, ready, errorToast]);
 
   const clearHistory = useCallback(() => {
-    if (!ready) return;
+    if (!ready || !sharedListId) return;
     const batch = writeBatch(db);
-    history.forEach((h) => batch.delete(historicoDoc(sharedListId!, h.id)));
+    history.forEach((h) => batch.delete(historicoDoc(sharedListId, h.id)));
     batch.commit().catch(() => errorToast("Erro ao limpar histórico"));
-    touchRoom(sharedListId!);
+    touchRoom(sharedListId);
   }, [history, sharedListId, ready, errorToast]);
 
   const getYearSummary = useCallback((year: number = new Date().getFullYear()): YearSummary => {
@@ -127,7 +150,7 @@ export function useHistoryManagement(
       totalSpent += h.totalSpent;
       totalProjected += h.totalProjected;
       if (!peak || h.totalSpent > peak.totalSpent) peak = { id: h.id, monthName: h.monthName, totalSpent: h.totalSpent };
-      Object.entries(h.categoryTotals).forEach(([catId, b]) => {
+      Object.entries(h.categoryTotals ?? {}).forEach(([catId, b]) => {
         const cur = catAgg.get(catId) ?? { categoryId: catId, name: b.name, color: b.color, spent: 0 };
         cur.spent += b.spent;
         catAgg.set(catId, cur);
@@ -137,5 +160,5 @@ export function useHistoryManagement(
     return { year, totalSpent, totalProjected, monthCount: ofYear.length, topCategories: Array.from(catAgg.values()).sort((a, b) => b.spent - a.spent).slice(0, 3), peakMonth: peak };
   }, [history]);
 
-  return { history: history, monthChanged, acknowledgeMonthChange, finalizeCurrentMonth, removeHistoryRecord, clearHistory, getYearSummary };
+  return { history, monthChanged, acknowledgeMonthChange, finalizeCurrentMonth, isFinalizing, removeHistoryRecord, clearHistory, getYearSummary };
 }

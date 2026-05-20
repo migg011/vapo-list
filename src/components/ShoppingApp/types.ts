@@ -25,12 +25,15 @@ export interface UseShoppingListResult {
   categoryReports: CategoryReport[];
   history: HistoryRecord[];
   getYearSummary: (year: number) => YearSummary;
-  finalizeCurrentMonth: (options?: { force?: boolean }) =>
+  finalizeCurrentMonth: (options?: { force?: boolean }) => Promise<
     | { kind: 'future' }
     | { kind: 'empty' }
     | { kind: 'exists'; record: HistoryRecord }
     | { kind: 'saved'; record: HistoryRecord }
-    | { kind: 'overwritten'; record: HistoryRecord };
+    | { kind: 'overwritten'; record: HistoryRecord }
+    | { kind: 'error'; error: string }
+  >;
+  isFinalizing: boolean;
   removeHistoryRecord: (id: string) => void;
   clearHistory: () => void;
   monthChanged: boolean;

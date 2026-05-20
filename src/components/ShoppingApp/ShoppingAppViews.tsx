@@ -39,6 +39,7 @@ export function ShoppingAppFinalizeView({
           history={list.history}
           onFinalizeCurrentMonth={onFinalizeMonth}
           onRemoveRecord={onRemoveRecord}
+          isFinalizing={list.isFinalizing}
         />
       </div>
     </div>

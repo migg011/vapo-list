@@ -123,7 +123,7 @@ export function useFirebaseSync(
     });
 
     const unsubItems = onSnapshot(itemsCol, (snap) => {
-      if (!isMounted) return;
+      if (!isMounted || sessionEnded) return;
       const remote: Item[] = snap.docs.map((d) => {
         const data = d.data() as Partial<Item> & { price?: number | null };
         const rawCategoryId = data.categoryId ?? "outros";
@@ -144,7 +144,7 @@ export function useFirebaseSync(
     });
 
     const unsubHistorico = onSnapshot(historicoCol, (snap) => {
-      if (!isMounted) return;
+      if (!isMounted || sessionEnded) return;
       const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
       setHistory(remote);
     }, (err) => {
@@ -152,7 +152,7 @@ export function useFirebaseSync(
     });
 
     const unsubBase = onSnapshot(baseCol, (snap) => {
-      if (!isMounted) return;
+      if (!isMounted || sessionEnded) return;
       const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
       setBaseList(remote);
     }, (err) => {

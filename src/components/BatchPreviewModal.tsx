@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,10 @@ export function BatchPreviewModal({ open, onOpenChange, items, onConfirm, onCanc
   const [isImporting, setIsImporting] = useState(false);
   const importingRef = useRef(false);
   const [selectedItems, setSelectedItems] = useState<Set<number>>(() => new Set(items.map((_, i) => i)));
+
+  useEffect(() => {
+    setSelectedItems(new Set(items.map((_, i) => i)));
+  }, [items]);
 
   const toggleItem = useCallback((index: number) => {
     setSelectedItems((prev) => {

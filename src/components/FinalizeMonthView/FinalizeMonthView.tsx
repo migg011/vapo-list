@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info } from 'lucide-react';
+import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2 } from 'lucide-react';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { HistoryRecord } from '../../types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
@@ -23,6 +23,7 @@ interface FinalizeMonthViewProps {
   onFinalizeCurrentMonth: () => void;
   onRemoveRecord: (id: string) => void;
   onInfoClick?: () => void;
+  isFinalizing?: boolean;
 }
 
 export default function FinalizeMonthView({
@@ -30,6 +31,7 @@ export default function FinalizeMonthView({
   onFinalizeCurrentMonth,
   onRemoveRecord,
   onInfoClick,
+  isFinalizing = false,
 }: FinalizeMonthViewProps) {
   const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -140,10 +142,12 @@ export default function FinalizeMonthView({
       <button
         type="button"
         onClick={onFinalizeCurrentMonth}
+        disabled={isFinalizing}
         className={styles.finalizeBtn}
+        style={{ opacity: isFinalizing ? 0.7 : 1, cursor: isFinalizing ? 'wait' : 'pointer' }}
       >
-        <Calendar className="h-4 w-4" />
-        Finalizar Mês Atual
+        {isFinalizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />}
+        {isFinalizing ? 'Fechando mês...' : 'Finalizar Mês Atual'}
       </button>
 
       {history.length > 0 && (

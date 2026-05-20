@@ -135,11 +135,21 @@ export default function ShoppingApp() {
   }, []);
 
   const handleBatchConfirm = useCallback(async (items: ParsedItem[]) => {
+    let successCount = 0;
+    let errorCount = 0;
     for (const item of items) {
-      await handleBulkImportItem(item);
+      try {
+        await handleBulkImportItem(item);
+        successCount++;
+      } catch {
+        errorCount++;
+      }
+    }
+    if (errorCount > 0) {
+      showToast(`${successCount} importado${successCount !== 1 ? 's' : ''}, ${errorCount} falha${errorCount !== 1 ? 's' : ''}`, "warning", 4000);
     }
     setBatchSegments(null);
-  }, [handleBulkImportItem]);
+  }, [handleBulkImportItem, showToast]);
 
   const handleBatchCancel = useCallback(() => {
     setBatchSegments(null);

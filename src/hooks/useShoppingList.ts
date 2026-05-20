@@ -124,6 +124,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     history: sortedHistory,
     getYearSummary: historyMgmt.getYearSummary,
     finalizeCurrentMonth: historyMgmt.finalizeCurrentMonth,
+    isFinalizing: historyMgmt.isFinalizing,
     removeHistoryRecord: historyMgmt.removeHistoryRecord,
     clearHistory: historyMgmt.clearHistory,
     monthChanged: historyMgmt.monthChanged,

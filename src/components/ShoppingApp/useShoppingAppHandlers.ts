@@ -79,11 +79,11 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     showSuccess('Lista base limpa');
   };
 
-  const handleFinalizeMonth = (
+  const handleFinalizeMonth = async (
     onOverwrite: (record: import('@/types').HistoryRecord) => void,
     onSetClear: (data: { monthName: string }) => void
   ) => {
-    const r = list.finalizeCurrentMonth();
+    const r = await list.finalizeCurrentMonth();
     if (r.kind === 'future') {
       showInfo('Não é possível finalizar um mês futuro');
     } else if (r.kind === 'empty') {
@@ -91,18 +91,20 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     } else if (r.kind === 'exists') {
       onOverwrite(r.record);
     } else if (r.kind === 'saved') {
-      showSuccess(`${r.record.monthName} registrado no histórico`);
       onSetClear({ monthName: r.record.monthName });
     } else if (r.kind === 'overwritten') {
-      showSuccess(`${r.record.monthName} sobrescrito`);
       onSetClear({ monthName: r.record.monthName });
+    } else if (r.kind === 'error') {
+      // Error toast already shown by useHistoryManagement
     }
   };
 
-  const handleConfirmOverwrite = () => {
-    const r = list.finalizeCurrentMonth({ force: true });
+  const handleConfirmOverwrite = async () => {
+    const r = await list.finalizeCurrentMonth({ force: true });
     if (r.kind === 'overwritten') {
       showSuccess(`${r.record.monthName} sobrescrito`);
+    } else if (r.kind === 'error') {
+      // Error toast already shown
     }
   };
 

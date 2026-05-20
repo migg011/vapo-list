@@ -126,7 +126,7 @@ export function exportHistoryPDF(
 
   let yAfterSummary = 140;
 
-  const categoryEntries: HistoryCategoryInfo[] = Object.entries(record.categoryTotals)
+  const categoryEntries: HistoryCategoryInfo[] = Object.entries(record.categoryTotals ?? {})
     .map(([id, cat]) => ({ id, name: cat.name, color: cat.color, spent: cat.spent, projected: cat.projected }))
     .sort((a, b) => b.spent - a.spent);
 
@@ -190,7 +190,7 @@ export function exportHistoryPDF(
     });
   }
 
-  const safeMonthName = record.monthName
+  const safeMonthName = (record.monthName ?? "desconhecido")
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
