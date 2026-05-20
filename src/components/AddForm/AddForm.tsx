@@ -4,16 +4,18 @@ import { Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
 import type { Category } from '../../types';
 import { detectItemSegments, type ItemSegment } from '@/lib/detectItemSegments';
+import type { ParsedItem } from '@/lib/parseSimpleList';
 
 interface AddFormProps {
   categories: Category[];
   onAdd: (name: string, categoryId: string) => unknown;
+  onAddParsed?: (item: ParsedItem) => void;
   onAddCategory: () => void;
   onMultiDetect?: (segments: ItemSegment[]) => void;
   isAdding?: boolean;
 }
 
-export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetect, isAdding = false }: AddFormProps) {
+export default function AddForm({ categories, onAdd, onAddParsed, onAddCategory, onMultiDetect, isAdding = false }: AddFormProps) {
   const [name, setName] = useState('');
   const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
   const [error, setError] = useState('');
@@ -43,6 +45,8 @@ export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetec
     }
 
     const segmentation = detectItemSegments(sanitizedName);
+
+    // Multi-item: open batch preview
     if (segmentation.isMulti && onMultiDetect) {
       onMultiDetect(segmentation.items);
       setName('');
@@ -50,7 +54,22 @@ export default function AddForm({ categories, onAdd, onAddCategory, onMultiDetec
       return;
     }
 
-    const result = onAdd(sanitizedName, selectedCat);
+    // Single parsed item with price or qty > 1: use parsed data directly
+    if (segmentation.items.length === 1 && onAddParsed) {
+      const parsed = segmentation.items[0].parsed;
+      if (parsed.price !== undefined || parsed.qty > 1) {
+        onAddParsed(parsed);
+        setName('');
+        setError('');
+        return;
+      }
+    }
+
+    // Fallback: plain text add (no price, qty=1)
+    const fallbackName = segmentation.items.length === 1
+      ? segmentation.items[0].parsed.name
+      : sanitizedName;
+    const result = onAdd(fallbackName, selectedCat);
     if (result && typeof result === 'object' && 'error' in result && result.error) {
       setError(String(result.error));
       return;

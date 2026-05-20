@@ -32,8 +32,10 @@ export function exportShoppingListPDF(
   let projected = 0;
   items.forEach((it) => {
     if (it.status === 'skip') return;
-    const price = typeof it.price === 'number' ? it.price : 0;
-    const sub = price * it.qty;
+    const price = typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0 ? it.price : 0;
+    const qty = typeof it.qty === 'number' && Number.isFinite(it.qty) && it.qty > 0 ? it.qty : 1;
+    const sub = price * qty;
+    if (!Number.isFinite(sub)) return;
     projected += sub;
     if (it.status === 'bought') spent += sub;
   });
@@ -54,11 +56,12 @@ export function exportShoppingListPDF(
     startY: 120,
     head: [['Item', 'Qtd', 'Categoria', 'Preço un.', 'Subtotal', 'Status']],
     body: items.map((it) => {
-      const price = typeof it.price === 'number' ? it.price : 0;
-      const subtotal = price * it.qty;
+      const price = typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0 ? it.price : 0;
+      const qty = typeof it.qty === 'number' && Number.isFinite(it.qty) && it.qty > 0 ? it.qty : 1;
+      const subtotal = price * qty;
       return [
         it.name,
-        String(it.qty),
+        String(qty),
         catName(it.categoryId),
         price > 0 ? formatBRL(price) : '—',
         price > 0 ? formatBRL(subtotal) : '—',
@@ -162,11 +165,12 @@ export function exportHistoryPDF(
       startY: yAfterSummary,
       head: [['Item', 'Qtd', 'Categoria', 'Preço un.', 'Subtotal', 'Status']],
       body: items.map((it) => {
-        const price = typeof it.price === 'number' ? it.price : 0;
-        const subtotal = price * it.qty;
+        const price = typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0 ? it.price : 0;
+        const qty = typeof it.qty === 'number' && Number.isFinite(it.qty) && it.qty > 0 ? it.qty : 1;
+        const subtotal = price * qty;
         return [
           it.name,
-          String(it.qty),
+          String(qty),
           catName(it.categoryId),
           price > 0 ? formatBRL(price) : '—',
           price > 0 ? formatBRL(subtotal) : '—',

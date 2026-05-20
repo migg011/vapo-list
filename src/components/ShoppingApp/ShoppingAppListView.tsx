@@ -61,6 +61,7 @@ export function ShoppingAppListView({
         <AddForm
           categories={list.categories}
           onAdd={onAdd}
+          onAddParsed={onAddItem}
           onAddCategory={onAddCategory}
           onMultiDetect={onMultiDetect}
         />

@@ -64,13 +64,15 @@ export default function ShoppingApp() {
     if (!listId || importLockRef.current) return;
     importLockRef.current = true;
     try {
+      const safePrice = typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0 ? item.price : null;
+      const safeQty = typeof item.qty === "number" && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
       const key = normalizeImportName(item.name);
       const existing = itemsRef.current.find((it) => normalizeImportName(it.name) === key);
 
       if (existing) {
         await updateDoc(doc(db, 'salas', listId, 'items', existing.id), {
-          qty: increment(item.qty),
-          price: item.price ?? existing.price ?? null,
+          qty: increment(safeQty),
+          price: safePrice ?? existing.price ?? null,
           status: 'pending',
           updatedAt: serverTimestamp(),
         });
@@ -78,7 +80,7 @@ export default function ShoppingApp() {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         await setDoc(doc(db, 'salas', listId, 'items', itemId), {
           id: itemId, name: item.name, categoryId: item.categoryId,
-          qty: item.qty, price: item.price ?? null,
+          qty: safeQty, price: safePrice,
           status: 'pending', createdAt: serverTimestamp(),
         });
       }

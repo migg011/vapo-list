@@ -45,8 +45,10 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
     frozenItems.push(frozen);
 
     if (it.status === ITEM_STATUS.SKIP) return;
-    const price = typeof it.price === "number" ? it.price : 0;
-    const sub = price * it.qty;
+    const price = typeof it.price === "number" && Number.isFinite(it.price) && it.price >= 0 ? it.price : 0;
+    const qty = typeof it.qty === "number" && Number.isFinite(it.qty) && it.qty > 0 ? it.qty : 1;
+    const sub = price * qty;
+    if (!Number.isFinite(sub)) return;
     totalProjected += sub;
     if (it.status === ITEM_STATUS.BOUGHT) totalSpent += sub;
 
