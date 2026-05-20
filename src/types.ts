@@ -60,6 +60,16 @@ export interface CategoryReport {
   projected: number;
 }
 
+/** Item congelado dentro de um snapshot histórico. */
+export interface HistoryItem {
+  id: string;
+  name: string;
+  categoryId: string;
+  qty: number;
+  status: ItemStatus;
+  price?: number;
+}
+
 /** Registro histórico de um mês finalizado. */
 export interface HistoryRecord {
   /** Chave no formato YYYY-MM (ex: "2026-04"). */
@@ -71,6 +81,8 @@ export interface HistoryRecord {
   totalSpent: number;
   totalProjected: number;
   itemsCount: number;
+  /** Itens individuais congelados no momento do fechamento. */
+  items: HistoryItem[];
   /** Mapa categoryId -> total gasto/estimado na categoria naquele mês. */
   categoryTotals: Record<
     string,
@@ -79,6 +91,8 @@ export interface HistoryRecord {
   /** Atalho: categoria onde mais gastou (top 1). */
   topCategoryId?: string;
   topCategoryName?: string;
+  /** Metadados de exportação (preparado para persistência futura de PDFs). */
+  exports?: Array<{ exportedAt: number; exportedBy?: string; fileName?: string }>;
 }
 
 /** Resumo anual agregado a partir do histórico. */

@@ -149,6 +149,81 @@ describe("parseList - Extração de Quantidade", () => {
     const result = parseList("ovos 144");
     expect(result[0].qty).toBe(144);
   });
+
+  it("deve extrair qty de token aglutinado '3unid'", () => {
+    const result = parseList("arroz 3unid 5,99");
+    expect(result[0].name).toBe("arroz");
+    expect(result[0].qty).toBe(3);
+    expect(result[0].price).toBe(5.99);
+  });
+
+  it("deve extrair qty de token aglutinado '12x'", () => {
+    const result = parseList("biscoito 12x");
+    expect(result[0].name).toBe("biscoito");
+    expect(result[0].qty).toBe(12);
+  });
+
+  it("deve extrair qty de token aglutinado '4pct'", () => {
+    const result = parseList("farinha 4pct");
+    expect(result[0].name).toBe("farinha");
+    expect(result[0].qty).toBe(4);
+  });
+
+  it("deve extrair qty de token aglutinado '5und'", () => {
+    const result = parseList("sabão 5und");
+    expect(result[0].name).toBe("sabão");
+    expect(result[0].qty).toBe(5);
+  });
+
+  it("deve tratar '500ml' como especificação técnica, não qty", () => {
+    const result = parseList("leite 500ml");
+    expect(result[0].name).toBe("leite");
+    expect(result[0].qty).toBe(1);
+  });
+
+  it("deve tratar '2kg' como especificação técnica, não qty", () => {
+    const result = parseList("açúcar 2kg");
+    expect(result[0].name).toBe("açúcar");
+    expect(result[0].qty).toBe(1);
+  });
+
+  it("deve tratar '1l' como especificação técnica, não qty", () => {
+    const result = parseList("água 1l");
+    expect(result[0].name).toBe("água");
+    expect(result[0].qty).toBe(1);
+  });
+
+  it("deve extrair qty de token aglutinado '8uni' com preço", () => {
+    const result = parseList("detergente 8uni 9,99");
+    expect(result[0].name).toBe("detergente");
+    expect(result[0].qty).toBe(8);
+    expect(result[0].price).toBe(9.99);
+  });
+
+  it("deve extrair preço de token aglutinado 'arroz3kg12,90'", () => {
+    const result = parseList("arroz3kg12,90");
+    expect(result[0].name).toBe("arroz");
+    expect(result[0].price).toBe(12.90);
+  });
+
+  it("deve extrair qty e preço de 'sabão5und14,50'", () => {
+    const result = parseList("sabão5und14,50");
+    expect(result[0].name).toBe("sabão");
+    expect(result[0].qty).toBe(5);
+    expect(result[0].price).toBe(14.50);
+  });
+
+  it("deve preservar preço com separador de milhar '2.500,99'", () => {
+    const result = parseList("queijo 1 2.500,99");
+    expect(result[0].name).toBe("queijo");
+    expect(result[0].price).toBe(2500.99);
+  });
+
+  it("não deve tratar 'belo' como sufixo de qty em '7 belo'", () => {
+    const result = parseList("7 belo");
+    expect(result[0].name).toBe("7 belo");
+    expect(result[0].qty).toBe(1);
+  });
 });
 
 // ============================================================================

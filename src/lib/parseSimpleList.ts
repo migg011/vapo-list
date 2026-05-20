@@ -8,13 +8,22 @@ export interface ParsedItem {
 }
 
 const QUANTITY_WORDS = new Set([
-  "rolos", "rolo", "un", "unidade", "unidades",
-  "caixas", "caixa", "packs", "pack", "pacotes", "pacote",
+  "rolos", "rolo", "un", "und", "unid", "unidade", "unidades",
+  "caixas", "caixa", "cx", "packs", "pack", "pacotes", "pacote", "pct",
   "garrafas", "garrafa", "latas", "lata",
   "dúzias", "dúzia", "duzias", "duzia",
+  "x",
 ]);
 
 const BRIDGE_WORDS = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou"]);
+
+const TECHNICAL_UNIT_SUFFIX_RE = /^(g|kg|mg|ml|l|lt|lts|%)$/;
+const TECHNICAL_UNIT_WORDS = new Set([
+  "g", "kg", "mg", "ml", "l", "lt", "lts", "%",
+  "litro", "litros", "grama", "gramas",
+]);
+
+const PRICE_RE = /(?:R\$\s*)?(?:\d{1,3}(?:\.\d{3})*|\d+)[.,]\d{2}\b/g;
 
 function cleanVisualMarkers(line: string): string {
   return line
@@ -27,6 +36,42 @@ function cleanVisualMarkers(line: string): string {
     .trim();
 }
 
+function protectPrices(text: string): { text: string; prices: Array<{ placeholder: string; value: string; index: number }> } {
+  const prices: Array<{ placeholder: string; value: string; index: number }> = [];
+  let counter = 0;
+  const result = text.replace(PRICE_RE, (match) => {
+    const placeholder = ` __PRICE_${counter}__`;
+    prices.push({ placeholder, value: match, index: counter });
+    counter++;
+    return placeholder;
+  });
+  return { text: result, prices };
+}
+
+function restorePrices(text: string, prices: Array<{ placeholder: string; value: string; index: number }>): string {
+  let result = text;
+  for (const p of prices) {
+    result = result.replace(p.placeholder, " " + p.value);
+  }
+  return result;
+}
+
+function normalizeLexicalBoundaries(text: string): string {
+  return text
+    .replace(/(\d+)([a-zA-ZáàâãéèêíïóôõöúçÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ])/g, "$1 $2")
+    .replace(/([a-zA-ZáàâãéèêíïóôõöúçÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ])(\d+)/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeLine(line: string): string {
+  const cleaned = cleanVisualMarkers(line);
+  const { text: protected_text, prices } = protectPrices(cleaned);
+  const normalized = normalizeLexicalBoundaries(protected_text);
+  const restored = restorePrices(normalized, prices);
+  return restored.replace(/\s+/g, " ").trim();
+}
+
 function sanitizeName(name: string): string {
   return name
     .replace(/\s+/g, " ")
@@ -36,14 +81,14 @@ function sanitizeName(name: string): string {
 }
 
 function normalizeCurrency(value: string): string {
-  const asDotDecimal = parseFloat(value);
-  if (!isNaN(asDotDecimal) && value.includes(".")) {
-    const parts = value.split(".");
-    if (parts.length === 2 && parts[1].length <= 2 && parts[1].length > 0) {
-      return value;
-    }
+  if (value.includes(",")) {
+    return value.replace(/\./g, "").replace(",", ".");
   }
-  return value.replace(/\./g, "").replace(",", ".");
+  const parts = value.split(".");
+  if (parts.length === 2 && parts[1].length <= 2 && parts[1].length > 0) {
+    return value;
+  }
+  return value.replace(/\./g, "");
 }
 
 function extractPrice(tokens: string[]): { price: number | undefined; remaining: string[] } {
@@ -76,11 +121,13 @@ function extractPrice(tokens: string[]): { price: number | undefined; remaining:
   return { price, remaining };
 }
 
-const TECHNICAL_UNIT_SUFFIX_RE = /^(g|kg|mg|ml|l|lt|lts|%)$/;
-const TECHNICAL_UNIT_WORDS = new Set([
-  "g", "kg", "mg", "ml", "l", "lt", "lts", "%",
-  "litro", "litros", "grama", "gramas",
-]);
+function isShortQtySuffix(token: string): boolean {
+  const lower = token.toLowerCase();
+  if (TECHNICAL_UNIT_WORDS.has(lower)) return false;
+  if (BRIDGE_WORDS.has(lower)) return false;
+  if (/^[a-záàâãéèêíïóôõöúç]{1,3}$/i.test(token)) return true;
+  return false;
+}
 
 function extractQuantity(tokens: string[]): { qty: number; remaining: string[] } {
   const toRemove = new Set<number>();
@@ -98,26 +145,19 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
     const isParens = /^\(\d+\)$/.test(tokens[i]);
     const isEmbeddedEnd = /\d+$/.test(tokens[i]) && !isPureInt;
 
-    // ── Zero: remove from name, never qty ──
     if (num === 0) { toRemove.add(i); continue; }
 
-    // ── PHASE 1: Neutralize technical product specifications ──
-    // These are NEVER quantity — removed from name too (clean products)
-    // "150g", "500ml", "1kg", "2L", "70%"
     if (afterDigit && TECHNICAL_UNIT_SUFFIX_RE.test(afterDigit)) { toRemove.add(i); continue; }
-    // "2 L", "350 ml" — unit word in next token
     if (isPureInt && i + 1 < tokens.length && TECHNICAL_UNIT_WORDS.has(tokens[i + 1].toLowerCase())) {
       toRemove.add(i); toRemove.add(i + 1);
       continue;
     }
-    // Embedded purchase abbreviations: "12un", "3cx", "2pct" → qty, not spec
-    if (afterDigit && /^(un|und|cx|pct|pacote)$/.test(afterDigit)) {
+    if (afterDigit && /^(un|und|unid|cx|pct|pacote|x)$/i.test(afterDigit)) {
       if (!qtyFound && num <= 999) { qty = num; qtyFound = true; }
       toRemove.add(i);
       continue;
     }
 
-    // ── PHASE 2: Extract purchase quantity ──
     if (isParens) {
       if (num > 200) continue;
       if (!qtyFound) { qty = num; qtyFound = true; toRemove.add(i); }
@@ -127,18 +167,20 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
     if (isPureInt) {
       if (num > 999) continue;
       const nextIsQtyWord = i + 1 < tokens.length && QUANTITY_WORDS.has(tokens[i + 1].toLowerCase());
+      const nextIsShortSuffix = i + 1 < tokens.length && isShortQtySuffix(tokens[i + 1]);
       const prevIsBridge = i > 0 && BRIDGE_WORDS.has(tokens[i - 1].toLowerCase());
-      // "Café 3 Corações" — skip if next is a regular word
-      if (i + 1 < tokens.length && /[a-záàâãéèêíïóôõöúç]/i.test(tokens[i + 1][0]) && !nextIsQtyWord) continue;
-      // "2 em 1" — skip numbers after bridge words
+
       if (prevIsBridge) continue;
-      if (nextIsQtyWord) {
-        qty = num; qtyFound = true;
+
+      if (nextIsQtyWord || nextIsShortSuffix) {
+        if (!qtyFound && num <= 999) { qty = num; qtyFound = true; }
         toRemove.add(i);
         toRemove.add(i + 1);
         continue;
       }
-      // Numbers > 200 without qty word → likely model numbers, keep in name
+
+      if (i + 1 < tokens.length && /[a-záàâãéèêíïóôõöúç]/i.test(tokens[i + 1][0])) continue;
+
       if (num > 200) continue;
       if (!qtyFound) {
         qty = num; qtyFound = true;
@@ -147,7 +189,6 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
       continue;
     }
 
-    // "tomate2" — embedded end digit (weakest signal)
     if (isEmbeddedEnd) {
       if (num > 200) continue;
       if (!qtyFound) {
@@ -170,10 +211,6 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
   }
 
   return { qty, remaining };
-}
-
-function normalizeLine(line: string): string {
-  return cleanVisualMarkers(line).trim();
 }
 
 export function parseList(textoBruto: string): ParsedItem[] {

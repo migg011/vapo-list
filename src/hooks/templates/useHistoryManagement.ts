@@ -5,7 +5,7 @@ import { getCurrentMonthKey, formatMonth, isFutureMonth } from "../../utils/form
 import { storage } from "../../utils/storage";
 import { ITEM_STATUS } from "../../constants/categories";
 import { touchRoom } from "../../lib/firebaseUtils";
-import type { Item, Category, HistoryRecord, YearSummary } from "../../types";
+import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "../../types";
 
 interface UseHistoryManagementOptions {
   onError?: (error: string) => void;
@@ -28,8 +28,12 @@ const itemDoc = (listId: string, itemId: string) => doc(db, "salas", listId, "it
 function buildMonthSnapshot(monthKey: string, items: Item[], categories: Category[]): HistoryRecord {
   const categoryTotals: HistoryRecord["categoryTotals"] = {};
   let totalSpent = 0, totalProjected = 0;
+  const frozenItems: HistoryItem[] = [];
 
   items.forEach((it) => {
+    const frozen: HistoryItem = { id: it.id, name: it.name, categoryId: it.categoryId, qty: it.qty, status: it.status, price: it.price };
+    frozenItems.push(frozen);
+
     if (it.status === ITEM_STATUS.SKIP) return;
     const price = typeof it.price === "number" ? it.price : 0;
     const sub = price * it.qty;
@@ -47,7 +51,7 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
     if (b.spent > topSpent) { topSpent = b.spent; topCategoryId = id; topCategoryName = b.name; }
   });
 
-  return { id: monthKey, monthName: formatMonth(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== ITEM_STATUS.SKIP).length, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
+  return { id: monthKey, monthName: formatMonth(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== ITEM_STATUS.SKIP).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
 }
 
 function finalizeMonth(monthKey: string, items: Item[], categories: Category[], history: HistoryRecord[], sharedListId: string, force?: boolean) {

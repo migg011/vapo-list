@@ -1,5 +1,5 @@
 import { useMemo, memo, useState } from 'react';
-import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle } from 'lucide-react';
+import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download } from 'lucide-react';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { HistoryRecord } from '@/types';
 import {
@@ -25,6 +25,7 @@ interface MonthDetailModalProps {
   record: HistoryRecord | null;
   previousRecord?: HistoryRecord | null;
   onDeleteRecord?: (id: string) => void;
+  onExportRecord?: (record: HistoryRecord) => void;
 }
 
 function MonthDetailModalComponent({
@@ -33,6 +34,7 @@ function MonthDetailModalComponent({
   record,
   previousRecord,
   onDeleteRecord,
+  onExportRecord,
 }: MonthDetailModalProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -203,15 +205,26 @@ function MonthDetailModalComponent({
             )}
           </div>
 
-          {onDeleteRecord && (
-            <div className="pt-5 mt-6 border-t border-border flex justify-end">
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                className="flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors"
-              >
-                <Trash2 className="h-4 w-4" />
-                Excluir este mês
-              </button>
+          {(onDeleteRecord || onExportRecord) && (
+            <div className="pt-5 mt-6 border-t border-border flex items-center justify-between">
+              {onExportRecord && (
+                <button
+                  onClick={() => record && onExportRecord(record)}
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors"
+                >
+                  <Download className="h-4 w-4" />
+                  Exportar PDF
+                </button>
+              )}
+              {onDeleteRecord && (
+                <button
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors ml-auto"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Excluir este mês
+                </button>
+              )}
             </div>
           )}
         </DialogContent>

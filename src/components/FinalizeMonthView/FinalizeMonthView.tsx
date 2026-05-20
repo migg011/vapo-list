@@ -3,6 +3,7 @@ import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info } from 'lucide
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { HistoryRecord } from '../../types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
+import { exportHistoryPDF } from '../../services/ExportService';
 import {
   Popover,
   PopoverContent,
@@ -58,6 +59,10 @@ export default function FinalizeMonthView({
     setIsModalOpen(true);
   };
 
+  const handleExport = (record: HistoryRecord) => {
+    exportHistoryPDF(record, []);
+  };
+
   const previousRecord = useMemo(() => {
     if (!selectedRecord) return null;
     const index = sortedHistory.findIndex(r => r.id === selectedRecord.id);
@@ -86,6 +91,7 @@ export default function FinalizeMonthView({
         record={selectedRecord}
         previousRecord={previousRecord ?? undefined}
         onDeleteRecord={onRemoveRecord}
+        onExportRecord={handleExport}
       />
 
       <div className={styles.header}>

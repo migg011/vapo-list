@@ -184,7 +184,28 @@ describe("detectItemSegments - WhatsApp-style realistic lists", () => {
     const result = detectItemSegments("arroz 3 4,99 feijão 2 6,50 leite");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
-    expect(result.items.length).toBeGreaterThanOrEqual(2);
+    expect(result.items.length).toBe(3);
+    expect(result.items[0].parsed.name).toBe("arroz");
+    expect(result.items[1].parsed.name).toBe("feijão");
+    expect(result.items[2].parsed.name).toBe("leite");
+  });
+
+  it("preserves last item after final price (no remainder loss)", () => {
+    const result = detectItemSegments("arroz 4,99 feijão 6,50 leite 2");
+    expect(result.isMulti).toBe(true);
+    expect(result.items.length).toBe(3);
+    expect(result.items[2].parsed.name).toBe("leite");
+    expect(result.items[2].parsed.qty).toBe(2);
+  });
+
+  it("handles composed glued tokens: arroz3 4,99 feijão5und 6,50", () => {
+    const result = detectItemSegments("arroz3 4,99 feijão5und 6,50");
+    expect(result.isMulti).toBe(true);
+    expect(result.items.length).toBe(2);
+    expect(result.items[0].parsed.name).toBe("arroz");
+    expect(result.items[0].parsed.qty).toBe(3);
+    expect(result.items[1].parsed.name).toBe("feijão");
+    expect(result.items[1].parsed.qty).toBe(5);
   });
 
   it("handles list with checkboxes stripped", () => {

@@ -3,6 +3,7 @@ import { Trophy, Eye } from 'lucide-react';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { HistoryRecord } from '../../types';
 import { MonthDetailModal } from './MonthDetailModal';
+import { exportHistoryPDF } from '../../services/ExportService';
 
 interface HistoryViewProps {
   history: HistoryRecord[];
@@ -22,6 +23,10 @@ export default function HistoryView({ history, onRemoveRecord }: HistoryViewProp
     setIsModalOpen(true);
   };
 
+  const handleExport = (record: HistoryRecord) => {
+    exportHistoryPDF(record, []);
+  };
+
   const previousRecord = useMemo(() => {
     if (!selectedRecord) return null;
     const index = sortedHistory.findIndex(r => r.id === selectedRecord.id);
@@ -37,6 +42,7 @@ export default function HistoryView({ history, onRemoveRecord }: HistoryViewProp
         record={selectedRecord}
         previousRecord={previousRecord ?? undefined}
         onDeleteRecord={onRemoveRecord}
+        onExportRecord={handleExport}
       />
       
       {/* Container visualmente separado do restante da tela */}

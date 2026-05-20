@@ -67,11 +67,7 @@ function segmentByPrices(text: string): string[] {
 
   const remainder = text.slice(cursor).trim();
   if (remainder.length > 0) {
-    if (segments.length > 0) {
-      segments[segments.length - 1] += " " + remainder;
-    } else {
-      segments.push(remainder);
-    }
+    segments.push(remainder);
   }
 
   return segments;
