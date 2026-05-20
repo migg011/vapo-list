@@ -18,7 +18,8 @@ type FinalizeResult =
   | { kind: "exists"; record: HistoryRecord }
   | { kind: "saved"; record: HistoryRecord }
   | { kind: "overwritten"; record: HistoryRecord }
-  | { kind: "error"; error: string };
+  | { kind: "error"; error: string }
+  | { kind: "pending_items"; pendingCount: number };
 
 interface UseHistoryManagementResult {
   history: HistoryRecord[];
@@ -103,6 +104,9 @@ export function useHistoryManagement(
     const monthKey = options?.monthKey ?? getCurrentMonthKey();
 
     if (isFutureMonth(monthKey)) return { kind: "future" };
+
+    const pendingItems = items.filter((it) => it.status === ITEM_STATUS.PENDING);
+    if (pendingItems.length > 0) return { kind: "pending_items", pendingCount: pendingItems.length };
 
     const snapshot = buildMonthSnapshot(monthKey, items, categories);
     if (snapshot.itemsCount === 0) return { kind: "empty" };

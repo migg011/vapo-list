@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2 } from 'lucide-react';
+import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2, AlertCircle } from 'lucide-react';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
 import type { HistoryRecord } from '../../types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
@@ -24,6 +24,7 @@ interface FinalizeMonthViewProps {
   onRemoveRecord: (id: string) => void;
   onInfoClick?: () => void;
   isFinalizing?: boolean;
+  pendingCount?: number;
 }
 
 export default function FinalizeMonthView({
@@ -32,6 +33,7 @@ export default function FinalizeMonthView({
   onRemoveRecord,
   onInfoClick,
   isFinalizing = false,
+  pendingCount = 0,
 }: FinalizeMonthViewProps) {
   const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -149,6 +151,16 @@ export default function FinalizeMonthView({
         {isFinalizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />}
         {isFinalizing ? 'Fechando mês...' : 'Finalizar Mês Atual'}
       </button>
+
+      {pendingCount > 0 && (
+        <div className={styles.pendingWarning}>
+          <AlertCircle className="h-4 w-4" />
+          <span>
+            Existem <strong>{pendingCount}</strong> {pendingCount === 1 ? 'item pendente' : 'itens pendentes'}.
+            Marque todos como comprados antes de fechar o mês.
+          </span>
+        </div>
+      )}
 
       {history.length > 0 && (
         <div className={styles.historySection}>

@@ -113,6 +113,12 @@ export function detectItemSegments(rawText: string): SegmentationResult {
   if (!trimmed.includes("\n")) {
     const prices = findPrices(trimmed);
 
+    // SINGLE PRICE = SINGLE ITEM. Never trigger multi-item for single-price inputs.
+    // This restores the "vapo" experience: "queijo 1 2500,99" is always one item.
+    if (prices.length === 1) {
+      return { items: [], isMulti: false, confidence: "none" };
+    }
+
     if (prices.length >= 2) {
       const segments = segmentByPrices(trimmed);
       const validSegments = segments.filter(validateSegment);
@@ -147,6 +153,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       }
     }
 
+    // Standalone numbers path: only trigger with 3+ numbers and strong repeated structure.
+    // 2 numbers is too ambiguous (could be qty + price without R$ prefix).
     const tokens = trimmed.split(/\s+/);
     let standaloneNumbers = 0;
     for (let i = 0; i < tokens.length; i++) {
@@ -159,7 +167,7 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       standaloneNumbers++;
     }
 
-    if (standaloneNumbers >= 2 && prices.length === 0) {
+    if (standaloneNumbers >= 3 && prices.length === 0) {
       let currentSegment = "";
       const segments: string[] = [];
 

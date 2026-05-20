@@ -88,6 +88,8 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
       showInfo('Não é possível finalizar um mês futuro');
     } else if (r.kind === 'empty') {
       showInfo('Adicione itens antes de finalizar');
+    } else if (r.kind === 'pending_items') {
+      showError(`Marque ${r.pendingCount} ${r.pendingCount === 1 ? 'item como comprado' : 'itens como comprados'} antes de fechar o mês`);
     } else if (r.kind === 'exists') {
       onOverwrite(r.record);
     } else if (r.kind === 'saved') {
