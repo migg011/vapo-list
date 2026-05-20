@@ -10,13 +10,13 @@
  * - id obrigatório e deve bater com document ID
  * - name: 1-100 chars, não vazio
  * - categoryId: 1-50 chars
- * - qty: número positivo, max 99999
+ * - qty: número positivo, max 999
  * - status: 'pending' | 'bought' | 'skip'
- * - price: null ou número 0-999999
+ * - price: null ou número 0-9999.99
  */
 
 import { serverTimestamp, FieldValue } from 'firebase/firestore';
-import { validateItemName, sanitizePrice, validateQuantity } from './validateItemName';
+import { validateItemName, sanitizePrice, validateQuantity, MAX_PRICE, MAX_QTY } from './validateItemName';
 
 export interface ItemCreatePayload {
   id: string;
@@ -64,7 +64,7 @@ export function createItemPayload(
 
   // Normalizar qty (deve ser positivo integer)
   const cleanQty = validateQuantity(qty);
-  if (cleanQty < 1 || cleanQty > 99999) {
+  if (cleanQty < 1 || cleanQty > MAX_QTY) {
     return null;
   }
 
@@ -75,9 +75,9 @@ export function createItemPayload(
     return null;
   }
 
-  // Normalizar price (null ou 0-999999)
+  // Normalizar price (null ou 0-MAX_PRICE)
   const cleanPrice = sanitizePrice(price);
-  if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > 999999)) {
+  if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > MAX_PRICE)) {
     return null;
   }
 
@@ -125,7 +125,7 @@ export function updateItemPayload(
   // Se qty está sendo atualizado
   if ('qty' in partialUpdate) {
     const cleanQty = validateQuantity(partialUpdate.qty);
-    if (cleanQty < 1 || cleanQty > 99999) {
+    if (cleanQty < 1 || cleanQty > MAX_QTY) {
       return null;
     }
     payload.qty = cleanQty;
@@ -144,7 +144,7 @@ export function updateItemPayload(
   // Se price está sendo atualizado
   if ('price' in partialUpdate) {
     const cleanPrice = sanitizePrice(partialUpdate.price);
-    if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > 999999)) {
+    if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > MAX_PRICE)) {
       return null;
     }
     payload.price = cleanPrice ?? null;

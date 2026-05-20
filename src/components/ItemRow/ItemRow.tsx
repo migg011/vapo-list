@@ -3,6 +3,7 @@ import { CircleCheckBig, Circle, Trash2, SkipForward, Tag, Minus, Plus, ChevronD
 import styles from './ItemRow.module.css';
 import { ITEM_STATUS } from '../../constants/categories';
 import { formatBRL } from '../../utils/formatting/formatCurrency';
+import { MAX_PRICE } from '../../utils/validation/validateItemName';
 import type { Item, Category } from '../../types';
 
 interface ItemRowProps {
@@ -48,7 +49,23 @@ function ItemRowComponent({
     onUpdateQty(item.id, -1);
   };
 
-  const totalPrice = item.price ? item.price * item.qty : null;
+  const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= MAX_PRICE
+    ? item.price : null;
+  const safeQty = typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+  const totalPrice = safePrice ? safePrice * safeQty : null;
+  const safeTotalPrice = totalPrice !== null && Number.isFinite(totalPrice) ? totalPrice : null;
+
+  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    if (v === '') {
+      onUpdatePrice(item.id, undefined);
+      return;
+    }
+    const num = Number(v);
+    if (!Number.isFinite(num) || num < 0) return;
+    if (num > MAX_PRICE) return;
+    onUpdatePrice(item.id, num);
+  };
 
   return (
     <div
@@ -78,11 +95,11 @@ function ItemRowComponent({
           aria-expanded={expanded}
         >
           <span className={styles.name}>{item.name}</span>
-          {(totalPrice || isSkip) && (
+          {(safeTotalPrice || isSkip) && (
             <span className={styles.metaLine}>
               {isSkip && <span className={styles.skipBadge}>Pulado</span>}
-              {totalPrice && (
-                <span className={styles.priceTag}>{formatBRL(totalPrice)}</span>
+              {safeTotalPrice && (
+                <span className={styles.priceTag}>{formatBRL(safeTotalPrice)}</span>
               )}
             </span>
           )}
@@ -140,14 +157,12 @@ function ItemRowComponent({
               type="number"
               inputMode="decimal"
               min={0}
+              max={MAX_PRICE}
               step="0.01"
               placeholder="0,00"
               className={styles.priceInput}
-              value={item.price ?? ''}
-              onChange={(e) => {
-                const v = e.target.value;
-                onUpdatePrice(item.id, v === '' ? undefined : Number(v));
-              }}
+              value={safePrice ?? ''}
+              onChange={handlePriceChange}
               aria-label={`Preço unitário de ${item.name}`}
             />
           </label>

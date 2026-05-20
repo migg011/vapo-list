@@ -33,6 +33,7 @@ import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
+import { validateFinancialItem } from '@/utils/validation/validateItemName';
 
 function normalizeImportName(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
@@ -64,8 +65,13 @@ export default function ShoppingApp() {
     if (!listId || importLockRef.current) return;
     importLockRef.current = true;
     try {
-      const safePrice = typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0 ? item.price : null;
-      const safeQty = typeof item.qty === "number" && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+      const validation = validateFinancialItem(item.price, item.qty);
+      if (!validation.valid) {
+        console.warn(`[handleBulkImportItem] Rejeitado: ${validation.error}`, item);
+        return;
+      }
+      const safePrice = validation.price;
+      const safeQty = validation.qty;
       const key = normalizeImportName(item.name);
       const existing = itemsRef.current.find((it) => normalizeImportName(it.name) === key);
 

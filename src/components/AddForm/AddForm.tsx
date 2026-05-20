@@ -5,6 +5,7 @@ import styles from './AddForm.module.css';
 import type { Category } from '../../types';
 import { detectItemSegments, type ItemSegment } from '@/lib/detectItemSegments';
 import type { ParsedItem } from '@/lib/parseSimpleList';
+import { validateFinancialItem } from '@/utils/validation/validateItemName';
 
 interface AddFormProps {
   categories: Category[];
@@ -54,11 +55,16 @@ export default function AddForm({ categories, onAdd, onAddParsed, onAddCategory,
       return;
     }
 
-    // Single parsed item with price or qty > 1: use parsed data directly
+    // Single parsed item with price or qty > 1: validate and use parsed data
     if (segmentation.items.length === 1 && onAddParsed) {
       const parsed = segmentation.items[0].parsed;
       if (parsed.price !== undefined || parsed.qty > 1) {
-        onAddParsed(parsed);
+        const validation = validateFinancialItem(parsed.price, parsed.qty);
+        if (!validation.valid) {
+          setError(validation.error ?? 'Valor inválido');
+          return;
+        }
+        onAddParsed({ ...parsed, price: validation.price ?? undefined, qty: validation.qty });
         setName('');
         setError('');
         return;

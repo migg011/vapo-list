@@ -1,7 +1,17 @@
+export const MAX_PRICE = 9999.99;
+export const MAX_QTY = 999;
+
 interface ValidationResult {
   valid: boolean;
   error?: string;
   value?: string;
+}
+
+interface FinancialValidationResult {
+  valid: boolean;
+  error?: string;
+  price: number | null;
+  qty: number;
 }
 
 export function validateItemName(raw: unknown): ValidationResult {
@@ -31,17 +41,48 @@ export function validateItemName(raw: unknown): ValidationResult {
   return { valid: true, value: truncated };
 }
 
+export function validateFinancialItem(price: number | undefined, qty: number): FinancialValidationResult {
+  // Validate price
+  let safePrice: number | null = null;
+  if (price !== undefined && price !== null) {
+    if (typeof price !== 'number' || !Number.isFinite(price) || Number.isNaN(price)) {
+      return { valid: false, error: 'Valor inválido', price: null, qty: 1 };
+    }
+    if (price < 0) {
+      return { valid: false, error: 'Valor não pode ser negativo', price: null, qty: 1 };
+    }
+    if (price > MAX_PRICE) {
+      return { valid: false, error: `Valor máximo permitido: R$ ${MAX_PRICE.toFixed(2).replace('.', ',')}`, price: null, qty: 1 };
+    }
+    safePrice = Math.round(price * 100) / 100;
+  }
+
+  // Validate qty
+  let safeQty = 1;
+  if (typeof qty !== 'number' || !Number.isFinite(qty) || Number.isNaN(qty)) {
+    safeQty = 1;
+  } else if (qty < 1) {
+    safeQty = 1;
+  } else if (qty > MAX_QTY) {
+    return { valid: false, error: `Quantidade máxima: ${MAX_QTY}`, price: safePrice, qty: 1 };
+  } else {
+    safeQty = Math.round(qty);
+  }
+
+  return { valid: true, price: safePrice, qty: safeQty };
+}
+
 export function validateQuantity(raw: unknown): number {
   if (raw === undefined || raw === null) return 1;
   const num = Number(raw);
   if (!Number.isFinite(num) || Number.isNaN(num)) return 1;
   const rounded = Math.round(num);
-  return Math.max(1, rounded);
+  return Math.max(1, Math.min(MAX_QTY, rounded));
 }
 
 export function sanitizePrice(raw: unknown): number | null {
   if (raw === undefined || raw === null) return null;
   const num = Number(raw);
-  if (!Number.isFinite(num) || Number.isNaN(num) || num < 0) return null;
+  if (!Number.isFinite(num) || Number.isNaN(num) || num < 0 || num > MAX_PRICE) return null;
   return Math.round(num * 100) / 100;
 }
