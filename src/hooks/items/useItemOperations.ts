@@ -25,7 +25,7 @@ interface UseItemOperationsOptions {
 
 interface UseItemOperationsResult {
   highlightedId: string | null;
-  addItem: (name: string, fallbackCategoryId: string) => AddItemResult;
+  addItem: (name: string, fallbackCategoryId: string) => Promise<AddItemResult>;
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;
@@ -67,7 +67,7 @@ export function useItemOperations(
   const isNotFound = (err: unknown) => err instanceof Error && err.message.includes("not found");
 
   const addItem = useCallback(
-    (name: string, fallbackCategoryId: string): AddItemResult => {
+    async (name: string, fallbackCategoryId: string): Promise<AddItemResult> => {
       const validation = validateItemName(name);
       if (!validation.valid) return { kind: "error", error: validation.error };
       if (!ready) return { kind: "error", error: "Lista não disponível" };
@@ -77,15 +77,21 @@ export function useItemOperations(
 
       const existing = items.find((it) => normalizeName(it.name) === key);
       if (existing) {
-        updateDoc(itemDoc(sharedListId!, existing.id), {
-          qty: increment(1),
-          status: ITEM_STATUS.PENDING,
-          updatedAt: serverTimestamp(),
-        }).catch((err) => { if (!isNotFound(err)) errorToast(`Erro ao atualizar "${cleanName}"`, err); });
-        touchRoom(sharedListId!);
-        setHighlightedId(existing.id);
-        setTimeout(() => setHighlightedId(null), 1200);
-        return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
+        try {
+          await updateDoc(itemDoc(sharedListId!, existing.id), {
+            qty: increment(1),
+            status: ITEM_STATUS.PENDING,
+            updatedAt: serverTimestamp(),
+          });
+          touchRoom(sharedListId!);
+          setHighlightedId(existing.id);
+          setTimeout(() => setHighlightedId(null), 1200);
+          successToast(`+1 ${cleanName}`);
+          return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
+        } catch (err) {
+          if (!isNotFound(err)) errorToast(`Erro ao atualizar "${cleanName}"`, err);
+          return { kind: "error", error: "Falha ao persistir alteração" };
+        }
       }
 
       const userPref = customCategories[categoryKey(cleanName)];
@@ -100,20 +106,23 @@ export function useItemOperations(
         return { kind: "error", error: "Falha ao normalizar dados" };
       }
 
-      setDoc(itemDoc(sharedListId!, itemId), payload)
-        .then(() => { successToast(`${cleanName} adicionado`); touchRoom(sharedListId!); })
-        .catch((err) => { if (!isNotFound(err)) errorToast(`Erro ao adicionar "${cleanName}"`, err); });
-
-      setHighlightedId(itemId);
-      setTimeout(() => setHighlightedId(null), 1200);
-
-      return {
-        kind: "added",
-        item: { id: itemId, name: cleanName, categoryId, qty: 1, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined },
-        categoryId,
-        autoDetected: Boolean(guessed),
-        fromUserPref: Boolean(userPref),
-      };
+      try {
+        await setDoc(itemDoc(sharedListId!, itemId), payload);
+        touchRoom(sharedListId!);
+        setHighlightedId(itemId);
+        setTimeout(() => setHighlightedId(null), 1200);
+        successToast(`${cleanName} adicionado`);
+        return {
+          kind: "added",
+          item: { id: itemId, name: cleanName, categoryId, qty: 1, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined },
+          categoryId,
+          autoDetected: Boolean(guessed),
+          fromUserPref: Boolean(userPref),
+        };
+      } catch (err) {
+        if (!isNotFound(err)) errorToast(`Erro ao adicionar "${cleanName}"`, err);
+        return { kind: "error", error: "Falha ao persistir item" };
+      }
     },
     [items, customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast],
   );

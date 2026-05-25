@@ -14,7 +14,7 @@ interface ShoppingAppListViewProps {
   list: UseShoppingListResult;
   onMenuClick: () => void;
   onAddCategory: () => void;
-  onAdd: (name: string, fallback: string) => AddItemResult;
+  onAdd: (name: string, fallback: string) => Promise<AddItemResult>;
   onRequestReset: () => void;
   onRequestClearAll: () => void;
   onRequestRemove: (item: Item) => void;

@@ -40,7 +40,7 @@ export interface UseShoppingListResult {
   highlightedId: string | null;
   acknowledgeMonthChange: (clear: boolean) => void;
 
-  addItem: (name: string, fallbackCategory?: string) => AddItemResult;
+  addItem: (name: string, fallbackCategory?: string) => Promise<AddItemResult>;
   removeItem: (id: string) => void;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | null) => void;

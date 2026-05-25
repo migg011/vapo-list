@@ -36,7 +36,7 @@ export default function AddForm({ categories, onAdd, onAddParsed, onAddCategory,
     return sanitized;
   };
 
-  const submit = (e: React.FormEvent): void => {
+  const submit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
     if (isAdding) return;
     const sanitizedName = sanitizeInput(name);
@@ -75,7 +75,7 @@ export default function AddForm({ categories, onAdd, onAddParsed, onAddCategory,
     const fallbackName = segmentation.items.length === 1
       ? segmentation.items[0].parsed.name
       : sanitizedName;
-    const result = onAdd(fallbackName, selectedCat);
+    const result = await onAdd(fallbackName, selectedCat);
     if (result && typeof result === 'object' && 'error' in result && result.error) {
       setError(String(result.error));
       return;

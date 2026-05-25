@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { doc, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
+import { doc, setDoc, deleteDoc, writeBatch, runTransaction } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { getCurrentMonthKey, formatMonth, isFutureMonth } from "../../utils/formatting/dateUtils";
 import { storage } from "../../utils/storage";
@@ -30,6 +30,15 @@ interface UseHistoryManagementResult {
   removeHistoryRecord: (id: string) => void;
   clearHistory: () => void;
   getYearSummary: (year?: number) => YearSummary;
+}
+
+class ExistingRecordError extends Error {
+  record: HistoryRecord;
+  constructor(record: HistoryRecord) {
+    super("History record already exists");
+    this.record = record;
+    this.name = "ExistingRecordError";
+  }
 }
 
 const historicoDoc = (id: string, hid: string) => doc(db, "salas", id, "historico", hid);
@@ -118,11 +127,21 @@ export function useHistoryManagement(
 
     setIsFinalizing(true);
     try {
-      await setDoc(historicoDoc(sharedListId, monthKey), snapshot);
+      await runTransaction(db, async (tx) => {
+        const ref = historicoDoc(sharedListId, monthKey);
+        const existingInTxn = await tx.get(ref);
+        if (existingInTxn.exists() && !options?.force) {
+          throw new ExistingRecordError(existingInTxn.data() as HistoryRecord);
+        }
+        tx.set(ref, snapshot);
+      });
       touchRoom(sharedListId);
       successToast(`${snapshot.monthName} registrado no histórico`);
       return existing ? { kind: "overwritten", record: snapshot } : { kind: "saved", record: snapshot };
     } catch (err) {
+      if (err instanceof ExistingRecordError) {
+        return { kind: "exists", record: err.record };
+      }
       const message = err instanceof Error ? err.message : "Erro desconhecido ao salvar histórico";
       errorToast(`Falha ao fechar mês: ${message}`);
       return { kind: "error", error: message };

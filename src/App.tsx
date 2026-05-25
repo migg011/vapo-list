@@ -1,3 +1,5 @@
+//FRONTEND
+
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
@@ -41,7 +43,9 @@ function VersionCheckProvider({ children }: { children: React.ReactNode }) {
 
 function HydrationSafe({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   if (!mounted) return <div className="min-h-screen bg-background" />;
   return <>{children}</>;
 }
@@ -56,14 +60,22 @@ const App = () => {
               <SessionIntegrityProvider>
                 <Toaster />
                 <Sonner />
-                <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                <BrowserRouter
+                  future={{
+                    v7_startTransition: true,
+                    v7_relativeSplatPath: true,
+                  }}
+                >
                   <HydrationSafe>
                     <ErrorBoundary>
                       <VersionCheckProvider>
                         <Routes>
                           <Route path="/" element={<Index />} />
                           <Route path="/join/:id" element={<JoinRoomPage />} />
-                          <Route path="/room/:roomId/finalize" element={<FinalizePage />} />
+                          <Route
+                            path="/room/:roomId/finalize"
+                            element={<FinalizePage />}
+                          />
                           <Route path="*" element={<NotFound />} />
                         </Routes>
                       </VersionCheckProvider>

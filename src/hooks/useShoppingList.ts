@@ -1,3 +1,5 @@
+//BACKEND + INTEGRAÇÃO COM BANCO DE DADOS
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/useAuth";
 import { useDisplayName } from "./useDisplayName";
@@ -35,29 +37,43 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     firebaseSync.roomOwnerId,
   );
 
-  const [localCustomCategories, setLocalCustomCategories] = useState<Record<string, string>>({});
-  const [localPreferences, setLocalPreferences] = useState<UserPreferences | null>(null);
+  const [localCustomCategories, setLocalCustomCategories] = useState<
+    Record<string, string>
+  >({});
+  const [localPreferences, setLocalPreferences] =
+    useState<UserPreferences | null>(null);
   const syncedFromFirestore = useRef(false);
 
   // Sync Firestore custom categories and preferences into local state on initial load
   useEffect(() => {
     if (firebaseSync.isReady && !syncedFromFirestore.current) {
-      if (firebaseSync.customCategories && Object.keys(firebaseSync.customCategories).length > 0) {
+      if (
+        firebaseSync.customCategories &&
+        Object.keys(firebaseSync.customCategories).length > 0
+      ) {
         setLocalCustomCategories(firebaseSync.customCategories);
       }
-      if (firebaseSync.categorizationPreferences
-          && Object.keys(firebaseSync.categorizationPreferences).length > 0) {
+      if (
+        firebaseSync.categorizationPreferences &&
+        Object.keys(firebaseSync.categorizationPreferences).length > 0
+      ) {
         setLocalPreferences(firebaseSync.categorizationPreferences);
       }
       syncedFromFirestore.current = true;
     }
-  }, [firebaseSync.isReady, firebaseSync.customCategories, firebaseSync.categorizationPreferences]);
+  }, [
+    firebaseSync.isReady,
+    firebaseSync.customCategories,
+    firebaseSync.categorizationPreferences,
+  ]);
 
-  const categorizationPreferences = firebaseSync.categorizationPreferences ?? localPreferences ?? null;
+  const categorizationPreferences =
+    firebaseSync.categorizationPreferences ?? localPreferences ?? null;
 
-  const categories: Category[] = firebaseSync.categories.length > 0
-    ? firebaseSync.categories
-    : (DEFAULT_CATEGORIES as Category[]);
+  const categories: Category[] =
+    firebaseSync.categories.length > 0
+      ? firebaseSync.categories
+      : (DEFAULT_CATEGORIES as Category[]);
 
   const ready = Boolean(roomMgmt.sharedListId) && firebaseSync.isReady;
 
@@ -102,7 +118,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const stats = useShoppingListStats(firebaseSync.items, categories);
 
   const sortedHistory = [...firebaseSync.history].sort((a, b) =>
-    a.id < b.id ? 1 : -1
+    a.id < b.id ? 1 : -1,
   );
 
   const isLoading = firebaseSync.isLoading || roomMgmt.isInitializing;

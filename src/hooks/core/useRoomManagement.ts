@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp, collection } from "firebase/firestore";
 import { db, auth } from "../../lib/firebase";
 
 interface UseRoomManagementOptions {
@@ -70,6 +70,13 @@ export function useRoomManagement(
       customCategories: {},
     });
 
+    // Add creator as first participant
+    await setDoc(doc(db, "salas", listId, "participantes", ownerId), {
+      uid: ownerId,
+      name: ownerName,
+      joinedAt: serverTimestamp(),
+    });
+
     localStorage.setItem("sharedListId", listId);
     setSharedListId(listId);
     onRoomCreated?.(listId);
@@ -84,6 +91,18 @@ export function useRoomManagement(
     if (!snap.exists()) throw new Error("Lista não encontrada");
     const data = snap.data();
     if (data.status === "deleted") throw new Error("Lista não encontrada");
+
+    // Add joining user as participant
+    const userId = auth?.currentUser?.uid;
+    const userName = displayName || "Sem nome";
+    if (userId) {
+      await setDoc(doc(db, "salas", trimmed, "participantes", userId), {
+        uid: userId,
+        name: userName,
+        joinedAt: serverTimestamp(),
+      }).catch(() => {});
+    }
+
     localStorage.setItem("sharedListId", trimmed);
     setSharedListId(trimmed);
     onRoomJoined?.(trimmed);

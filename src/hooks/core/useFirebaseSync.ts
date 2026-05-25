@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { collection, doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "../../constants/categories";
 import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
@@ -58,24 +58,24 @@ export function useFirebaseSync(
     let isMounted = true;
     let sessionEnded = false;
     let bootstrapConfirmed = false;
-    let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
     setIsLoading(true);
     setCategorizationPreferences(null);
 
     const triggerSessionEnd = (reason: SessionEndReason) => {
       if (isMounted && !sessionEnded && sharedListIdRef.current) {
         sessionEnded = true;
-        if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
         onSessionEndRef.current?.(reason);
       }
     };
 
-    // Grace period: don't declare room "not found" during bootstrap window
-    graceTimer = setTimeout(() => {
-      if (isMounted && !sessionEnded && !bootstrapConfirmed) {
+    // Probe room existence instead of fixed grace timer
+    getDoc(doc(db, "salas", sharedListId)).then((snap) => {
+      if (!isMounted || cancelled || sessionEnded || bootstrapConfirmed) return;
+      if (!snap.exists() || snap.data()?.status === "deleted") {
         triggerSessionEnd("not_found");
       }
-    }, 4000);
+    }).catch(() => {});
 
     const salaDoc = doc(db, "salas", sharedListId);
     const itemsCol = collection(db, "salas", sharedListId, "items");
@@ -101,7 +101,6 @@ export function useFirebaseSync(
       }
 
       bootstrapConfirmed = true;
-      if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
 
       if (Array.isArray(data.categories) && data.categories.length > 0) {
         setCategories(data.categories as Category[]);
@@ -161,7 +160,7 @@ export function useFirebaseSync(
 
     return () => {
       isMounted = false;
-      if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
+      cancelled = true;
       unsubSala(); unsubItems(); unsubHistorico(); unsubBase();
     };
   }, [sharedListId]);
