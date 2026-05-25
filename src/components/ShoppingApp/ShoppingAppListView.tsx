@@ -25,6 +25,7 @@ interface ShoppingAppListViewProps {
   onReportClick: () => void;
   onHistoryClick: () => void;
   onExportPDF: () => void;
+  onQRScan?: () => void;
 }
 
 export function ShoppingAppListView({
@@ -39,6 +40,7 @@ export function ShoppingAppListView({
   onReportClick,
   onHistoryClick,
   onExportPDF,
+  onQRScan,
 }: ShoppingAppListViewProps) {
   return (
     <div>
@@ -55,6 +57,7 @@ export function ShoppingAppListView({
         onFinalizeClick={onFinalizeClick}
         onHistoryClick={onHistoryClick}
         onExportPDF={onExportPDF}
+        onQRScan={onQRScan}
       />
 
       <div className="px-4 mt-3">

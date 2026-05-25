@@ -3,6 +3,7 @@ import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
 import { BatchPreviewModal } from '@/components/BatchPreviewModal';
+import { NFCeScannerModal } from '@/components/NFCeScanner/NFCeScannerModal';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -29,6 +30,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { ParsedItem } from '@/lib/parseSimpleList';
 import type { ItemSegment } from '@/lib/detectItemSegments';
+import { fetchNFCeHtml } from '@/services/nfce/nfceLookup';
+import type { NFCeData } from '@/services/nfce/types';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import styles from './ShoppingApp.module.css';
@@ -51,6 +54,7 @@ export default function ShoppingApp() {
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [batchSegments, setBatchSegments] = useState<ItemSegment[] | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
 
@@ -163,6 +167,22 @@ export default function ShoppingApp() {
     setBatchSegments(null);
   }, []);
 
+  const handleQRScan = useCallback(async (data: NFCeData) => {
+    showToast(`Consultando NFC-e de ${data.state}...`, "info", 5000);
+    try {
+      const result = await fetchNFCeHtml(data);
+      if (result.kind === "success") {
+        setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
+      } else if (result.kind === "unavailable") {
+        showToast("SEFAZ indisponível no momento", "warning", 5000);
+      } else {
+        showToast(result.error, "error", 5000);
+      }
+    } catch {
+      showToast("Erro inesperado ao consultar NFC-e", "error");
+    }
+  }, [showToast]);
+
   if (list.isInitializing) {
     return (
       <>
@@ -274,6 +294,7 @@ export default function ShoppingApp() {
           onReportClick={() => state.views.set('report')}
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
+          onQRScan={() => setScannerOpen(true)}
         />
       )}
 
@@ -355,6 +376,11 @@ export default function ShoppingApp() {
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
       <SessionEndedModal />
+      <NFCeScannerModal
+        open={scannerOpen}
+        onOpenChange={setScannerOpen}
+        onScan={handleQRScan}
+      />
       <BatchPreviewModal
         open={batchSegments !== null}
         onOpenChange={(open) => { if (!open) handleBatchCancel(); }}

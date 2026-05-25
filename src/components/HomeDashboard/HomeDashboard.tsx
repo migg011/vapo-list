@@ -1,4 +1,4 @@
-import { Upload, BarChart3, CalendarCheck, History, FileDown } from 'lucide-react';
+import { Upload, BarChart3, CalendarCheck, History, FileDown, ScanLine } from 'lucide-react';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { ShoppingStats } from '@/types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
@@ -20,6 +20,7 @@ interface HomeDashboardProps {
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
   onExportPDF: () => void;
+  onQRScan?: () => void;
 }
 
 export function HomeDashboard({
@@ -29,6 +30,7 @@ export function HomeDashboard({
   onFinalizeClick,
   onHistoryClick,
   onExportPDF,
+  onQRScan,
 }: HomeDashboardProps) {
   const [importOpen, setImportOpen] = useState(false);
 
@@ -111,6 +113,18 @@ export function HomeDashboard({
           </button>
         ))}
       </div>
+
+      {/* QR Code scan */}
+      {onQRScan && (
+        <button
+          type="button"
+          onClick={onQRScan}
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-card border border-border/50 hover:border-primary/30 hover:bg-primary/5 active:scale-[0.98] transition-all text-xs font-semibold text-muted-foreground hover:text-foreground"
+        >
+          <ScanLine className="h-4 w-4" strokeWidth={2} />
+          Escanear QR Code da Nota
+        </button>
+      )}
 
       {onAddItem && (
         <ImportListModal
