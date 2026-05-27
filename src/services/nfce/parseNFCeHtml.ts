@@ -156,6 +156,44 @@ function isTotalRow(cells: string[]): boolean {
     cells.length - 1;
 }
 
+const QTDE_PREFIX_RE = /(?:Qtde\.?|Quantidade|Qtd\.?)\s*[:.]?\s*/i;
+const VLR_PREFIX_RE = /(?:Vl\.?\s*(?:Unit\.?|Unitário)?)\s*[:.]?\s*/i;
+
+function extractFromSefazAmTable(table: Element): NFCeProduct[] {
+  const rows = table.querySelectorAll("tr[id]");
+  if (rows.length === 0) return [];
+
+  const products: NFCeProduct[] = [];
+
+  rows.forEach((row) => {
+    const nameEl = row.querySelector("span.txtTit");
+    const name = stripHtml(nameEl?.textContent ?? "");
+    if (!name || name.length < 2) return;
+
+    let qtyVal = 1;
+    const qtdEl = row.querySelector("span.Rqtd");
+    if (qtdEl) {
+      const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
+      const qty = parseBrazilianNumber(raw);
+      if (qty !== null && qty >= 1) {
+        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+      }
+    }
+
+    let price: number | undefined;
+    const valorEl = row.querySelector("span.valor");
+    if (valorEl) {
+      const raw = stripHtml(valorEl.textContent ?? "").trim();
+      const parsed = parseBrazilianNumber(raw);
+      if (parsed !== null) price = parsed;
+    }
+
+    products.push({ name, qty: qtyVal, price });
+  });
+
+  return dedupeByKey(products, (p) => p.name.toLowerCase());
+}
+
 function extractFromTable(table: Element): NFCeProduct[] {
   const rows = table.querySelectorAll("tr");
   if (rows.length < 2) return [];
@@ -257,6 +295,9 @@ export function parseNFCeItems(html: string): NFCeProduct[] {
 
   const table = findProductTable(doc);
   if (table) {
+    const amItems = extractFromSefazAmTable(table);
+    if (amItems.length > 0) return amItems;
+
     const items = extractFromTable(table);
     if (items.length > 0) return items;
   }
@@ -264,6 +305,10 @@ export function parseNFCeItems(html: string): NFCeProduct[] {
   const allTables = doc.querySelectorAll("table");
   for (const t of allTables) {
     if (t === table) continue;
+
+    const amItems = extractFromSefazAmTable(t);
+    if (amItems.length > 0) return amItems;
+
     const items = extractFromTable(t);
     if (items.length > 0) return items;
   }

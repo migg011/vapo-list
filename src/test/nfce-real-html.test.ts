@@ -286,3 +286,293 @@ describe("parseNFCeItems — Encoding and edge cases", () => {
     expect(items[0].qty).toBe(999);
   });
 });
+
+const SEFAZ_AM_REAL_HTML = `
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>Consulta de NFC-e</title></head>
+<body>
+  <table id="tabResult">
+    <tbody>
+      <tr id="Item 1">
+        <td>
+          <span class="txtTit">ARROZ TIPO 1 KG</span>
+          <span class="RCod">Código: 47880</span>
+          <span class="Rqtd"><strong>Qtde.:</strong> 2</span>
+          <span class="RUN">PTVI</span>
+          <span class="RvlUnit"><strong>Vl. Unit.:</strong> 25,90</span>
+        </td>
+        <td class="txtTit noWrap">
+          Vl. Total<br>
+          <span class="valor">51,80</span>
+        </td>
+      </tr>
+      <tr id="Item 2">
+        <td>
+          <span class="txtTit">FEIJÃO PRETO 1KG</span>
+          <span class="RCod">Código: 12345</span>
+          <span class="Rqtd"><strong>Qtde.:</strong> 3</span>
+          <span class="RUN">UN</span>
+          <span class="RvlUnit"><strong>Vl. Unit.:</strong> 8,50</span>
+        </td>
+        <td class="txtTit noWrap">
+          Vl. Total<br>
+          <span class="valor">25,50</span>
+        </td>
+      </tr>
+      <tr id="Item 3">
+        <td>
+          <span class="txtTit">LEITE INTEGRAL 1L</span>
+          <span class="RCod">Código: 99999</span>
+          <span class="Rqtd"><strong>Qtde.:</strong> 4</span>
+          <span class="RUN">UN</span>
+          <span class="RvlUnit"><strong>Vl. Unit.:</strong> 4,80</span>
+        </td>
+        <td class="txtTit noWrap">
+          Vl. Total<br>
+          <span class="valor">19,20</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>
+`;
+
+describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
+  it("extracts products from real SEFAZ-AM span-based layout", () => {
+    const items = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+    expect(items).toHaveLength(3);
+  });
+
+  it("extracts correct product names", () => {
+    const items = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+    expect(items[0].name).toBe("ARROZ TIPO 1 KG");
+    expect(items[1].name).toBe("FEIJÃO PRETO 1KG");
+    expect(items[2].name).toBe("LEITE INTEGRAL 1L");
+  });
+
+  it("extracts correct quantities from span.Rqtd", () => {
+    const items = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+    expect(items[0].qty).toBe(2);
+    expect(items[1].qty).toBe(3);
+    expect(items[2].qty).toBe(4);
+  });
+
+  it("extracts correct total prices from span.valor", () => {
+    const items = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+    expect(items[0].price).toBe(51.8);
+    expect(items[1].price).toBe(25.5);
+    expect(items[2].price).toBe(19.2);
+  });
+
+  it("skips rows without product name", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table id="tabResult">
+        <tbody>
+          <tr id="Item 1">
+            <td>
+              <span class="txtTit">ARROZ</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 2</span>
+              <span class="valor">20,00</span>
+            </td>
+          </tr>
+          <tr id="Item 2">
+            <td>
+              <span class="RCod">Código: 12345</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toBe("ARROZ");
+  });
+
+  it("handles qty with varying formats", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table id="tabResult">
+        <tbody>
+          <tr id="Item 1">
+            <td>
+              <span class="txtTit">PRODUTO A</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 1</span>
+              <span class="valor">10,00</span>
+            </td>
+          </tr>
+          <tr id="Item 2">
+            <td>
+              <span class="txtTit">PRODUTO B</span>
+              <span class="Rqtd">Quantidade: 5</span>
+              <span class="valor">50,00</span>
+            </td>
+          </tr>
+          <tr id="Item 3">
+            <td>
+              <span class="txtTit">PRODUTO C</span>
+              <span class="Rqtd>Qtd.: 10</span>
+              <span class="valor">100,00</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("handles SEFAZ-AM structure with other tables present", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table class="header"><tr><td>Dados</td></tr></table>
+      <table id="tabResult">
+        <tbody>
+          <tr id="Item 1">
+            <td>
+              <span class="txtTit">CAFÉ</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 1</span>
+              <span class="valor">15,90</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table class="totals"><tr><td>Total: 15,90</td></tr></table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toBe("CAFÉ");
+  });
+
+  it("deduplicates products with same name in SEFAZ-AM layout", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table id="tabResult">
+        <tbody>
+          <tr id="Item 1">
+            <td>
+              <span class="txtTit">ARROZ</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 2</span>
+              <span class="valor">20,00</span>
+            </td>
+          </tr>
+          <tr id="Item 2">
+            <td>
+              <span class="txtTit">Arroz</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 1</span>
+              <span class="valor">10,00</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(1);
+  });
+
+  it("handles price with thousands separator in SEFAZ-AM layout", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table id="tabResult">
+        <tbody>
+          <tr id="Item 1">
+            <td>
+              <span class="txtTit">TV 65"</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 1</span>
+              <span class="valor">3.499,90</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(1);
+    expect(items[0].price).toBe(3499.9);
+  });
+
+  it("handles qty > 999 clamped in SEFAZ-AM layout", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table id="tabResult">
+        <tbody>
+          <tr id="Item 1">
+            <td>
+              <span class="txtTit">GARRAFAS</span>
+              <span class="Rqtd"><strong>Qtde.:</strong> 1500</span>
+              <span class="valor">1500,00</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(999);
+  });
+
+  it("full real SEFAZ-AM HTML with header and footer", () => {
+    const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>Consulta NFC-e</title></head>
+<body>
+  <h2>Dados da Nota</h2>
+  <table class="info">
+    <tr><td>Emitente: Supermercado XYZ</td></tr>
+    <tr><td>CNPJ: 12.345.678/0001-99</td></tr>
+  </table>
+
+  <h2>Produtos</h2>
+  <table id="tabResult">
+    <tbody>
+      <tr id="Item 1">
+        <td>
+          <span class="txtTit">ARROZ TIPO 1 KG</span>
+          <span class="RCod">Código: 47880</span>
+          <span class="Rqtd"><strong>Qtde.:</strong> 2</span>
+          <span class="RUN">PTVI</span>
+          <span class="RvlUnit"><strong>Vl. Unit.:</strong> 25,90</span>
+        </td>
+        <td class="txtTit noWrap">
+          Vl. Total<br>
+          <span class="valor">51,80</span>
+        </td>
+      </tr>
+      <tr id="Item 2">
+        <td>
+          <span class="txtTit">FEIJÃO PRETO 1KG</span>
+          <span class="RCod">Código: 12345</span>
+          <span class="Rqtd"><strong>Qtde.:</strong> 3</span>
+          <span class="RUN">UN</span>
+          <span class="RvlUnit"><strong>Vl. Unit.:</strong> 8,50</span>
+        </td>
+        <td class="txtTit noWrap">
+          Vl. Total<br>
+          <span class="valor">25,50</span>
+        </td>
+      </tr>
+      <tr id="Item 3">
+        <td>
+          <span class="txtTit">ÓLEO DE SOJA 900ML</span>
+          <span class="RCod">Código: 67890</span>
+          <span class="Rqtd"><strong>Qtde.:</strong> 2</span>
+          <span class="RUN">UN</span>
+          <span class="RvlUnit"><strong>Vl. Unit.:</strong> 6,50</span>
+        </td>
+        <td class="txtTit noWrap">
+          Vl. Total<br>
+          <span class="valor">13,00</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="totais">
+    <tr><td>Total:</td><td>90,30</td></tr>
+  </table>
+</body>
+</html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(3);
+    expect(items[0].name).toBe("ARROZ TIPO 1 KG");
+    expect(items[0].qty).toBe(2);
+    expect(items[0].price).toBe(51.8);
+    expect(items[1].name).toBe("FEIJÃO PRETO 1KG");
+    expect(items[2].name).toBe("ÓLEO DE SOJA 900ML");
+  });
+});
