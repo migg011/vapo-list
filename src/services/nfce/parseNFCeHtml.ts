@@ -129,7 +129,25 @@ function guessColumns(headerCells: string[], sampleRow: string[]): ColumnGuess |
 
   if (nameIdx === -1 || priceIdx === -1) return null;
 
-  return { nameIdx, qtyIdx: qtyIdx === -1 && sampleRow.length > priceIdx ? priceIdx - 1 : qtyIdx, priceIdx, totalIdx };
+  // SECURITY FIX: Melhor tratamento de qtyIdx ausente
+  // Se qty não foi detectado, tenta usar coluna anterior ao preço
+  // MAS VALIDAR que a coluna tem números válidos
+  let finalQtyIdx = qtyIdx;
+  if (finalQtyIdx === -1 && sampleRow.length > priceIdx) {
+    const potentialQtyIdx = priceIdx - 1;
+    const potentialQtyValue = sampleRow[potentialQtyIdx]?.trim();
+    
+    // SECURITY FIX: Validar que é realmente um número
+    if (potentialQtyValue && !Number.isNaN(parseFloat(potentialQtyValue))) {
+      const qtyNum = parseBrazilianNumber(potentialQtyValue);
+      // Só usar se parecer quantidade válida (1-999)
+      if (qtyNum !== null && qtyNum >= 1 && qtyNum <= 999) {
+        finalQtyIdx = potentialQtyIdx;
+      }
+    }
+  }
+
+  return { nameIdx, qtyIdx: finalQtyIdx, priceIdx, totalIdx };
 }
 
 function extractRowText(row: Element): string[] {

@@ -67,7 +67,7 @@ export default async function handler(
   }
 
   if (parsed.protocol !== "https:") {
-    jsonError(res, 400, "URL deve usar HTTPS", "invalid-argument");
+    jsonError(res, 400, "URL deve usar HTTPS (segurança obrigatória)", "invalid-argument");
     return;
   }
 
@@ -80,8 +80,10 @@ export default async function handler(
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
+    // SECURITY FIX: Não seguir redirects (previne SSRF)
     const response = await fetch(url, {
       signal: controller.signal,
+      redirect: 'manual',
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
@@ -89,6 +91,12 @@ export default async function handler(
         "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
       },
     });
+
+    // SECURITY FIX: Rejeitar redirects
+    if (response.status >= 300 && response.status < 400) {
+      jsonError(res, 502, "SEFAZ retornou redirecionamento (não permitido)", "unavailable");
+      return;
+    }
 
     if (!response.ok) {
       jsonError(res, 502, `SEFAZ retornou status ${response.status}`, "unavailable");

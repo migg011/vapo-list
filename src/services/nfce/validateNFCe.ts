@@ -49,6 +49,11 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     return { valid: false, error: "QR Code vazio ou muito curto" };
   }
 
+  // SECURITY FIX: Validar ausência de null bytes e caracteres de controle
+  if (/[\x00-\x1f\x7f-\x9f]/.test(rawData)) {
+    return { valid: false, error: "QR Code contém caracteres inválidos" };
+  }
+
   let url: URL;
   try {
     url = new URL(rawData);
@@ -56,8 +61,9 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     return { valid: false, error: "QR Code não contém uma URL válida" };
   }
 
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    return { valid: false, error: "URL não utiliza protocolo HTTP/HTTPS" };
+  // SECURITY FIX: Aceitar APENAS HTTPS (não HTTP)
+  if (url.protocol !== "https:") {
+    return { valid: false, error: "URL deve usar HTTPS (segurança obrigatória)" };
   }
 
   const hostMatch = SEFAZ_HOST_RE.exec(url.hostname);
@@ -70,6 +76,14 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
   }
 
   const state = hostMatch[1].toUpperCase();
+
+  // SECURITY FIX: Validar UF contra mapa de estados válidos
+  if (!UF_MAP[state]) {
+    return {
+      valid: false,
+      error: `Estado "${state}" não é válido. UF deve ser um dos: ${Object.keys(UF_MAP).join(", ")}`,
+    };
+  }
 
   if (!url.pathname.includes("NFCe")) {
     return { valid: false, error: "URL não corresponde a uma NFC-e" };
