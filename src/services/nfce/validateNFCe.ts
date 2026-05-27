@@ -1,38 +1,11 @@
 import type { NFCeValidationResult } from "./types";
-
-const UF_MAP: Record<string, string> = {
-  AC: "Acre",
-  AL: "Alagoas",
-  AP: "Amapá",
-  AM: "Amazonas",
-  BA: "Bahia",
-  CE: "Ceará",
-  DF: "Distrito Federal",
-  ES: "Espírito Santo",
-  GO: "Goiás",
-  MA: "Maranhão",
-  MT: "Mato Grosso",
-  MS: "Mato Grosso do Sul",
-  MG: "Minas Gerais",
-  PA: "Pará",
-  PB: "Paraíba",
-  PR: "Paraná",
-  PE: "Pernambuco",
-  PI: "Piauí",
-  RJ: "Rio de Janeiro",
-  RN: "Rio Grande do Norte",
-  RS: "Rio Grande do Sul",
-  RO: "Rondônia",
-  RR: "Roraima",
-  SC: "Santa Catarina",
-  SP: "São Paulo",
-  SE: "Sergipe",
-  TO: "Tocantins",
-};
+import {
+  UF_NAMES,
+  SEFAZ_HOST_RE,
+  ACCESS_KEY_LENGTH,
+} from "./constants";
 
 const ACCESS_KEY_RE = /^\d{44}$/;
-
-const SEFAZ_HOST_RE = /^(?:[a-z0-9-]+\.)?sefaz\.([a-z]{2})\.gov\.br$/i;
 
 function extractAccessKey(pValue: string): string | null {
   const parts = pValue.split("|");
@@ -41,7 +14,7 @@ function extractAccessKey(pValue: string): string | null {
 }
 
 function lookupStateName(uf: string): string {
-  return UF_MAP[uf.toUpperCase()] ?? uf.toUpperCase();
+  return UF_NAMES[uf.toUpperCase()] ?? uf.toUpperCase();
 }
 
 export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
@@ -49,9 +22,11 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     return { valid: false, error: "QR Code vazio ou muito curto" };
   }
 
-  // SECURITY FIX: Validar ausência de null bytes e caracteres de controle
-  if (/[\x00-\x1f\x7f-\x9f]/.test(rawData)) {
-    return { valid: false, error: "QR Code contém caracteres inválidos" };
+  for (let i = 0; i < rawData.length; i++) {
+    const code = rawData.charCodeAt(i);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
+      return { valid: false, error: "QR Code contém caracteres inválidos" };
+    }
   }
 
   let url: URL;
@@ -61,9 +36,12 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     return { valid: false, error: "QR Code não contém uma URL válida" };
   }
 
-  // SECURITY FIX: Aceitar APENAS HTTPS (não HTTP)
   if (url.protocol !== "https:") {
-    return { valid: false, error: "URL deve usar HTTPS (segurança obrigatória)" };
+    return { valid: false, error: "URL deve usar HTTPS" };
+  }
+
+  if (url.hostname === "localhost" || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(url.hostname)) {
+    return { valid: false, error: "URL não pode apontar para localhost ou IP" };
   }
 
   const hostMatch = SEFAZ_HOST_RE.exec(url.hostname);
@@ -77,19 +55,18 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
 
   const state = hostMatch[1].toUpperCase();
 
-  // SECURITY FIX: Validar UF contra mapa de estados válidos
-  if (!UF_MAP[state]) {
+  if (!UF_NAMES[state]) {
     return {
       valid: false,
-      error: `Estado "${state}" não é válido. UF deve ser um dos: ${Object.keys(UF_MAP).join(", ")}`,
+      error: `Estado "${state}" não é uma UF válida`,
     };
   }
 
-  if (!url.pathname.includes("NFCe")) {
+  if (!url.pathname.toLowerCase().includes("nfce") && !url.searchParams.has("chNFe")) {
     return { valid: false, error: "URL não corresponde a uma NFC-e" };
   }
 
-  const pParam = url.searchParams.get("p");
+  const pParam = url.searchParams.get("p") ?? url.searchParams.get("chNFe");
   if (!pParam) {
     return {
       valid: false,
@@ -105,6 +82,22 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     };
   }
 
+  if (accessKey.length !== ACCESS_KEY_LENGTH) {
+    return {
+      valid: false,
+      error: `Chave de acesso deve ter ${ACCESS_KEY_LENGTH} dígitos`,
+    };
+  }
+
+  const firstTwo = accessKey.slice(0, 2);
+  const ibgeState = UF_IBGE_LOOKUP[firstTwo];
+  if (ibgeState && ibgeState !== state) {
+    return {
+      valid: false,
+      error: `Chave de acesso pertence ao estado ${ibgeState}, não ${state}`,
+    };
+  }
+
   return {
     valid: true,
     data: {
@@ -116,3 +109,12 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     },
   };
 }
+
+const UF_IBGE_LOOKUP: Record<string, string> = {
+  "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",
+  "16": "AP", "17": "TO", "21": "MA", "22": "PI", "23": "CE",
+  "24": "RN", "25": "PB", "26": "PE", "27": "AL", "28": "SE",
+  "29": "BA", "31": "MG", "32": "ES", "33": "RJ", "35": "SP",
+  "41": "PR", "42": "SC", "43": "RS", "50": "MS", "51": "MT",
+  "52": "GO", "53": "DF",
+};

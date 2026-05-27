@@ -1,8 +1,7 @@
 import { parseNFCeItems } from "./parseNFCeHtml";
 import { convertNFCeItems } from "./convertNFCeItems";
 import type { NFCeLookupResult, NFCeData } from "./types";
-
-const API_ENDPOINT = "/api/lookup-nfce";
+import { API_ENDPOINT } from "./constants";
 
 export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
   try {
@@ -25,14 +24,12 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
         case "unavailable":
           return {
             kind: "error",
-            error:
-              "SEFAZ temporariamente indisponível. Tente novamente mais tarde.",
+            error: "SEFAZ temporariamente indisponível. Tente novamente mais tarde.",
           };
         case "deadline-exceeded":
           return {
             kind: "error",
-            error:
-              "SEFAZ não respondeu a tempo. Verifique sua conexão.",
+            error: "SEFAZ não respondeu a tempo. Verifique sua conexão.",
           };
         case "not-found":
           return {
@@ -65,8 +62,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     if (rawItems.length === 0) {
       return {
         kind: "error",
-        error:
-          "Nenhum produto encontrado na NFC-e. O formato pode não ser compatível.",
+        error: "Nenhum produto encontrado na NFC-e. O formato pode não ser compatível.",
       };
     }
 
@@ -83,8 +79,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
   } catch {
     return {
       kind: "error",
-      error:
-        "Erro de conexão ao consultar NFC-e. Verifique sua internet e tente novamente.",
+      error: "Erro de conexão ao consultar NFC-e. Verifique sua internet e tente novamente.",
     };
   }
 }

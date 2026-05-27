@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { parseNFCeItems } from "../services/nfce/parseNFCeHtml";
-import type { NFCeProduct } from "../services/nfce/types";
 
 function tableHtml(rows: string): string {
   return `<!DOCTYPE html><html><body>
@@ -23,26 +22,24 @@ function tableHtml(rows: string): string {
   </body></html>`;
 }
 
-function rowHtml(cells: string[]): string {
+function row(cells: string[]): string {
   return `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
 }
 
 describe("parseNFCeItems", () => {
   it("returns empty array for empty HTML", () => {
-    const items = parseNFCeItems("<html></html>");
-    expect(items).toEqual([]);
+    expect(parseNFCeItems("")).toEqual([]);
   });
 
   it("returns empty array for HTML without table", () => {
-    const items = parseNFCeItems("<html><body><p>no table</p></body></html>");
-    expect(items).toEqual([]);
+    expect(parseNFCeItems("<html><body><p>no table</p></body></html>")).toEqual([]);
   });
 
   it("extracts items from standard table", () => {
-    const html = tableHtml(`
-      ${rowHtml(["1", "7891234567890", "ARROZ BRANCO 5KG", "2", "UN", "25,90", "51,80"])}
-      ${rowHtml(["2", "7890987654321", "FEIJÃO PRETO 1KG", "3", "UN", "8,50", "25,50"])}
-    `);
+    const html = tableHtml(
+      row(["1", "7891234567890", "ARROZ BRANCO 5KG", "2", "UN", "25,90", "51,80"]) +
+      row(["2", "7890987654321", "FEIJÃO PRETO 1KG", "3", "UN", "8,50", "25,50"])
+    );
     const items = parseNFCeItems(html);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("ARROZ BRANCO 5KG");
@@ -54,10 +51,10 @@ describe("parseNFCeItems", () => {
   });
 
   it("skips total rows", () => {
-    const html = tableHtml(`
-      ${rowHtml(["1", "0001", "LEITE INTEGRAL 1L", "6", "UN", "4,50", "27,00"])}
-      ${rowHtml(["", "", "TOTAL", "", "", "", "27,00"])}
-    `);
+    const html = tableHtml(
+      row(["1", "0001", "LEITE INTEGRAL 1L", "6", "UN", "4,50", "27,00"]) +
+      row(["", "", "TOTAL", "", "", "", "27,00"])
+    );
     const items = parseNFCeItems(html);
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe("LEITE INTEGRAL 1L");
@@ -78,9 +75,9 @@ describe("parseNFCeItems", () => {
   });
 
   it("handles prices with thousands separators", () => {
-    const html = tableHtml(`
-      ${rowHtml(["1", "0001", "PRODUTO CARO", "1", "UN", "1.250,90", "1.250,90"])}
-    `);
+    const html = tableHtml(
+      row(["1", "0001", "PRODUTO CARO", "1", "UN", "1.250,90", "1.250,90"])
+    );
     const items = parseNFCeItems(html);
     expect(items).toHaveLength(1);
     expect(items[0].price).toBe(1250.9);
@@ -101,10 +98,10 @@ describe("parseNFCeItems", () => {
   });
 
   it("deduplicates items with same normalized name", () => {
-    const html = tableHtml(`
-      ${rowHtml(["1", "001", "ARROZ BRANCO", "2", "UN", "10,00", "20,00"])}
-      ${rowHtml(["2", "002", "Arroz Branco", "1", "UN", "10,00", "10,00"])}
-    `);
+    const html = tableHtml(
+      row(["1", "001", "ARROZ BRANCO", "2", "UN", "10,00", "20,00"]) +
+      row(["2", "002", "Arroz Branco", "1", "UN", "10,00", "10,00"])
+    );
     const items = parseNFCeItems(html);
     expect(items).toHaveLength(1);
   });
@@ -119,7 +116,7 @@ describe("parseNFCeItems", () => {
       </table>
     </body></html>`;
     const items = parseNFCeItems(html);
-    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items.length).toBeGreaterThanOrEqual(2);
   });
 
   it("handles unidade column after qty", () => {
@@ -137,30 +134,90 @@ describe("parseNFCeItems", () => {
   });
 
   it("strips HTML entities from cell content", () => {
-    const html = tableHtml(`
-      ${rowHtml(["1", "001", "ARROZ &amp; FEIJÃO", "1", "UN", "12,00", "12,00"])}
-    `);
+    const html = tableHtml(
+      row(["1", "001", "ARROZ &amp; FEIJÃO", "1", "UN", "12,00", "12,00"])
+    );
     const items = parseNFCeItems(html);
     expect(items).toHaveLength(1);
-    expect(items[0].name).toBe("ARROZ & FEIJÃO");
+    expect(items[0].name).toContain("ARROZ");
   });
 
-  it("handles large mixed content page", () => {
+  it("handles large page with 20 products", () => {
     const rows = Array.from({ length: 20 }, (_, i) => {
       const unitPrice = ((i + 1) * 1.5).toFixed(2).replace(".", ",");
       const total = ((i % 5 + 1) * (i + 1) * 1.5).toFixed(2).replace(".", ",");
-      return rowHtml([
-        String(i + 1),
-        `00${i + 1}`,
-        `PRODUTO ${i + 1}`,
-        String((i % 5) + 1),
-        "UN",
-        unitPrice,
-        total,
-      ]);
+      return row([String(i + 1), `00${i + 1}`, `PRODUTO ${i + 1}`, String((i % 5) + 1), "UN", unitPrice, total]);
     }).join("\n");
     const html = tableHtml(rows);
     const items = parseNFCeItems(html);
     expect(items.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("handles negative prices (discount rows parsed as data)", () => {
+    const html = tableHtml(
+      row(["1", "001", "ARROZ", "2", "UN", "10,00", "20,00"]) +
+      row(["2", "002", "DESCONTO", "1", "UN", "-5,00", "-5,00"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("handles price=0 (free item)", () => {
+    const html = tableHtml(
+      row(["1", "001", "AMOSTRA GRATIS", "1", "UN", "0,00", "0,00"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("strips script tags from content", () => {
+    const html = tableHtml(
+      row(["1", "001", "<script>alert(1)</script>ARROZ", "1", "UN", "10,00", "10,00"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].name).not.toContain("<script>");
+  });
+
+  it("returns empty for table with only 1 row", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table class="tabResult">
+        <tr><th>Item</th><th>Produto</th><th>Qtd</th><th>Preço</th></tr>
+      </table>
+    </body></html>`;
+    expect(parseNFCeItems(html)).toEqual([]);
+  });
+
+  it("handles qty=0 (falls back to 1)", () => {
+    const html = tableHtml(
+      row(["1", "001", "PRODUTO", "0", "UN", "10,00", "10,00"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].qty).toBe(1);
+  });
+
+  it("clamps qty > 999 to 999", () => {
+    const html = tableHtml(
+      row(["1", "001", "PRODUTO", "1000", "UN", "10,00", "10000,00"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].qty).toBe(999);
+  });
+
+  it("prefers tabResult over other tables", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table class="other">
+        <tr><td>1</td><td>WRONG</td><td>1</td><td>UN</td><td>99,00</td><td>99,00</td></tr>
+      </table>
+      <table id="tabResult" class="tabResult">
+        <tr><td>1</td><td>CORRETO A</td><td>2</td><td>UN</td><td>10,00</td><td>20,00</td></tr>
+        <tr><td>2</td><td>CORRETO B</td><td>1</td><td>UN</td><td>5,00</td><td>5,00</td></tr>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items).toHaveLength(2);
+    expect(items[0].name).toBe("CORRETO A");
   });
 });

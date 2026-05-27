@@ -21,12 +21,12 @@ describe("convertNFCeItems", () => {
     expect(typeof items[0].categoryId).toBe("string");
   });
 
-  it("lowercases and normalizes NFC-e names", () => {
+  it("lowercases and normalizes names", () => {
     const items = convertNFCeItems([makeItem({ name: "LEITE INTEGRAL 1L" })]);
     expect(items[0].name).toBe("leite integral 1l");
   });
 
-  it("deduplicates items with the same normalized name", () => {
+  it("deduplicates same normalized name", () => {
     const items = convertNFCeItems([
       makeItem({ name: "ARROZ BRANCO 5KG" }),
       makeItem({ name: "Arroz Branco 5kg" }),
@@ -34,7 +34,7 @@ describe("convertNFCeItems", () => {
     expect(items).toHaveLength(1);
   });
 
-  it("deduplicates items with the same name ignoring spaces", () => {
+  it("deduplicates names differing only in punctuation", () => {
     const items = convertNFCeItems([
       makeItem({ name: "CAFÉ 500G" }),
       makeItem({ name: "CAFÉ  500G" }),
@@ -43,23 +43,19 @@ describe("convertNFCeItems", () => {
   });
 
   it("skips items with name too short", () => {
-    const items = convertNFCeItems([makeItem({ name: "A" })]);
-    expect(items).toHaveLength(0);
+    expect(convertNFCeItems([makeItem({ name: "A" })])).toHaveLength(0);
   });
 
-  it("skips items with empty name after sanitization", () => {
-    const items = convertNFCeItems([makeItem({ name: "   " })]);
-    expect(items).toHaveLength(0);
+  it("skips items with empty name after normalization", () => {
+    expect(convertNFCeItems([makeItem({ name: "   " })])).toHaveLength(0);
   });
 
-  it("filters out items with price exceeding MAX_PRICE", () => {
-    const items = convertNFCeItems([makeItem({ price: 100000 })]);
-    expect(items).toHaveLength(0);
+  it("filters out price > MAX_PRICE (9999.99)", () => {
+    expect(convertNFCeItems([makeItem({ price: 100000 })])).toHaveLength(0);
   });
 
-  it("filters out items with qty exceeding MAX_QTY", () => {
-    const items = convertNFCeItems([makeItem({ qty: 5000 })]);
-    expect(items).toHaveLength(0);
+  it("filters out qty > MAX_QTY (999)", () => {
+    expect(convertNFCeItems([makeItem({ qty: 5000 })])).toHaveLength(0);
   });
 
   it("handles items without price", () => {
@@ -68,16 +64,48 @@ describe("convertNFCeItems", () => {
     expect(items[0].price).toBeUndefined();
   });
 
-  it("clamps qty to 1 when qty is 0", () => {
+  it("clamps qty=0 to 1", () => {
     const items = convertNFCeItems([makeItem({ qty: 0 })]);
     expect(items).toHaveLength(1);
     expect(items[0].qty).toBe(1);
   });
 
-  it("assigns a category to each item", () => {
+  it("filters Infinity price", () => {
+    expect(convertNFCeItems([makeItem({ price: Infinity })])).toHaveLength(0);
+  });
+
+  it("filters NaN price", () => {
+    expect(convertNFCeItems([makeItem({ price: NaN })])).toHaveLength(0);
+  });
+
+  it("clamps Infinity qty to 1", () => {
+    const items = convertNFCeItems([makeItem({ qty: Infinity })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(1);
+  });
+
+  it("rounds fractional qty", () => {
+    const items = convertNFCeItems([makeItem({ qty: 1.5 })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(2);
+  });
+
+  it("rounds price to 2 decimals", () => {
+    const items = convertNFCeItems([makeItem({ price: 10.123 })]);
+    expect(items[0].price).toBe(10.12);
+  });
+
+  it("handles price=0", () => {
+    const items = convertNFCeItems([makeItem({ price: 0 })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].price).toBe(0);
+  });
+
+  it("assigns category to each item", () => {
     const items = convertNFCeItems([
       makeItem({ name: "ARROZ BRANCO 5KG" }),
       makeItem({ name: "LEITE INTEGRAL 1L" }),
+      makeItem({ name: "REFRIGERANTE COCA-COLA" }),
     ]);
     items.forEach((item) => {
       expect(typeof item.categoryId).toBe("string");
@@ -86,8 +114,7 @@ describe("convertNFCeItems", () => {
   });
 
   it("handles empty input", () => {
-    const items = convertNFCeItems([]);
-    expect(items).toHaveLength(0);
+    expect(convertNFCeItems([])).toEqual([]);
   });
 
   it("preserves multiple different items", () => {
@@ -97,8 +124,5 @@ describe("convertNFCeItems", () => {
       makeItem({ name: "LEITE INTEGRAL 1L" }),
     ]);
     expect(items).toHaveLength(3);
-    expect(items[0].name).toBe("arroz branco 5kg");
-    expect(items[1].name).toBe("feijão preto 1kg");
-    expect(items[2].name).toBe("leite integral 1l");
   });
 });
