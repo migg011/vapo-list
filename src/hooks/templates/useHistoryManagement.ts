@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, deleteDoc, writeBatch, runTransaction } from "firebase/firestore";
-import { db } from "../../lib/firebase";
-import { getCurrentMonthKey, formatMonth, isFutureMonth } from "../../utils/formatting/dateUtils";
-import { storage } from "../../utils/storage";
-import { ITEM_STATUS } from "../../constants/categories";
-import { touchRoom } from "../../lib/firebaseUtils";
-import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "../../types";
+import { db } from "@/lib/firebase";
+import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatting/dateUtils";
+import { storage } from "@/utils/storage";
+import { ITEM_STATUS } from "@/constants/categories";
+import { touchRoom } from "@/lib/firebaseUtils";
+import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "@/types";
 
 interface UseHistoryManagementOptions {
   onError?: (error: string) => void;

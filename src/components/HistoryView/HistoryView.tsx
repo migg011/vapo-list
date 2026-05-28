@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Trophy, Eye } from 'lucide-react';
-import { formatBRL } from '../../utils/formatting/formatCurrency';
-import type { HistoryRecord } from '../../types';
+import { formatBRL } from '@/utils/formatting/formatCurrency';
+import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from './MonthDetailModal';
-import { exportHistoryPDF } from '../../services/ExportService';
+import { exportHistoryPDF } from '@/services/ExportService';
 
 interface HistoryViewProps {
   history: HistoryRecord[];

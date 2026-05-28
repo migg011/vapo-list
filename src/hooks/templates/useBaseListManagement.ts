@@ -1,10 +1,10 @@
 import { useCallback } from "react";
 import { doc, writeBatch, setDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../../lib/firebase";
-import { createItemPayload } from "../../utils/validation/firestorePayloadValidator";
-import { ITEM_STATUS } from "../../constants/categories";
-import { touchRoom } from "../../lib/firebaseUtils";
-import type { Item, BaseItem } from "../../types";
+import { db } from "@/lib/firebase";
+import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
+import { ITEM_STATUS } from "@/constants/categories";
+import { touchRoom } from "@/lib/firebaseUtils";
+import type { Item, BaseItem } from "@/types";
 
 interface UseBaseListManagementOptions {
   onError?: (error: string) => void;

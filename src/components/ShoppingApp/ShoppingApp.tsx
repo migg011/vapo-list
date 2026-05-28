@@ -38,9 +38,7 @@ import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
 
-function normalizeImportName(s: string) {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-}
+import { normalizeForDedup } from "@/lib/textUtils";
 
 export default function ShoppingApp() {
   const { showToast } = useTopToast();
@@ -76,8 +74,8 @@ export default function ShoppingApp() {
       }
       const safePrice = validation.price;
       const safeQty = validation.qty;
-      const key = normalizeImportName(item.name);
-      const existing = itemsRef.current.find((it) => normalizeImportName(it.name) === key);
+      const key = normalizeForDedup(item.name);
+      const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
 
       if (existing) {
         await updateDoc(doc(db, 'salas', listId, 'items', existing.id), {

@@ -1,6 +1,6 @@
 import { Menu } from 'lucide-react';
 import styles from './Header.module.css';
-import type { ShoppingStats } from '../../types';
+import type { ShoppingStats } from '@/types';
 import type { useShoppingList } from '@/hooks/useShoppingList';
 import HeaderActions from '../HeaderActions/HeaderActions';
 

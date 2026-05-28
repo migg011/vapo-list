@@ -13,8 +13,8 @@
  */
 
 import { useMemo } from "react";
-import { ITEM_STATUS } from "../../constants/categories";
-import type { Item, Category, CategoryReport } from "../../types";
+import { ITEM_STATUS } from "@/constants/categories";
+import type { Item, Category, CategoryReport } from "@/types";
 
 export interface Stats {
   pending: number;

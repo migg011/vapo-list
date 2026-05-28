@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import { useShoppingList } from '@/hooks/useShoppingList';
-import { useFeedbackToast } from '@/hooks/useFeedbackToast';
+import { useFeedbackToast } from '@/hooks/ui/useFeedbackToast';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
 import HistoryView from '@/components/HistoryView/HistoryView';
 

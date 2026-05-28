@@ -5,7 +5,7 @@ export interface ItemSegment {
   parsed: ParsedItem;
 }
 
-export interface SegmentationResult {
+interface SegmentationResult {
   items: ItemSegment[];
   isMulti: boolean;
   confidence: "high" | "medium" | "none";

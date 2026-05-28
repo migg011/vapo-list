@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
-import { cascadeDeleteRoom } from "../services/roomCleanup.service";
+import { db } from "@/lib/firebase";
+import { cascadeDeleteRoom } from "@/services/roomCleanup.service";
 
 export function useRoomOwnership(
   sharedListId: string | null,

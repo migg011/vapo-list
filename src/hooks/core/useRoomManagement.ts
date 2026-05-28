@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, getDoc, serverTimestamp, collection } from "firebase/firestore";
-import { db, auth } from "../../lib/firebase";
+import { db, auth } from "@/lib/firebase";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;

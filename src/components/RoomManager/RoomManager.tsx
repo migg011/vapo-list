@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Zap } from "lucide-react";
-import { useShoppingList } from "../../hooks/useShoppingList";
-import { useFeedbackToast } from "../../hooks/useFeedbackToast";
+import { useShoppingList } from "@/hooks/useShoppingList";
+import { useFeedbackToast } from "@/hooks/ui/useFeedbackToast";
 
 interface RoomManagerProps {
   onJoined: (listId: string) => void;

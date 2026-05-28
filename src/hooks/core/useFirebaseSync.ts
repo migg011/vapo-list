@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
-import { db } from "../../lib/firebase";
-import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "../../constants/categories";
-import type { Item, Category, BaseItem, HistoryRecord } from "../../types";
-import type { UserPreferences } from "../../services/categorization/types";
+import { db } from "@/lib/firebase";
+import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
+import type { Item, Category, BaseItem, HistoryRecord } from "@/types";
+import type { UserPreferences } from "@/services/categorization/types";
 
 export type SessionEndReason = "owner_deleted" | "not_found";
 

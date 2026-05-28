@@ -1,12 +1,12 @@
 import { useCallback } from "react";
 import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../../lib/firebase";
-import { categoryKey } from "../../utils/data/guessCategory";
-import { DEFAULT_CATEGORIES } from "../../constants/categories";
-import { useUserPreferences } from "../useUserPreferences";
-import { touchRoom } from "../../lib/firebaseUtils";
-import type { Category, Item } from "../../types";
-import type { UserPreferences } from "../../services/categorization/types";
+import { db } from "@/lib/firebase";
+import { categoryKey } from "@/utils/data/guessCategory";
+import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import { useUserPreferences } from "../firebase/useUserPreferences";
+import { touchRoom } from "@/lib/firebaseUtils";
+import type { Category, Item } from "@/types";
+import type { UserPreferences } from "@/services/categorization/types";
 
 interface UseCategoryManagementOptions {
   onError?: (error: string) => void;

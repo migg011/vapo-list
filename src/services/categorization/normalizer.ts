@@ -1,3 +1,5 @@
+import { normalizeForDedup } from "@/lib/textUtils";
+
 const ACCENT_MAP: Record<string, string> = {
   'á': 'a', 'à': 'a', 'ã': 'a', 'â': 'a', 'ä': 'a',
   'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
@@ -16,10 +18,7 @@ export function removeAccents(text: string): string {
 }
 
 export function normalizeName(name: string): string {
-  return removeAccents(name.toLowerCase())
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeForDedup(name);
 }
 
 export function tokenize(name: string): string[] {

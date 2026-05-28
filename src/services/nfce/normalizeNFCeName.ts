@@ -21,16 +21,42 @@ const NUM_UNIT_RE = /^(\d+(?:[.,]\d+)?)\s*(ml|lt|lts|l|kg|g|mg|un|und|unid|cm|mm
 const HYPHEN_RE = /-/;
 const LETTER_RE = /[a-záàâãéèêíïóôõöúç]/i;
 
-const INVISIBLE_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00A0\u200B-\u200F\u2028-\u202F\uFEFF]/g;
-const EMOJI_RE = /[\u{1F300}-\u{1F9FF}\u{1FA00}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F000}-\u{1F02F}\u{1F0A0}-\u{1F0FF}\u{1F100}-\u{1F64F}\u{1F680}-\u{1F6FF}]/gu;
+const INVISIBLE_RANGES: Array<[number, number]> = [
+  [0x0000, 0x0008], [0x000B, 0x000C], [0x000E, 0x001F],
+  [0x007F, 0x007F], [0x00A0, 0x00A0],
+  [0x200B, 0x200F], [0x2028, 0x202F], [0xFEFF, 0xFEFF],
+];
+
+function isInvisible(code: number): boolean {
+  return INVISIBLE_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
+}
+
+function isEmoji(code: number): boolean {
+  return (
+    (code >= 0x1F300 && code <= 0x1F9FF) ||
+    (code >= 0x1FA00 && code <= 0x1FAFF) ||
+    (code >= 0x2600 && code <= 0x26FF) ||
+    (code >= 0x2700 && code <= 0x27BF) ||
+    (code >= 0xFE00 && code <= 0xFE0F) ||
+    (code >= 0x1F000 && code <= 0x1F02F) ||
+    (code >= 0x1F0A0 && code <= 0x1F0FF) ||
+    (code >= 0x1F100 && code <= 0x1F64F) ||
+    (code >= 0x1F680 && code <= 0x1F6FF)
+  );
+}
 
 function stripNoise(text: string): string {
-  return text
+  let result = text
     .replace(/<[^>]*>/g, " ")
-    .replace(EMOJI_RE, " ")
-    .replace(INVISIBLE_RE, " ")
-    .replace(/\t+/g, " ")
     .normalize("NFC");
+  result = Array.from(result)
+    .map((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      if (isInvisible(code) || isEmoji(code)) return " ";
+      return ch;
+    })
+    .join("");
+  return result.replace(/\t+/g, " ");
 }
 
 function removeLeadingEan(tokens: string[]): string[] {

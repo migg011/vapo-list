@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseNFCeItems } from "../services/nfce/parseNFCeHtml";
+import { parseNFCeItems } from "@/services/nfce/parseNFCeHtml";
 
 const SEFAZ_AM_PRODUCTION_HTML = `
 <!DOCTYPE html>

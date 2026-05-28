@@ -1,5 +1,5 @@
-import { formatBRL } from '../../utils/formatting/formatCurrency';
-import type { CategoryReport, ShoppingStats } from '../../types';
+import { formatBRL } from '@/utils/formatting/formatCurrency';
+import type { CategoryReport, ShoppingStats } from '@/types';
 import styles from './FinancialReport.module.css';
 
 interface FinancialReportProps {

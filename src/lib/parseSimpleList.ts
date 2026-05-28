@@ -1,4 +1,4 @@
-import { categorizeBulk } from "../services/categorization/categorizer";
+import { categorizeBulk } from "@/services/categorization/categorizer";
 
 export interface ParsedItem {
   name: string;

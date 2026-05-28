@@ -1,5 +1,6 @@
-export const MAX_PRICE = 9999.99;
-export const MAX_QTY = 999;
+import { MAX_PRICE, MAX_QTY } from "@/constants/financial";
+
+export { MAX_PRICE, MAX_QTY };
 
 interface ValidationResult {
   valid: boolean;

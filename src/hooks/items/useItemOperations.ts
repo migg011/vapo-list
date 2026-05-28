@@ -8,15 +8,15 @@ import {
   serverTimestamp,
   increment,
 } from "firebase/firestore";
-import { db } from "../../lib/firebase";
-import { categorize } from "../../services/categorization/categorizer";
-import { categoryKey } from "../../utils/data/guessCategory";
-import { validateItemName, sanitizePrice } from "../../utils/validation/validateItemName";
-import { createItemPayload } from "../../utils/validation/firestorePayloadValidator";
-import { ITEM_STATUS } from "../../constants/categories";
-import { touchRoom } from "../../lib/firebaseUtils";
-import type { Item, AddItemResult } from "../../types";
-import type { UserPreferences } from "../../services/categorization/types";
+import { db } from "@/lib/firebase";
+import { categorize } from "@/services/categorization/categorizer";
+import { categoryKey } from "@/utils/data/guessCategory";
+import { validateItemName, sanitizePrice } from "@/utils/validation/validateItemName";
+import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
+import { ITEM_STATUS } from "@/constants/categories";
+import { touchRoom } from "@/lib/firebaseUtils";
+import type { Item, AddItemResult } from "@/types";
+import type { UserPreferences } from "@/services/categorization/types";
 
 interface UseItemOperationsOptions {
   onError?: (error: string) => void;
@@ -40,8 +40,7 @@ const uid = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-const normalizeName = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+import { normalizeForDedup } from "@/lib/textUtils";
 
 const itemDoc = (listId: string, itemId: string) =>
   doc(db, "salas", listId, "items", itemId);
@@ -73,9 +72,9 @@ export function useItemOperations(
       if (!ready) return { kind: "error", error: "Lista não disponível" };
 
       const cleanName = validation.value;
-      const key = normalizeName(cleanName);
+      const key = normalizeForDedup(cleanName);
 
-      const existing = items.find((it) => normalizeName(it.name) === key);
+      const existing = items.find((it) => normalizeForDedup(it.name) === key);
       if (existing) {
         try {
           await updateDoc(itemDoc(sharedListId!, existing.id), {

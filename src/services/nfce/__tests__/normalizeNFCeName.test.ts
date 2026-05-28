@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeNFCeName, dedupeKeyNFCe } from "../lib/normalizeNFCeName";
+import { normalizeNFCeName, dedupeKeyNFCe } from "@/services/nfce/normalizeNFCeName";
 
 describe("normalizeNFCeName", () => {
   describe("structural cleanup", () => {

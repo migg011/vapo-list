@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { Item, Category, HistoryRecord } from '../types';
-import { formatBRL } from '../utils/formatting/formatCurrency';
+import type { Item, Category, HistoryRecord } from '@/types';
+import { formatBRL } from '@/utils/formatting/formatCurrency';
 
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Pendente',

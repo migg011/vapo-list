@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { convertNFCeItems } from "../services/nfce/convertNFCeItems";
-import type { NFCeProduct } from "../services/nfce/types";
+import { convertNFCeItems } from "@/services/nfce/convertNFCeItems";
+import type { NFCeProduct } from "@/services/nfce/types";
 
 function makeItem(overrides: Partial<NFCeProduct> = {}): NFCeProduct {
   return {

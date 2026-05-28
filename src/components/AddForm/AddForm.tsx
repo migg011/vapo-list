@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
-import type { Category } from '../../types';
+import type { Category } from '@/types';
 import { detectItemSegments, type ItemSegment } from '@/lib/detectItemSegments';
 import type { ParsedItem } from '@/lib/parseSimpleList';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';

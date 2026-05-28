@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2, AlertCircle } from 'lucide-react';
-import { formatBRL } from '../../utils/formatting/formatCurrency';
-import type { HistoryRecord } from '../../types';
+import { formatBRL } from '@/utils/formatting/formatCurrency';
+import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
-import { exportHistoryPDF } from '../../services/ExportService';
+import { exportHistoryPDF } from '@/services/ExportService';
 import {
   Popover,
   PopoverContent,

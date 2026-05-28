@@ -2,8 +2,10 @@ import { parseNFCeItems } from "./parseNFCeHtml";
 import { convertNFCeItems } from "./convertNFCeItems";
 import type { NFCeLookupResult, NFCeData } from "./types";
 import { API_ENDPOINT } from "./constants";
+import { logNfceLookupTiming, logNfceParserResult } from "./observability";
 
 export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
+  const startTime = Date.now();
   try {
     const response = await fetch(API_ENDPOINT, {
       method: "POST",
@@ -17,6 +19,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     if (!response.ok) {
       const code = result.code ?? "unknown";
       const msg = result.error ?? "Erro desconhecido ao consultar NFC-e";
+      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
 
       switch (code) {
         case "invalid-argument":
@@ -27,6 +30,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
             error: "SEFAZ temporariamente indisponível. Tente novamente mais tarde.",
           };
         case "deadline-exceeded":
+          logNfceLookupTiming(data.url, Date.now() - startTime, "timeout");
           return {
             kind: "error",
             error: "SEFAZ não respondeu a tempo. Verifique sua conexão.",
@@ -51,6 +55,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     const html = result.html ?? "";
 
     if (!html || html.length < 200) {
+      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
       return {
         kind: "error",
         error: "Resposta da SEFAZ vazia ou incompleta",
@@ -58,8 +63,10 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     }
 
     const rawItems = parseNFCeItems(html);
+    logNfceParserResult(rawItems.length, "columnar", html.length);
 
     if (rawItems.length === 0) {
+      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
       return {
         kind: "error",
         error: "Nenhum produto encontrado na NFC-e. O formato pode não ser compatível.",
@@ -69,14 +76,17 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     const items = convertNFCeItems(rawItems);
 
     if (items.length === 0) {
+      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
       return {
         kind: "error",
         error: "Nenhum produto válido pôde ser extraído da NFC-e.",
       };
     }
 
+    logNfceLookupTiming(data.url, Date.now() - startTime, "success");
     return { kind: "success", items };
   } catch {
+    logNfceLookupTiming(data.url, Date.now() - startTime, "error");
     return {
       kind: "error",
       error: "Erro de conexão ao consultar NFC-e. Verifique sua internet e tente novamente.",

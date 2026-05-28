@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseNFCeItems } from "../services/nfce/parseNFCeHtml";
+import { parseNFCeItems } from "@/services/nfce/parseNFCeHtml";
 
 function tableHtml(rows: string): string {
   return `<!DOCTYPE html><html><body>

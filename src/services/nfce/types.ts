@@ -16,7 +16,6 @@ export interface NFCeProduct {
   name: string;
   qty: number;
   price?: number;
-  unit?: string;
 }
 
 export type NFCeLookupResult =
@@ -28,9 +27,4 @@ export interface ParserWarning {
   type: "qty_clamped" | "price_filtered" | "empty_name" | "duplicate_removed";
   message: string;
   item?: string;
-}
-
-export interface ParserError {
-  type: "no_table" | "no_columns" | "invalid_html" | "encoding_error";
-  message: string;
 }

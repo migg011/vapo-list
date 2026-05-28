@@ -1,10 +1,10 @@
 import { memo, useState } from 'react';
 import { CircleCheckBig, Circle, Trash2, SkipForward, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from './ItemRow.module.css';
-import { ITEM_STATUS } from '../../constants/categories';
-import { formatBRL } from '../../utils/formatting/formatCurrency';
-import { MAX_PRICE } from '../../utils/validation/validateItemName';
-import type { Item, Category } from '../../types';
+import { ITEM_STATUS } from '@/constants/categories';
+import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { MAX_PRICE } from '@/utils/validation/validateItemName';
+import type { Item, Category } from '@/types';
 
 interface ItemRowProps {
   item: Item;

@@ -1,6 +1,6 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser } from 'lucide-react';
-import { formatMonth } from '../../utils/formatting/dateUtils';
+import { formatMonth } from '@/utils/formatting/dateUtils';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
 

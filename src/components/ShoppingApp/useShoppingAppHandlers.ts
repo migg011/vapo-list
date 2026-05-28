@@ -1,7 +1,7 @@
 import type { Item, Category } from '@/types';
 import type { UseShoppingListResult } from './types';
 import { exportShoppingListPDF } from '@/services/ExportService';
-import { useFeedback } from '@/hooks/useFeedback';
+import { useFeedback } from '@/hooks/ui/useFeedback';
 
 export function useShoppingAppHandlers(list: UseShoppingListResult) {
   const { showSuccess, showError, showInfo } = useFeedback();

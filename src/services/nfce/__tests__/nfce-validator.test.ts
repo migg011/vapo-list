@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { validateNFCeQRCode } from "../services/nfce/validateNFCe";
-import { normalizeNFCeUrl } from "../services/nfce/utils";
+import { validateNFCeQRCode } from "@/services/nfce/validateNFCe";
+import { normalizeNFCeUrl } from "@/services/nfce/utils";
 
 const CHAVE_44 = "35200627089397000106550010000012341876543210";
 const AM_CHAVE = "13240112345678000100650010000001234000000019";

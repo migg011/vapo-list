@@ -8,7 +8,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/authProvider";
-import { useVersionCheck } from "@/hooks/useVersionCheck";
+import { useVersionCheck } from "@/hooks/firebase/useVersionCheck";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { TopToastProvider } from "@/contexts/TopToastContext";
 import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";

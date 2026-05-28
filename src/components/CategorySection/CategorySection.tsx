@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import styles from './CategorySection.module.css';
 import ItemRow from '../ItemRow/ItemRow';
-import type { Item, Category } from '../../types';
+import type { Item, Category } from '@/types';
 
 interface CategorySectionProps {
   category: Category;

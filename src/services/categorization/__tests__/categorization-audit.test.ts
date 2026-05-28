@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { categorize } from '../services/categorization/categorizer';
-import { PATTERNS } from '../services/categorization/patternDictionary';
-import { TOKEN_SCORES, STOP_WORDS } from '../services/categorization/tokenDictionary';
-import { normalizeName, tokenize, normalizeKey } from '../services/categorization/normalizer';
+import { categorize } from '@/services/categorization/categorizer';
+import { PATTERNS } from '@/services/categorization/patternDictionary';
+import { TOKEN_SCORES, STOP_WORDS } from '@/services/categorization/tokenDictionary';
+import { normalizeName, tokenize, normalizeKey } from '@/services/categorization/normalizer';
 
 describe('Categorization Engine Audit', () => {
   const testItems = [

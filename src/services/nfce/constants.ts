@@ -1,5 +1,6 @@
-export const MAX_PRICE = 9999.99;
-export const MAX_QTY = 999;
+import { MAX_PRICE, MAX_QTY } from "@/constants/financial";
+
+export { MAX_PRICE, MAX_QTY };
 export const ACCESS_KEY_LENGTH = 44;
 export const API_ENDPOINT = "/api/lookup-nfce";
 export const FETCH_TIMEOUT_MS = 8000;

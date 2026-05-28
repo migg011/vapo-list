@@ -3,7 +3,7 @@ import { validateFinancialItem } from "@/utils/validation/validateItemName";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { dedupeByKey } from "./utils";
-import { normalizeNFCeName, dedupeKeyNFCe } from "@/lib/normalizeNFCeName";
+import { normalizeNFCeName, dedupeKeyNFCe } from "./normalizeNFCeName";
 
 export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
   const normalized = items.map((item) => ({

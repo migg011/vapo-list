@@ -1,5 +1,5 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { db } from "@/lib/firebase";
 
 const SUBCOLLECTIONS = ["items", "historico", "listaBase"] as const;
 

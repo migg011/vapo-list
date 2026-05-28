@@ -1,9 +1,9 @@
 //BACKEND + INTEGRAÇÃO COM BANCO DE DADOS
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "../lib/useAuth";
-import { useDisplayName } from "./useDisplayName";
-import { useRoomOwnership } from "./useRoomOwnership";
+import { useAuth } from "@/lib/useAuth";
+import { useDisplayName } from "./core/useDisplayName";
+import { useRoomOwnership } from "./core/useRoomOwnership";
 import { useRoomManagement } from "./core/useRoomManagement";
 import { useFirebaseSync, type SessionEndReason } from "./core/useFirebaseSync";
 import { useItemOperations } from "./items/useItemOperations";
@@ -11,10 +11,10 @@ import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useBaseListManagement } from "./templates/useBaseListManagement";
 import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
-import { useFeedback } from "./useFeedback";
-import { DEFAULT_CATEGORIES } from "../constants/categories";
-import type { Category } from "../types";
-import type { UserPreferences } from "../services/categorization/types";
+import { useFeedback } from "./ui/useFeedback";
+import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import type { Category } from "@/types";
+import type { UserPreferences } from "@/services/categorization/types";
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
