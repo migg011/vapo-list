@@ -258,7 +258,7 @@ describe("DESTRUCTIVE: Converter — Financial boundary attacks", () => {
     expect(convertNFCeItems([makeProduct({ name: "   " })])).toHaveLength(0);
   });
 
-  it("Handles XSS in name", () => {
+  it("Handles XSS in name (parser strips HTML tags before converter)", () => {
     const items = convertNFCeItems([makeProduct({ name: "<script>alert(1)</script>" })]);
     if (items.length > 0) {
       expect(items[0].name).not.toContain("<script>");
@@ -282,7 +282,7 @@ describe("DESTRUCTIVE: Full pipeline — parse → convert", () => {
     const parsed = parseNFCeItems(html);
     const converted = convertNFCeItems(parsed);
     expect(converted).toHaveLength(2);
-    expect(converted[0].name).toBe("arroz branco 5kg");
+    expect(converted[0].name).toBe("Arroz Branco 5kg");
     expect(converted[0].qty).toBe(2);
     expect(converted[0].price).toBe(25.9);
     expect(typeof converted[0].categoryId).toBe("string");

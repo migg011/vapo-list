@@ -19,7 +19,8 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: "VapoList",
         short_name: "Vapo",
-        description: "Organize suas compras com velocidade, praticidade e funcionamento offline.",
+        description:
+          "Organize suas compras com velocidade, praticidade e funcionamento offline.",
         background_color: "#0a0a0a",
         theme_color: "#0a0a0a",
         display: "standalone",

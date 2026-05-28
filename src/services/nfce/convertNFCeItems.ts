@@ -2,12 +2,13 @@ import { categorizeBulk } from "../categorization/categorizer";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
-import { normalizeName, dedupeByKey } from "./utils";
+import { dedupeByKey } from "./utils";
+import { normalizeNFCeName, dedupeKeyNFCe } from "@/lib/normalizeNFCeName";
 
 export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
   const normalized = items.map((item) => ({
     ...item,
-    name: normalizeName(item.name),
+    name: normalizeNFCeName(item.name),
   }));
 
   const validItems = normalized.filter(
@@ -15,7 +16,7 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
   );
 
   const deduped = dedupeByKey(validItems, (item) =>
-    item.name.replace(/\s+/g, "").toLowerCase()
+    dedupeKeyNFCe(item.name)
   );
 
   const result: ParsedItem[] = [];
