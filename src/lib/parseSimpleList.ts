@@ -5,6 +5,15 @@ export interface ParsedItem {
   qty: number;
   categoryId: string;
   price?: number;
+  totalPrice?: number;
+  rawPrices?: number[];
+  financialIntegrity?: {
+    corrected: boolean;
+    reason: string;
+    originalUnitPrice?: number;
+    originalTotalPrice?: number;
+    invariantApplied: boolean;
+  };
   semantic?: {
     canonicalFingerprint: string;
     canonicalName: string;
@@ -133,6 +142,22 @@ function extractPrice(tokens: string[]): { price: number | undefined; remaining:
   return { price, remaining };
 }
 
+function extractAllPrices(tokens: string[]): number[] {
+  const prices: number[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const raw = tokens[i].replace(/^[Rr]\$\s*/, "").trim();
+    const normalized = normalizeCurrency(raw);
+    const num = parseFloat(normalized);
+    if (!isNaN(num) && normalized.includes(".")) {
+      const decimalPart = normalized.split(".")[1];
+      if (decimalPart && decimalPart.length === 2 && num >= 0) {
+        prices.push(num);
+      }
+    }
+  }
+  return prices;
+}
+
 function isShortQtySuffix(token: string): boolean {
   const lower = token.toLowerCase();
   if (TECHNICAL_UNIT_WORDS.has(lower)) return false;
@@ -248,6 +273,7 @@ export function parseList(textoBruto: string): ParsedItem[] {
 
     const { price, remaining: afterPrice } = extractPrice(tokens);
     const { qty, remaining: afterQty } = extractQuantity(afterPrice);
+    const rawPrices = extractAllPrices(tokens);
 
     let cleanedName = afterQty.join(" ").trim();
     cleanedName = sanitizeName(cleanedName);
@@ -257,7 +283,7 @@ export function parseList(textoBruto: string): ParsedItem[] {
     const categoryId = categorizeBulk(cleanedName);
     const finalName = cleanedName.toLowerCase();
 
-    items.push({ name: finalName, qty, categoryId, price });
+    items.push({ name: finalName, qty, categoryId, price, rawPrices });
   }
 
   return items;

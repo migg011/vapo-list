@@ -9,6 +9,9 @@ export interface Item {
   createdAt: number;
   /** Preço unitário em BRL. Opcional — pode ser null/undefined se o usuário não informou. */
   price?: number;
+  /** Preço total (quantidade × preço unitário corrigido). Fonte única da verdade monetária.
+   *  Quando presente, substitui qualquer cálculo de subtotal derivado de price × qty. */
+  totalPrice?: number;
 }
 
 export interface Category {
@@ -68,6 +71,7 @@ export interface HistoryItem {
   qty: number;
   status: ItemStatus;
   price?: number;
+  totalPrice?: number;
 }
 
 /** Registro histórico de um mês finalizado. */

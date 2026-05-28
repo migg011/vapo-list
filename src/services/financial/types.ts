@@ -3,6 +3,14 @@ export type AdjustmentReason =
   | "UNIT_DUPLICATED_FROM_TOTAL"
   | "TOTAL_PRIORIZED_RECALCULATION";
 
+export interface FinancialIntegrity {
+  corrected: boolean;
+  reason: AdjustmentReason;
+  originalUnitPrice?: number;
+  originalTotalPrice?: number;
+  invariantApplied: boolean;
+}
+
 export interface FinancialInvariantInput {
   name?: string;
   qty: number;

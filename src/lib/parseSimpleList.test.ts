@@ -44,7 +44,7 @@ describe("parseList - Básicos", () => {
   it("deve processar uma linha simples", () => {
     const result = parseList("tomate");
     expect(result).toHaveLength(1);
-    expect(result[0]).toEqual({
+    expect(result[0]).toMatchObject({
       name: "tomate",
       qty: 1,
       categoryId: "hortifruti",
@@ -366,22 +366,22 @@ describe("parseList - Casos Complexos", () => {
     const result = parseList(input);
 
     expect(result).toHaveLength(4);
-    expect(result[0]).toEqual({
+    expect(result[0]).toMatchObject({
       name: "maçã",
       qty: 2,
       categoryId: "hortifruti",
     });
-    expect(result[1]).toEqual({
+    expect(result[1]).toMatchObject({
       name: "leite",
       qty: 1,
       categoryId: "laticinios",
     });
-    expect(result[2]).toEqual({
+    expect(result[2]).toMatchObject({
       name: "laranja",
       qty: 3,
       categoryId: "hortifruti",
     });
-    expect(result[3]).toEqual({
+    expect(result[3]).toMatchObject({
       name: "detergente",
       qty: 1,
       categoryId: "limpeza",

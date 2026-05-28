@@ -26,6 +26,7 @@ export interface ItemCreatePayload {
   status: 'pending' | 'bought' | 'skip';
   createdAt: FieldValue;
   price: null | number;
+  totalPrice?: null | number;
 }
 
 export interface ItemUpdatePayload {
@@ -34,6 +35,7 @@ export interface ItemUpdatePayload {
   qty?: number;
   status?: 'pending' | 'bought' | 'skip';
   price?: null | number;
+  totalPrice?: null | number;
   updatedAt?: FieldValue;
 }
 

@@ -49,17 +49,26 @@ export function useShoppingListStats(
     let projected = 0;
     items.forEach((it) => {
       if (it.status === ITEM_STATUS.SKIP) return;
-      const price =
-        typeof it.price === "number" &&
-        Number.isFinite(it.price) &&
-        it.price >= 0
-          ? it.price
-          : 0;
-      const qty =
-        typeof it.qty === "number" && Number.isFinite(it.qty) && it.qty > 0
-          ? it.qty
-          : 1;
-      const subtotal = price * qty;
+      const subtotal =
+        typeof it.totalPrice === "number" &&
+        Number.isFinite(it.totalPrice) &&
+        it.totalPrice >= 0
+          ? it.totalPrice
+          : (() => {
+              const price =
+                typeof it.price === "number" &&
+                Number.isFinite(it.price) &&
+                it.price >= 0
+                  ? it.price
+                  : 0;
+              const qty =
+                typeof it.qty === "number" &&
+                Number.isFinite(it.qty) &&
+                it.qty > 0
+                  ? it.qty
+                  : 1;
+              return price * qty;
+            })();
       if (!Number.isFinite(subtotal)) return;
       projected += subtotal;
       if (it.status === ITEM_STATUS.BOUGHT) spent += subtotal;
@@ -125,17 +134,26 @@ export function useShoppingListStats(
       if (it.status === ITEM_STATUS.SKIP) return;
       const r = ensure(it.categoryId);
       r.itemCount += 1;
-      const price =
-        typeof it.price === "number" &&
-        Number.isFinite(it.price) &&
-        it.price >= 0
-          ? it.price
-          : 0;
-      const qty =
-        typeof it.qty === "number" && Number.isFinite(it.qty) && it.qty > 0
-          ? it.qty
-          : 1;
-      const sub = price * qty;
+      const sub =
+        typeof it.totalPrice === "number" &&
+        Number.isFinite(it.totalPrice) &&
+        it.totalPrice >= 0
+          ? it.totalPrice
+          : (() => {
+              const price =
+                typeof it.price === "number" &&
+                Number.isFinite(it.price) &&
+                it.price >= 0
+                  ? it.price
+                  : 0;
+              const qty =
+                typeof it.qty === "number" &&
+                Number.isFinite(it.qty) &&
+                it.qty > 0
+                  ? it.qty
+                  : 1;
+              return price * qty;
+            })();
       if (!Number.isFinite(sub)) return;
       r.projected += sub;
       if (it.status === ITEM_STATUS.BOUGHT) r.spent += sub;

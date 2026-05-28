@@ -37,6 +37,7 @@ import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/fir
 import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
+import { validateFinancialInvariant } from '@/services/financial/invariant';
 
 import { normalizeForDedup } from "@/lib/textUtils";
 
@@ -72,25 +73,47 @@ export default function ShoppingApp() {
         console.warn(`[handleBulkImportItem] Rejeitado: ${validation.error}`, item);
         return;
       }
-      const safePrice = validation.price;
-      const safeQty = validation.qty;
+      let finalPrice = validation.price;
+      let finalQty = validation.qty;
+      let totalPrice: number | null = item.totalPrice ?? null;
+
+      // Run financial invariant when rawPrices are available (2+ prices extracted)
+      if (validation.price !== null && item.rawPrices && item.rawPrices.length >= 2) {
+        const lastIdx = item.rawPrices.length - 1;
+        const unitGuess = item.rawPrices.length >= 2 ? item.rawPrices[lastIdx - 1] : item.rawPrices[lastIdx];
+        const totalGuess = item.rawPrices[lastIdx];
+        const invariant = validateFinancialInvariant({
+          name: item.name,
+          qty: validation.qty,
+          unitPrice: unitGuess,
+          totalPrice: totalGuess,
+        });
+        finalPrice = invariant.unitPrice;
+        finalQty = invariant.qty;
+        totalPrice = invariant.totalPrice;
+      }
+
       const key = normalizeForDedup(item.name);
       const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
 
       if (existing) {
-        await updateDoc(doc(db, 'salas', listId, 'items', existing.id), {
-          qty: increment(safeQty),
-          price: safePrice ?? existing.price ?? null,
+        const update: Record<string, unknown> = {
+          qty: increment(finalQty),
+          price: finalPrice ?? null,
           status: 'pending',
           updatedAt: serverTimestamp(),
-        });
+        };
+        if (totalPrice !== null) update.totalPrice = totalPrice;
+        await updateDoc(doc(db, 'salas', listId, 'items', existing.id), update);
       } else {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        await setDoc(doc(db, 'salas', listId, 'items', itemId), {
+        const payload: Record<string, unknown> = {
           id: itemId, name: item.name, categoryId: item.categoryId,
-          qty: safeQty, price: safePrice,
+          qty: finalQty, price: finalPrice,
           status: 'pending', createdAt: serverTimestamp(),
-        });
+        };
+        if (totalPrice !== null) payload.totalPrice = totalPrice;
+        await setDoc(doc(db, 'salas', listId, 'items', itemId), payload);
       }
       touchRoom(listId);
     } finally {

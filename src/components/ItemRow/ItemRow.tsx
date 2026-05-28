@@ -52,7 +52,9 @@ function ItemRowComponent({
   const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= MAX_PRICE
     ? item.price : null;
   const safeQty = typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
-  const totalPrice = safePrice ? safePrice * safeQty : null;
+  const itemTotalPrice = typeof item.totalPrice === 'number' && Number.isFinite(item.totalPrice) && item.totalPrice >= 0
+    ? item.totalPrice : null;
+  const totalPrice = itemTotalPrice ?? (safePrice ? safePrice * safeQty : null);
   const safeTotalPrice = totalPrice !== null && Number.isFinite(totalPrice) ? totalPrice : null;
 
   const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {

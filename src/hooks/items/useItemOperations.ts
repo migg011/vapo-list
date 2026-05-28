@@ -110,14 +110,14 @@ export function useItemOperations(
         touchRoom(sharedListId!);
         setHighlightedId(itemId);
         setTimeout(() => setHighlightedId(null), 1200);
-        successToast(`${cleanName} adicionado`);
-        return {
-          kind: "added",
-          item: { id: itemId, name: cleanName, categoryId, qty: 1, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined },
-          categoryId,
-          autoDetected: Boolean(guessed),
-          fromUserPref: Boolean(userPref),
-        };
+      successToast(`${cleanName} adicionado`);
+      return {
+        kind: "added",
+        item: { id: itemId, name: cleanName, categoryId, qty: 1, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
+        categoryId,
+        autoDetected: Boolean(guessed),
+        fromUserPref: Boolean(userPref),
+      };
       } catch (err) {
         if (!isNotFound(err)) errorToast(`Erro ao adicionar "${cleanName}"`, err);
         return { kind: "error", error: "Falha ao persistir item" };
