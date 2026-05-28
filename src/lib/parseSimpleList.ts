@@ -5,6 +5,14 @@ export interface ParsedItem {
   qty: number;
   categoryId: string;
   price?: number;
+  semantic?: {
+    canonicalFingerprint: string;
+    canonicalName: string;
+    displayName: string;
+    categoryLabel: string;
+    source: string;
+    normalizerVersion: string;
+  };
 }
 
 const QUANTITY_WORDS = new Set([

@@ -1,0 +1,45 @@
+const FLAGS: Record<string, boolean> = {
+  ENABLE_SEMANTIC_PIPELINE: false,
+  ENABLE_SHADOW_LOGGING: true,
+  ENABLE_FIRESTORE_DICTIONARY: false,
+  ENABLE_HYDRATION_ON_BOOT: true,
+  ENABLE_ENRICHMENT_QUEUE: true,
+  ENABLE_REVISION_HISTORY: true,
+  ENABLE_RUNTIME_METRICS: true,
+  ENABLE_CONFIDENCE_ESCALATION: true,
+  ENABLE_GEMINI_ENRICHMENT: false,
+  ENABLE_GEMINI_BATCHING: true,
+  ENABLE_GEMINI_STRUCTURED_OUTPUTS: true,
+  ENABLE_GEMINI_CIRCUIT_BREAKER: true,
+  ENABLE_GEMINI_CACHE: true,
+  ENABLE_GEMINI_METRICS: true,
+};
+
+export function isFeatureEnabled(flag: string): boolean {
+  return FLAGS[flag] ?? false;
+}
+
+export function setFeatureFlag(flag: string, enabled: boolean): void {
+  FLAGS[flag] = enabled;
+}
+
+export function getAllFlags(): Readonly<Record<string, boolean>> {
+  return { ...FLAGS };
+}
+
+export function resetFlags(): void {
+  FLAGS.ENABLE_SEMANTIC_PIPELINE = false;
+  FLAGS.ENABLE_SHADOW_LOGGING = true;
+  FLAGS.ENABLE_FIRESTORE_DICTIONARY = false;
+  FLAGS.ENABLE_HYDRATION_ON_BOOT = true;
+  FLAGS.ENABLE_ENRICHMENT_QUEUE = true;
+  FLAGS.ENABLE_REVISION_HISTORY = true;
+  FLAGS.ENABLE_RUNTIME_METRICS = true;
+  FLAGS.ENABLE_CONFIDENCE_ESCALATION = true;
+  FLAGS.ENABLE_GEMINI_ENRICHMENT = false;
+  FLAGS.ENABLE_GEMINI_BATCHING = true;
+  FLAGS.ENABLE_GEMINI_STRUCTURED_OUTPUTS = true;
+  FLAGS.ENABLE_GEMINI_CIRCUIT_BREAKER = true;
+  FLAGS.ENABLE_GEMINI_CACHE = true;
+  FLAGS.ENABLE_GEMINI_METRICS = true;
+}
