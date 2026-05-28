@@ -37,7 +37,7 @@ import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/fir
 import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
-import { validateFinancialInvariant } from '@/services/financial/invariant';
+import { inferFinancialValues } from '@/services/financial/invariant';
 
 import { normalizeForDedup } from "@/lib/textUtils";
 
@@ -73,28 +73,44 @@ export default function ShoppingApp() {
         console.warn(`[handleBulkImportItem] Rejeitado: ${validation.error}`, item);
         return;
       }
+
       let finalPrice = validation.price;
       let finalQty = validation.qty;
       let totalPrice: number | null = item.totalPrice ?? null;
 
-      // Run financial invariant when rawPrices are available (2+ prices extracted)
-      if (validation.price !== null && item.rawPrices && item.rawPrices.length >= 2) {
-        const lastIdx = item.rawPrices.length - 1;
-        const unitGuess = item.rawPrices.length >= 2 ? item.rawPrices[lastIdx - 1] : item.rawPrices[lastIdx];
-        const totalGuess = item.rawPrices[lastIdx];
-        const invariant = validateFinancialInvariant({
+      // If the parser didn't run inferFinancialValues (legacy), run it now
+      if (totalPrice === null && item.rawPrices && item.rawPrices.length > 0) {
+        const inferred = inferFinancialValues({
           name: item.name,
           qty: validation.qty,
-          unitPrice: unitGuess,
-          totalPrice: totalGuess,
+          rawPrices: item.rawPrices,
+          price: validation.price ?? undefined,
         });
-        finalPrice = invariant.unitPrice;
-        finalQty = invariant.qty;
-        totalPrice = invariant.totalPrice;
+        finalPrice = inferred.unitPrice ?? finalPrice;
+        finalQty = inferred.quantity;
+        totalPrice = inferred.totalPrice;
       }
 
       const key = normalizeForDedup(item.name);
       const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
+
+      // Pre-persistence assertion: qty × price must match totalPrice (within epsilon)
+      if (
+        totalPrice !== null &&
+        finalPrice !== null &&
+        Number.isFinite(finalPrice) &&
+        finalPrice >= 0 &&
+        Number.isFinite(finalQty) &&
+        finalQty > 0
+      ) {
+        const recomputed = finalPrice * finalQty;
+        if (Math.abs(recomputed - totalPrice) > 0.02) {
+          console.warn(
+            `[FinancialAssertion] Pre-persist invariant violation: qty×price=${recomputed} ≠ totalPrice=${totalPrice}`,
+            { item, finalPrice, finalQty, totalPrice },
+          );
+        }
+      }
 
       if (existing) {
         const update: Record<string, unknown> = {

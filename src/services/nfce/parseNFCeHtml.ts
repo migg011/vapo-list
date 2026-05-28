@@ -229,6 +229,10 @@ function extractFromTable(table: Element): NFCeProduct[] {
       guess.priceIdx >= 0 && guess.priceIdx < cells.length
         ? cells[guess.priceIdx]
         : "";
+    const totalRaw =
+      guess.totalIdx >= 0 && guess.totalIdx < cells.length
+        ? cells[guess.totalIdx]
+        : "";
 
     const qty = parseBrazilianNumber(qtyRaw);
     let qtyVal: number;
@@ -239,8 +243,14 @@ function extractFromTable(table: Element): NFCeProduct[] {
     }
 
     const price = parseBrazilianNumber(priceRaw);
+    const totalPrice = parseBrazilianNumber(totalRaw);
 
-    products.push({ name, qty: qtyVal, price: price ?? undefined });
+    products.push({
+      name,
+      qty: qtyVal,
+      price: price ?? undefined,
+      totalPrice: totalPrice ?? undefined,
+    });
   }
 
   return dedupeByKey(products, (p) => p.name.toLowerCase());

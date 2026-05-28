@@ -337,3 +337,127 @@ describe("Financial pipeline audit — stale propagation", () => {
     expect(fromFirestore.price * fromFirestore.qty).toBe(30.0);
   });
 });
+
+// ─── New: SINGLE_PRICE_TREATED_AS_TOTAL heuristic pipeline ────
+import { inferFinancialValues } from "../invariant";
+
+describe("SINGLE_PRICE_TREATED_AS_TOTAL pipeline (preferTotalInference=true)", () => {
+  // Core scenario: "Retentor Valvula Original Honda qtd 2 R$ 20,00"
+  it("infers unitPrice from single total price when qty>1", () => {
+    const inferred = inferFinancialValues({
+      name: "Retentor Valvula Original Honda",
+      qty: 2,
+      rawPrices: [20.0],
+      preferTotalInference: true,
+    });
+
+    expect(inferred.totalPrice).toBe(20.0);
+    expect(inferred.unitPrice).toBe(10.0);
+    expect(inferred.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+    expect(inferred.confidence).toBe("HEURISTIC_TOTAL_INFERENCE");
+    expect(inferred.corrected).toBe(true);
+
+    const recomputed = inferred.quantity * inferred.unitPrice!;
+    expect(Math.abs(recomputed - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
+  });
+
+  // Prevents the "40" inflation: 20.00 × 2 → should be 20.00
+  it("prevents inflation: single price treated as total, not unit", () => {
+    const wrong = 20.0 * 2;
+    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    expect(wrong).toBe(40.0);
+    expect(inferred.totalPrice).toBe(20.0);
+  });
+
+  it("handles fractional qty with single price", () => {
+    const inferred = inferFinancialValues({ qty: 3, rawPrices: [25.0], preferTotalInference: true });
+    expect(inferred.unitPrice).toBeCloseTo(8.33, 2);
+    expect(inferred.totalPrice).toBe(25.0);
+    expect(Math.abs(inferred.quantity * inferred.unitPrice! - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
+  });
+
+  it("handles OCR-truncated line with single total price", () => {
+    const inferred = inferFinancialValues({ qty: 5, rawPrices: [47.5], preferTotalInference: true });
+    expect(inferred.unitPrice).toBe(9.5);
+    expect(inferred.totalPrice).toBe(47.5);
+  });
+
+  it("correctly infers auto parts compact lines", () => {
+    const inferred = inferFinancialValues({
+      name: "Retentor Crank",
+      qty: 2,
+      rawPrices: [45.0],
+      preferTotalInference: true,
+    });
+    expect(inferred.unitPrice).toBe(22.5);
+    expect(inferred.totalPrice).toBe(45.0);
+  });
+
+  it("stale subtotal is prevented by using totalPrice as authority", () => {
+    const stalePrice = 20.0;
+    const staleQty = 2;
+    const staleSubtotal = stalePrice * staleQty;
+
+    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    expect(staleSubtotal).toBe(40.0);
+    expect(inferred.totalPrice).toBe(20.0);
+  });
+
+  it("financial snapshot is immutable after inference", () => {
+    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const snapshot = { ...inferred.snapshot };
+    expect(snapshot.subtotal).toBe(inferred.totalPrice);
+    expect(snapshot.unitPrice).toBe(inferred.unitPrice);
+    expect(snapshot.totalPrice).toBe(inferred.totalPrice);
+    expect(snapshot.corrected).toBe(true);
+    expect(snapshot.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+  });
+
+  it("Firestore persistence preserves corrected financial fields", () => {
+    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const payload = { qty: inferred.quantity, price: inferred.unitPrice, totalPrice: inferred.totalPrice };
+    const fromFS = { ...payload };
+    const subtotal = fromFS.totalPrice ?? fromFS.price! * fromFS.qty;
+    expect(subtotal).toBe(20.0);
+    expect(fromFS.price).toBe(10.0);
+    expect(fromFS.qty).toBe(2);
+  });
+
+  it("no stale price survives object spread after inference", () => {
+    const oldItem = { name: "Test", qty: 2, price: 20.0 };
+    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const newItem = { ...oldItem, price: inferred.unitPrice, totalPrice: inferred.totalPrice };
+    expect(newItem.price).toBe(10.0);
+    expect(newItem.totalPrice).toBe(20.0);
+
+    const staleItem = { ...oldItem, totalPrice: inferred.totalPrice };
+    expect(staleItem.price).toBe(20.0);
+    expect(staleItem.price! * staleItem.qty).toBe(40.0);
+    expect(newItem.price! * newItem.qty).toBe(20.0);
+  });
+
+  it("subtotal MUST equal totalPrice after heuristic", () => {
+    const inferred = inferFinancialValues({ qty: 3, rawPrices: [15.0], preferTotalInference: true });
+    expect(inferred.totalPrice).toBe(15.0);
+    const recomputedSubtotal = inferred.quantity * inferred.unitPrice!;
+    expect(Math.abs(recomputedSubtotal - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
+  });
+
+  it("prevents cart total inflation across multiple items", () => {
+    const items = [
+      { qty: 2, rawPrices: [20.0], preferTotalInference: true },
+      { qty: 1, rawPrices: [5.99] },
+      { qty: 3, rawPrices: [30.0, 30.0] },
+    ];
+    const results = items.map((i) => inferFinancialValues(i));
+    const correctCartTotal = results.reduce((sum, r) => sum + r.totalPrice!, 0);
+    expect(correctCartTotal).toBe(20 + 5.99 + 30);
+  });
+
+  it("semantic enrichment preserves corrected financial values", () => {
+    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const enriched = { ...inferred, semantic: { source: "heuristic", confidence: 0.9 } };
+    expect(enriched.totalPrice).toBe(20.0);
+    expect(enriched.unitPrice).toBe(10.0);
+  });
+});

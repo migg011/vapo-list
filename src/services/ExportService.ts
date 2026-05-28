@@ -40,6 +40,22 @@ export function exportShoppingListPDF(
           return price * qty;
         })();
     if (!Number.isFinite(sub)) return;
+    if (
+      typeof it.totalPrice === 'number' &&
+      typeof it.price === 'number' &&
+      Number.isFinite(it.price) &&
+      it.price >= 0 &&
+      typeof it.qty === 'number' &&
+      it.qty > 0
+    ) {
+      const recomputed = it.price * it.qty;
+      if (Math.abs(recomputed - it.totalPrice) > 0.02) {
+        console.warn(
+          `[FinancialAssertion] Export subtotal mismatch: totalPrice=${it.totalPrice} vs price*qty=${recomputed}`,
+          it,
+        );
+      }
+    }
     projected += sub;
     if (it.status === 'bought') spent += sub;
   });
@@ -65,6 +81,22 @@ export function exportShoppingListPDF(
       const subtotal = typeof it.totalPrice === 'number' && Number.isFinite(it.totalPrice) && it.totalPrice >= 0
         ? it.totalPrice
         : price * qty;
+      if (
+        typeof it.totalPrice === 'number' &&
+        typeof it.price === 'number' &&
+        Number.isFinite(it.price) &&
+        it.price >= 0 &&
+        typeof it.qty === 'number' &&
+        it.qty > 0
+      ) {
+        const recomputed = it.price * it.qty;
+        if (Math.abs(recomputed - it.totalPrice) > 0.02) {
+          console.warn(
+            `[FinancialAssertion] Export table subtotal mismatch: totalPrice=${it.totalPrice} vs price*qty=${recomputed}`,
+            it,
+          );
+        }
+      }
       return [
         it.name,
         String(qty),

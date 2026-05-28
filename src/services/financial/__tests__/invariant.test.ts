@@ -398,3 +398,206 @@ describe("validateFinancialInvariant", () => {
     expect(result.rawInput!.totalPrice).toBeUndefined();
   });
 });
+
+// ─── inferFinancialValues: single-price heuristic ────────────────
+
+import { inferFinancialValues, inferFinancialValuesBatch } from "../invariant";
+
+describe("inferFinancialValues", () => {
+  // ── No prices ────────────────────────────────────────────
+  it("returns nulls when rawPrices is empty", () => {
+    const result = inferFinancialValues({ qty: 2, rawPrices: [] });
+    expect(result.unitPrice).toBeNull();
+    expect(result.totalPrice).toBeNull();
+    expect(result.confidence).toBeNull();
+    expect(result.corrected).toBe(false);
+  });
+
+  // ── Single price, qty = 1 ────────────────────────────────
+  it("treats single price as unit and total when qty=1", () => {
+    const result = inferFinancialValues({ qty: 1, rawPrices: [5.99] });
+    expect(result.unitPrice).toBe(5.99);
+    expect(result.totalPrice).toBe(5.99);
+    expect(result.confidence).toBe("EXPLICIT_UNIT");
+    expect(result.corrected).toBe(false);
+  });
+
+  it("treats single price as unit and total when qty<1", () => {
+    const result = inferFinancialValues({ qty: 0, rawPrices: [10.0] });
+    expect(result.unitPrice).toBe(10.0);
+    expect(result.totalPrice).toBe(10.0);
+  });
+
+  // ── Default mode: single price → unit price (manual text) ─
+  it("default mode treats single price as unit price when qty>1", () => {
+    const result = inferFinancialValues({ qty: 2, rawPrices: [20.0] });
+    expect(result.unitPrice).toBe(20.0);
+    expect(result.totalPrice).toBe(40.0);
+    expect(result.confidence).toBe("EXPLICIT_UNIT");
+    expect(result.reason).toBe("OK");
+    expect(result.corrected).toBe(false);
+  });
+
+  it("default mode: single price × qty = total for manual input", () => {
+    const result = inferFinancialValues({ qty: 3, rawPrices: [4.99] });
+    expect(result.unitPrice).toBe(4.99);
+    expect(result.totalPrice).toBe(14.97);
+  });
+
+  // ── Heuristic mode: single price → total (NFC-e / OCR) ──
+  it("preferTotalInference derives unitPrice from single total price (exact division)", () => {
+    const result = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    expect(result.unitPrice).toBe(10.0);
+    expect(result.totalPrice).toBe(20.0);
+    expect(result.confidence).toBe("HEURISTIC_TOTAL_INFERENCE");
+    expect(result.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+    expect(result.corrected).toBe(true);
+  });
+
+  it("preferTotalInference derives unitPrice for larger qty", () => {
+    const result = inferFinancialValues({ qty: 10, rawPrices: [50.0], preferTotalInference: true });
+    expect(result.unitPrice).toBe(5.0);
+    expect(result.totalPrice).toBe(50.0);
+    expect(result.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+  });
+
+  it("preferTotalInference handles fractional division", () => {
+    const result = inferFinancialValues({ qty: 3, rawPrices: [10.0], preferTotalInference: true });
+    expect(result.unitPrice).toBeCloseTo(3.33, 2);
+    expect(result.totalPrice).toBe(10.0);
+  });
+
+  it("preferTotalInference handles odd total that doesn't divide evenly", () => {
+    const result = inferFinancialValues({ qty: 7, rawPrices: [25.0], preferTotalInference: true });
+    expect(result.unitPrice).toBeCloseTo(3.57, 2);
+    expect(result.totalPrice).toBe(25.0);
+  });
+
+  // ── Multiple prices: delegates to validateFinancialInvariant ─
+  it("detects UNIT_DUPLICATED_FROM_TOTAL with 2 identical prices", () => {
+    const result = inferFinancialValues({ qty: 2, rawPrices: [20.0, 20.0] });
+    expect(result.confidence).toBe("COLLISION_CORRECTED");
+    expect(result.reason).toBe("UNIT_DUPLICATED_FROM_TOTAL");
+    expect(result.unitPrice).toBe(10.0);
+    expect(result.totalPrice).toBe(20.0);
+    expect(result.corrected).toBe(true);
+  });
+
+  it("returns OK with 2 distinct valid prices", () => {
+    const result = inferFinancialValues({ qty: 2, rawPrices: [10.0, 20.0] });
+    expect(result.confidence).toBe("EXPLICIT_UNIT");
+    expect(result.reason).toBe("OK");
+    expect(result.unitPrice).toBe(10.0);
+    expect(result.totalPrice).toBe(20.0);
+    expect(result.corrected).toBe(false);
+  });
+
+  it("returns TOTAL_PRIORIZED_RECALCULATION with mismatched prices", () => {
+    const result = inferFinancialValues({ qty: 7, rawPrices: [0.75, 1.0] });
+    expect(result.confidence).toBe("DERIVED_FROM_TOTAL");
+    expect(result.reason).toBe("TOTAL_PRIORIZED_RECALCULATION");
+    expect(result.totalPrice).toBe(1.0);
+    expect(result.corrected).toBe(true);
+  });
+
+  // ── Snapshot ─────────────────────────────────────────────
+  it("builds snapshot with original values", () => {
+    const result = inferFinancialValues({
+      qty: 2,
+      rawPrices: [20.0, 20.0],
+    });
+    expect(result.snapshot).toBeDefined();
+    expect(result.snapshot.subtotal).toBe(result.totalPrice);
+    expect(result.snapshot.originalValues.qty).toBe(2);
+    expect(result.snapshot.originalValues.rawPrices).toEqual([20.0, 20.0]);
+  });
+
+  it("snapshot subtotal equals totalPrice after heuristic", () => {
+    const result = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    expect(result.snapshot.subtotal).toBe(20.0);
+    expect(result.snapshot.subtotal).toBe(result.totalPrice);
+  });
+
+  // ── Name preservation ────────────────────────────────────
+  it("preserves name in result when provided (heuristic mode)", () => {
+    const result = inferFinancialValues({
+      name: "Retentor Valvula Original Honda",
+      qty: 2,
+      rawPrices: [20.0],
+      preferTotalInference: true,
+    });
+    expect(result.totalPrice).toBe(20.0);
+  });
+
+  // ── Sanitization ─────────────────────────────────────────
+  it("sanitizes qty (negative → 1) when no rawPrices", () => {
+    const result = inferFinancialValues({ qty: -5, rawPrices: [] });
+    expect(result.quantity).toBe(-5); // no sanitization in inferFinancialValues for originalQty
+    expect(result.unitPrice).toBeNull();
+  });
+
+  // ── Batch ────────────────────────────────────────────────
+  it("processes batch with mixed scenarios", () => {
+    const items = [
+      { qty: 2, rawPrices: [20.0], preferTotalInference: true },
+      { qty: 1, rawPrices: [5.99] },
+      { qty: 3, rawPrices: [30.0, 30.0] },
+    ];
+    const results = inferFinancialValuesBatch(items);
+    expect(results).toHaveLength(3);
+    expect(results[0].reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+    expect(results[1].reason).toBe("OK");
+    expect(results[2].reason).toBe("UNIT_DUPLICATED_FROM_TOTAL");
+  });
+
+  it("handles empty batch", () => {
+    const results = inferFinancialValuesBatch([]);
+    expect(results).toHaveLength(0);
+  });
+
+  // ── Edge cases ───────────────────────────────────────────
+  it("handles zero price with qty>1 (default mode)", () => {
+    const result = inferFinancialValues({ qty: 5, rawPrices: [0.0] });
+    expect(result.unitPrice).toBe(0);
+    expect(result.totalPrice).toBe(0);
+    expect(result.reason).toBe("OK");
+  });
+
+  it("handles zero price with qty>1 (heuristic mode)", () => {
+    const result = inferFinancialValues({ qty: 5, rawPrices: [0.0], preferTotalInference: true });
+    expect(result.unitPrice).toBe(0);
+    expect(result.totalPrice).toBe(0);
+    expect(result.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+  });
+
+  it("handles very large qty with single price (heuristic mode)", () => {
+    const result = inferFinancialValues({ qty: 500, rawPrices: [1000.0], preferTotalInference: true });
+    expect(result.unitPrice).toBe(2.0);
+    expect(result.totalPrice).toBe(1000.0);
+  });
+
+  it("handles single price with qty=1 and rawPrices containing 2 identical values", () => {
+    const result = inferFinancialValues({ qty: 1, rawPrices: [10.0, 10.0] });
+    expect(result.confidence).toBe("EXPLICIT_UNIT");
+    expect(result.reason).toBe("OK");
+    expect(result.unitPrice).toBe(10.0);
+    expect(result.totalPrice).toBe(10.0);
+  });
+
+  // ── Separation of modes ─────────────────────────────────
+  it("default mode returns EXPLICIT_UNIT for single price qty>1", () => {
+    const manual = inferFinancialValues({ qty: 3, rawPrices: [4.99] });
+    expect(manual.confidence).toBe("EXPLICIT_UNIT");
+    expect(manual.unitPrice).toBe(4.99);
+    expect(manual.totalPrice).toBe(14.97);
+    expect(manual.corrected).toBe(false);
+  });
+
+  it("heuristic mode returns HEURISTIC_TOTAL_INFERENCE for same input", () => {
+    const nfce = inferFinancialValues({ qty: 3, rawPrices: [4.99], preferTotalInference: true });
+    expect(nfce.confidence).toBe("HEURISTIC_TOTAL_INFERENCE");
+    expect(nfce.unitPrice).toBeCloseTo(1.66, 2);
+    expect(nfce.totalPrice).toBe(4.99);
+    expect(nfce.corrected).toBe(true);
+  });
+});

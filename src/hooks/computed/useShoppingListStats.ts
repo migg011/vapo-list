@@ -70,6 +70,23 @@ export function useShoppingListStats(
               return price * qty;
             })();
       if (!Number.isFinite(subtotal)) return;
+      if (
+        import.meta.env.DEV &&
+        typeof it.totalPrice === "number" &&
+        typeof it.price === "number" &&
+        Number.isFinite(it.price) &&
+        it.price >= 0 &&
+        typeof it.qty === "number" &&
+        it.qty > 0
+      ) {
+        const recomputed = it.price * it.qty;
+        if (Math.abs(recomputed - it.totalPrice) > 0.02) {
+          console.warn(
+            `[FinancialAssertion] Stats subtotal mismatch: totalPrice=${it.totalPrice} vs price*qty=${recomputed}`,
+            it,
+          );
+        }
+      }
       projected += subtotal;
       if (it.status === ITEM_STATUS.BOUGHT) spent += subtotal;
     });

@@ -1,4 +1,5 @@
 import { categorizeBulk } from "@/services/categorization/categorizer";
+import { inferFinancialValues } from "@/services/financial/invariant";
 
 export interface ParsedItem {
   name: string;
@@ -7,6 +8,7 @@ export interface ParsedItem {
   price?: number;
   totalPrice?: number;
   rawPrices?: number[];
+  financialConfidence?: string;
   financialIntegrity?: {
     corrected: boolean;
     reason: string;
@@ -283,7 +285,26 @@ export function parseList(textoBruto: string): ParsedItem[] {
     const categoryId = categorizeBulk(cleanedName);
     const finalName = cleanedName.toLowerCase();
 
-    items.push({ name: finalName, qty, categoryId, price, rawPrices });
+    const financial = inferFinancialValues({ qty, rawPrices, price, preferTotalInference: false });
+
+    items.push({
+      name: finalName,
+      qty: financial.quantity,
+      categoryId,
+      price: financial.unitPrice ?? price,
+      totalPrice: financial.totalPrice ?? undefined,
+      rawPrices,
+      financialConfidence: financial.confidence ?? undefined,
+      financialIntegrity: financial.corrected
+        ? {
+            corrected: true,
+            reason: financial.reason ?? "OK",
+            originalUnitPrice: price,
+            originalTotalPrice: financial.originalValues.totalPrice ?? undefined,
+            invariantApplied: financial.invariantApplied,
+          }
+        : undefined,
+    });
   }
 
   return items;

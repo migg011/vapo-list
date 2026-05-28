@@ -66,6 +66,23 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
           return price * qty;
         })();
     if (!Number.isFinite(sub)) return;
+    if (
+      import.meta.env.DEV &&
+      typeof it.totalPrice === "number" &&
+      typeof it.price === "number" &&
+      Number.isFinite(it.price) &&
+      it.price >= 0 &&
+      typeof it.qty === "number" &&
+      it.qty > 0
+    ) {
+      const recomputed = it.price * it.qty;
+      if (Math.abs(recomputed - it.totalPrice) > 0.02) {
+        console.warn(
+          `[FinancialAssertion] History subtotal mismatch: totalPrice=${it.totalPrice} vs price*qty=${recomputed}`,
+          it,
+        );
+      }
+    }
     totalProjected += sub;
     if (it.status === ITEM_STATUS.BOUGHT) totalSpent += sub;
 

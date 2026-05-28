@@ -1,6 +1,6 @@
 import { categorizeBulk } from "../categorization/categorizer";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
-import { validateFinancialInvariant } from "@/services/financial/invariant";
+import { inferFinancialValues } from "@/services/financial/invariant";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { dedupeByKey } from "./utils";
@@ -13,6 +13,23 @@ import { recordSemanticMetric } from "../semantic/metrics";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 
 const FALLBACK_CATEGORY = "outros";
+
+function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
+  const prices: number[] = [];
+  if (typeof unitPrice === "number" && Number.isFinite(unitPrice) && unitPrice >= 0) {
+    prices.push(unitPrice);
+  }
+  if (
+    totalPrice !== undefined &&
+    totalPrice !== null &&
+    typeof totalPrice === "number" &&
+    Number.isFinite(totalPrice) &&
+    totalPrice >= 0
+  ) {
+    prices.push(totalPrice);
+  }
+  return prices;
+}
 
 export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
   const normalized = items.map((item) => ({
@@ -39,19 +56,15 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
     );
     if (!validation.valid) continue;
 
-    let finalPrice: number | undefined = validation.price ?? undefined;
-    let finalQty = validation.qty;
+    const rawPrices = buildRawPrices(item.price, item.totalPrice);
 
-    if (validation.price !== null) {
-      const invariant = validateFinancialInvariant({
-        name: item.name,
-        qty: validation.qty,
-        unitPrice: validation.price,
-        totalPrice: item.totalPrice,
-      });
-      finalPrice = invariant.unitPrice;
-      finalQty = invariant.qty;
-    }
+    const inferred = inferFinancialValues({
+      name: item.name,
+      qty: validation.qty,
+      rawPrices,
+      price: validation.price ?? undefined,
+      preferTotalInference: true,
+    });
 
     const categoryId = categorizeBulk(item.name);
     let semantic: ParsedItem["semantic"] = undefined;
@@ -84,8 +97,20 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
 
     result.push({
       name: item.name,
-      qty: finalQty,
-      price: finalPrice,
+      qty: inferred.quantity,
+      price: inferred.unitPrice ?? validation.price ?? undefined,
+      totalPrice: inferred.totalPrice ?? undefined,
+      rawPrices,
+      financialConfidence: inferred.confidence ?? undefined,
+      financialIntegrity: inferred.corrected
+        ? {
+            corrected: true,
+            reason: inferred.reason ?? "OK",
+            originalUnitPrice: item.price,
+            originalTotalPrice: item.totalPrice,
+            invariantApplied: inferred.invariantApplied,
+          }
+        : undefined,
       categoryId,
       semantic,
     });

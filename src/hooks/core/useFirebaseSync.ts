@@ -134,6 +134,10 @@ export function useFirebaseSync(
           status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
           createdAt: data.createdAt ?? Date.now(),
           price: data.price === null ? undefined : data.price,
+          totalPrice:
+            data.totalPrice === null || data.totalPrice === undefined
+              ? undefined
+              : data.totalPrice,
         };
       });
       remote.sort((a, b) => a.createdAt - b.createdAt);

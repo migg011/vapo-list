@@ -57,6 +57,13 @@ function ItemRowComponent({
   const totalPrice = itemTotalPrice ?? (safePrice ? safePrice * safeQty : null);
   const safeTotalPrice = totalPrice !== null && Number.isFinite(totalPrice) ? totalPrice : null;
 
+  if (import.meta.env.DEV && itemTotalPrice !== null && safePrice !== null) {
+    const recomputed = safePrice * safeQty;
+    if (Math.abs(recomputed - itemTotalPrice) > 0.02) {
+      console.warn(`[FinancialAssertion] ItemRow subtotal mismatch: totalPrice=${itemTotalPrice} vs price*qty=${recomputed}`, item);
+    }
+  }
+
   const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
     if (v === '') {
