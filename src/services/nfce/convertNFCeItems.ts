@@ -1,5 +1,6 @@
 import { categorizeBulk } from "../categorization/categorizer";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
+import { validateFinancialInvariant } from "@/services/financial/invariant";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { dedupeByKey } from "./utils";
@@ -38,6 +39,20 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
     );
     if (!validation.valid) continue;
 
+    let finalPrice: number | undefined = validation.price ?? undefined;
+    let finalQty = validation.qty;
+
+    if (validation.price !== null) {
+      const invariant = validateFinancialInvariant({
+        name: item.name,
+        qty: validation.qty,
+        unitPrice: validation.price,
+        totalPrice: item.totalPrice,
+      });
+      finalPrice = invariant.unitPrice;
+      finalQty = invariant.qty;
+    }
+
     const categoryId = categorizeBulk(item.name);
     let semantic: ParsedItem["semantic"] = undefined;
 
@@ -69,8 +84,8 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
 
     result.push({
       name: item.name,
-      qty: validation.qty,
-      price: validation.price ?? undefined,
+      qty: finalQty,
+      price: finalPrice,
       categoryId,
       semantic,
     });

@@ -16,6 +16,7 @@ export interface NFCeProduct {
   name: string;
   qty: number;
   price?: number;
+  totalPrice?: number;
 }
 
 export type NFCeLookupResult =
