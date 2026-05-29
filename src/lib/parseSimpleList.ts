@@ -1,5 +1,8 @@
 import { categorizeBulk } from "@/services/categorization/categorizer";
 import { inferFinancialValues } from "@/services/financial/invariant";
+import { collectSemanticCandidates, attachSemanticStatus } from "@/services/semantic/staging";
+import type { SemanticCandidate } from "@/services/semantic/staging";
+import type { SemanticStatus } from "@/services/semantic/staging";
 
 export interface ParsedItem {
   name: string;
@@ -17,13 +20,16 @@ export interface ParsedItem {
     invariantApplied: boolean;
   };
   semantic?: {
-    canonicalFingerprint: string;
-    canonicalName: string;
-    displayName: string;
-    categoryLabel: string;
-    source: string;
-    normalizerVersion: string;
+    status: SemanticStatus;
+    fingerprint: string;
+    rawName: string;
+    source: 'manual_parse';
   };
+}
+
+export interface ParseResult {
+  items: ParsedItem[];
+  semanticCandidates: SemanticCandidate[];
 }
 
 const QUANTITY_WORDS = new Set([
@@ -260,11 +266,12 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
   return { qty, remaining };
 }
 
-export function parseList(textoBruto: string): ParsedItem[] {
-  if (!textoBruto || typeof textoBruto !== "string") return [];
+export function parseList(textoBruto: string): ParseResult {
+  if (!textoBruto || typeof textoBruto !== "string") return { items: [], semanticCandidates: [] };
 
   const lines = textoBruto.split("\n");
   const items: ParsedItem[] = [];
+  const semanticInputs: Array<{ rawName: string; categoryId: string }> = [];
 
   for (const line of lines) {
     const normalized = normalizeLine(line);
@@ -287,6 +294,12 @@ export function parseList(textoBruto: string): ParsedItem[] {
 
     const financial = inferFinancialValues({ qty, rawPrices, price, preferTotalInference: false });
 
+    const semantic = attachSemanticStatus(finalName, categoryId);
+
+    if (semantic) {
+      semanticInputs.push({ rawName: finalName, categoryId });
+    }
+
     items.push({
       name: finalName,
       qty: financial.quantity,
@@ -304,8 +317,11 @@ export function parseList(textoBruto: string): ParsedItem[] {
             invariantApplied: financial.invariantApplied,
           }
         : undefined,
+      semantic,
     });
   }
 
-  return items;
+  const semanticCandidates = collectSemanticCandidates(semanticInputs);
+
+  return { items, semanticCandidates };
 }

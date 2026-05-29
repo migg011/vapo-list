@@ -5,40 +5,40 @@ describe('Semantic - Visual Residues', () => {
 
   it('asteriscos residuais no final: batata doce (3) ****** → nome=batata doce qty=3', () => {
     const r = parseList("Batata Doce (3) ******");
-    expect(r[0].name).toBe("batata doce");
-    expect(r[0].qty).toBe(3);
+    expect(r.items[0].name).toBe("batata doce");
+    expect(r.items[0].qty).toBe(3);
   });
 
   it('asteriscos no final sem preço: tomate ****** → nome=tomate qty=1', () => {
     const r = parseList("tomate ******");
-    expect(r[0].name).toBe("tomate");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("tomate");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('underlines residuais: leite _____ → nome=leite', () => {
     const r = parseList("leite _____");
-    expect(r[0].name).toBe("leite");
+    expect(r.items[0].name).toBe("leite");
   });
 
   it('hífens decorativos pós-extração: frango ------ → nome=frango', () => {
     const r = parseList("frango ------");
-    expect(r[0].name).toBe("frango");
+    expect(r.items[0].name).toBe("frango");
   });
 
   it('asteriscos no início: ****** tomate → nome=tomate', () => {
     const r = parseList("****** tomate");
-    expect(r[0].name).toBe("tomate");
+    expect(r.items[0].name).toBe("tomate");
   });
 
   it('símbolos mistos residuais: arroz ~~~ *** ... → nome=arroz', () => {
     const r = parseList("arroz ~~~ *** ...");
-    expect(r[0].name).toBe("arroz");
+    expect(r.items[0].name).toBe("arroz");
   });
 
   it('linha só de símbolos 3+ é ignorada', () => {
-    expect(parseList("******")).toEqual([]);
-    expect(parseList("______")).toEqual([]);
-    expect(parseList("~~~~~")).toEqual([]);
+    expect(parseList("******").items).toEqual([]);
+    expect(parseList("______").items).toEqual([]);
+    expect(parseList("~~~~~").items).toEqual([]);
   });
 });
 
@@ -46,45 +46,45 @@ describe('Semantic - Quantidade Contextual', () => {
 
   it('papel higiênico 12 rolos → qty=12 nome=papel higiênico', () => {
     const r = parseList("Papel Higiênico 12 rolos");
-    expect(r[0].name).toBe("papel higiênico");
-    expect(r[0].qty).toBe(12);
+    expect(r.items[0].name).toBe("papel higiênico");
+    expect(r.items[0].qty).toBe(12);
   });
 
   it('cerveja 350ml 12 38,00 → qty=12 nome=cerveja price=38.00 (350ml é especificação)', () => {
     const r = parseList("Cerveja 350ml 12 38,00");
-    expect(r[0].name).toBe("cerveja");
-    expect(r[0].qty).toBe(12);
-    expect(r[0].price).toBe(38.00);
+    expect(r.items[0].name).toBe("cerveja");
+    expect(r.items[0].qty).toBe(12);
+    expect(r.items[0].price).toBe(38.00);
   });
 
   it('água 500ml 6 → qty=6 nome=água (500ml é especificação)', () => {
     const r = parseList("água 500ml 6");
-    expect(r[0].name).toBe("água");
-    expect(r[0].qty).toBe(6);
+    expect(r.items[0].name).toBe("água");
+    expect(r.items[0].qty).toBe(6);
   });
 
   it('refri 2L 6 un → qty=6 nome=refri (2L é especificação técnica)', () => {
     const r = parseList("refri 2L 6 un");
-    expect(r[0].name).toBe("refri");
-    expect(r[0].qty).toBe(6);
+    expect(r.items[0].name).toBe("refri");
+    expect(r.items[0].qty).toBe(6);
   });
 
   it('ovos 30 unidades → qty=30 nome=ovos', () => {
     const r = parseList("ovos 30 unidades");
-    expect(r[0].name).toBe("ovos");
-    expect(r[0].qty).toBe(30);
+    expect(r.items[0].name).toBe("ovos");
+    expect(r.items[0].qty).toBe(30);
   });
 
   it('cerveja 350ml lata 6 → qty=6 nome=cerveja lata (350ml é especificação)', () => {
     const r = parseList("Cerveja 350ml lata 6");
-    expect(r[0].name).toBe("cerveja lata");
-    expect(r[0].qty).toBe(6);
+    expect(r.items[0].name).toBe("cerveja lata");
+    expect(r.items[0].qty).toBe(6);
   });
 
   it('cerveja 350ml 12 latas → qty=12 nome=cerveja (350ml é especificação)', () => {
     const r = parseList("Cerveja 350ml 12 latas");
-    expect(r[0].name).toBe("cerveja");
-    expect(r[0].qty).toBe(12);
+    expect(r.items[0].name).toBe("cerveja");
+    expect(r.items[0].qty).toBe(12);
   });
 });
 
@@ -92,21 +92,21 @@ describe('Semantic - Parênteses', () => {
 
   it('tomate (5) → qty=5 nome=tomate', () => {
     const r = parseList("Tomate (5)");
-    expect(r[0].name).toBe("tomate");
-    expect(r[0].qty).toBe(5);
+    expect(r.items[0].name).toBe("tomate");
+    expect(r.items[0].qty).toBe(5);
   });
 
   it('banana (6) 12,50 → qty=6 nome=banana price=12.50', () => {
     const r = parseList("banana (6) 12,50");
-    expect(r[0].name).toBe("banana");
-    expect(r[0].qty).toBe(6);
-    expect(r[0].price).toBe(12.50);
+    expect(r.items[0].name).toBe("banana");
+    expect(r.items[0].qty).toBe(6);
+    expect(r.items[0].price).toBe(12.50);
   });
 
   it('número grande em parênteses é ignorado: xbox (360) → qty=1 nome=xbox (360)', () => {
     const r = parseList("xbox (360)");
-    expect(r[0].name).toBe("xbox");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("xbox");
+    expect(r.items[0].qty).toBe(1);
   });
 });
 
@@ -114,28 +114,28 @@ describe('Semantic - Volume vs Quantidade', () => {
 
   it('óleo 900ml → qty=1 (900ml é especificação técnica)', () => {
     const r = parseList("óleo 900ml");
-    expect(r[0].name).toBe("óleo");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("óleo");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('frango 1kg 12,90 → qty=1 nome=frango price=12.90 (unit-only)', () => {
     const r = parseList("frango 1kg 12,90");
-    expect(r[0].name).toBe("frango");
-    expect(r[0].qty).toBe(1);
-    expect(r[0].price).toBe(12.90);
+    expect(r.items[0].name).toBe("frango");
+    expect(r.items[0].qty).toBe(1);
+    expect(r.items[0].price).toBe(12.90);
   });
 
   it('queijo 200g → qty=1 (200g é especificação)', () => {
     const r = parseList("queijo 200g");
-    expect(r[0].name).toBe("queijo");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("queijo");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('arroz 5kg 25,00 → qty=1 nome=arroz price=25.00 (5kg é especificação)', () => {
     const r = parseList("arroz 5kg 25,00");
-    expect(r[0].name).toBe("arroz");
-    expect(r[0].qty).toBe(1);
-    expect(r[0].price).toBe(25.00);
+    expect(r.items[0].name).toBe("arroz");
+    expect(r.items[0].qty).toBe(1);
+    expect(r.items[0].price).toBe(25.00);
   });
 });
 
@@ -143,45 +143,45 @@ describe('Semantic - Pure Integer + Regular Word (no regression)', () => {
 
   it('café 3 corações → qty=1 nome=café 3 corações', () => {
     const r = parseList("café 3 corações");
-    expect(r[0].name).toBe("café 3 corações");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("café 3 corações");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('shampoo 2 em 1 → qty=1 nome=shampoo 2 em 1 (números ficam no nome)', () => {
     const r = parseList("shampoo 2 em 1");
-    expect(r[0].name).toBe("shampoo 2 em 1");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("shampoo 2 em 1");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('xbox 360 → qty=1 nome=xbox 360', () => {
     const r = parseList("xbox 360");
-    expect(r[0].name).toBe("xbox 360");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("xbox 360");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('7 belo → qty=1 nome=7 belo', () => {
     const r = parseList("7 belo");
-    expect(r[0].name).toBe("7 belo");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("7 belo");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('nescau 1 14 → qty=1 nome=nescau 14', () => {
     const r = parseList("nescau 1 14");
-    expect(r[0].name).toBe("nescau 14");
-    expect(r[0].qty).toBe(1);
+    expect(r.items[0].name).toBe("nescau 14");
+    expect(r.items[0].qty).toBe(1);
   });
 
   it('coca 12 → qty=12 nome=coca', () => {
     const r = parseList("coca 12");
-    expect(r[0].name).toBe("coca");
-    expect(r[0].qty).toBe(12);
+    expect(r.items[0].name).toBe("coca");
+    expect(r.items[0].qty).toBe(12);
   });
 
   it('arroz 3 4,99 → qty=3 nome=arroz price=4.99', () => {
     const r = parseList("arroz 3 4,99");
-    expect(r[0].name).toBe("arroz");
-    expect(r[0].qty).toBe(3);
-    expect(r[0].price).toBe(4.99);
+    expect(r.items[0].name).toBe("arroz");
+    expect(r.items[0].qty).toBe(3);
+    expect(r.items[0].price).toBe(4.99);
   });
 });
 
@@ -197,24 +197,24 @@ describe('Semantic - Simulação WhatsApp real', () => {
       •  Café 500g  18,90
       papel higiênico 12 rolos  35,90`;
     const r = parseList(input);
-    expect(r.length).toBeGreaterThanOrEqual(5);
-    expect(r.some(i => i.name.includes("arroz"))).toBe(true);
-    const papel = r.find(i => i.name.includes("papel"));
+    expect(r.items.length).toBeGreaterThanOrEqual(5);
+    expect(r.items.some(i => i.name.includes("arroz"))).toBe(true);
+    const papel = r.items.find(i => i.name.includes("papel"));
     expect(papel?.qty).toBe(12);
     expect(papel?.price).toBe(35.90);
   });
 
   it('metadados zoados pós-whatsapp: banana ******* 2 5,99 → qty=2 price=5.99', () => {
     const r = parseList("banana ******* 2 5,99");
-    expect(r[0].name).toBe("banana");
-    expect(r[0].qty).toBe(2);
-    expect(r[0].price).toBe(5.99);
+    expect(r.items[0].name).toBe("banana");
+    expect(r.items[0].qty).toBe(2);
+    expect(r.items[0].price).toBe(5.99);
   });
 
   it('emoji no meio não quebra: leite 🥛 3 6,50', () => {
     const r = parseList("leite 🥛 3 6,50");
-    expect(r[0].name).toBe("leite");
-    expect(r[0].qty).toBe(3);
+    expect(r.items[0].name).toBe("leite");
+    expect(r.items[0].qty).toBe(3);
   });
 });
 
@@ -222,25 +222,25 @@ describe('Semantic - Nomes limpos (nenhum resíduo)', () => {
 
   it('nome não pode conter ******', () => {
     const r = parseList("tomate ******");
-    expect(r[0].name).not.toMatch(/\*{3,}/);
-    expect(r[0].name).toBe("tomate");
+    expect(r.items[0].name).not.toMatch(/\*{3,}/);
+    expect(r.items[0].name).toBe("tomate");
   });
 
   it('nome não pode conter .....', () => {
     const r = parseList("arroz .....");
-    expect(r[0].name).not.toMatch(/\.{3,}/);
-    expect(r[0].name).toBe("arroz");
+    expect(r.items[0].name).not.toMatch(/\.{3,}/);
+    expect(r.items[0].name).toBe("arroz");
   });
 
   it('nome não pode conter -----', () => {
     const r = parseList("frango -----");
-    expect(r[0].name).not.toMatch(/-{3,}/);
-    expect(r[0].name).toBe("frango");
+    expect(r.items[0].name).not.toMatch(/-{3,}/);
+    expect(r.items[0].name).toBe("frango");
   });
 
   it('nome não pode conter _____ no final', () => {
     const r = parseList("carne _____");
-    expect(r[0].name).not.toMatch(/_{3,}/);
-    expect(r[0].name).toBe("carne");
+    expect(r.items[0].name).not.toMatch(/_{3,}/);
+    expect(r.items[0].name).toBe("carne");
   });
 });

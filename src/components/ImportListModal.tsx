@@ -28,7 +28,7 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
 
   const parsedItems = useMemo(() => {
     if (!textInput.trim()) return [];
-    return parseList(textInput);
+    return parseList(textInput).items;
   }, [textInput]);
 
   const incompleteCount = useMemo(() =>

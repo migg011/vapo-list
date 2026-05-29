@@ -116,8 +116,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
     // SINGLE PRICE = SINGLE ITEM. Always parse it properly.
     if (prices.length === 1) {
       const parsed = parseList(trimmed);
-      if (parsed.length > 0) {
-        return { items: [{ raw: trimmed, parsed: parsed[0] }], isMulti: false, confidence: "none" };
+      if (parsed.items.length > 0) {
+        return { items: [{ raw: trimmed, parsed: parsed.items[0] }], isMulti: false, confidence: "none" };
       }
       return { items: [], isMulti: false, confidence: "none" };
     }
@@ -130,8 +130,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
         const parsedItems: ItemSegment[] = [];
         for (const segment of validSegments) {
           const parsed = parseList(segment);
-          if (parsed.length > 0) {
-            parsedItems.push({ raw: segment, parsed: parsed[0] });
+          if (parsed.items.length > 0) {
+            parsedItems.push({ raw: segment, parsed: parsed.items[0] });
           }
         }
 
@@ -146,8 +146,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       const parsedItems: ItemSegment[] = [];
       for (const segment of semiSegments) {
         const parsed = parseList(segment);
-        if (parsed.length > 0) {
-          parsedItems.push({ raw: segment, parsed: parsed[0] });
+        if (parsed.items.length > 0) {
+          parsedItems.push({ raw: segment, parsed: parsed.items[0] });
         }
       }
 
@@ -198,8 +198,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
         const parsedItems: ItemSegment[] = [];
         for (const segment of segments) {
           const parsed = parseList(segment);
-          if (parsed.length > 0) {
-            parsedItems.push({ raw: segment, parsed: parsed[0] });
+          if (parsed.items.length > 0) {
+            parsedItems.push({ raw: segment, parsed: parsed.items[0] });
           }
         }
 
@@ -211,8 +211,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
 
     // Fallback: try parsing as single item even without prices
     const parsed = parseList(trimmed);
-    if (parsed.length > 0) {
-      return { items: [{ raw: trimmed, parsed: parsed[0] }], isMulti: false, confidence: "none" };
+    if (parsed.items.length > 0) {
+      return { items: [{ raw: trimmed, parsed: parsed.items[0] }], isMulti: false, confidence: "none" };
     }
   }
 
@@ -221,8 +221,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
     const parsedItems: ItemSegment[] = [];
     for (const line of lines) {
       const parsed = parseList(line);
-      if (parsed.length > 0) {
-        parsedItems.push({ raw: line.trim(), parsed: parsed[0] });
+      if (parsed.items.length > 0) {
+        parsedItems.push({ raw: line.trim(), parsed: parsed.items[0] });
       }
     }
 
