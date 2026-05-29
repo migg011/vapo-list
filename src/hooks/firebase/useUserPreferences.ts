@@ -3,6 +3,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { normalizeKey } from '@/services/categorization/normalizer';
 import { recordWriteEvent } from '@/services/offline';
+import { writeThrough } from '@/services/offline/writeThrough';
 import {
   createPreference,
   incrementPreference,
@@ -37,11 +38,16 @@ export function useUserPreferences({
       const next = mergePreferences(userPreferences, key, entry);
       onPreferencesChange(next);
 
-      setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true })
-        .catch((err) => {
-          recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
-          if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao salvar preferência:", err);
-        });
+      writeThrough(
+        `salas/${sharedListId}`,
+        'setDoc',
+        { categorizationPreferences: next },
+        () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true }),
+        { priority: 'low' },
+      ).catch((err) => {
+        recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+        if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao salvar preferência:", err);
+      });
     },
     [sharedListId, ready, userPreferences, onPreferencesChange],
   );
@@ -49,11 +55,16 @@ export function useUserPreferences({
   const resetPreferences = useCallback(() => {
     if (!ready || !sharedListId) return;
     onPreferencesChange({});
-    setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true })
-      .catch((err) => {
-        recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
-        if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao resetar preferências:", err);
-      });
+    writeThrough(
+      `salas/${sharedListId}`,
+      'setDoc',
+      { categorizationPreferences: {} },
+      () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true }),
+      { priority: 'low' },
+    ).catch((err) => {
+      recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+      if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao resetar preferências:", err);
+    });
   }, [sharedListId, ready, onPreferencesChange]);
 
   return { recordPreference, resetPreferences };

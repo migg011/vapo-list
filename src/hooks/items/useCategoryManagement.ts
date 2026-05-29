@@ -5,6 +5,8 @@ import { categoryKey } from "@/utils/data/guessCategory";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 import { useUserPreferences } from "../firebase/useUserPreferences";
 import { touchRoom } from "@/lib/firebaseUtils";
+import { writeThrough } from "@/services/offline/writeThrough";
+import { markTimestamp } from "@/services/offline/serializer";
 import type { Category, Item } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -56,16 +58,29 @@ export function useCategoryManagement(
     const next = { ...customCategories, [k]: categoryId };
     onSetCustomCategories?.(next);
 
-    updateDoc(salaDoc(sharedListId!), { [`customCategories.${k}`]: categoryId })
-      .catch((err) => console.error("Erro ao atualizar categoria customizada", err));
-
-    updateDoc(itemDoc(sharedListId!, id), { categoryId, updatedAt: serverTimestamp() })
-      .then(() => {
-        successToast("Categoria atualizada");
-        touchRoom(sharedListId!);
-        recordPreference(item.name, categoryId);
-      })
-      .catch((err) => { if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria"); });
+    writeThrough(
+      `salas/${sharedListId}`,
+      'writeBatch',
+      [
+        { type: 'update' as const, path: `salas/${sharedListId}`, data: { [`customCategories.${k}`]: categoryId } },
+        { type: 'update' as const, path: `salas/${sharedListId}/items/${id}`, data: { categoryId, updatedAt: markTimestamp() } },
+      ],
+      async () => {
+        const batch = [
+          { type: 'update' as const, ref: salaDoc(sharedListId!), data: { [`customCategories.${k}`]: categoryId } as Record<string, unknown> },
+          { type: 'update' as const, ref: itemDoc(sharedListId!, id), data: { categoryId, updatedAt: serverTimestamp() } as Record<string, unknown> },
+        ];
+        const { executeChunkedBatch } = await import('@/lib/batchUtils');
+        await executeChunkedBatch(db, batch);
+      },
+      { priority: 'medium' },
+    ).then(() => {
+      successToast("Categoria atualizada");
+      touchRoom(sharedListId!);
+      recordPreference(item.name, categoryId);
+    }).catch((err) => {
+      if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria");
+    });
   }, [items, customCategories, sharedListId, ready, successToast, errorToast, onSetCustomCategories, recordPreference]);
 
   const addCategory = useCallback((name: string) => {
@@ -74,8 +89,13 @@ export function useCategoryManagement(
     const id = trimmed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
     if (categories.some((c) => c.id === id)) return id;
     const next = [...categories, { id, name: trimmed, color: "#8A867C" }];
-    setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true })
-      .catch((err) => console.error("Erro ao criar categoria", err));
+    writeThrough(
+      `salas/${sharedListId}`,
+      'setDoc',
+      { categories: next },
+      () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
+      { priority: 'low' },
+    ).catch((err) => console.error("Erro ao criar categoria", err));
     touchRoom(sharedListId!);
     return id;
   }, [categories, sharedListId, ready]);
@@ -85,16 +105,26 @@ export function useCategoryManagement(
     const isDefault = DEFAULT_CATEGORIES.some((c) => c.id === categoryId);
     if (isDefault) return;
     const next = categories.filter((c) => c.id !== categoryId);
-    setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true })
-      .catch((err) => console.error("Erro ao remover categoria", err));
+    writeThrough(
+      `salas/${sharedListId}`,
+      'setDoc',
+      { categories: next },
+      () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
+      { priority: 'low' },
+    ).catch((err) => console.error("Erro ao remover categoria", err));
     touchRoom(sharedListId!);
   }, [categories, sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
     if (!ready) return;
     onSetCustomCategories?.({});
-    setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true })
-      .catch((err) => console.error("Erro ao resetar categorias", err));
+    writeThrough(
+      `salas/${sharedListId}`,
+      'setDoc',
+      { customCategories: {} },
+      () => setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true }),
+      { priority: 'low' },
+    ).catch((err) => console.error("Erro ao resetar categorias", err));
     touchRoom(sharedListId!);
   }, [sharedListId, ready, onSetCustomCategories]);
 

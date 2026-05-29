@@ -16,6 +16,24 @@ let pollingTimer: ReturnType<typeof setTimeout> | null = null;
 const POLL_INTERVAL_MS = 3000;
 const MAX_CONCURRENT = 5;
 const DEAD_LETTER_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const BATCH_CHUNK_SIZE = 500;
+
+type BatchEntry = { type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> };
+
+async function commitBatchChunked(entries: BatchEntry[]): Promise<void> {
+  for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
+    const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const entry of chunk) {
+      const ref = doc(db, ...parsePath(entry.path));
+      const entryData = entry.data ? deserializeForFirestore(entry.data) : undefined;
+      if (entry.type === 'set') batch.set(ref, entryData as Record<string, unknown>);
+      else if (entry.type === 'update') batch.update(ref, entryData as Record<string, unknown>);
+      else if (entry.type === 'delete') batch.delete(ref);
+    }
+    await batch.commit();
+  }
+}
 
 export function isReplayRunning(): boolean {
   return running;
@@ -115,15 +133,7 @@ async function replayOperation(op: WriteOperation): Promise<void> {
         return;
       }
 
-      const batch = writeBatch(db);
-      for (const { entry } of filtered) {
-        const ref = doc(db, ...parsePath(entry.path));
-        const entryData = entry.data ? deserializeForFirestore(entry.data) : undefined;
-        if (entry.type === 'set') batch.set(ref, entryData as Record<string, unknown>);
-        else if (entry.type === 'update') batch.update(ref, entryData as Record<string, unknown>);
-        else if (entry.type === 'delete') batch.delete(ref);
-      }
-      await batch.commit();
+      await commitBatchChunked(filtered.map(f => f.entry));
       setSyncState(op.path, 'synced');
       broadcastWrite({ type: 'committed', path: op.path, deduplicationKey: op.deduplicationKey, timestamp: Date.now() });
       await completeWrite(op.id);
@@ -161,16 +171,8 @@ async function replayOperation(op: WriteOperation): Promise<void> {
         break;
       }
       case 'writeBatch': {
-        const batch = writeBatch(db);
-        const entries = op.data as Array<{ type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> }>;
-        for (const entry of entries) {
-          const ref = doc(db, ...parsePath(entry.path));
-          const entryData = entry.data ? deserializeForFirestore(entry.data) : undefined;
-          if (entry.type === 'set') batch.set(ref, entryData as Record<string, unknown>);
-          else if (entry.type === 'update') batch.update(ref, entryData as Record<string, unknown>);
-          else if (entry.type === 'delete') batch.delete(ref);
-        }
-        await batch.commit();
+        const entries = op.data as BatchEntry[];
+        await commitBatchChunked(entries);
         break;
       }
     }

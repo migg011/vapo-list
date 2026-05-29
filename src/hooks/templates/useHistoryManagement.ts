@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { doc, setDoc, deleteDoc, writeBatch, runTransaction } from "firebase/firestore";
+import { doc, deleteDoc, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatting/dateUtils";
 import { storage } from "@/utils/storage";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
+import { writeThrough } from "@/services/offline/writeThrough";
 import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "@/types";
 
 interface UseHistoryManagementOptions {
@@ -125,8 +126,21 @@ export function useHistoryManagement(
 
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought && ready && sharedListId) {
-      const ops = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
-      executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao resetar status do mês"));
+      const batchOps = items.map((it) => ({
+        type: 'update' as const,
+        path: `salas/${sharedListId}/items/${it.id}`,
+        data: { status: ITEM_STATUS.PENDING },
+      }));
+      writeThrough(
+        `salas/${sharedListId}/items`,
+        'writeBatch',
+        batchOps,
+        () => {
+          const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
+          return executeChunkedBatch(db, dbOps);
+        },
+        { priority: 'low' },
+      ).catch(() => errorToast("Erro ao resetar status do mês"));
       touchRoom(sharedListId);
     }
     storage.set("MONTH", getCurrentMonthKey());
@@ -177,14 +191,32 @@ export function useHistoryManagement(
 
   const removeHistoryRecord = useCallback((id: string) => {
     if (!ready || !sharedListId) return;
-    deleteDoc(historicoDoc(sharedListId, id)).catch(() => errorToast("Erro ao remover histórico"));
+    writeThrough(
+      `salas/${sharedListId}/historico/${id}`,
+      'deleteDoc',
+      null,
+      () => deleteDoc(historicoDoc(sharedListId, id)),
+      { priority: 'low' },
+    ).catch(() => errorToast("Erro ao remover histórico"));
     touchRoom(sharedListId);
   }, [sharedListId, ready, errorToast]);
 
   const clearHistory = useCallback(() => {
     if (!ready || !sharedListId) return;
-    const ops = history.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
-    executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao limpar histórico"));
+    const historyOps = history.map((h) => ({
+      type: 'delete' as const,
+      path: `salas/${sharedListId}/historico/${h.id}`,
+    }));
+    writeThrough(
+      `salas/${sharedListId}/historico`,
+      'writeBatch',
+      historyOps,
+      () => {
+        const dbOps = history.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
+        return executeChunkedBatch(db, dbOps);
+      },
+      { priority: 'low' },
+    ).catch(() => errorToast("Erro ao limpar histórico"));
     touchRoom(sharedListId);
   }, [history, sharedListId, ready, errorToast]);
 
