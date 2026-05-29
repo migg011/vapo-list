@@ -34,6 +34,8 @@ import { fetchNFCeHtml } from '@/services/nfce/nfceLookup';
 import type { NFCeData } from '@/services/nfce/types';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
+import { writeThrough } from '@/services/offline/writeThrough';
+import { markIncrement, markTimestamp } from '@/services/offline/serializer';
 import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
@@ -78,7 +80,6 @@ export default function ShoppingApp() {
       let finalQty = validation.qty;
       let totalPrice: number | null = item.totalPrice ?? null;
 
-      // If the parser didn't run inferFinancialValues (legacy), run it now
       if (totalPrice === null && item.rawPrices && item.rawPrices.length > 0) {
         const inferred = inferFinancialValues({
           name: item.name,
@@ -94,7 +95,6 @@ export default function ShoppingApp() {
       const key = normalizeForDedup(item.name);
       const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
 
-      // Pre-persistence assertion: qty × price must match totalPrice (within epsilon)
       if (
         totalPrice !== null &&
         finalPrice !== null &&
@@ -113,23 +113,60 @@ export default function ShoppingApp() {
       }
 
       if (existing) {
-        const update: Record<string, unknown> = {
-          qty: increment(finalQty),
+        const markerData: Record<string, unknown> = {
+          qty: markIncrement(finalQty),
           price: finalPrice ?? null,
           status: 'pending',
-          updatedAt: serverTimestamp(),
+          updatedAt: markTimestamp(),
         };
-        if (totalPrice !== null) update.totalPrice = totalPrice;
-        await updateDoc(doc(db, 'salas', listId, 'items', existing.id), update);
+        if (totalPrice !== null) markerData.totalPrice = totalPrice;
+
+        const result = await writeThrough(
+          `salas/${listId}/items/${existing.id}`,
+          'updateDoc',
+          markerData,
+          () => {
+            const directUpdate: Record<string, unknown> = {
+              qty: increment(finalQty),
+              price: finalPrice ?? null,
+              status: 'pending',
+              updatedAt: serverTimestamp(),
+            };
+            if (totalPrice !== null) directUpdate.totalPrice = totalPrice;
+            return updateDoc(doc(db, 'salas', listId, 'items', existing.id), directUpdate);
+          },
+          { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
+        );
+        if (result.kind === 'error' && !String(result.error).includes('not found')) {
+          console.warn(`[handleBulkImportItem] Erro ao atualizar "${item.name}"`, result.error);
+        }
       } else {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        const payload: Record<string, unknown> = {
+        const markerPayload: Record<string, unknown> = {
           id: itemId, name: item.name, categoryId: item.categoryId,
           qty: finalQty, price: finalPrice,
-          status: 'pending', createdAt: serverTimestamp(),
+          status: 'pending', createdAt: markTimestamp(),
         };
-        if (totalPrice !== null) payload.totalPrice = totalPrice;
-        await setDoc(doc(db, 'salas', listId, 'items', itemId), payload);
+        if (totalPrice !== null) markerPayload.totalPrice = totalPrice;
+
+        const result = await writeThrough(
+          `salas/${listId}/items/${itemId}`,
+          'setDoc',
+          markerPayload,
+          () => {
+            const directPayload: Record<string, unknown> = {
+              id: itemId, name: item.name, categoryId: item.categoryId,
+              qty: finalQty, price: finalPrice,
+              status: 'pending', createdAt: serverTimestamp(),
+            };
+            if (totalPrice !== null) directPayload.totalPrice = totalPrice;
+            return setDoc(doc(db, 'salas', listId, 'items', itemId), directPayload);
+          },
+          { priority: 'critical', deduplicationKey: `item:${itemId}` },
+        );
+        if (result.kind === 'error' && !String(result.error).includes('not found')) {
+          console.warn(`[handleBulkImportItem] Erro ao adicionar "${item.name}"`, result.error);
+        }
       }
       touchRoom(listId);
     } finally {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, deleteDoc, writeBatch, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { executeChunkedBatch } from "@/lib/batchUtils";
 import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatting/dateUtils";
 import { storage } from "@/utils/storage";
 import { ITEM_STATUS } from "@/constants/categories";
@@ -124,9 +125,8 @@ export function useHistoryManagement(
 
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought && ready && sharedListId) {
-      const batch = writeBatch(db);
-      items.forEach((it) => batch.update(itemDoc(sharedListId, it.id), { status: ITEM_STATUS.PENDING }));
-      batch.commit().catch(() => errorToast("Erro ao resetar status do mês"));
+      const ops = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
+      executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao resetar status do mês"));
       touchRoom(sharedListId);
     }
     storage.set("MONTH", getCurrentMonthKey());
@@ -183,9 +183,8 @@ export function useHistoryManagement(
 
   const clearHistory = useCallback(() => {
     if (!ready || !sharedListId) return;
-    const batch = writeBatch(db);
-    history.forEach((h) => batch.delete(historicoDoc(sharedListId, h.id)));
-    batch.commit().catch(() => errorToast("Erro ao limpar histórico"));
+    const ops = history.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
+    executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao limpar histórico"));
     touchRoom(sharedListId);
   }, [history, sharedListId, ready, errorToast]);
 

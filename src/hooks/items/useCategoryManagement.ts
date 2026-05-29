@@ -56,7 +56,7 @@ export function useCategoryManagement(
     const next = { ...customCategories, [k]: categoryId };
     onSetCustomCategories?.(next);
 
-    setDoc(salaDoc(sharedListId!), { customCategories: next }, { merge: true })
+    updateDoc(salaDoc(sharedListId!), { [`customCategories.${k}`]: categoryId })
       .catch((err) => console.error("Erro ao atualizar categoria customizada", err));
 
     updateDoc(itemDoc(sharedListId!, id), { categoryId, updatedAt: serverTimestamp() })

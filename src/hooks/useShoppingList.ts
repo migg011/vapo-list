@@ -13,6 +13,7 @@ import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./ui/useFeedback";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import { startReplayScheduler, stopReplayScheduler } from "@/services/offline/replay";
 import type { Category } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -76,6 +77,11 @@ export function useShoppingList(options?: UseShoppingListOptions) {
       : (DEFAULT_CATEGORIES as Category[]);
 
   const ready = Boolean(roomMgmt.sharedListId) && firebaseSync.isReady;
+
+  useEffect(() => {
+    startReplayScheduler();
+    return () => { stopReplayScheduler(); };
+  }, []);
 
   const itemOps = useItemOperations(
     firebaseSync.items,

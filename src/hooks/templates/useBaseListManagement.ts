@@ -1,6 +1,7 @@
 import { useCallback } from "react";
-import { doc, writeBatch, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { executeChunkedBatch } from "@/lib/batchUtils";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
@@ -39,33 +40,32 @@ export function useBaseListManagement(
   const saveAsBase = useCallback(() => {
     if (!ready) return 0;
     const snapshot: BaseItem[] = items.map((it) => ({ name: it.name, categoryId: it.categoryId, qty: it.qty }));
-    const batch = writeBatch(db);
-    baseList.forEach((_, i) => batch.delete(baseDoc(sharedListId!, `${i}`)));
-    snapshot.forEach((b, i) => batch.set(baseDoc(sharedListId!, `${i}`), b));
-    batch.commit().catch(() => errorToast("Erro ao salvar como base"));
+    const ops: Array<{ type: 'delete' | 'set'; ref: ReturnType<typeof baseDoc>; data?: Record<string, unknown> }> = [];
+    baseList.forEach((_, i) => ops.push({ type: 'delete', ref: baseDoc(sharedListId!, `${i}`) }));
+    snapshot.forEach((b, i) => ops.push({ type: 'set', ref: baseDoc(sharedListId!, `${i}`), data: b as unknown as Record<string, unknown> }));
+    executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao salvar como base"));
     touchRoom(sharedListId!);
     return snapshot.length;
   }, [items, baseList, sharedListId, ready, errorToast]);
 
   const loadFromBase = useCallback(() => {
     if (!ready || baseList.length === 0) return 0;
-    const batch = writeBatch(db);
-    items.forEach((it) => batch.delete(itemDoc(sharedListId!, it.id)));
+    const ops: Array<{ type: 'delete' | 'set'; ref: ReturnType<typeof itemDoc>; data?: Record<string, unknown> }> = [];
+    items.forEach((it) => ops.push({ type: 'delete', ref: itemDoc(sharedListId!, it.id) }));
     baseList.forEach((b) => {
       const id = uid();
       const payload = createItemPayload(id, b.name, b.categoryId, b.qty, ITEM_STATUS.PENDING, undefined);
-      if (payload) batch.set(itemDoc(sharedListId!, id), payload);
+      if (payload) ops.push({ type: 'set', ref: itemDoc(sharedListId!, id), data: payload as unknown as Record<string, unknown> });
     });
-    batch.commit().catch(() => errorToast("Erro ao carregar da base"));
+    executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao carregar da base"));
     touchRoom(sharedListId!);
     return baseList.length;
   }, [baseList, items, sharedListId, ready, errorToast]);
 
   const clearBase = useCallback(() => {
     if (!ready) return;
-    const batch = writeBatch(db);
-    baseList.forEach((_, i) => batch.delete(baseDoc(sharedListId!, `${i}`)));
-    batch.commit().catch(() => errorToast("Erro ao limpar base"));
+    const ops = baseList.map((_, i) => ({ type: 'delete' as const, ref: baseDoc(sharedListId!, `${i}`) }));
+    executeChunkedBatch(db, ops).catch(() => errorToast("Erro ao limpar base"));
     touchRoom(sharedListId!);
   }, [baseList, sharedListId, ready, errorToast]);
 

@@ -100,7 +100,9 @@ export function useRoomManagement(
         uid: userId,
         name: userName,
         joinedAt: serverTimestamp(),
-      }).catch(() => {});
+      }).catch((err) => {
+        console.error("[RoomManagement] Failed to add participant:", err);
+      });
     }
 
     localStorage.setItem("sharedListId", trimmed);

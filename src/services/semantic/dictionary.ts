@@ -88,7 +88,9 @@ export function registerFromRaw(
   recordSemanticMetric("dictionary:register", { fingerprint: fp, source });
 
   if (isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY")) {
-    upsertFirestore(entry).catch(() => {});
+    upsertFirestore(entry).catch((err) => {
+      recordSemanticMetric("firestore:upsert:error", { fingerprint: fp, error: String(err) });
+    });
   }
 
   return entry;
@@ -104,7 +106,9 @@ export function upsertEntry(entry: SemanticDictionaryEntry): SemanticDictionaryE
   recordSemanticMetric("dictionary:upsert", { fingerprint: entry.canonicalFingerprint });
 
   if (isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY")) {
-    upsertFirestore(entry).catch(() => {});
+    upsertFirestore(entry).catch((err) => {
+      recordSemanticMetric("firestore:upsert:error", { fingerprint: entry.canonicalFingerprint, error: String(err) });
+    });
   }
 
   return entry;

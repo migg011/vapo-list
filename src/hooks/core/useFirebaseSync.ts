@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { recordWriteEvent } from "@/services/offline";
 import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
 import type { Item, Category, BaseItem, HistoryRecord } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
@@ -123,6 +124,12 @@ export function useFirebaseSync(
 
     const unsubItems = onSnapshot(itemsCol, (snap) => {
       if (!isMounted || sessionEnded) return;
+      if (snap.metadata.hasPendingWrites) {
+        recordWriteEvent({ operationId: `snapshot-items-pending-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+      }
+      if (snap.metadata.fromCache) {
+        recordWriteEvent({ operationId: `snapshot-items-cache-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'retried', error: 'fromCache' });
+      }
       const remote: Item[] = snap.docs.map((d) => {
         const data = d.data() as Partial<Item> & { price?: number | null };
         const rawCategoryId = data.categoryId ?? "outros";
@@ -148,6 +155,9 @@ export function useFirebaseSync(
 
     const unsubHistorico = onSnapshot(historicoCol, (snap) => {
       if (!isMounted || sessionEnded) return;
+      if (snap.metadata.hasPendingWrites) {
+        recordWriteEvent({ operationId: `snapshot-historico-pending-${Date.now()}`, path: `salas/${sharedListId}/historico`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+      }
       const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
       setHistory(remote);
     }, (err) => {
@@ -156,6 +166,9 @@ export function useFirebaseSync(
 
     const unsubBase = onSnapshot(baseCol, (snap) => {
       if (!isMounted || sessionEnded) return;
+      if (snap.metadata.hasPendingWrites) {
+        recordWriteEvent({ operationId: `snapshot-base-pending-${Date.now()}`, path: `salas/${sharedListId}/listaBase`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+      }
       const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
       setBaseList(remote);
     }, (err) => {

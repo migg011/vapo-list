@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { normalizeKey } from '@/services/categorization/normalizer';
+import { recordWriteEvent } from '@/services/offline';
 import {
   createPreference,
   incrementPreference,
@@ -38,6 +39,7 @@ export function useUserPreferences({
 
       setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true })
         .catch((err) => {
+          recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
           if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao salvar preferência:", err);
         });
     },
@@ -49,6 +51,7 @@ export function useUserPreferences({
     onPreferencesChange({});
     setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true })
       .catch((err) => {
+        recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
         if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao resetar preferências:", err);
       });
   }, [sharedListId, ready, onPreferencesChange]);

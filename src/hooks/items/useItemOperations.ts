@@ -4,11 +4,13 @@ import {
   updateDoc,
   setDoc,
   deleteDoc,
-  writeBatch,
   serverTimestamp,
   increment,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { executeChunkedBatch } from "@/lib/batchUtils";
+import { writeThrough } from "@/services/offline/writeThrough";
+import { markIncrement, markTimestamp } from "@/services/offline/serializer";
 import { categorize } from "@/services/categorization/categorizer";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { validateItemName, sanitizePrice } from "@/utils/validation/validateItemName";
@@ -76,21 +78,27 @@ export function useItemOperations(
 
       const existing = items.find((it) => normalizeForDedup(it.name) === key);
       if (existing) {
-        try {
-          await updateDoc(itemDoc(sharedListId!, existing.id), {
+        const mergeResult = await writeThrough(
+          `salas/${sharedListId}/items/${existing.id}`,
+          'updateDoc',
+          { qty: markIncrement(1), status: ITEM_STATUS.PENDING, updatedAt: markTimestamp() },
+          () => updateDoc(itemDoc(sharedListId!, existing.id), {
             qty: increment(1),
             status: ITEM_STATUS.PENDING,
             updatedAt: serverTimestamp(),
-          });
-          touchRoom(sharedListId!);
-          setHighlightedId(existing.id);
-          setTimeout(() => setHighlightedId(null), 1200);
-          successToast(`+1 ${cleanName}`);
-          return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
-        } catch (err) {
-          if (!isNotFound(err)) errorToast(`Erro ao atualizar "${cleanName}"`, err);
-          return { kind: "error", error: "Falha ao persistir alteração" };
+          }),
+          { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
+        );
+        if (mergeResult.kind === 'error') {
+          if (mergeResult.error.includes('not found')) return { kind: 'error', error: 'Falha ao persistir alteração' };
+          errorToast(`Erro ao atualizar "${cleanName}"`, new Error(mergeResult.error));
+          return { kind: 'error', error: 'Falha ao persistir alteração' };
         }
+        touchRoom(sharedListId!);
+        setHighlightedId(existing.id);
+        setTimeout(() => setHighlightedId(null), 1200);
+        successToast(`+1 ${cleanName}`);
+        return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
       }
 
       const userPref = customCategories[categoryKey(cleanName)];
@@ -106,7 +114,17 @@ export function useItemOperations(
       }
 
       try {
-        await setDoc(itemDoc(sharedListId!, itemId), payload);
+        const addResult = await writeThrough(
+          `salas/${sharedListId}/items/${itemId}`,
+          'setDoc',
+          payload as Record<string, unknown>,
+          () => setDoc(itemDoc(sharedListId!, itemId), payload!),
+          { priority: 'critical', deduplicationKey: `item:${itemId}` },
+        );
+        if (addResult.kind === 'error') {
+          if (!String(addResult.error).includes('not found')) errorToast(`Erro ao adicionar "${cleanName}"`, new Error(addResult.error));
+          return { kind: "error", error: "Falha ao persistir item" };
+        }
         touchRoom(sharedListId!);
         setHighlightedId(itemId);
         setTimeout(() => setHighlightedId(null), 1200);
@@ -130,39 +148,80 @@ export function useItemOperations(
     if (!ready) return;
     const item = items.find((it) => it.id === id);
     if (!item) return;
-    try {
-      await deleteDoc(itemDoc(sharedListId!, id));
-      touchRoom(sharedListId!);
-      successToast(`${item.name} removido`);
-    } catch (err) {
-      if (isNotFound(err)) return;
-      errorToast("Erro ao remover item", err);
+    const result = await writeThrough(
+      `salas/${sharedListId}/items/${id}`,
+      'deleteDoc',
+      null,
+      () => deleteDoc(itemDoc(sharedListId!, id)),
+      { priority: 'high', deduplicationKey: `delete:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
+    );
+    if (result.kind === 'error') {
+      if (result.error.includes('not found')) return;
+      errorToast("Erro ao remover item", new Error(result.error));
+      return;
     }
+    touchRoom(sharedListId!);
+    successToast(`${item.name} removido`);
   }, [items, sharedListId, ready, errorToast, successToast]);
 
   const updateQty = useCallback((id: string, delta: number) => {
     if (!ready) return;
-    updateDoc(itemDoc(sharedListId!, id), { qty: increment(delta), updatedAt: serverTimestamp() })
-      .then(() => { successToast("Quantidade atualizada"); touchRoom(sharedListId!); })
-      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao atualizar quantidade", err); });
+    writeThrough(
+      `salas/${sharedListId}/items/${id}`,
+      'updateDoc',
+      { qty: markIncrement(delta), updatedAt: markTimestamp() },
+      () => updateDoc(itemDoc(sharedListId!, id), { qty: increment(delta), updatedAt: serverTimestamp() }),
+      { priority: 'high', deduplicationKey: `qty:${id}` },
+    ).then((result) => {
+      if (result.kind === 'error') {
+        if (result.error.includes('not found')) return;
+        errorToast("Erro ao atualizar quantidade", new Error(result.error));
+        return;
+      }
+      successToast("Quantidade atualizada"); touchRoom(sharedListId!);
+    });
   }, [sharedListId, ready, errorToast, successToast]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
     const safe = sanitizePrice(price);
-    updateDoc(itemDoc(sharedListId!, id), { price: safe, updatedAt: serverTimestamp() })
-      .then(() => { if (safe !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); } })
-      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao atualizar preço", err); });
-  }, [sharedListId, ready, errorToast, successToast]);
+    const item = items.find((it) => it.id === id);
+    const totalPrice = safe !== null && item ? safe * Math.max(item.qty, 1) : null;
+    writeThrough(
+      `salas/${sharedListId}/items/${id}`,
+      'updateDoc',
+      { price: safe, totalPrice, updatedAt: markTimestamp() },
+      () => updateDoc(itemDoc(sharedListId!, id), { price: safe, totalPrice, updatedAt: serverTimestamp() }),
+      { priority: 'high', deduplicationKey: `price:${id}` },
+    ).then((result) => {
+      if (result.kind === 'error') {
+        if (result.error.includes('not found')) return;
+        errorToast("Erro ao atualizar preço", new Error(result.error));
+        return;
+      }
+      if (safe !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
+    });
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
   const toggleBought = useCallback((id: string) => {
     if (!ready) return;
     const item = items.find((it) => it.id === id);
     if (!item || item.status === ITEM_STATUS.SKIP) return;
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
-    updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
-      .then(() => { successToast("Item atualizado"); touchRoom(sharedListId!); })
-      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao marcar como comprado", err); });
+    writeThrough(
+      `salas/${sharedListId}/items/${id}`,
+      'updateDoc',
+      { status: newStatus, updatedAt: markTimestamp() },
+      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() }),
+      { priority: 'medium', deduplicationKey: `bought:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
+    ).then((result) => {
+      if (result.kind === 'error') {
+        if (result.error.includes('not found')) return;
+        errorToast("Erro ao marcar como comprado", new Error(result.error));
+        return;
+      }
+      successToast("Item atualizado"); touchRoom(sharedListId!);
+    });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
   const toggleSkip = useCallback((id: string) => {
@@ -170,25 +229,34 @@ export function useItemOperations(
     const item = items.find((it) => it.id === id);
     if (!item) return;
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
-    updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() })
-      .then(() => { successToast("Item atualizado"); touchRoom(sharedListId!); })
-      .catch((err) => { if (!isNotFound(err)) errorToast("Erro ao pular item", err); });
+    writeThrough(
+      `salas/${sharedListId}/items/${id}`,
+      'updateDoc',
+      { status: newStatus, updatedAt: markTimestamp() },
+      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() }),
+      { priority: 'medium', deduplicationKey: `skip:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
+    ).then((result) => {
+      if (result.kind === 'error') {
+        if (result.error.includes('not found')) return;
+        errorToast("Erro ao pular item", new Error(result.error));
+        return;
+      }
+      successToast("Item atualizado"); touchRoom(sharedListId!);
+    });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
 const resetAll = useCallback(async () => {
     if (!ready) return;
-    const batch = writeBatch(db);
-    items.forEach((it) => batch.update(itemDoc(sharedListId!, it.id), { status: ITEM_STATUS.PENDING }));
-    batch.commit()
+    const ops = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.PENDING } }));
+    executeChunkedBatch(db, ops)
       .then(() => { successToast("Lista resetada"); touchRoom(sharedListId!); })
       .catch((err) => { errorToast("Erro ao zerar lista", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
-    const batch = writeBatch(db);
-    items.forEach((it) => batch.delete(itemDoc(sharedListId!, it.id)));
-    batch.commit()
+    const ops = items.map((it) => ({ type: 'delete' as const, ref: itemDoc(sharedListId!, it.id) }));
+    executeChunkedBatch(db, ops)
       .then(() => { successToast("Lista limpa"); touchRoom(sharedListId!); })
       .catch((err) => { errorToast("Erro ao limpar lista", err); });
   }, [items, sharedListId, ready, errorToast, successToast]);
