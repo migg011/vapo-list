@@ -244,3 +244,48 @@ describe('Semantic - Nomes limpos (nenhum resíduo)', () => {
     expect(r.items[0].name).toBe("carne");
   });
 });
+
+describe('Semantic - Exact String Integrity', () => {
+  it('nome terminado em z preservado: arroz', () => {
+    const r = parseList("arroz");
+    expect(r.items[0].name).toBe("arroz");
+    expect(r.items[0].name.length).toBe(5);
+  });
+
+  it('nome terminado em z com quantidade: arroz 5kg', () => {
+    const r = parseList("arroz 5kg");
+    expect(r.items[0].name).toBe("arroz");
+    expect(r.items[0].name.length).toBe(5);
+  });
+
+  it('nome terminado em z com preço: arroz 5,99', () => {
+    const r = parseList("arroz 5,99");
+    expect(r.items[0].name).toBe("arroz");
+    expect(r.items[0].name.length).toBe(5);
+  });
+
+  it('nome terminado em x: xerox', () => {
+    const r = parseList("xerox");
+    expect(r.items[0].name).toBe("xerox");
+    expect(r.items[0].name.length).toBe(5);
+  });
+
+  it('nome de caractere único: ovo', () => {
+    const r = parseList("ovo");
+    expect(r.items[0].name).toBe("ovo");
+    expect(r.items[0].name.length).toBe(3);
+  });
+
+  it('nome com caracteres especiais internos: arroz integral', () => {
+    const r = parseList("arroz integral");
+    expect(r.items[0].name).toBe("arroz integral");
+    expect(r.items[0].name.length).toBe(14);
+  });
+
+  it('nome preservado exato após extração de preço e quantidade', () => {
+    const r = parseList("arroz tipo 1 5kg 3 25,90");
+    expect(r.items[0].name).toBe("arroz tipo 1");
+    expect(r.items[0].qty).toBe(3);
+    expect(r.items[0].price).toBe(25.90);
+  });
+});

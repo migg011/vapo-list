@@ -63,12 +63,20 @@ export async function hydrateAllCandidates(candidates: SemanticCandidate[]): Pro
   if (candidates.length === 0) return;
   if (!isFeatureEnabled('ENABLE_SEMANTIC_PIPELINE')) return;
 
-  const jobs = candidates.map(c => ({
-    rawName: c.rawName,
-    fingerprint: c.fingerprint,
-    categoryId: c.categoryId,
-    eligibleAt: c.createdAt,
-  }));
+  const jobs = candidates.map(c => {
+    if (c.rawName && c.fingerprint) {
+      const expectedFp = generateFingerprintString(c.rawName);
+      if (expectedFp !== c.fingerprint) {
+        console.warn("[FP MISMATCH]", c.rawName, c.fingerprint, expectedFp);
+      }
+    }
+    return {
+      rawName: c.rawName,
+      fingerprint: c.fingerprint,
+      categoryId: c.categoryId,
+      eligibleAt: c.createdAt,
+    };
+  });
 
   await scheduleSemanticHydration(jobs);
 }
