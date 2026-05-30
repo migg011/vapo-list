@@ -1,13 +1,21 @@
+function hasGeminiApiKey(): boolean {
+  if (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) return true;
+  if (typeof import.meta !== "undefined" && (import.meta as any)?.env?.VITE_GEMINI_API_KEY) return true;
+  return false;
+}
+
+const AUTO_GEMINI = hasGeminiApiKey();
+
 const FLAGS: Record<string, boolean> = {
   ENABLE_SEMANTIC_PIPELINE: true,
   ENABLE_SHADOW_LOGGING: true,
-  ENABLE_FIRESTORE_DICTIONARY: false,
+  ENABLE_FIRESTORE_DICTIONARY: AUTO_GEMINI,
   ENABLE_HYDRATION_ON_BOOT: false,
   ENABLE_ENRICHMENT_QUEUE: true,
   ENABLE_REVISION_HISTORY: true,
   ENABLE_RUNTIME_METRICS: true,
   ENABLE_CONFIDENCE_ESCALATION: true,
-  ENABLE_GEMINI_ENRICHMENT: false,
+  ENABLE_GEMINI_ENRICHMENT: AUTO_GEMINI,
   ENABLE_GEMINI_BATCHING: true,
   ENABLE_GEMINI_STRUCTURED_OUTPUTS: true,
   ENABLE_GEMINI_CIRCUIT_BREAKER: true,
@@ -28,16 +36,16 @@ export function getAllFlags(): Readonly<Record<string, boolean>> {
 }
 
 export function resetFlags(): void {
+  const autoGemini = hasGeminiApiKey();
   FLAGS.ENABLE_SEMANTIC_PIPELINE = true;
   FLAGS.ENABLE_SHADOW_LOGGING = true;
-  FLAGS.ENABLE_FIRESTORE_DICTIONARY = false;
+  FLAGS.ENABLE_FIRESTORE_DICTIONARY = autoGemini;
   FLAGS.ENABLE_HYDRATION_ON_BOOT = false;
   FLAGS.ENABLE_ENRICHMENT_QUEUE = true;
   FLAGS.ENABLE_REVISION_HISTORY = true;
   FLAGS.ENABLE_RUNTIME_METRICS = true;
   FLAGS.ENABLE_CONFIDENCE_ESCALATION = true;
-  FLAGS.ENABLE_GEMINI_ENRICHMENT = false;
-  // GEMINI permanece desligado — nenhum outro código de produção o altera
+  FLAGS.ENABLE_GEMINI_ENRICHMENT = autoGemini;
   FLAGS.ENABLE_GEMINI_BATCHING = true;
   FLAGS.ENABLE_GEMINI_STRUCTURED_OUTPUTS = true;
   FLAGS.ENABLE_GEMINI_CIRCUIT_BREAKER = true;
