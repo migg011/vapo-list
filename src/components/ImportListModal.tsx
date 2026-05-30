@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -24,29 +24,26 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
   const [step, setStep] = useState<'input' | 'preview'>('input');
   const [textInput, setTextInput] = useState('');
   const [isImporting, setIsImporting] = useState(false);
+  const [parsedItems, setParsedItems] = useState<ParsedItem[]>([]);
   const importingRef = useRef(false);
 
-  const parsedItems = useMemo(() => {
-    if (!textInput.trim()) return [];
-    return parseList(textInput).items;
-  }, [textInput]);
-
-  const incompleteCount = useMemo(() =>
-    parsedItems.filter((i) => !i.price).length,
-    [parsedItems]
-  );
+  const incompleteCount = parsedItems.filter((i) => !i.price).length;
 
   const handleClose = useCallback(() => {
     if (importingRef.current) return;
+    setParsedItems([]);
     setTextInput('');
     setStep('input');
     onOpenChange(false);
   }, [onOpenChange]);
 
   const handleParse = useCallback(() => {
-    if (parsedItems.length === 0) return;
-    setStep('preview');
-  }, [parsedItems.length]);
+    const items = parseList(textInput).items;
+    setParsedItems(items);
+    if (items.length > 0) {
+      setStep('preview');
+    }
+  }, [textInput]);
 
   const handleImport = useCallback(async () => {
     if (importingRef.current || parsedItems.length === 0) return;
@@ -83,6 +80,7 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
         );
       }
 
+      setParsedItems([]);
       setTextInput('');
       setStep('input');
       onOpenChange(false);
@@ -124,8 +122,8 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
               <Button variant="outline" onClick={handleClose} disabled={isImporting}>
                 Cancelar
               </Button>
-              <Button onClick={handleParse} disabled={parsedItems.length === 0 || isImporting}>
-                Revisar ({parsedItems.length})
+              <Button onClick={handleParse} disabled={isImporting || !textInput.trim()}>
+                Revisar
               </Button>
             </DialogFooter>
           </>
