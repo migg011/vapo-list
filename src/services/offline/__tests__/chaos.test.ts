@@ -63,18 +63,18 @@ describe('chaos — offline queue resilience', () => {
   });
 
   describe('scenario: feature flag isolation', () => {
-    it('todas flags desligadas = sem impacto no runtime principal', () => {
-      expect(isOfflineFeatureEnabled('ENABLE_OFFLINE_QUEUE')).toBe(false);
-      expect(isOfflineFeatureEnabled('ENABLE_REPLAY_SCHEDULER')).toBe(false);
-      expect(isOfflineFeatureEnabled('ENABLE_WRITE_COALESCING')).toBe(false);
-      expect(isOfflineFeatureEnabled('ENABLE_RECONCILIATION')).toBe(false);
+    it('todas flags ligadas por default', () => {
+      expect(isOfflineFeatureEnabled('ENABLE_OFFLINE_QUEUE')).toBe(true);
+      expect(isOfflineFeatureEnabled('ENABLE_REPLAY_SCHEDULER')).toBe(true);
+      expect(isOfflineFeatureEnabled('ENABLE_WRITE_COALESCING')).toBe(true);
+      expect(isOfflineFeatureEnabled('ENABLE_RECONCILIATION')).toBe(true);
     });
 
     it('rollback via flag: ENABLE_OFFLINE_QUEUE true→false', () => {
-      setOfflineFeatureFlag('ENABLE_OFFLINE_QUEUE', true);
-      expect(isOfflineFeatureEnabled('ENABLE_OFFLINE_QUEUE')).toBe(true);
-      resetOfflineFlags();
+      setOfflineFeatureFlag('ENABLE_OFFLINE_QUEUE', false);
       expect(isOfflineFeatureEnabled('ENABLE_OFFLINE_QUEUE')).toBe(false);
+      resetOfflineFlags();
+      expect(isOfflineFeatureEnabled('ENABLE_OFFLINE_QUEUE')).toBe(true);
     });
   });
 

@@ -17,6 +17,8 @@ import { validateItemName, sanitizePrice } from "@/utils/validation/validateItem
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
+import { reconcile, snapshotFromItem, reconcileCausalPatch } from "@/services/financial/reconciliator";
+import { createCausalPatch } from "@/services/financial/causalPatch";
 import type { Item, AddItemResult } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -78,15 +80,27 @@ export function useItemOperations(
 
       const existing = items.find((it) => normalizeForDedup(it.name) === key);
       if (existing) {
+        const causal = createCausalPatch(existing, 'merge_add', { qty: existing.qty + 1 });
+        const reconciled = reconcileCausalPatch(existing, causal);
+        if ('discarded' in reconciled) {
+          return { kind: 'error', error: 'Mutação stale — estado avançou' };
+        }
         const mergeResult = await writeThrough(
           `salas/${sharedListId}/items/${existing.id}`,
           'updateDoc',
-          { qty: markIncrement(1), status: ITEM_STATUS.PENDING, updatedAt: markTimestamp() },
-          () => updateDoc(itemDoc(sharedListId!, existing.id), {
-            qty: increment(1),
-            status: ITEM_STATUS.PENDING,
-            updatedAt: serverTimestamp(),
-          }),
+          reconciled.writePayload,
+          () => {
+            const payload: Record<string, unknown> = {
+              qty: increment(1),
+              ...reconciled.writePayload,
+              qty: increment(1),
+            };
+            delete payload.authorityVersion;
+            delete payload.originId;
+            payload.authorityVersion = causal.authorityVersion;
+            payload.originId = causal.originId;
+            return updateDoc(itemDoc(sharedListId!, existing.id), payload);
+          },
           { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
         );
         if (mergeResult.kind === 'error') {
@@ -98,7 +112,11 @@ export function useItemOperations(
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
         successToast(`+1 ${cleanName}`);
-        return { kind: "merged", item: { ...existing, qty: existing.qty + 1, status: ITEM_STATUS.PENDING }, categoryId: existing.categoryId };
+        return {
+          kind: "merged",
+          item: { ...existing, qty: fin.qty, price: fin.price ?? undefined, totalPrice: fin.totalPrice ?? undefined, status: ITEM_STATUS.PENDING },
+          categoryId: existing.categoryId,
+        };
       }
 
       const userPref = customCategories[categoryKey(cleanName)];
@@ -166,11 +184,22 @@ export function useItemOperations(
 
   const updateQty = useCallback((id: string, delta: number) => {
     if (!ready) return;
+    const item = items.find((it) => it.id === id);
+    if (!item) return;
+    const causal = createCausalPatch(item, 'qty_change', { qty: item.qty + delta });
+    const reconciled = reconcileCausalPatch(item, causal);
+    if ('discarded' in reconciled) return;
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      { qty: markIncrement(delta), updatedAt: markTimestamp() },
-      () => updateDoc(itemDoc(sharedListId!, id), { qty: increment(delta), updatedAt: serverTimestamp() }),
+      reconciled.writePayload,
+      () => updateDoc(itemDoc(sharedListId!, id), {
+        qty: increment(delta),
+        totalPrice: reconciled.writePayload.totalPrice as number | null,
+        authorityVersion: causal.authorityVersion,
+        originId: causal.originId,
+        updatedAt: serverTimestamp(),
+      }),
       { priority: 'high', deduplicationKey: `qty:${id}` },
     ).then((result) => {
       if (result.kind === 'error') {
@@ -180,18 +209,27 @@ export function useItemOperations(
       }
       successToast("Quantidade atualizada"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [items, sharedListId, ready, errorToast, successToast]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
     const safe = sanitizePrice(price);
     const item = items.find((it) => it.id === id);
-    const totalPrice = safe !== null && item ? safe * Math.max(item.qty, 1) : null;
+    if (!item) return;
+    const causal = createCausalPatch(item, 'price_change', { price: safe });
+    const reconciled = reconcileCausalPatch(item, causal);
+    if ('discarded' in reconciled) return;
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      { price: safe, totalPrice, updatedAt: markTimestamp() },
-      () => updateDoc(itemDoc(sharedListId!, id), { price: safe, totalPrice, updatedAt: serverTimestamp() }),
+      reconciled.writePayload,
+      () => updateDoc(itemDoc(sharedListId!, id), {
+        price: reconciled.writePayload.price as number | null,
+        totalPrice: reconciled.writePayload.totalPrice as number | null,
+        authorityVersion: causal.authorityVersion,
+        originId: causal.originId,
+        updatedAt: serverTimestamp(),
+      }),
       { priority: 'high', deduplicationKey: `price:${id}` },
     ).then((result) => {
       if (result.kind === 'error') {
@@ -199,7 +237,7 @@ export function useItemOperations(
         errorToast("Erro ao atualizar preço", new Error(result.error));
         return;
       }
-      if (safe !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
+      if (reconciled.writePayload.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
     });
   }, [items, sharedListId, ready, errorToast, successToast]);
 
@@ -247,18 +285,51 @@ export function useItemOperations(
 
 const resetAll = useCallback(async () => {
     if (!ready) return;
-    const ops = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.PENDING } }));
-    executeChunkedBatch(db, ops)
-      .then(() => { successToast("Lista resetada"); touchRoom(sharedListId!); })
-      .catch((err) => { errorToast("Erro ao zerar lista", err); });
+    const batchOps = items.map((it) => ({
+      type: 'update' as const,
+      path: `salas/${sharedListId}/items/${it.id}`,
+      data: { status: ITEM_STATUS.PENDING },
+    }));
+    const result = await writeThrough(
+      `salas/${sharedListId}/items`,
+      'writeBatch',
+      batchOps,
+      () => {
+        const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.PENDING } }));
+        return executeChunkedBatch(db, dbOps);
+      },
+      { priority: 'medium' },
+    );
+    if (result.kind === 'error') {
+      errorToast("Erro ao zerar lista", new Error(result.error));
+      return;
+    }
+    successToast("Lista resetada");
+    touchRoom(sharedListId!);
   }, [items, sharedListId, ready, errorToast, successToast]);
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
-    const ops = items.map((it) => ({ type: 'delete' as const, ref: itemDoc(sharedListId!, it.id) }));
-    executeChunkedBatch(db, ops)
-      .then(() => { successToast("Lista limpa"); touchRoom(sharedListId!); })
-      .catch((err) => { errorToast("Erro ao limpar lista", err); });
+    const batchOps = items.map((it) => ({
+      type: 'delete' as const,
+      path: `salas/${sharedListId}/items/${it.id}`,
+    }));
+    const result = await writeThrough(
+      `salas/${sharedListId}/items`,
+      'writeBatch',
+      batchOps,
+      () => {
+        const dbOps = items.map((it) => ({ type: 'delete' as const, ref: itemDoc(sharedListId!, it.id) }));
+        return executeChunkedBatch(db, dbOps);
+      },
+      { priority: 'medium' },
+    );
+    if (result.kind === 'error') {
+      errorToast("Erro ao limpar lista", new Error(result.error));
+      return;
+    }
+    successToast("Lista limpa");
+    touchRoom(sharedListId!);
   }, [items, sharedListId, ready, errorToast, successToast]);
 
   return { highlightedId, addItem, removeItem, updateQty, updatePrice, toggleBought, toggleSkip, resetAll, clearAll };

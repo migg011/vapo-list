@@ -9,6 +9,8 @@ export { isRpmAvailable, getRpmRemaining, estimateTpmForItems, isTpmWithinLimit,
 export { computeBackoffDelay, getMaxRetries } from "./backoff";
 export { getCachedResult, setCachedResult, getGeminiCacheStats, clearGeminiCache, configureGeminiCache } from "./geminiCache";
 export { initializeGeminiClient, isGeminiClientReady, callGeminiEnrichment, resetGeminiClient } from "./geminiClient";
+export { enrichItemFromDictionary } from "./writeback";
+export type { EnrichWriteBackResult } from "./writeback";
 export {
   createEnrichmentResponseSchema,
   SYSTEM_INSTRUCTION,

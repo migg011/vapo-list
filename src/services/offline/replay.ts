@@ -117,7 +117,8 @@ async function replayOperation(op: WriteOperation): Promise<void> {
       const entries = op.data as Array<{ type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> }>;
       const results = await Promise.all(entries.map(entry => {
         const fields = entry.data ? Object.keys(entry.data) : [];
-        return detectAndReconcile(entry.path, op.createdAt, fields, entry.type === 'delete');
+        const av = entry.data?.authorityVersion as number | undefined;
+        return detectAndReconcile(entry.path, op.createdAt, fields, entry.type === 'delete', av);
       }));
 
       const filtered: Array<{ entry: typeof entries[number]; result: ReconciliationResult }> = [];
@@ -145,7 +146,8 @@ async function replayOperation(op: WriteOperation): Promise<void> {
     if (isOfflineFeatureEnabled('ENABLE_RECONCILIATION')) {
       const rawData = op.data as Record<string, unknown> | undefined;
       const fields = rawData ? Object.keys(rawData) : [];
-      const result = await detectAndReconcile(op.path, op.createdAt, fields, op.operation === 'deleteDoc');
+      const queuedAv = rawData?.authorityVersion as number | undefined;
+      const result = await detectAndReconcile(op.path, op.createdAt, fields, op.operation === 'deleteDoc', queuedAv);
 
       if (result.action === 'skip') {
         setSyncState(op.path, 'reconciled');

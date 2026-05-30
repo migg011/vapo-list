@@ -1,8 +1,9 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { recordWriteEvent } from "@/services/offline";
 import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
+import { isSnapshotStaleByVersion } from "@/services/financial/causalPatch";
 import type { Item, Category, BaseItem, HistoryRecord } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -83,6 +84,8 @@ export function useFirebaseSync(
     const historicoCol = collection(db, "salas", sharedListId, "historico");
     const baseCol = collection(db, "salas", sharedListId, "listaBase");
 
+    let salaConfirmedFromServer = false;
+
     const unsubSala = onSnapshot(salaDoc, (snap) => {
       if (!isMounted || sessionEnded) return;
 
@@ -98,6 +101,15 @@ export function useFirebaseSync(
 
       if (data.status === "deleted") {
         triggerSessionEnd("owner_deleted");
+        return;
+      }
+
+      if (!snap.metadata.fromCache) {
+        salaConfirmedFromServer = true;
+      }
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && salaConfirmedFromServer) {
+        recordWriteEvent({ operationId: `snapshot-sala-stale-discard-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
         return;
       }
 
@@ -122,18 +134,42 @@ export function useFirebaseSync(
       if (isMounted) { setIsLoading(false); }
     });
 
+    // Guard: after a confirmed server snapshot, discard stale cache-only snapshots
+    let hasConfirmedFromServer = false;
+
     const unsubItems = onSnapshot(itemsCol, (snap) => {
       if (!isMounted || sessionEnded) return;
+
       if (snap.metadata.hasPendingWrites) {
         recordWriteEvent({ operationId: `snapshot-items-pending-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
       }
-      if (snap.metadata.fromCache) {
-        recordWriteEvent({ operationId: `snapshot-items-cache-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'retried', error: 'fromCache' });
+
+      if (!snap.metadata.fromCache) {
+        hasConfirmedFromServer = true;
       }
-      const remote: Item[] = snap.docs.map((d) => {
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && hasConfirmedFromServer) {
+        recordWriteEvent({ operationId: `snapshot-items-stale-discard-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        return;
+      }
+
+      const currentMap = new Map(items.map((it) => [it.id, it]));
+
+      const remote: Item[] = [];
+      for (const d of snap.docs) {
         const data = d.data() as Partial<Item> & { price?: number | null };
+        const existing = currentMap.get(d.id);
+        const incomingVersion = (data.authorityVersion as number | undefined) ?? 0;
+        const currentVersion = existing?.authorityVersion ?? 0;
+
+        if (incomingVersion < currentVersion) {
+          recordWriteEvent({ operationId: `snapshot-items-version-stale-${Date.now()}`, path: `salas/${sharedListId}/items/${d.id}`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'version_regression', details: `local=${currentVersion}>snapshot=${incomingVersion}` });
+          remote.push(existing!);
+          continue;
+        }
+
         const rawCategoryId = data.categoryId ?? "outros";
-        return {
+        remote.push({
           id: d.id,
           name: data.name ?? "",
           categoryId: LEGACY_CATEGORY_MAP[rawCategoryId] ?? rawCategoryId,
@@ -145,30 +181,56 @@ export function useFirebaseSync(
             data.totalPrice === null || data.totalPrice === undefined
               ? undefined
               : data.totalPrice,
-        };
-      });
+          authorityVersion: data.authorityVersion ?? undefined,
+          originId: data.originId ?? undefined,
+        });
+      }
       remote.sort((a, b) => a.createdAt - b.createdAt);
       setItems(remote);
     }, (err) => {
       console.error("[FirebaseSync] Items listener error:", err);
     });
 
+    let histConfirmedFromServer = false;
+
     const unsubHistorico = onSnapshot(historicoCol, (snap) => {
       if (!isMounted || sessionEnded) return;
       if (snap.metadata.hasPendingWrites) {
         recordWriteEvent({ operationId: `snapshot-historico-pending-${Date.now()}`, path: `salas/${sharedListId}/historico`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
       }
+
+      if (!snap.metadata.fromCache) {
+        histConfirmedFromServer = true;
+      }
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && histConfirmedFromServer) {
+        recordWriteEvent({ operationId: `snapshot-historico-stale-discard-${Date.now()}`, path: `salas/${sharedListId}/historico`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        return;
+      }
+
       const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
       setHistory(remote);
     }, (err) => {
       console.error("[FirebaseSync] Historico listener error:", err);
     });
 
+    let baseConfirmedFromServer = false;
+
     const unsubBase = onSnapshot(baseCol, (snap) => {
       if (!isMounted || sessionEnded) return;
       if (snap.metadata.hasPendingWrites) {
         recordWriteEvent({ operationId: `snapshot-base-pending-${Date.now()}`, path: `salas/${sharedListId}/listaBase`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
       }
+
+      if (!snap.metadata.fromCache) {
+        baseConfirmedFromServer = true;
+      }
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && baseConfirmedFromServer) {
+        recordWriteEvent({ operationId: `snapshot-base-stale-discard-${Date.now()}`, path: `salas/${sharedListId}/listaBase`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        return;
+      }
+
       const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
       setBaseList(remote);
     }, (err) => {

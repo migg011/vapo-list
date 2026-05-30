@@ -12,6 +12,33 @@ export interface Item {
   /** Preço total (quantidade × preço unitário corrigido). Fonte única da verdade monetária.
    *  Quando presente, substitui qualquer cálculo de subtotal derivado de price × qty. */
   totalPrice?: number;
+  /** Versão semântica do item. Incrementada a cada mutação financeira ou manual.
+   *  Usada pelo runtime semântico para detectar respostas async obsoletas:
+   *  se semanticVersion do item atual > semanticContext.semanticVersion, descartar enrichment. */
+  semanticVersion?: number;
+  /** Versão de autoridade monotônica. Incrementada em TODA mutação persistente.
+   *  Usada para detectar regressão temporal: snapshots fromCache, replays offline,
+   *  mutations concorrentes entre tabs e hydration async com versão defasada.
+   *  Nenhum patch com authorityVersion <= current.authorityVersion pode ser aplicado. */
+  authorityVersion?: number;
+  /** Identificador único da tab/processo que originou a última mutação.
+   *  Usado para debug de concorrência distribuída. */
+  originId?: string;
+
+  /** Fingerprint canônico — vincula o item à entrada no dicionário semântico. */
+  canonicalFingerprint?: string;
+  /** Nome canônico (resolvido pelo pipeline semântico). */
+  canonicalName?: string;
+  /** Nome de exibição (resolvido pelo pipeline semântico). */
+  displayName?: string;
+  /** Score de confiança do enrichment semântico (0-1). */
+  confidence?: number;
+  /** Fonte do enrichment: heuristic, ai, fallback, manual. */
+  source?: string;
+  /** Se o enrichment foi revisado por humano. */
+  reviewed?: boolean;
+  /** Versão do normalizador que produziu o enrichment. */
+  normalizerVersion?: string;
 }
 
 export interface Category {

@@ -4,6 +4,23 @@ import { recordSemanticMetric } from "./metrics";
 import { isFeatureEnabled } from "./featureFlags";
 import { lookupFirestore, upsertFirestore } from "./repository";
 
+type DictionaryObserver = (entry: SemanticDictionaryEntry) => void;
+const observers: DictionaryObserver[] = [];
+
+export function onDictionaryUpdate(cb: DictionaryObserver): () => void {
+  observers.push(cb);
+  return () => {
+    const idx = observers.indexOf(cb);
+    if (idx >= 0) observers.splice(idx, 1);
+  };
+}
+
+function notifyObservers(entry: SemanticDictionaryEntry): void {
+  for (const cb of observers) {
+    try { cb(entry); } catch { /* observer isolation */ }
+  }
+}
+
 const NORMALIZER_VERSION = "1.0.0";
 const MAX_L1_SIZE = 500;
 const EVICTION_THRESHOLD = 0.8;
@@ -93,6 +110,7 @@ export function registerFromRaw(
     });
   }
 
+  notifyObservers(entry);
   return entry;
 }
 
@@ -111,6 +129,7 @@ export function upsertEntry(entry: SemanticDictionaryEntry): SemanticDictionaryE
     });
   }
 
+  notifyObservers(entry);
   return entry;
 }
 

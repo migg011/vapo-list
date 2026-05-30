@@ -20,8 +20,8 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     return r;
   };
 
-  const handleConfirmReset = () => {
-    list.resetAll();
+  const handleConfirmReset = async () => {
+    await list.resetAll();
     showSuccess('Lista zerada');
   };
 
@@ -110,8 +110,8 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     }
   };
 
-  const handleConfirmClearAfterFinalize = () => {
-    list.clearAll();
+  const handleConfirmClearAfterFinalize = async () => {
+    await list.clearAll();
     showSuccess('Lista limpa para o novo mês');
   };
 

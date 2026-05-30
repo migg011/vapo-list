@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
@@ -40,8 +40,13 @@ import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
 import { inferFinancialValues } from '@/services/financial/invariant';
+import { reconcile, snapshotFromItem, reconcileCausalPatch } from '@/services/financial/reconciliator';
+import { createCausalPatch } from '@/services/financial/causalPatch';
 
 import { normalizeForDedup } from "@/lib/textUtils";
+import { onDictionaryUpdate } from "@/services/semantic/dictionary";
+import { generateFingerprintString } from "@/services/semantic/fingerprint";
+import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
 
 export default function ShoppingApp() {
   const { showToast } = useTopToast();
@@ -64,6 +69,27 @@ export default function ShoppingApp() {
   sharedListIdRef.current = list.sharedListId;
   const itemsRef = useRef(list.items);
   itemsRef.current = list.items;
+
+  // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens
+  useEffect(() => {
+    const listId = sharedListIdRef.current;
+    if (!listId) return;
+    const unsub = onDictionaryUpdate((entry) => {
+      const fp = entry.canonicalFingerprint;
+      const currentItems = itemsRef.current;
+      for (const item of currentItems) {
+        const itemFp = generateFingerprintString(item.name);
+        if (itemFp === fp) {
+          enrichItemFromDictionary(item, entry, listId).then((res) => {
+            if (res.applied) {
+              console.log(`[Enrichment] "${item.name}" → ${entry.displayName}`);
+            }
+          });
+        }
+      }
+    });
+    return unsub;
+  }, []);
 
   const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
     const listId = sharedListIdRef.current;
@@ -113,13 +139,21 @@ export default function ShoppingApp() {
       }
 
       if (existing) {
+        const causal = createCausalPatch(existing as any, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
+        const reconciled = reconcileCausalPatch(existing as any, causal);
+        if ('discarded' in reconciled) {
+          console.warn(`[handleBulkImportItem] Merge descartado para "${item.name}": ${reconciled.reason}`);
+          return;
+        }
         const markerData: Record<string, unknown> = {
+          ...reconciled.writePayload,
           qty: markIncrement(finalQty),
-          price: finalPrice ?? null,
           status: 'pending',
-          updatedAt: markTimestamp(),
         };
-        if (totalPrice !== null) markerData.totalPrice = totalPrice;
+        if (markerData.authorityVersion !== undefined) {
+          markerData.authorityVersion = causal.authorityVersion;
+        }
+        markerData.originId = causal.originId;
 
         const result = await writeThrough(
           `salas/${listId}/items/${existing.id}`,
@@ -128,11 +162,13 @@ export default function ShoppingApp() {
           () => {
             const directUpdate: Record<string, unknown> = {
               qty: increment(finalQty),
-              price: finalPrice ?? null,
+              price: reconciled.writePayload.price as number | null ?? null,
+              totalPrice: reconciled.writePayload.totalPrice as number | null ?? null,
               status: 'pending',
+              authorityVersion: causal.authorityVersion,
+              originId: causal.originId,
               updatedAt: serverTimestamp(),
             };
-            if (totalPrice !== null) directUpdate.totalPrice = totalPrice;
             return updateDoc(doc(db, 'salas', listId, 'items', existing.id), directUpdate);
           },
           { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
@@ -142,12 +178,16 @@ export default function ShoppingApp() {
         }
       } else {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+        const fin = reconcile(
+          { qty: 1, price: null, totalPrice: null },
+          { qty: finalQty, price: finalPrice ?? null },
+        );
         const markerPayload: Record<string, unknown> = {
           id: itemId, name: item.name, categoryId: item.categoryId,
           qty: finalQty, price: finalPrice,
           status: 'pending', createdAt: markTimestamp(),
         };
-        if (totalPrice !== null) markerPayload.totalPrice = totalPrice;
+        if (fin.totalPrice !== null) markerPayload.totalPrice = fin.totalPrice;
 
         const result = await writeThrough(
           `salas/${listId}/items/${itemId}`,
@@ -159,7 +199,7 @@ export default function ShoppingApp() {
               qty: finalQty, price: finalPrice,
               status: 'pending', createdAt: serverTimestamp(),
             };
-            if (totalPrice !== null) directPayload.totalPrice = totalPrice;
+            if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
             return setDoc(doc(db, 'salas', listId, 'items', itemId), directPayload);
           },
           { priority: 'critical', deduplicationKey: `item:${itemId}` },
@@ -185,8 +225,8 @@ export default function ShoppingApp() {
     list.leaveRoom();
   };
 
-  const handleConfirmClearAll = () => {
-    list.clearAll();
+  const handleConfirmClearAll = async () => {
+    await list.clearAll();
     setClearAllItemsOpen(false);
   };
 
@@ -444,7 +484,7 @@ export default function ShoppingApp() {
         clearAfterFinalizeOpen={state.modals.clearAfterFinalize.open}
         clearAfterFinalizeMonth={state.modals.clearAfterFinalize.data?.monthName ?? null}
         onClearAfterFinalizeClose={() => state.modals.clearAfterFinalize.setData(null)}
-        onClearAfterFinalizeConfirm={() => { handlers.handleConfirmClearAfterFinalize(); state.modals.clearAfterFinalize.setData(null); }}
+        onClearAfterFinalizeConfirm={async () => { await handlers.handleConfirmClearAfterFinalize(); state.modals.clearAfterFinalize.setData(null); }}
         clearAllItemsOpen={clearAllItemsOpen}
         onClearAllItemsClose={() => setClearAllItemsOpen(false)}
         onClearAllItemsConfirm={handleConfirmClearAll}

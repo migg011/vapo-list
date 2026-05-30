@@ -5,6 +5,14 @@ export interface FinancialMetrics {
   downstreamRecalculationBlocked: number;
   invariantViolations: number;
   parserPriceAmbiguities: number;
+  /** Semantic enrichment payloads discarded because the item changed after scheduling */
+  semanticGuardDiscardStale: number;
+  /** Semantic enrichment payloads blocked because they contained financial fields */
+  semanticGuardBlockFinancialField: number;
+  /** Items where financial monotonicity was enforced (totalPrice = qty × price) */
+  semanticGuardFinancialMonotonicity: number;
+  /** Semantic enrichment payloads successfully applied */
+  semanticGuardApplied: number;
 }
 
 const metrics: FinancialMetrics = {
@@ -14,6 +22,10 @@ const metrics: FinancialMetrics = {
   downstreamRecalculationBlocked: 0,
   invariantViolations: 0,
   parserPriceAmbiguities: 0,
+  semanticGuardDiscardStale: 0,
+  semanticGuardBlockFinancialField: 0,
+  semanticGuardFinancialMonotonicity: 0,
+  semanticGuardApplied: 0,
 };
 
 export function recordFinancialMetric(

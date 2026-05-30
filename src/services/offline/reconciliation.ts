@@ -41,6 +41,7 @@ export async function detectAndReconcile(
   queuedAt: number,
   queuedFields: string[],
   isDeleteOperation: boolean,
+  queuedAuthorityVersion?: number,
 ): Promise<ReconciliationResult> {
   const start = performance.now();
 
@@ -59,6 +60,13 @@ export async function detectAndReconcile(
     }
 
     const serverData = snap.data() as DocumentData;
+    const serverAuthorityVersion = (serverData.authorityVersion as number | undefined) ?? 0;
+    if (queuedAuthorityVersion !== undefined && queuedAuthorityVersion <= serverAuthorityVersion) {
+      setSyncState(path, 'reconciled');
+      conflictCounts.total++;
+      return { action: 'skip', reason: `authorityVersion_stale:queued=${queuedAuthorityVersion}<=server=${serverAuthorityVersion}`, conflict: { kind: 'no_conflict' } };
+    }
+
     const serverUpdatedAt = serverData.updatedAt?.toMillis?.() ?? serverData.updatedAt ?? 0;
     const timeDiff = serverUpdatedAt > queuedAt;
 
