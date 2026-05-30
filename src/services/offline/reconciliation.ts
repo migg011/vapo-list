@@ -36,6 +36,12 @@ export function getConflictMetrics(): { total: number; resolved: number; lww: nu
   return { ...conflictCounts };
 }
 
+export function clearConflictMetrics(): void {
+  conflictCounts.total = 0;
+  conflictCounts.resolved = 0;
+  conflictCounts.lww = 0;
+}
+
 export async function detectAndReconcile(
   path: string,
   queuedAt: number,

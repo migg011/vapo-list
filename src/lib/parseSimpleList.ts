@@ -1,6 +1,6 @@
 import { categorizeBulk } from "@/services/categorization/categorizer";
 import { inferFinancialValues } from "@/services/financial/invariant";
-import { collectSemanticCandidates, attachSemanticStatus } from "@/services/semantic/staging";
+import { collectSemanticCandidates, attachSemanticStatus, hydrateAllCandidates } from "@/services/semantic/staging";
 import type { SemanticCandidate } from "@/services/semantic/staging";
 import type { SemanticStatus } from "@/services/semantic/staging";
 
@@ -322,6 +322,9 @@ export function parseList(textoBruto: string): ParseResult {
   }
 
   const semanticCandidates = collectSemanticCandidates(semanticInputs);
+  if (semanticCandidates.length > 0) {
+    hydrateAllCandidates(semanticCandidates).catch(() => {});
+  }
 
   return { items, semanticCandidates };
 }

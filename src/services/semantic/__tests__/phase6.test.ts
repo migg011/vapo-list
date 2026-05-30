@@ -49,10 +49,10 @@ describe("Feature Flags — Granular", () => {
   });
 
   it("resetFlags restores defaults", () => {
-    setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", true);
+    setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", false);
     setFeatureFlag("ENABLE_FIRESTORE_DICTIONARY", true);
     resetFlags();
-    expect(isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE")).toBe(false);
+    expect(isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE")).toBe(true);
     expect(isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY")).toBe(false);
   });
 

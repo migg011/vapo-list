@@ -1,0 +1,374 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { setFeatureFlag } from '@/services/semantic/featureFlags';
+import {
+  onDictionaryUpdate,
+  registerFromRaw,
+  clearDictionary,
+  clearObservers,
+  getL1Entry,
+  getL1Size,
+} from '@/services/semantic/dictionary';
+import { generateFingerprintString } from '@/services/semantic/fingerprint';
+import { getHydrationOccurrences, resetHydrationState, resetScheduler, resetDedupSession, resetPendingHydration, markPendingHydration } from '@/services/semantic/staging';
+import { parseList } from './parseSimpleList';
+import { enrichItemFromDictionary } from '@/services/semantic/enrichment/writeback';
+import type { Item } from '@/types';
+import type { WriteThroughResult } from '@/services/offline/writeThrough';
+import type { SemanticDictionaryEntry } from '@/services/semantic/types';
+
+const mockWriteThrough = vi.hoisted(() => vi.fn<(key: string) => Promise<WriteThroughResult>>());
+vi.mock('@/services/offline/writeThrough', () => ({
+  writeThrough: mockWriteThrough,
+}));
+
+const TEST_ENTRIES: Array<{ name: string; categoryId: string; categoryLabel: string }> = [
+  { name: 'arroz',      categoryId: 'mercearia', categoryLabel: 'Mercearia' },
+  { name: 'feijão',     categoryId: 'mercearia', categoryLabel: 'Mercearia' },
+  { name: 'coca',       categoryId: 'bebidas',   categoryLabel: 'Bebidas'   },
+  { name: 'refrigerante', categoryId: 'bebidas', categoryLabel: 'Bebidas'   },
+  { name: 'detergente', categoryId: 'limpeza',   categoryLabel: 'Limpeza'   },
+  { name: 'sabão',      categoryId: 'limpeza',   categoryLabel: 'Limpeza'   },
+];
+
+function makeItem(name: string, overrides: Partial<Item> = {}): Item {
+  return {
+    id: `item-${name}`,
+    name,
+    categoryId: 'default',
+    qty: 1,
+    status: 'pending',
+    createdAt: Date.now(),
+    semanticVersion: 0,
+    authorityVersion: 0,
+    ...overrides,
+  };
+}
+
+function makeEntry(name: string, overrides: Partial<SemanticDictionaryEntry> = {}): SemanticDictionaryEntry {
+  const entry = TEST_ENTRIES.find(e => e.name === name)!;
+  return {
+    canonicalFingerprint: generateFingerprintString(name),
+    canonicalName: name.toUpperCase(),
+    displayName: name.charAt(0).toUpperCase() + name.slice(1),
+    categoryId: entry.categoryId,
+    categoryLabel: entry.categoryLabel,
+    source: 'heuristic',
+    confidence: { level: 'medium', score: 0.6 },
+    reviewed: false,
+    normalizerVersion: '1.0.0',
+    updatedAt: Date.now(),
+    ...overrides,
+  };
+}
+
+describe('Enrichment flow — local pipeline', () => {
+  beforeEach(() => {
+    setFeatureFlag('ENABLE_SEMANTIC_PIPELINE', true);
+    vi.clearAllMocks();
+    clearDictionary();
+    clearObservers();
+    resetHydrationState();
+    resetScheduler();
+    resetDedupSession();
+    resetPendingHydration();
+  });
+
+  describe('1. Parser → collectSemanticCandidates → hydrateAllCandidates', () => {
+    it('parseList retorna semanticCandidates com a pipeline ativa', () => {
+      const result = parseList('arroz 5kg\nfeijão 1kg\ncoca\nrefrigerante\ndetergente\nsabão\n');
+      expect(result.semanticCandidates.length).toBeGreaterThan(0);
+      const names = result.semanticCandidates.map(c => c.rawName);
+      expect(names).toContain('arroz');
+      expect(names).toContain('feijão');
+      expect(names).toContain('coca');
+    });
+
+    it('semanticCandidates vazio quando pipeline está desligada', () => {
+      setFeatureFlag('ENABLE_SEMANTIC_PIPELINE', false);
+      const result = parseList('arroz 5kg\nfeijão 1kg\n');
+      expect(result.semanticCandidates).toEqual([]);
+    });
+
+    it('hydrateAllCandidates é disparado e rastreia ocorrências', async () => {
+      const result = parseList('arroz 5kg');
+      expect(result.semanticCandidates.length).toBe(1);
+      const fp = result.semanticCandidates[0].fingerprint;
+
+      await vi.waitFor(() => {
+        const occ = getHydrationOccurrences(fp);
+        expect(occ).toBeGreaterThan(0);
+      }, { timeout: 1000, interval: 50 });
+    });
+
+    it('attachSemanticStatus preenche campo semantic nos items', () => {
+      const result = parseList('arroz 5kg');
+      expect(result.items[0].semantic).toBeDefined();
+      expect(result.items[0].semantic!.status).toBe('local');
+      expect(result.items[0].semantic!.source).toBe('manual_parse');
+    });
+  });
+
+  describe('2. Dicionário local — registerFromRaw', () => {
+    it('registerFromRaw povoa o cache L1', () => {
+      registerFromRaw('arroz', 'mercearia', 'Mercearia');
+      const fp = generateFingerprintString('arroz');
+      const entry = getL1Entry(fp);
+      expect(entry).toBeDefined();
+      expect(entry!.categoryId).toBe('mercearia');
+      expect(entry!.categoryLabel).toBe('Mercearia');
+    });
+
+    it('lookupSemantic encontra entries registradas', async () => {
+      const { lookupSemantic } = await import('@/services/semantic/dictionary');
+      registerFromRaw('detergente', 'limpeza', 'Limpeza');
+      const result = await lookupSemantic('detergente');
+      expect(result.hit).toBe(true);
+      expect(result.entry!.categoryId).toBe('limpeza');
+    });
+
+    it('múltiplas entries no L1', () => {
+      for (const e of TEST_ENTRIES) {
+        registerFromRaw(e.name, e.categoryId, e.categoryLabel);
+      }
+      expect(getL1Size()).toBe(TEST_ENTRIES.length);
+      for (const e of TEST_ENTRIES) {
+        const fp = generateFingerprintString(e.name);
+        const entry = getL1Entry(fp);
+        expect(entry).toBeDefined();
+        expect(entry!.categoryId).toBe(e.categoryId);
+      }
+    });
+  });
+
+  describe('3. Observer → enrichment → writeback', () => {
+    it('observer dispara ao registrar entrada no dicionário', () => {
+      const cb = vi.fn();
+      onDictionaryUpdate(cb);
+      registerFromRaw('coca', 'bebidas', 'Bebidas');
+      expect(cb).toHaveBeenCalledTimes(1);
+      expect(cb.mock.calls[0][0].categoryId).toBe('bebidas');
+    });
+
+    it('enrichItemFromDictionary chama writeThrough com campos semânticos', async () => {
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+
+      const item = makeItem('arroz', { qty: 3, price: 10.50, totalPrice: 31.50 });
+      const entry = makeEntry('arroz');
+
+      const unsub = onDictionaryUpdate((e) => {
+        const fp = generateFingerprintString(item.name);
+        if (fp === e.canonicalFingerprint) {
+          enrichItemFromDictionary(item, e, 'list-test');
+        }
+      });
+
+      registerFromRaw('arroz', 'mercearia', 'Mercearia');
+
+      await vi.waitFor(() => {
+        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+      });
+
+      const payload = mockWriteThrough.mock.calls[0][2] as Record<string, unknown>;
+
+      expect(payload).toHaveProperty('canonicalFingerprint');
+      expect(payload).toHaveProperty('canonicalName');
+      expect(payload).toHaveProperty('displayName');
+      expect(payload).toHaveProperty('categoryId');
+      expect(payload).toHaveProperty('categoryLabel');
+      expect(payload).toHaveProperty('confidence');
+      expect(payload).toHaveProperty('source');
+      expect(payload).toHaveProperty('semanticVersion');
+
+      expect(payload).not.toHaveProperty('qty');
+      expect(payload).not.toHaveProperty('price');
+      expect(payload).not.toHaveProperty('totalPrice');
+      expect(payload).not.toHaveProperty('rawPrices');
+      expect(payload).not.toHaveProperty('financialConfidence');
+      expect(payload).not.toHaveProperty('financialIntegrity');
+
+      expect(item.qty).toBe(3);
+      expect(item.price).toBe(10.50);
+      expect(item.totalPrice).toBe(31.50);
+
+      unsub();
+    });
+
+    it('todas as entries de teste disparam enrichment', async () => {
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+
+      const items: Item[] = TEST_ENTRIES.map(e => makeItem(e.name));
+
+      const unsub = onDictionaryUpdate((entry) => {
+        for (const item of items) {
+          const fp = generateFingerprintString(item.name);
+          if (fp === entry.canonicalFingerprint) {
+            enrichItemFromDictionary(item, entry, 'list-test');
+          }
+        }
+      });
+
+      for (const e of TEST_ENTRIES) {
+        registerFromRaw(e.name, e.categoryId, e.categoryLabel);
+      }
+
+      await vi.waitFor(() => {
+        expect(mockWriteThrough).toHaveBeenCalledTimes(TEST_ENTRIES.length);
+      });
+
+      for (const call of mockWriteThrough.mock.calls) {
+        const payload = call[2] as Record<string, unknown>;
+        expect(payload).not.toHaveProperty('qty');
+        expect(payload).not.toHaveProperty('price');
+        expect(payload).not.toHaveProperty('totalPrice');
+        expect(payload).toHaveProperty('categoryId');
+      }
+
+      unsub();
+    });
+
+    it('safeApplySemanticToItem permite enrichment quando item não mudou', async () => {
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+
+      const item = makeItem('feijão', { semanticVersion: 0 });
+
+      const unsub = onDictionaryUpdate((entry) => {
+        const fp = generateFingerprintString(item.name);
+        if (fp === entry.canonicalFingerprint) {
+          enrichItemFromDictionary(item, entry, 'list-test');
+        }
+      });
+
+      registerFromRaw('feijão', 'mercearia', 'Mercearia');
+
+      await vi.waitFor(() => {
+        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+      });
+
+      const payload = mockWriteThrough.mock.calls[0][2] as Record<string, unknown>;
+      expect(payload.categoryId).toBe('mercearia');
+      expect(payload).not.toHaveProperty('qty');
+      expect(payload).not.toHaveProperty('price');
+      expect(payload).not.toHaveProperty('totalPrice');
+
+      unsub();
+    });
+  });
+
+  describe('4. Proteção financeira — safeApplySemanticToItem', () => {
+    it('campos financeiros permanecem idênticos após enrichment do dicionário', async () => {
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+
+      const item = makeItem('detergente', { qty: 2, price: 4.50, totalPrice: 9.00 });
+
+      const original = { qty: item.qty, price: item.price, totalPrice: item.totalPrice };
+
+      const unsub = onDictionaryUpdate((entry) => {
+        const fp = generateFingerprintString(item.name);
+        if (fp === entry.canonicalFingerprint) {
+          enrichItemFromDictionary(item, entry, 'list-test');
+        }
+      });
+
+      registerFromRaw('detergente', 'limpeza', 'Limpeza');
+
+      await vi.waitFor(() => {
+        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+      });
+
+      expect(item.qty).toBe(original.qty);
+      expect(item.price).toBe(original.price);
+      expect(item.totalPrice).toBe(original.totalPrice);
+
+      unsub();
+    });
+
+    it('writeThrough payload contém apenas campos de ALLOWED_SEMANTIC_FIELDS', async () => {
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+
+      const allowedFields = [
+        'canonicalFingerprint',
+        'canonicalName',
+        'displayName',
+        'categoryId',
+        'categoryLabel',
+        'confidence',
+        'source',
+        'reviewed',
+        'normalizerVersion',
+        'semanticVersion',
+      ] as const;
+
+      const item = makeItem('sabão');
+
+      const unsub = onDictionaryUpdate((entry) => {
+        const fp = generateFingerprintString(item.name);
+        if (fp === entry.canonicalFingerprint) {
+          enrichItemFromDictionary(item, entry, 'list-test');
+        }
+      });
+
+      registerFromRaw('sabão', 'limpeza', 'Limpeza');
+
+      await vi.waitFor(() => {
+        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+      });
+
+      const payload = mockWriteThrough.mock.calls[0][2] as Record<string, unknown>;
+      const payloadKeys = Object.keys(payload);
+
+      for (const key of payloadKeys) {
+        if (key === 'semanticVersion') continue;
+        expect(allowedFields).toContain(key as typeof allowedFields[number]);
+      }
+
+      unsub();
+    });
+  });
+
+  describe('5. Filtro de invariância — isolamento de gatilho', () => {
+    it('collectSemanticCandidates exclui items já registrados no L1', () => {
+      registerFromRaw('arroz', 'mercearia', 'Mercearia');
+      const result = parseList('arroz 5kg');
+      const names = result.semanticCandidates.map(c => c.rawName);
+      expect(names).not.toContain('arroz');
+    });
+
+    it('collectSemanticCandidates exclui items com pendingHydration ativo', () => {
+      const fp = generateFingerprintString('feijão');
+      markPendingHydration(fp);
+      const result = parseList('feijão 1kg');
+      const names = result.semanticCandidates.map(c => c.rawName);
+      expect(names).not.toContain('feijão');
+    });
+
+    it('safeApplySemanticToItem rejeita item com semanticVersion > 0', async () => {
+      const item = makeItem('arroz', { semanticVersion: 1 });
+      const entry = makeEntry('arroz');
+      const { createSemanticContext, safeApplySemanticToItem } = await import('@/services/financial/semanticGuard');
+      const context = createSemanticContext(item);
+      const enrichment = {
+        canonicalFingerprint: entry.canonicalFingerprint,
+        canonicalName: entry.canonicalName,
+        displayName: entry.displayName,
+        categoryId: entry.categoryId,
+        categoryLabel: entry.categoryLabel,
+        confidence: entry.confidence.score,
+        source: entry.source,
+        reviewed: entry.reviewed,
+        normalizerVersion: entry.normalizerVersion,
+      };
+      const result = safeApplySemanticToItem(item, enrichment, context);
+      expect(result.applied).toBe(false);
+      expect(result.reason).toContain('already enriched');
+    });
+
+    it('pipeline ignora segundo registerFromRaw do mesmo item', () => {
+      const cb = vi.fn();
+      onDictionaryUpdate(cb);
+      registerFromRaw('coca', 'bebidas', 'Bebidas');
+      expect(cb).toHaveBeenCalledTimes(1);
+      registerFromRaw('coca', 'bebidas', 'Bebidas');
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+  });
+});

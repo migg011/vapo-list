@@ -1,6 +1,6 @@
 export { collectSemanticCandidates, attachSemanticStatus, hydrateAllCandidates } from './staging';
 export { deduplicateCandidates, resetDedupSession, getDedupStats } from './dedup';
-export { scheduleSemanticHydration, getHydrationOccurrences, resetHydrationState } from './hydration';
+export { scheduleSemanticHydration, getHydrationOccurrences, resetHydrationState, isPendingHydration, markPendingHydration, clearPendingHydration, resetPendingHydration } from './hydration';
 export { isSemanticCandidateSafe } from './guards';
 export { getSchedulerState, resetScheduler } from './batching';
 export type {

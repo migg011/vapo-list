@@ -20,6 +20,7 @@ export async function enrichItemFromDictionary(
   entry: SemanticDictionaryEntry,
   listId: string,
 ): Promise<EnrichWriteBackResult> {
+  console.log("[WRITEBACK]", item.name, entry.categoryId, "existing categoryId:", item.categoryId, "qty:", item.qty, "price:", item.price);
   const context = createSemanticContext(item);
 
   const enrichment: EnrichmentPayload = {
@@ -50,11 +51,13 @@ export async function enrichItemFromDictionary(
   }
 
   if (Object.keys(writePayload).length === 0) {
+    console.log("[WRITEBACK] no_changes — skipping writeThrough", item.name);
     return { applied: false, reason: "no_changes" };
   }
 
   writePayload.semanticVersion = (enriched.semanticVersion ?? 0) + 1;
 
+  console.log("[WRITEBACK] will write", writePayload, "for", item.name);
   try {
     const wResult = await writeThrough(
       `salas/${listId}/items/${item.id}`,

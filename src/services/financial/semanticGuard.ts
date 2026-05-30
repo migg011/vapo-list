@@ -158,13 +158,24 @@ export function safeApplySemanticToItem(
 ): SafeApplyResult {
   if (isEnrichmentStale(context, existingItem)) {
     recordFinancialMetric("semanticGuardDiscardStale", 1);
-    return {
+    const result = {
       applied: false,
       reason: `Enrichment stale: semanticVersion changed (ctx:${context.semanticVersion}, current:${existingItem.semanticVersion ?? 0}) or financial snapshot diverged`,
     };
+    console.log('[SEMANTIC_GUARD] stale — rejected', result);
+    return result;
+  }
+
+  // Guard de Estado Estável: item já enriquecido → não re-aplicar
+  if ((existingItem.semanticVersion ?? 0) > 0) {
+    recordFinancialMetric("semanticGuardAlreadyEnriched", 1);
+    const result = { applied: false, reason: "item already enriched (semanticVersion > 0)" };
+    console.log('[SEMANTIC_GUARD] already enriched — rejected', result);
+    return result;
   }
 
   if (isFinanciallyResolved(existingItem)) {
+    console.log('[SEMANTIC_GUARD] financially resolved item', { qty: existingItem.qty, price: existingItem.price, totalPrice: existingItem.totalPrice });
     recordFinancialMetric("semanticGuardFinancialMonotonicity", 1);
   }
 

@@ -16,6 +16,7 @@ export function onDictionaryUpdate(cb: DictionaryObserver): () => void {
 }
 
 function notifyObservers(entry: SemanticDictionaryEntry): void {
+  console.log("[DICTIONARY] notifying", entry.canonicalFingerprint, entry.categoryId);
   for (const cb of observers) {
     try { cb(entry); } catch { /* observer isolation */ }
   }
@@ -143,6 +144,10 @@ export function getL1Entry(fp: string): SemanticDictionaryEntry | undefined {
 
 export function clearDictionary(): void {
   l1Cache.clear();
+}
+
+export function clearObservers(): void {
+  observers.length = 0;
 }
 
 export function getDictionaryStats(): { l1Size: number; maxL1: number } {

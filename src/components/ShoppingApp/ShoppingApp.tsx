@@ -75,6 +75,7 @@ export default function ShoppingApp() {
     const listId = sharedListIdRef.current;
     if (!listId) return;
     const unsub = onDictionaryUpdate((entry) => {
+      console.log("[OBSERVER]", entry.canonicalFingerprint, entry.categoryId, entry.displayName);
       const fp = entry.canonicalFingerprint;
       const currentItems = itemsRef.current;
       for (const item of currentItems) {
