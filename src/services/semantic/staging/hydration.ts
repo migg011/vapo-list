@@ -84,7 +84,7 @@ async function processBatch(batch: { jobs: HydrationJob[]; createdAt: number }):
 }
 
 async function processSingleJob(job: HydrationJob): Promise<void> {
-  console.log("[PROCESS JOB]", job.rawName);
+  console.log("[PROCESS JOB]", job.rawName, "len:", job.rawName.length);
   try {
     const { rawName, fingerprint, categoryId } = job;
 

@@ -204,6 +204,7 @@ async function processQueue(): Promise<void> {
 }
 
 async function processSingleJob(job: HydrationJob): Promise<void> {
+  console.log("[RUNTIME PROCESS JOB]", job.rawName, "len:", job.rawName.length);
   const { rawName, fingerprint, categoryId } = job;
 
   shadowCompare(rawName, rawName);
