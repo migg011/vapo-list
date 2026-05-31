@@ -6,6 +6,7 @@ export interface CaptureMetric {
   strategy?: string;
   attempts?: number;
   success: boolean;
+  torch?: boolean;
   deviceInfo?: string;
   browserInfo?: string;
   videoWidth?: number;
@@ -59,6 +60,12 @@ export function getCaptureSummary() {
   const liveAttempts = metrics.filter((m) => m.mode === "live");
   const photoAttempts = metrics.filter((m) => m.mode === "photo");
 
+  const torchActivations = metrics.filter((m) => m.event === "torch:toggle" && m.torch === true).length;
+  const torchOnSuccesses = successes.filter((m) => m.torch === true);
+  const torchOffSuccesses = successes.filter((m) => m.torch === false);
+  const torchOnAttempts = metrics.filter((m) => m.torch === true);
+  const torchOffAttempts = metrics.filter((m) => m.torch === false);
+
   const avgDuration =
     successes.length > 0
       ? successes.reduce((sum, m) => sum + (m.durationMs ?? 0), 0) / successes.length
@@ -93,6 +100,15 @@ export function getCaptureSummary() {
           )
         : 0,
     avgDurationMs: Math.round(avgDuration),
+    torchActivations,
+    torchSuccessRate:
+      torchOnAttempts.length > 0
+        ? Math.round((torchOnSuccesses.length / torchOnAttempts.length) * 100)
+        : 0,
+    noTorchSuccessRate:
+      torchOffAttempts.length > 0
+        ? Math.round((torchOffSuccesses.length / torchOffAttempts.length) * 100)
+        : 0,
     topStrategies: strategies,
     deviceBreakdown: getDeviceBreakdown(),
     browserBreakdown: getBrowserBreakdown(),
