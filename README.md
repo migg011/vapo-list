@@ -387,4 +387,4 @@ feat(semantic): adicionar shadow mode no pipeline de enrichment Gemini
 
 ## Licença
 
-MIT
+MIT.
