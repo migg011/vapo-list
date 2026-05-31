@@ -1,5 +1,3 @@
-//FRONTEND
-
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
@@ -8,8 +6,6 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/authProvider";
-import { useVersionCheck } from "@/hooks/firebase/useVersionCheck";
-import { UpdateBanner } from "@/components/UpdateBanner";
 import { TopToastProvider } from "@/contexts/TopToastContext";
 import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";
 import { UpdateManager } from "@/components/UpdateManager";
@@ -24,23 +20,6 @@ const queryClient = new QueryClient({
     queries: { staleTime: 1000 * 60 * 5, gcTime: 1000 * 60 * 10 },
   },
 });
-
-function VersionCheckProvider({ children }: { children: React.ReactNode }) {
-  const { newVersion } = useVersionCheck();
-  const [dismissed, setDismissed] = useState(false);
-
-  return (
-    <>
-      {children}
-      {newVersion && !dismissed && (
-        <UpdateBanner
-          onUpdate={() => window.location.reload()}
-          onDismiss={() => setDismissed(true)}
-        />
-      )}
-    </>
-  );
-}
 
 function HydrationSafe({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -70,17 +49,15 @@ const App = () => {
                 >
                   <HydrationSafe>
                     <ErrorBoundary>
-                      <VersionCheckProvider>
-                        <Routes>
-                          <Route path="/" element={<Index />} />
-                          <Route path="/join/:id" element={<JoinRoomPage />} />
-                          <Route
-                            path="/room/:roomId/finalize"
-                            element={<FinalizePage />}
-                          />
-                          <Route path="*" element={<NotFound />} />
-                        </Routes>
-                      </VersionCheckProvider>
+                      <Routes>
+                        <Route path="/" element={<Index />} />
+                        <Route path="/join/:id" element={<JoinRoomPage />} />
+                        <Route
+                          path="/room/:roomId/finalize"
+                          element={<FinalizePage />}
+                        />
+                        <Route path="*" element={<NotFound />} />
+                      </Routes>
                     </ErrorBoundary>
                   </HydrationSafe>
                 </BrowserRouter>
