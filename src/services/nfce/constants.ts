@@ -6,8 +6,15 @@ export const API_ENDPOINT = "/api/lookup-nfce";
 export const FETCH_TIMEOUT_MS = 8000;
 export const MAX_RESPONSE_BYTES = 512_000;
 export const MIN_HTML_LENGTH = 200;
-export const QR_FPS = 10;
+export const QR_FPS = 15;
 export const QR_BOX_SIZE = 250;
+export const QR_BOX_RATIO = 0.75;
+export const QR_ASPECT_RATIO = 1.0;
+export const QR_MULTI_ATTEMPT_COUNT = 5;
+export const QR_MULTI_ATTEMPT_DELAY_MS = 120;
+export const QR_PHOTO_CANDIDATE_SIZE = 200;
+export const QR_PHOTO_MAX_REGIONS = 12;
+export const QR_PHOTO_SCAN_SIZE = 150;
 
 export const UF_IBGE: Record<string, string> = {
   "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",
