@@ -7,6 +7,7 @@ export interface CaptureMetric {
   attempts?: number;
   success: boolean;
   torch?: boolean;
+  zoom?: number;
   deviceInfo?: string;
   browserInfo?: string;
   videoWidth?: number;
@@ -66,6 +67,18 @@ export function getCaptureSummary() {
   const torchOnAttempts = metrics.filter((m) => m.torch === true);
   const torchOffAttempts = metrics.filter((m) => m.torch === false);
 
+  const zoomChanges = metrics.filter((m) => m.event === "zoom:change").length;
+  const zoomAttempts = metrics.filter((m) => typeof m.zoom === "number" && m.zoom > 1);
+  const noZoomAttempts = metrics.filter((m) => m.zoom === 1 || (typeof m.zoom !== "number" && m.mode === "live"));
+  const zoomSuccesses = successes.filter((m) => typeof m.zoom === "number" && m.zoom > 1);
+  const noZoomSuccesses = successes.filter((m) => m.zoom === 1 || (typeof m.zoom !== "number" && m.mode === "live"));
+  const allZoomLevels = metrics
+    .filter((m) => typeof m.zoom === "number")
+    .map((m) => m.zoom!);
+  const avgZoom = allZoomLevels.length > 0
+    ? Math.round((allZoomLevels.reduce((a, b) => a + b, 0) / allZoomLevels.length) * 10) / 10
+    : 1;
+
   const avgDuration =
     successes.length > 0
       ? successes.reduce((sum, m) => sum + (m.durationMs ?? 0), 0) / successes.length
@@ -108,6 +121,16 @@ export function getCaptureSummary() {
     noTorchSuccessRate:
       torchOffAttempts.length > 0
         ? Math.round((torchOffSuccesses.length / torchOffAttempts.length) * 100)
+        : 0,
+    zoomChanges,
+    avgZoomLevel: avgZoom,
+    zoomSuccessRate:
+      zoomAttempts.length > 0
+        ? Math.round((zoomSuccesses.length / zoomAttempts.length) * 100)
+        : 0,
+    noZoomSuccessRate:
+      noZoomAttempts.length > 0
+        ? Math.round((noZoomSuccesses.length / noZoomAttempts.length) * 100)
         : 0,
     topStrategies: strategies,
     deviceBreakdown: getDeviceBreakdown(),
