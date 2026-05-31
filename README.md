@@ -26,20 +26,20 @@ O VapoList não é uma lista de compras — é uma plataforma de sincronização
 
 ## Stack Técnico
 
-| Tecnologia | Propósito |
-|---|---|
-| **React 18 + TypeScript 5.8** | Runtime UI com tipagem estática (strict mode desligado intencionalmente para integração com bibliotecas legadas) |
-| **Vite 5 + SWC** | Build tool com fast refresh e bundling otimizado via esbuild + SWC |
-| **Tailwind CSS + shadcn/ui** | Sistema de design atômico com 49 componentes primitivos Radix |
-| **Firebase Firestore** | Banco de dados real-time com cache local persistente de 100 MB e regras de segurança validadas |
-| **Firebase Auth** | Autenticação anônima com persistência de sessão |
-| **Vercel Functions** | Proxy serverless para consulta SEFAZ com proteção SSRF e validação rigorosa de URL |
-| **TanStack React Query 5** | Gerenciamento de estado servidor com cache, refetch e mutations otimistas |
-| **React Hook Form + Zod** | Validação de formulários com schemas tipados |
-| **@google/generative-ai 0.24** | Enriquecimento semântico assíncronocom structured outputs, circuit breaker, backoff exponencial e cache LRU |
-| **IndexedDB** | Fila offline persistente com dedução por path + operation e suporte a dead letter |
-| **BroadcastChannel API** | Coordenação multi-abas para locks de hidratação e reconciliação cross-tab |
-| **vite-plugin-pwa** | Service Worker com autoUpdate, manifesto completo e precaching |
+| Tecnologia                     | Propósito                                                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| **React 18 + TypeScript 5.8**  | Runtime UI com tipagem estática (strict mode desligado intencionalmente para integração com bibliotecas legadas) |
+| **Vite 5 + SWC**               | Build tool com fast refresh e bundling otimizado via esbuild + SWC                                               |
+| **Tailwind CSS + shadcn/ui**   | Sistema de design atômico com 49 componentes primitivos Radix                                                    |
+| **Firebase Firestore**         | Banco de dados real-time com cache local persistente de 100 MB e regras de segurança validadas                   |
+| **Firebase Auth**              | Autenticação anônima com persistência de sessão                                                                  |
+| **Vercel Functions**           | Proxy serverless para consulta SEFAZ com proteção SSRF e validação rigorosa de URL                               |
+| **TanStack React Query 5**     | Gerenciamento de estado servidor com cache, refetch e mutations otimistas                                        |
+| **React Hook Form + Zod**      | Validação de formulários com schemas tipados                                                                     |
+| **@google/generative-ai 0.24** | Enriquecimento semântico assíncronocom structured outputs, circuit breaker, backoff exponencial e cache LRU      |
+| **IndexedDB**                  | Fila offline persistente com dedução por path + operation e suporte a dead letter                                |
+| **BroadcastChannel API**       | Coordenação multi-abas para locks de hidratação e reconciliação cross-tab                                        |
+| **vite-plugin-pwa**            | Service Worker com autoUpdate, manifesto completo e precaching                                                   |
 
 ## Motor Semântico — Arquitetura em Camadas
 
@@ -53,8 +53,13 @@ O mecanismo é governado por duas camadas de feature flags em `src/services/sema
 
 ```typescript
 function hasGeminiApiKey(): boolean {
-  if (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) return true;
-  if (typeof import.meta !== "undefined" && (import.meta as any)?.env?.VITE_GEMINI_API_KEY) return true;
+  if (typeof process !== "undefined" && process.env?.GEMINI_API_KEY)
+    return true;
+  if (
+    typeof import.meta !== "undefined" &&
+    (import.meta as any)?.env?.VITE_GEMINI_API_KEY
+  )
+    return true;
   return false;
 }
 
@@ -88,12 +93,12 @@ A versão do normalizador (`NORMALIZER_VERSION`) é carimbada em cada entrada do
 
 ### 2. Dicionário Híbrido L1/L2
 
-| Camada | Local | Tamanho | Eviction | Persistência |
-|---|---|---|---|---|
-| **L1 Dictionary** | `Map<string, L1Entry>` in-memory | 500 entries | LRU 20% mais antigos | Sessão |
-| **L2 Firestore** | Coleção `listaBase/{docId}` no Firestore | Ilimitado | N/A | Permanente |
-| **OccurrenceCache** | `Map<string, number>` in-memory | Ilimitado (sessão) | Reset explícito | Sessão |
-| **pendingHydration** | `Set<string>` in-memory | Ilimitado (sessão) | Cleanup no finally | Sessão |
+| Camada               | Local                                    | Tamanho            | Eviction             | Persistência |
+| -------------------- | ---------------------------------------- | ------------------ | -------------------- | ------------ |
+| **L1 Dictionary**    | `Map<string, L1Entry>` in-memory         | 500 entries        | LRU 20% mais antigos | Sessão       |
+| **L2 Firestore**     | Coleção `listaBase/{docId}` no Firestore | Ilimitado          | N/A                  | Permanente   |
+| **OccurrenceCache**  | `Map<string, number>` in-memory          | Ilimitado (sessão) | Reset explícito      | Sessão       |
+| **pendingHydration** | `Set<string>` in-memory                  | Ilimitado (sessão) | Cleanup no finally   | Sessão       |
 
 O lookup segue a ordem: **L1 → L2 (se `ENABLE_FIRESTORE_DICTIONARY=true`)**. O L2 é consultado apenas em cold start (boot) ou quando `ENABLE_HYDRATION_ON_BOOT=true`.
 
@@ -101,14 +106,14 @@ O lookup segue a ordem: **L1 → L2 (se `ENABLE_FIRESTORE_DICTIONARY=true`)**. O
 
 O sistema não confia em uma única aparição. Cada fingerprint acumula ocorrências e escala de confiança automaticamente:
 
-| Ocorrências | Nível de Confiança | Score | Ação |
-|---|---|---|---|
-| 1–2 | `low` | 0.3–0.4 | Apenas contagem no OccurrenceCache |
-| **≥3** | `low` | 0.4 | `registerFromRaw()` → entrada no dicionário L1 |
-| **≥5** | `medium` | 0.6 | `enqueueEnrichment()` → fila de prioridade para Gemini |
-| ≥10 | `medium` | 0.75 | — |
-| ≥20 | `high` | 0.9 | Prioridade alta no enrichment (desprioriza por score) |
-| ≥50 | `high` | 0.95 | — |
+| Ocorrências | Nível de Confiança | Score   | Ação                                                   |
+| ----------- | ------------------ | ------- | ------------------------------------------------------ |
+| 1–2         | `low`              | 0.3–0.4 | Apenas contagem no OccurrenceCache                     |
+| **≥3**      | `low`              | 0.4     | `registerFromRaw()` → entrada no dicionário L1         |
+| **≥5**      | `medium`           | 0.6     | `enqueueEnrichment()` → fila de prioridade para Gemini |
+| ≥10         | `medium`           | 0.75    | —                                                      |
+| ≥20         | `high`             | 0.9     | Prioridade alta no enrichment (desprioriza por score)  |
+| ≥50         | `high`             | 0.95    | —                                                      |
 
 ### 4. Enriquecimento Gemini — Pipeline Assíncrono
 
@@ -213,15 +218,15 @@ Não há servidor central — o BroadcastChannel é puramente peer-to-peer, cada
 
 A suíte não testa funcionalidades — testa **invariantes**. Cada bloco da suíte é um contrato formal sobre o comportamento do sistema:
 
-| Domínio | Arquivos | Testes | O que blinda |
-|---|---|---|---|
-| **Parser** (`parseSimpleList.*`) | 8 | ~320 | Sanitização de entrada (emojis, checkboxes, riscados, marcadores visuais), extração de preço/qty em 4 formatos (decimal, inteiro, fracionário, parenthesizado), integridade exata de string (nomes terminados em `z`, `x`, caracter único, multi-word pós-extração), normalização de boundaries lexicais, proteção de tokens de preço contra sanitização, fallback de categoria |
-| **Motor Semântico** (8 arquivos) | 8 | ~272 | Geração de fingerprint (60 aliases de marca, 40 variantes, 5 padrões de volume), guards de feature flag (todas as combinações de ENABLE_*), escalação de confiança (ocorrências 1→50), pipeline de collectSemanticCandidates (dedup, L1 guard, pending guard, cooldown), hydratation scheduling (7 filtros de invariância, batch throttle, max batches), circuit breaker (CLOSED→OPEN→HALF_OPEN), backoff exponencial, LRU cache validity (TTL 1h, version check, max 500 eviction) |
-| **Offline-First** (11 arquivos) | 11 | ~350+ | Fila IndexedDB (enqueue, dequeue, dedup por path+operation, coalescência de updateDoc), reconciliação LWW (authorityVersion monotônico, stale write rejection, document deleted guard), replay scheduler (poll 3s, max 5 concorrentes, backoff implícito), coordenação multi-tab (BroadcastChannel enqueue/replay/end, lock acquisition), serialização de documentos, dead letter (max 20), health check |
-| **Financeiro** (5 arquivos) | 5 | ~50 | Invariante financeira (nenhum campo qty/price/totalPrice pode ser alterado por entrada semântica), semantic guard (stale detection via semanticVersion + financial snapshot, enrichmentContainsFinancialFields, stripFinancialFields), causal patch (enrichment atrasado vs mutação do usuário — teste de concorrência real), reconciliator (autoridade do usuário sobrepõe enrichment) |
-| **NFC-e** (7 arquivos) | 7 | ~100 | Validação URL SEFAZ (HTTPS obrigatório, domínio oficial allowlist, chave de 44 dígitos, proteção SSRF), parser HTML multi-estado (AM, SP, RJ, MG, RS e outros), normalização de nomes (acentos, maiúsculas, variações de unidade), extração de preço/qty do HTML, tratamento de erros (timeout, HTML malformado, nota cancelada) |
-| **Categorização** (1 arquivo) | 1 | ~30 | Pattern matching (70+ padrões de categoria), fallback hierárquico (pattern → fingerprint → default), preferências do usuário sobrescrevendo categorização automática |
-| **DetectItemSegments** (1 arquivo) | 1 | ~40 | Segmentação multi-item na mesma linha (preço como separador), quebras por newline, limites de segurança (max items, max length), edge cases (preço solto, porcentagens, itens com número) |
+| Domínio                            | Arquivos | Testes | O que blinda                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | -------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Parser** (`parseSimpleList.*`)   | 8        | ~320   | Sanitização de entrada (emojis, checkboxes, riscados, marcadores visuais), extração de preço/qty em 4 formatos (decimal, inteiro, fracionário, parenthesizado), integridade exata de string (nomes terminados em `z`, `x`, caracter único, multi-word pós-extração), normalização de boundaries lexicais, proteção de tokens de preço contra sanitização, fallback de categoria                                                                                                       |
+| **Motor Semântico** (8 arquivos)   | 8        | ~272   | Geração de fingerprint (60 aliases de marca, 40 variantes, 5 padrões de volume), guards de feature flag (todas as combinações de ENABLE\_\*), escalação de confiança (ocorrências 1→50), pipeline de collectSemanticCandidates (dedup, L1 guard, pending guard, cooldown), hydratation scheduling (7 filtros de invariância, batch throttle, max batches), circuit breaker (CLOSED→OPEN→HALF_OPEN), backoff exponencial, LRU cache validity (TTL 1h, version check, max 500 eviction) |
+| **Offline-First** (11 arquivos)    | 11       | ~350+  | Fila IndexedDB (enqueue, dequeue, dedup por path+operation, coalescência de updateDoc), reconciliação LWW (authorityVersion monotônico, stale write rejection, document deleted guard), replay scheduler (poll 3s, max 5 concorrentes, backoff implícito), coordenação multi-tab (BroadcastChannel enqueue/replay/end, lock acquisition), serialização de documentos, dead letter (max 20), health check                                                                              |
+| **Financeiro** (5 arquivos)        | 5        | ~50    | Invariante financeira (nenhum campo qty/price/totalPrice pode ser alterado por entrada semântica), semantic guard (stale detection via semanticVersion + financial snapshot, enrichmentContainsFinancialFields, stripFinancialFields), causal patch (enrichment atrasado vs mutação do usuário — teste de concorrência real), reconciliator (autoridade do usuário sobrepõe enrichment)                                                                                               |
+| **NFC-e** (7 arquivos)             | 7        | ~100   | Validação URL SEFAZ (HTTPS obrigatório, domínio oficial allowlist, chave de 44 dígitos, proteção SSRF), parser HTML multi-estado (AM, SP, RJ, MG, RS e outros), normalização de nomes (acentos, maiúsculas, variações de unidade), extração de preço/qty do HTML, tratamento de erros (timeout, HTML malformado, nota cancelada)                                                                                                                                                      |
+| **Categorização** (1 arquivo)      | 1        | ~30    | Pattern matching (70+ padrões de categoria), fallback hierárquico (pattern → fingerprint → default), preferências do usuário sobrescrevendo categorização automática                                                                                                                                                                                                                                                                                                                  |
+| **DetectItemSegments** (1 arquivo) | 1        | ~40    | Segmentação multi-item na mesma linha (preço como separador), quebras por newline, limites de segurança (max items, max length), edge cases (preço solto, porcentagens, itens com número)                                                                                                                                                                                                                                                                                             |
 
 ### Falhas Pré-existentes (2)
 
@@ -307,15 +312,15 @@ VITE_GEMINI_API_KEY=sua-chave-do-google-ai-studio  # ativa enriquecimento semân
 
 ### Comandos
 
-| Comando | Descrição |
-|---|---|
-| `npm run dev` | Servidor de desenvolvimento na porta 8080 |
-| `npm run build` | Build de produção |
-| `npm run preview` | Preview da build |
-| `npm run lint` | Linting com ESLint 9 flat config |
-| `npm run test` | Executa suíte completa (Vitest) |
-| `npm run test:watch` | Modo watch |
-| `vercel dev` | Desenvolvimento com Functions (NFC-e) |
+| Comando              | Descrição                                 |
+| -------------------- | ----------------------------------------- |
+| `npm run dev`        | Servidor de desenvolvimento na porta 8080 |
+| `npm run build`      | Build de produção                         |
+| `npm run preview`    | Preview da build                          |
+| `npm run lint`       | Linting com ESLint 9 flat config          |
+| `npm run test`       | Executa suíte completa (Vitest)           |
+| `npm run test:watch` | Modo watch                                |
+| `vercel dev`         | Desenvolvimento com Functions (NFC-e)     |
 
 ## Firebase
 
@@ -350,12 +355,12 @@ Para ativar o enriquecimento semântico no deploy:
 
 ## Troubleshooting
 
-| Problema | Causa Provável | Solução |
-|---|---|---|
-| Firebase não inicializa | `.env.local` incompleto | Verifique todas as variáveis `VITE_FIREBASE_*` |
-| NFC-e retorna erro de conexão | Functions não ativas | Use `vercel dev` em vez de `npm run dev` |
-| Firestore rules rejection | Regras não sincronizadas | `firebase deploy --only firestore:rules` |
-| Testes de writeback falham | Ambiente de teste específico | Falhas pré-existentes conhecidas, não afetam produção |
+| Problema                      | Causa Provável               | Solução                                               |
+| ----------------------------- | ---------------------------- | ----------------------------------------------------- |
+| Firebase não inicializa       | `.env.local` incompleto      | Verifique todas as variáveis `VITE_FIREBASE_*`        |
+| NFC-e retorna erro de conexão | Functions não ativas         | Use `vercel dev` em vez de `npm run dev`              |
+| Firestore rules rejection     | Regras não sincronizadas     | `firebase deploy --only firestore:rules`              |
+| Testes de writeback falham    | Ambiente de teste específico | Falhas pré-existentes conhecidas, não afetam produção |
 
 ## Padrões de Código
 
@@ -368,6 +373,7 @@ Para ativar o enriquecimento semântico no deploy:
 **Tipos:** `feat`, `fix`, `refactor`, `style`, `docs`, `test`, `chore`
 
 **Exemplo:**
+
 ```
 feat(semantic): adicionar shadow mode no pipeline de enrichment Gemini
 ```
@@ -381,4 +387,4 @@ feat(semantic): adicionar shadow mode no pipeline de enrichment Gemini
 
 ## Licença
 
-MIT
+MIT.
