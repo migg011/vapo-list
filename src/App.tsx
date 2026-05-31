@@ -12,6 +12,7 @@ import { useVersionCheck } from "@/hooks/firebase/useVersionCheck";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { TopToastProvider } from "@/contexts/TopToastContext";
 import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";
+import { UpdateManager } from "@/components/UpdateManager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
@@ -58,6 +59,7 @@ const App = () => {
           <TooltipProvider>
             <TopToastProvider>
               <SessionIntegrityProvider>
+                <UpdateManager />
                 <Toaster />
                 <Sonner />
                 <BrowserRouter
