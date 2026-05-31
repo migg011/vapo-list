@@ -41,19 +41,32 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
 
   const updateSW = useCallback(async () => {
     if (!waitingSW) return;
-    sessionStorage.setItem("vapolist-updated", "1");
-    waitingSW.postMessage({ type: "SKIP_WAITING" });
 
-    await new Promise<void>((resolve) => {
+    sessionStorage.setItem("vapolist-updated", "1");
+
+    const swActivated = new Promise<boolean>((resolve) => {
       const onControllerChange = () => {
         navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-        resolve();
+        resolve(true);
       };
       navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
-      setTimeout(resolve, 3000);
+
+      setTimeout(() => {
+        navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+        resolve(false);
+      }, 10000);
     });
 
-    window.location.reload();
+    waitingSW.postMessage({ type: "SKIP_WAITING" });
+
+    const activated = await swActivated;
+
+    if (activated) {
+      window.location.reload();
+    } else {
+      sessionStorage.removeItem("vapolist-updated");
+      window.location.reload();
+    }
   }, [waitingSW]);
 
   const dismissUpdate = useCallback(() => {
