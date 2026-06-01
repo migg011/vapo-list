@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 
+const POLL_INTERVAL_MS = 3 * 60 * 1000;
+
 interface ServiceWorkerUpdateState {
   updateAvailable: boolean;
   updateSW: () => Promise<void>;
@@ -13,29 +15,70 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
     if (!("serviceWorker" in navigator)) return;
 
     let cancelled = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+    function trackInstalling(reg: ServiceWorkerRegistration) {
+      if (cancelled) return;
+
+      if (reg.waiting) {
+        setWaitingSW(reg.waiting);
+        return;
+      }
+
+      const onUpdateFound = () => {
+        if (cancelled) return;
+        const installing = reg.installing;
+        if (!installing) return;
+
+        const onStateChange = () => {
+          if (cancelled) return;
+          if (installing.state === "installed" && navigator.serviceWorker.controller) {
+            setWaitingSW(installing);
+            installing.removeEventListener("statechange", onStateChange);
+          }
+        };
+        installing.addEventListener("statechange", onStateChange);
+      };
+
+      reg.addEventListener("updatefound", onUpdateFound);
+
+      return () => {
+        reg.removeEventListener("updatefound", onUpdateFound);
+      };
+    }
+
+    function checkForUpdate() {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        if (cancelled || !reg) return;
+        reg.update().catch(() => {});
+      });
+    }
 
     navigator.serviceWorker.getRegistration().then((reg) => {
       if (cancelled || !reg) return;
 
-      if (reg.waiting) {
-        setWaitingSW(reg.waiting);
-      }
+      const cleanup = trackInstalling(reg);
 
-      reg.addEventListener("updatefound", () => {
-        const newSW = reg.installing;
-        if (!newSW) return;
+      checkForUpdate();
 
-        newSW.addEventListener("statechange", () => {
-          if (cancelled) return;
-          if (newSW.state === "installed" && navigator.serviceWorker.controller) {
-            setWaitingSW(newSW);
-          }
-        });
-      });
+      pollTimer = setInterval(checkForUpdate, POLL_INTERVAL_MS);
+
+      const onVisibilityChange = () => {
+        if (document.visibilityState === "visible") {
+          checkForUpdate();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange);
+
+      return () => {
+        cleanup?.();
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      };
     });
 
     return () => {
       cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
     };
   }, []);
 
@@ -60,13 +103,7 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
     waitingSW.postMessage({ type: "SKIP_WAITING" });
 
     const activated = await swActivated;
-
-    if (activated) {
-      window.location.reload();
-    } else {
-      sessionStorage.removeItem("vapolist-updated");
-      window.location.reload();
-    }
+    window.location.reload();
   }, [waitingSW]);
 
   const dismissUpdate = useCallback(() => {
