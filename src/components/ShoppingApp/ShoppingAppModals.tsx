@@ -181,7 +181,6 @@ export function ShoppingAppModals({
         }
       >
         <Modal.Input
-          autoFocus
           placeholder="Ex: Padaria, Pet, Farmácia…"
           value={newCatName}
           onChange={(e) => onNewCatNameChange(e.target.value)}

@@ -35,7 +35,6 @@ export function DisplayNameModal({ open, onConfirm }: DisplayNameModalProps) {
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <input
-            autoFocus
             type="text"
             placeholder="Ex: Miguel, Maria..."
             value={name}
