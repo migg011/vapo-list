@@ -34,11 +34,6 @@ const MESSAGES = {
     updated: "Categoria atualizada",
     reset: "Categorias resetadas",
   },
-  baseList: {
-    saved: (count: number) => `${count} itens salvos como base`,
-    loaded: "Lista base carregada",
-    cleared: "Lista base limpa",
-  },
   history: {
     finalized: "Mês finalizado com sucesso",
     removed: "Registro removido",

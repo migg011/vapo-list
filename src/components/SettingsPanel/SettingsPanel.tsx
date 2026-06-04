@@ -1,14 +1,10 @@
-import { Save, Download, Trash2, FileDown, Sun, Moon, Monitor, X, RotateCcw } from 'lucide-react';
+import { FileDown, Sun, Moon, Monitor, X, RotateCcw } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 import styles from './SettingsPanel.module.css';
 
 interface SettingsPanelProps {
-  baseListCount: number;
   itemsCount: number;
-  onSaveAsBase: () => void;
-  onLoadFromBase: () => void;
-  onClearBase: () => void;
   onResetPreferences: () => void;
   onExportPDF: () => void;
   categories: Array<{ id: string; name: string; color: string }>;
@@ -16,11 +12,7 @@ interface SettingsPanelProps {
 }
 
 export default function SettingsPanel({
-  baseListCount,
   itemsCount,
-  onSaveAsBase,
-  onLoadFromBase,
-  onClearBase,
   onResetPreferences,
   onExportPDF,
   categories,
@@ -59,48 +51,6 @@ export default function SettingsPanel({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h3 className={styles.cardTitle}>Lista Base (template permanente)</h3>
-          <p className={styles.cardDescription}>
-            Salve sua lista atual como modelo. Depois você pode recarregá-la a qualquer momento.
-          </p>
-          <p className={styles.cardMeta}>
-            Status atual: <strong>{baseListCount}</strong> {baseListCount === 1 ? 'item salvo' : 'itens salvos'} na base.
-          </p>
-        </div>
-        <div className={styles.buttonGroup}>
-          <button
-            type="button"
-            onClick={onSaveAsBase}
-            disabled={itemsCount === 0}
-            className={styles.primaryBtn}
-          >
-            <Save className="h-4 w-4" />
-            Salvar lista atual como base
-          </button>
-          <button
-            type="button"
-            onClick={onLoadFromBase}
-            disabled={baseListCount === 0}
-            className={styles.secondaryBtn}
-          >
-            <Download className="h-4 w-4" />
-            Carregar da base
-          </button>
-        </div>
-        {baseListCount > 0 && (
-          <button
-            type="button"
-            onClick={onClearBase}
-            className={styles.dangerLink}
-          >
-            <Trash2 className="h-3 w-3" />
-            Limpar lista base
-          </button>
-        )}
       </div>
 
       <div className={styles.card}>

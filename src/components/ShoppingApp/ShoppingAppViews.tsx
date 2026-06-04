@@ -93,9 +93,6 @@ interface ShoppingAppSettingsViewProps {
   list: UseShoppingListResult;
   onMenuClick: () => void;
   onCartClick: () => void;
-  onSaveAsBase: () => void;
-  onLoadFromBase: () => void;
-  onClearBase: () => void;
   onResetCustomCategories: () => void;
   onExportPDF: () => void;
   onRemoveCategory: (id: string) => void;
@@ -105,9 +102,6 @@ export function ShoppingAppSettingsView({
   list,
   onMenuClick,
   onCartClick,
-  onSaveAsBase,
-  onLoadFromBase,
-  onClearBase,
   onResetCustomCategories,
   onExportPDF,
   onRemoveCategory,
@@ -134,11 +128,7 @@ export function ShoppingAppSettingsView({
       />
       <div className={styles.secondaryContent}>
         <SettingsPanel
-          baseListCount={list.baseList.length}
           itemsCount={list.items.length}
-          onSaveAsBase={onSaveAsBase}
-          onLoadFromBase={onLoadFromBase}
-          onClearBase={onClearBase}
           onResetPreferences={onResetCustomCategories}
           onExportPDF={onExportPDF}
           categories={customCategories}

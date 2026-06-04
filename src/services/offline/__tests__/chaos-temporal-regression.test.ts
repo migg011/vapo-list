@@ -7,13 +7,12 @@
  * Cenários:
  *   1. Items: stale cache após clearAll (já corrigido — regressão)
  *   2. Historico: stale cache após clearHistory
- *   3. BaseList: stale cache após clearBase
- *   4. Reconnect: cache snapshot após server confirmation
- *   5. Refresh durante write: stale no bootstrap
- *   6. Replay após delete: stale queue revive itens deletados
- *   7. Multi-tab contention: listener A → delete, listener B → stale snapshot
- *   8. Delayed snapshot: out-of-order arrival
- *   9. Persistence restore: recovery restaura fingerprints obsoletos
+ *   3. Reconnect: cache snapshot após server confirmation
+ *   4. Refresh durante write: stale no bootstrap
+ *   5. Replay após delete: stale queue revive itens deletados
+ *   6. Multi-tab contention: listener A → delete, listener B → stale snapshot
+ *   7. Delayed snapshot: out-of-order arrival
+ *   8. Persistence restore: recovery restaura fingerprints obsoletos
  *
  * Cada teste valida: nenhum snapshot mais velho sobrescreve estado mais novo.
  */
@@ -65,24 +64,6 @@ function handleHistoricoSnap(
     return false;
   }
   state.records = snap.docs.map(d => d.id);
-  return true;
-}
-
-/**
- * Simula o handler CORRIGIDO para baseList (mesmo guard).
- */
-function handleBaseSnap(
-  snap: SnapInput,
-  state: { items: string[] },
-  guard: GuardState,
-): boolean {
-  if (!snap.metadata.fromCache) {
-    guard.hasConfirmedFromServer = true;
-  }
-  if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && guard.hasConfirmedFromServer) {
-    return false;
-  }
-  state.items = snap.docs.map(d => d.id);
   return true;
 }
 
@@ -162,24 +143,6 @@ describe('2. Historico: stale cache após clearHistory', () => {
     );
     expect(accepted).toBe(false);
     expect(s.records).toEqual([]); // registros NÃO voltam
-  });
-});
-
-describe('3. BaseList: stale cache após clearBase', () => {
-  it('CORRIGIDO: stale cache descartado após confirmação do servidor', () => {
-    const s = { items: ['base1', 'base2'] as string[] };
-    const g: GuardState = { hasConfirmedFromServer: false };
-
-    handleBaseSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, s, g);
-    expect(g.hasConfirmedFromServer).toBe(true);
-    expect(s.items).toEqual([]);
-
-    const accepted = handleBaseSnap(
-      { docs: [{ id: 'base1' }, { id: 'base2' }], metadata: { fromCache: true, hasPendingWrites: false } },
-      s, g,
-    );
-    expect(accepted).toBe(false);
-    expect(s.items).toEqual([]);
   });
 });
 
@@ -341,10 +304,10 @@ describe('9. Persistence restore', () => {
   it('recoverRuntimeState não restaura items (apenas metadados)', () => {
     // Este teste verifica a assinatura do recoverRuntimeState:
     // Ele restaura cooldowns, resolvedFingerprints, dedupHistory, overflow, metrics.
-    // NÃO restaura items, history ou baseList.
+    // NÃO restaura items ou history.
     //
     // items vêm exclusivamente do onSnapshot → Firestore.
-    // persistence NÃO tem setItems, setHistory ou setBaseList.
+    // persistence NÃO tem setItems ou setHistory.
     //
     // Monotonicidade dos items depende APENAS do guard no onSnapshot.
 
@@ -355,23 +318,19 @@ describe('9. Persistence restore', () => {
 });
 
 describe('10. Sequência completa: todas as rotas simultâneas', () => {
-  it('items, historico e baseList operam independentemente — sem contaminação entre listeners', () => {
+  it('items e historico operam independentemente — sem contaminação entre listeners', () => {
     const itemsState = { items: [] as string[] };
     const histState = { records: [] as string[] };
-    const baseState = { items: [] as string[] };
 
     const itemsG: GuardState = { hasConfirmedFromServer: false };
     const histG: GuardState = { hasConfirmedFromServer: false };
-    const baseG: GuardState = { hasConfirmedFromServer: false };
 
     // Bootstrap: todos recebem dados do cache
     handleItemsSnap({ docs: [{ id: 'A' }], metadata: { fromCache: true, hasPendingWrites: false } }, itemsState, itemsG);
     handleHistoricoSnap({ docs: [{ id: 'mes-01' }], metadata: { fromCache: true, hasPendingWrites: false } }, histState, histG);
-    handleBaseSnap({ docs: [{ id: 'base-item' }], metadata: { fromCache: true, hasPendingWrites: false } }, baseState, baseG);
 
     expect(itemsState.items).toEqual(['A']);
     expect(histState.records).toEqual(['mes-01']);
-    expect(baseState.items).toEqual(['base-item']);
 
     // clearAll: servidor confirma vazio nos items
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, itemsState, itemsG);
@@ -395,9 +354,6 @@ describe('10. Sequência completa: todas as rotas simultâneas', () => {
     expect(accepted2).toBe(false);
     expect(itemsState.items).toEqual([]); // items não voltam
     expect(histState.records).toEqual([]); // histórico não volta
-
-    // BaseList não foi afetada
-    expect(baseState.items).toEqual(['base-item']);
   });
 });
 

@@ -4,7 +4,7 @@ import { db } from "@/lib/firebase";
 import { recordWriteEvent } from "@/services/offline";
 import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
 import { isSnapshotStaleByVersion } from "@/services/financial/causalPatch";
-import type { Item, Category, BaseItem, HistoryRecord } from "@/types";
+import type { Item, Category, HistoryRecord } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
 export type SessionEndReason = "owner_deleted" | "not_found";
@@ -17,7 +17,6 @@ export function useFirebaseSync(
   categories: Category[];
   customCategories: Record<string, string>;
   categorizationPreferences: UserPreferences | null;
-  baseList: BaseItem[];
   history: HistoryRecord[];
   isLoading: boolean;
   isReady: boolean;
@@ -29,7 +28,6 @@ export function useFirebaseSync(
   const [categories, setCategories] = useState<Category[]>([]);
   const [customCategories, setCustomCategories] = useState<Record<string, string>>({});
   const [categorizationPreferences, setCategorizationPreferences] = useState<UserPreferences | null>(null);
-  const [baseList, setBaseList] = useState<BaseItem[]>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,7 +47,6 @@ export function useFirebaseSync(
       setCategories([]);
       setCustomCategories({});
       setCategorizationPreferences(null);
-      setBaseList([]);
       setHistory([]);
       setRoomOwnerId(null);
       setRoomOwnerName(null);
@@ -82,7 +79,6 @@ export function useFirebaseSync(
     const salaDoc = doc(db, "salas", sharedListId);
     const itemsCol = collection(db, "salas", sharedListId, "items");
     const historicoCol = collection(db, "salas", sharedListId, "historico");
-    const baseCol = collection(db, "salas", sharedListId, "listaBase");
 
     let salaConfirmedFromServer = false;
 
@@ -214,35 +210,12 @@ export function useFirebaseSync(
       console.error("[FirebaseSync] Historico listener error:", err);
     });
 
-    let baseConfirmedFromServer = false;
-
-    const unsubBase = onSnapshot(baseCol, (snap) => {
-      if (!isMounted || sessionEnded) return;
-      if (snap.metadata.hasPendingWrites) {
-        recordWriteEvent({ operationId: `snapshot-base-pending-${Date.now()}`, path: `salas/${sharedListId}/listaBase`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
-      }
-
-      if (!snap.metadata.fromCache) {
-        baseConfirmedFromServer = true;
-      }
-
-      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && baseConfirmedFromServer) {
-        recordWriteEvent({ operationId: `snapshot-base-stale-discard-${Date.now()}`, path: `salas/${sharedListId}/listaBase`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
-        return;
-      }
-
-      const remote: BaseItem[] = snap.docs.map((d) => d.data() as BaseItem);
-      setBaseList(remote);
-    }, (err) => {
-      console.error("[FirebaseSync] Base listener error:", err);
-    });
-
     return () => {
       isMounted = false;
       cancelled = true;
-      unsubSala(); unsubItems(); unsubHistorico(); unsubBase();
+      unsubSala(); unsubItems(); unsubHistorico();
     };
   }, [sharedListId]);
 
-  return { items, categories, customCategories, categorizationPreferences, baseList, history, isLoading, isReady, roomOwnerId, roomOwnerName, roomStatus };
+  return { items, categories, customCategories, categorizationPreferences, history, isLoading, isReady, roomOwnerId, roomOwnerName, roomStatus };
 }

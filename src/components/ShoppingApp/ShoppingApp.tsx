@@ -353,6 +353,7 @@ export default function ShoppingApp() {
         ownerName={list.roomOwnerName}
         onResetItems={() => state.modals.reset.setOpen(true)}
         onClearAllItems={() => setClearAllItemsOpen(true)}
+        onMarkAllBought={() => list.markAllBought()}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -445,9 +446,6 @@ export default function ShoppingApp() {
           list={list}
           onMenuClick={() => state.sidebar.setOpen(true)}
           onCartClick={() => state.views.set('list')}
-          onSaveAsBase={handlers.handleSaveAsBase}
-          onLoadFromBase={() => state.modals.confirmLoadBase.setOpen(true)}
-          onClearBase={handlers.handleClearBase}
           onResetCustomCategories={handlers.handleResetCustomCategories}
           onExportPDF={handlers.handleExportPDF}
           onRemoveCategory={handlers.handleRemoveCategory}
@@ -472,10 +470,6 @@ export default function ShoppingApp() {
         removeItem={state.modals.removeItem.item}
         onRemoveItemClose={() => state.modals.removeItem.setItem(null)}
         onRemoveItemConfirm={() => { handlers.handleConfirmRemove(state.modals.removeItem.item); state.modals.removeItem.setItem(null); }}
-        confirmLoadBaseOpen={state.modals.confirmLoadBase.open}
-        baseListLength={list.baseList.length}
-        onConfirmLoadBaseClose={() => state.modals.confirmLoadBase.setOpen(false)}
-        onConfirmLoadBaseConfirm={() => { handlers.handleLoadFromBaseConfirmed(); state.modals.confirmLoadBase.setOpen(false); }}
         monthChanged={list.monthChanged}
         onMonthChangeClose={(clear) => list.acknowledgeMonthChange(clear)}
         overwriteOpen={state.modals.overwriteMonth.open}

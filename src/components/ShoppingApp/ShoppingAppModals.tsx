@@ -1,7 +1,7 @@
 import React from 'react';
 import Modal from '../Modal/Modal';
 import { formatMonth } from '@/utils/formatting/dateUtils';
-import type { HistoryRecord, Item, BaseItem } from '@/types';
+import type { HistoryRecord, Item } from '@/types';
 
 interface ShoppingAppModalsProps {
   // Reset (uncheck all)
@@ -26,12 +26,6 @@ interface ShoppingAppModalsProps {
   removeItem: Item | null;
   onRemoveItemClose: () => void;
   onRemoveItemConfirm: () => void;
-
-  // Confirm Load Base
-  confirmLoadBaseOpen: boolean;
-  baseListLength: number;
-  onConfirmLoadBaseClose: () => void;
-  onConfirmLoadBaseConfirm: () => void;
 
   // Month Changed
   monthChanged: boolean;
@@ -72,11 +66,6 @@ export function ShoppingAppModals({
   onRemoveItemClose,
   onRemoveItemConfirm,
 
-  confirmLoadBaseOpen,
-  baseListLength,
-  onConfirmLoadBaseClose,
-  onConfirmLoadBaseConfirm,
-
   monthChanged,
   onMonthChangeClose,
 
@@ -113,7 +102,7 @@ export function ShoppingAppModals({
           </>
         }
       >
-        Todos os itens comprados ou em "Pular" voltarão ao estado pendente. Os itens não serão excluídos.
+        Todos os itens comprados ou em "Pausar" voltarão ao estado pendente. Os itens não serão excluídos.
       </Modal>
 
       {/* Modal — Excluir todos os itens */}
@@ -210,34 +199,6 @@ export function ShoppingAppModals({
       >
         A quantidade de <strong>{removeItem?.name}</strong> já está em 1.
         Deseja remover este item da lista?
-      </Modal>
-
-      {/* Modal — Carregar da base */}
-      <Modal
-        open={confirmLoadBaseOpen}
-        onClose={onConfirmLoadBaseClose}
-        icon="📥"
-        title="Carregar lista base?"
-        actions={
-          <>
-            <Modal.Button
-              variant="cancel"
-              onClick={onConfirmLoadBaseClose}
-            >
-              Cancelar
-            </Modal.Button>
-            <Modal.Button
-              variant="confirm"
-              onClick={onConfirmLoadBaseConfirm}
-            >
-              Carregar
-            </Modal.Button>
-          </>
-        }
-      >
-        Sua lista atual será <strong>substituída</strong> pelos{" "}
-        {baseListLength} {baseListLength === 1 ? "item" : "itens"}{" "}
-        salvos na base. Deseja continuar?
       </Modal>
 
       {/* Modal — Sobrescrever mês existente */}

@@ -6,7 +6,7 @@ import { formatBRL } from '@/utils/formatting/formatCurrency';
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Pendente',
   bought: 'Comprado',
-  skip: 'Pular',
+  skip: 'Pausado',
 };
 
 /**

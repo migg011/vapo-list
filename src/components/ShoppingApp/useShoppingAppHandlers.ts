@@ -64,21 +64,6 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     }
   };
 
-  const handleSaveAsBase = () => {
-    const n = list.saveAsBase();
-    showSuccess(`${n} ${n === 1 ? 'item' : 'itens'} salvo como base`);
-  };
-
-  const handleLoadFromBaseConfirmed = () => {
-    const n = list.loadFromBase();
-    showSuccess(`${n} ${n === 1 ? 'item' : 'itens'} carregado da base`);
-  };
-
-  const handleClearBase = () => {
-    list.clearBase();
-    showSuccess('Lista base limpa');
-  };
-
   const handleFinalizeMonth = async (
     onOverwrite: (record: import('@/types').HistoryRecord) => void,
     onSetClear: (data: { monthName: string }) => void
@@ -148,9 +133,6 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     handleConfirmRemove,
     handleExportPDF,
     handleCopyCode,
-    handleSaveAsBase,
-    handleLoadFromBaseConfirmed,
-    handleClearBase,
     handleFinalizeMonth,
     handleConfirmOverwrite,
     handleConfirmClearAfterFinalize,

@@ -19,7 +19,6 @@ export function useShoppingAppState() {
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [removeTarget, setRemoveTarget] = useState<Item | null>(null);
-  const [confirmLoadBase, setConfirmLoadBase] = useState(false);
   const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
   const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
@@ -32,7 +31,6 @@ export function useShoppingAppState() {
     reset: { open: resetOpen, setOpen: setResetOpen },
     newCategory: { open: newCatOpen, setOpen: setNewCatOpen, name: newCatName, setName: setNewCatName },
     removeItem: { open: Boolean(removeTarget), item: removeTarget, setItem: setRemoveTarget },
-    confirmLoadBase: { open: confirmLoadBase, setOpen: setConfirmLoadBase },
     overwriteMonth: { open: Boolean(overwriteTarget), record: overwriteTarget, setRecord: setOverwriteTarget },
     clearAfterFinalize: { open: Boolean(confirmClearAfterFinalize), data: confirmClearAfterFinalize, setData: setConfirmClearAfterFinalize },
     migration: { open: migrationModalOpen, setOpen: setMigrationModalOpen },

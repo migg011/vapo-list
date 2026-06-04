@@ -1,5 +1,5 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser } from 'lucide-react';
+import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser, CheckSquare } from 'lucide-react';
 import { formatMonth } from '@/utils/formatting/dateUtils';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
@@ -18,6 +18,7 @@ interface AppSidebarProps {
   ownerName?: string | null;
   onResetItems?: () => void;
   onClearAllItems?: () => void;
+  onMarkAllBought?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
@@ -28,7 +29,7 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
-export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, isOwner, ownerName, onResetItems, onClearAllItems }: AppSidebarProps) {
+export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, isOwner, ownerName, onResetItems, onClearAllItems, onMarkAllBought }: AppSidebarProps) {
   const handleExit = () => {
     onOpenChange(false);
     if (isOwner) {
@@ -89,11 +90,21 @@ export default function AppSidebar({ open, onOpenChange, current, onNavigate, on
             );
           })}
 
-          {(onResetItems || onClearAllItems) && (
+          {(onMarkAllBought || onResetItems || onClearAllItems) && (
             <div className="pt-3 mt-3 border-t border-border space-y-1">
               <p className="px-3 py-1 text-[10px] uppercase tracking-wider font-bold text-muted-foreground/70">
                 Ações da lista
               </p>
+              {onMarkAllBought && (
+                <button
+                  type="button"
+                  onClick={() => { onMarkAllBought(); onOpenChange(false); }}
+                  className="w-full text-left rounded-lg px-3 py-2.5 flex items-center gap-3 transition-colors hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-500"
+                >
+                  <CheckSquare className="h-4 w-4 shrink-0" />
+                  <span className="text-sm font-medium">Marcar todos como comprados</span>
+                </button>
+              )}
               {onResetItems && (
                 <button
                   type="button"

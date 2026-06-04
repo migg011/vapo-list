@@ -61,13 +61,6 @@ export interface ShoppingStats {
   projected: number;
 }
 
-/** Item simplificado salvo na lista base (template permanente). */
-export interface BaseItem {
-  name: string;
-  categoryId: string;
-  qty: number;
-}
-
 /** Resultado da operação de adicionar item — discriminated union via `kind`. */
 export type AddItemResult =
   | { kind: 'error'; error: string }

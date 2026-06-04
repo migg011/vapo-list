@@ -1,7 +1,7 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
-const SUBCOLLECTIONS = ["items", "historico", "listaBase"] as const;
+const SUBCOLLECTIONS = ["items", "historico"] as const;
 
 const BATCH_LIMIT = 500;
 

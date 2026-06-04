@@ -8,7 +8,6 @@ import { useRoomManagement } from "./core/useRoomManagement";
 import { useFirebaseSync, type SessionEndReason } from "./core/useFirebaseSync";
 import { useItemOperations } from "./items/useItemOperations";
 import { useCategoryManagement } from "./items/useCategoryManagement";
-import { useBaseListManagement } from "./templates/useBaseListManagement";
 import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./ui/useFeedback";
@@ -104,14 +103,6 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     { onError, onSuccess },
   );
 
-  const baseListMgmt = useBaseListManagement(
-    firebaseSync.items,
-    firebaseSync.baseList,
-    roomMgmt.sharedListId,
-    ready,
-    { onError, onSuccess },
-  );
-
   const historyMgmt = useHistoryManagement(
     firebaseSync.items,
     categories,
@@ -154,7 +145,6 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     categories,
     customCategories: localCustomCategories,
     categorizationPreferences,
-    baseList: firebaseSync.baseList,
     stats: stats.stats,
     itemsByCategory: stats.itemsByCategory,
     categoryReports: stats.categoryReports,
@@ -176,16 +166,13 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     toggleSkip: itemOps.toggleSkip,
     resetAll: itemOps.resetAll,
     clearAll: itemOps.clearAll,
+    markAllBought: itemOps.markAllBought,
 
     resetCustomCategories: categoryMgmt.resetCustomCategories,
     resetPreferences: categoryMgmt.resetPreferences,
     addCategory: categoryMgmt.addCategory,
     removeCategory: categoryMgmt.removeCategory,
     setItemCategory: categoryMgmt.setItemCategory,
-
-    saveAsBase: baseListMgmt.saveAsBase,
-    loadFromBase: baseListMgmt.loadFromBase,
-    clearBase: baseListMgmt.clearBase,
 
     isLoading,
     isOnline,

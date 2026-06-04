@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { CircleCheckBig, Circle, Trash2, SkipForward, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
+import { CircleCheckBig, Circle, Trash2, Pause, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from './ItemRow.module.css';
 import { ITEM_STATUS } from '@/constants/categories';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
@@ -14,7 +14,6 @@ interface ItemRowProps {
   onToggleSkip: (id: string) => void;
   onUpdateQty: (id: string, delta: number) => void;
   onRemove: (id: string) => void;
-  onRequestRemove?: (item: Item) => void;
   onChangeCategory: (id: string, categoryId: string) => void;
   onUpdatePrice: (id: string, price: number | undefined) => void;
 }
@@ -31,7 +30,6 @@ function ItemRowComponent({
   onToggleSkip,
   onUpdateQty,
   onRemove,
-  onRequestRemove,
   onChangeCategory,
   onUpdatePrice,
   forwardedRef,
@@ -43,7 +41,7 @@ function ItemRowComponent({
 
   const handleDecrement = () => {
     if (item.qty <= 1) {
-      onRequestRemove?.(item);
+      onRemove(item.id);
       return;
     }
     onUpdateQty(item.id, -1);
@@ -106,7 +104,7 @@ function ItemRowComponent({
           <span className={styles.name}>{item.name}</span>
           {(safeTotalPrice || isSkip) && (
             <span className={styles.metaLine}>
-              {isSkip && <span className={styles.skipBadge}>Pulado</span>}
+              {isSkip && <span className={styles.skipBadge}>Pausado</span>}
               {safeTotalPrice && (
                 <span className={styles.priceTag}>{formatBRL(safeTotalPrice)}</span>
               )}
@@ -181,10 +179,10 @@ function ItemRowComponent({
               type="button"
               className={`${styles.actBtn} ${styles.skipAct} ${isSkip ? styles.on : ''}`}
               onClick={() => onToggleSkip(item.id)}
-              aria-label={isSkip ? 'Voltar item' : 'Pular item'}
-              title="Pular este mês"
+              aria-label={isSkip ? 'Reativar item' : 'Pausar item'}
+              title="Pausar este mês"
             >
-              <SkipForward className="h-4 w-4" strokeWidth={1.75} />
+              <Pause className="h-4 w-4" strokeWidth={1.75} />
             </button>
             <button
               type="button"
@@ -221,8 +219,7 @@ const categoriesEqual = (prev: ItemRowProps, next: ItemRowProps): boolean => {
     prev.onUpdateQty === next.onUpdateQty &&
     prev.onRemove === next.onRemove &&
     prev.onChangeCategory === next.onChangeCategory &&
-    prev.onUpdatePrice === next.onUpdatePrice &&
-    prev.onRequestRemove === next.onRequestRemove;
+    prev.onUpdatePrice === next.onUpdatePrice;
 };
 
 const ItemRow = memo(ItemRowComponent, categoriesEqual);

@@ -56,7 +56,6 @@ export function ShoppingAppListView({
         onReportClick={onReportClick}
         onFinalizeClick={onFinalizeClick}
         onHistoryClick={onHistoryClick}
-        onExportPDF={onExportPDF}
         onQRScan={onQRScan}
       />
 

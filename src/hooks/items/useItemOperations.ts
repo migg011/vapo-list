@@ -37,6 +37,7 @@ interface UseItemOperationsResult {
   toggleSkip: (id: string) => void;
   resetAll: () => Promise<void>;
   clearAll: () => Promise<void>;
+  markAllBought: () => Promise<void>;
 }
 
 const uid = () =>
@@ -276,7 +277,7 @@ export function useItemOperations(
     ).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
-        errorToast("Erro ao pular item", new Error(result.error));
+        errorToast("Erro ao pausar item", new Error(result.error));
         return;
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
@@ -332,5 +333,32 @@ const resetAll = useCallback(async () => {
     touchRoom(sharedListId!);
   }, [items, sharedListId, ready, errorToast, successToast]);
 
-  return { highlightedId, addItem, removeItem, updateQty, updatePrice, toggleBought, toggleSkip, resetAll, clearAll };
+  const markAllBought = useCallback(async () => {
+    if (!ready) return;
+    const pendingItems = items.filter((it) => it.status === ITEM_STATUS.PENDING);
+    if (pendingItems.length === 0) return;
+    const batchOps = pendingItems.map((it) => ({
+      type: 'update' as const,
+      path: `salas/${sharedListId}/items/${it.id}`,
+      data: { status: ITEM_STATUS.BOUGHT, updatedAt: markTimestamp() },
+    }));
+    const result = await writeThrough(
+      `salas/${sharedListId}/items`,
+      'writeBatch',
+      batchOps,
+      () => {
+        const dbOps = pendingItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.BOUGHT, updatedAt: serverTimestamp() } }));
+        return executeChunkedBatch(db, dbOps);
+      },
+      { priority: 'medium' },
+    );
+    if (result.kind === 'error') {
+      errorToast("Erro ao marcar todos como comprados", new Error(result.error));
+      return;
+    }
+    successToast(`${pendingItems.length} ${pendingItems.length === 1 ? 'item marcado' : 'itens marcados'} como comprados`);
+    touchRoom(sharedListId!);
+  }, [items, sharedListId, ready, errorToast, successToast]);
+
+  return { highlightedId, addItem, removeItem, updateQty, updatePrice, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
 }

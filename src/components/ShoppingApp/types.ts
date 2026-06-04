@@ -1,4 +1,4 @@
-import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary, BaseItem } from '@/types';
+import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary } from '@/types';
 
 export interface UseShoppingListResult {
   sharedListId: string | null;
@@ -19,7 +19,6 @@ export interface UseShoppingListResult {
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
-  baseList: BaseItem[];
   stats: ShoppingStats;
   itemsByCategory: Array<{ category: Category; items: Item[] }>;
   categoryReports: CategoryReport[];
@@ -48,16 +47,13 @@ export interface UseShoppingListResult {
   toggleSkip: (id: string) => void;
   resetAll: () => void;
   clearAll: () => void;
+  markAllBought: () => void;
 
   resetCustomCategories: () => void;
   resetPreferences: () => void;
   addCategory: (name: string) => string | null;
   removeCategory: (id: string) => void;
   setItemCategory: (itemId: string, categoryId: string) => void;
-
-  saveAsBase: () => number;
-  loadFromBase: () => number;
-  clearBase: () => void;
 
   isLoading: boolean;
   isOnline: boolean;
@@ -74,4 +70,4 @@ export interface ItemHandlers {
   onUpdatePrice: (id: string, price: number | null) => void;
 }
 
-export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary, BaseItem };
+export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary };
