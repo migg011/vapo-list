@@ -23,7 +23,7 @@ export default function EmptyState({ hasRecurring, onShowRecurring }: EmptyState
           className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary/10 text-primary text-sm font-medium hover:bg-primary/20 transition-colors"
         >
           <RotateCcw className="h-4 w-4" />
-          Usar minha cesta recorrente
+          Importar da Lista Anterior
         </button>
       )}
     </div>

@@ -86,7 +86,8 @@ export default function ShoppingApp() {
       list.sharedListId &&
       !list.isLoading &&
       list.items.length === 0 &&
-      recurring.totalItems > 0
+      recurring.totalItems > 0 &&
+      !localStorage.getItem(`vapo_list:dismiss_recurrent:${list.sharedListId}`)
     ) {
       recurringShownRef.current = true;
       state.modals.recurring.setOpen(true);
@@ -569,6 +570,7 @@ export default function ShoppingApp() {
         recurring={recurring}
         categories={list.categories}
         onConfirm={handleRecurringConfirm}
+        sharedListId={list.sharedListId}
       />
     </div>
   );

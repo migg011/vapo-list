@@ -1,0 +1,42 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.icon {
+  color: hsl(0 0% 100%);
+  opacity: 0.55;
+  transition: opacity 0.25s ease;
+}
+
+.pending .icon {
+  opacity: 0.95;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  background: hsl(0 0% 100% / 0.92);
+  color: hsl(38 80% 35%);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1.5px 3.5px;
+  border-radius: 6px;
+  min-width: 14px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 1px 3px hsl(0 0% 0% / 0.15);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

@@ -3,6 +3,7 @@ import styles from './Header.module.css';
 import type { ShoppingStats } from '@/types';
 import type { useShoppingList } from '@/hooks/useShoppingList';
 import HeaderActions from '../HeaderActions/HeaderActions';
+import SyncIndicator from '../SyncIndicator/SyncIndicator';
 
 interface HeaderProps {
   stats: ShoppingStats;
@@ -22,6 +23,7 @@ export default function Header({ onMenuClick, list }: HeaderProps) {
         </div>
         <div className={styles.iconBar}>
           {list && <HeaderActions list={list} />}
+          <SyncIndicator />
           <button
             type="button"
             onClick={onMenuClick}

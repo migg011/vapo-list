@@ -19,6 +19,7 @@ interface RecurringItemsModalProps {
   recurring: RecurringItemsResult;
   categories: Category[];
   onConfirm: (items: RecurringItem[]) => Promise<void>;
+  sharedListId?: string | null;
 }
 
 export function RecurringItemsModal({
@@ -27,11 +28,25 @@ export function RecurringItemsModal({
   recurring,
   categories,
   onConfirm,
+  sharedListId,
 }: RecurringItemsModalProps) {
   const { showToast } = useTopToast();
   const [isImporting, setIsImporting] = useState(false);
   const importingRef = useRef(false);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(() => new Set());
+  const [dismissChecked, setDismissChecked] = useState(false);
+
+  useEffect(() => {
+    if (open) setDismissChecked(false);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open && dismissChecked && sharedListId) {
+      try {
+        localStorage.setItem(`vapo_list:dismiss_recurrent:${sharedListId}`, '1');
+      } catch { /* localStorage may be full or unavailable */ }
+    }
+  }, [open, dismissChecked, sharedListId]);
 
   useEffect(() => {
     if (open) {
@@ -95,7 +110,7 @@ export function RecurringItemsModal({
         3000,
       );
     } catch {
-      showToast("Erro ao adicionar itens recorrentes", "error");
+      showToast("Erro ao adicionar itens da lista anterior", "error");
     } finally {
       importingRef.current = false;
       setIsImporting(false);
@@ -126,11 +141,10 @@ export function RecurringItemsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <RotateCcw className="h-5 w-5 text-primary" />
-            Sua cesta recorrente
+            Lista do Mês Anterior
           </DialogTitle>
           <DialogDescription>
-            Baseado nos últimos {recurring.monthsAnalyzed} meses —{" "}
-            {totalItems} {totalItems === 1 ? "item recorrente" : "itens recorrentes"} encontrados
+            Com base nos seus últimos {recurring.monthsAnalyzed} meses de compras
           </DialogDescription>
         </DialogHeader>
 
@@ -216,11 +230,7 @@ export function RecurringItemsModal({
           })}
         </div>
 
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={handleCancel} disabled={isImporting}>
-            <X className="h-4 w-4 mr-1" />
-            Cancelar
-          </Button>
+        <div className="flex flex-col gap-2 pt-3">
           <Button onClick={handleConfirm} disabled={isImporting || selectedCount === 0}>
             {isImporting ? (
               <Loader2 className="h-4 w-4 animate-spin mr-1" />
@@ -231,7 +241,22 @@ export function RecurringItemsModal({
               ? "Adicionando..."
               : `Iniciar com ${selectedCount} ${selectedCount === 1 ? "item" : "itens"}`}
           </Button>
-        </DialogFooter>
+          <Button variant="outline" onClick={handleCancel} disabled={isImporting}>
+            <X className="h-4 w-4 mr-1" />
+            Cancelar
+          </Button>
+          <div className="flex items-center justify-center w-full mt-4">
+            <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={dismissChecked}
+                onChange={(e) => setDismissChecked(e.target.checked)}
+                className="h-3.5 w-3.5 rounded-sm border border-border accent-[hsl(var(--primary))]"
+              />
+              Não abrir automaticamente para esta sala
+            </label>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
