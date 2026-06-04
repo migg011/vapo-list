@@ -1,11 +1,11 @@
 export const DEFAULT_CATEGORIES = [
   { id: 'hortifruti',  name: 'Hortifrúti',  color: '#7CB342' },
-  { id: 'laticinios',  name: 'Laticínios',  color: '#42A5F5' },
-  { id: 'mercearia',   name: 'Mercearia',   color: '#D4A574' },
+  { id: 'laticinios',  name: 'Frios',       color: '#42A5F5' },
+  { id: 'mercearia',   name: 'Básicos',     color: '#D4A574' },
   { id: 'limpeza',     name: 'Limpeza',     color: '#26C6DA' },
   { id: 'higiene',     name: 'Higiene',     color: '#AB47BC' },
   { id: 'bebidas',     name: 'Bebidas',     color: '#EF5350' },
-  { id: 'outros',      name: 'Outros',      color: '#8A867C' },
+  { id: 'outros',      name: 'Extras',      color: '#8A867C' },
 ];
 
 export const LEGACY_CATEGORY_MAP: Record<string, string> = {

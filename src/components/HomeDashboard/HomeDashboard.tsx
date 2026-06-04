@@ -33,11 +33,11 @@ export function HomeDashboard({
   const [importOpen, setImportOpen] = useState(false);
 
   const actions: QuickAction[] = [
-    { id: 'import', label: 'Importar', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
+    { id: 'import', label: 'Colar Lista', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
     { id: 'scan', label: 'Nota Fiscal', Icon: ScanLine, onClick: onQRScan },
-    { id: 'report', label: 'Relatório', Icon: BarChart3, onClick: onReportClick },
-    { id: 'finalize', label: 'Fechar Mês', Icon: CalendarCheck, onClick: onFinalizeClick },
-    { id: 'history', label: 'Histórico', Icon: History, onClick: onHistoryClick },
+    { id: 'report', label: 'Ver Gastos', Icon: BarChart3, onClick: onReportClick },
+    { id: 'finalize', label: 'Salvar Mês', Icon: CalendarCheck, onClick: onFinalizeClick },
+    { id: 'history', label: 'Historico', Icon: History, onClick: onHistoryClick },
   ];
 
   const progressPct = Math.round(stats.progress * 100);
@@ -107,7 +107,7 @@ export function HomeDashboard({
             <div className="w-9 h-9 rounded-xl bg-primary/10 group-hover:bg-primary/15 flex items-center justify-center transition-colors">
               <Icon className="h-[18px] w-[18px] text-primary" strokeWidth={2} />
             </div>
-            <span className="text-[10.5px] font-semibold text-foreground tracking-tight text-center leading-tight">
+            <span className={`px-1 text-center leading-tight ${id === 'history' ? 'text-[10px] font-medium tracking-wide text-foreground/90' : 'text-[10.5px] font-semibold text-foreground tracking-tight'}`}>
               {label}
             </span>
           </button>
