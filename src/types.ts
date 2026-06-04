@@ -24,6 +24,8 @@ export interface Item {
   /** Identificador único da tab/processo que originou a última mutação.
    *  Usado para debug de concorrência distribuída. */
   originId?: string;
+  /** Timestamp da última atualização (server-side). */
+  updatedAt?: number | { toMillis: () => number };
 
   /** Fingerprint canônico — vincula o item à entrada no dicionário semântico. */
   canonicalFingerprint?: string;
@@ -117,6 +119,48 @@ export interface HistoryRecord {
   topCategoryName?: string;
   /** Metadados de exportação (preparado para persistência futura de PDFs). */
   exports?: Array<{ exportedAt: number; exportedBy?: string; fileName?: string }>;
+}
+
+/**
+ * Payload estruturado de mutação para Firestore.
+ * Substitui Record<string, unknown> em toda a cadeia writeThrough/reconciliator.
+ */
+export interface WritePayload {
+  qty?: number;
+  price?: number | null;
+  totalPrice?: number | null;
+  authorityVersion?: number;
+  originId?: string;
+  status?: string;
+  updatedAt?: unknown;
+  /** Campos semânticos permitidos no enrichment */
+  canonicalFingerprint?: string;
+  canonicalName?: string;
+  displayName?: string;
+  categoryId?: string;
+  categoryLabel?: string;
+  confidence?: { level: string; score: number };
+  source?: string;
+  reviewed?: boolean;
+  normalizerVersion?: string;
+  semanticVersion?: number;
+  /** Flexibilidade controlada para casos de uso específicos */
+}
+
+/**
+ * Payload de enrichment semântico com campos tipados.
+ */
+export interface EnrichmentPayload {
+  canonicalFingerprint?: string;
+  canonicalName?: string;
+  displayName?: string;
+  categoryId?: string;
+  categoryLabel?: string;
+  confidence?: { level: string; score: number };
+  source?: string;
+  reviewed?: boolean;
+  normalizerVersion?: string;
+  [key: string]: unknown;
 }
 
 /** Resumo anual agregado a partir do histórico. */

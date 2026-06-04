@@ -1,4 +1,4 @@
-import type { Item } from "@/types";
+import type { Item, WritePayload, EnrichmentPayload } from "@/types";
 import { recordFinancialMetric } from "./metrics";
 
 /**
@@ -60,7 +60,7 @@ export function createSemanticContext(item: Item): SemanticContext {
       price: item.price,
       totalPrice: item.totalPrice,
     },
-    capturedUpdatedAt: (item as any).updatedAt,
+    capturedUpdatedAt: item.updatedAt,
   };
 }
 
@@ -92,7 +92,7 @@ const FINANCIAL_FIELDS = new Set([
  * autoridade sobre valores monetários.
  */
 export function enrichmentContainsFinancialFields(
-  payload: Record<string, unknown>,
+  payload: EnrichmentPayload,
 ): string | null {
   for (const key of Object.keys(payload)) {
     if (FINANCIAL_FIELDS.has(key)) {
@@ -180,7 +180,7 @@ export function safeApplySemanticToItem(
   }
 
   const forbiddenField = enrichmentContainsFinancialFields(
-    enrichment as unknown as Record<string, unknown>,
+    enrichment as EnrichmentPayload,
   );
   if (forbiddenField) {
     recordFinancialMetric("semanticGuardBlockFinancialField", 1);
@@ -194,9 +194,10 @@ export function safeApplySemanticToItem(
     ...existingItem,
   };
 
-  for (const key of Object.keys(enrichment)) {
-    if (ALLOWED_SEMANTIC_FIELDS.has(key)) {
-      (updatedItem as any)[key] = (enrichment as any)[key];
+  for (const key of ALLOWED_SEMANTIC_FIELDS) {
+    const val = (enrichment as Record<string, unknown>)[key];
+    if (val !== undefined) {
+      (updatedItem as Record<string, unknown>)[key] = val;
     }
   }
 
@@ -210,12 +211,12 @@ export function safeApplySemanticToItem(
  * Usado como rede de segurança (safety net) antes de qualquer write.
  */
 export function stripFinancialFields(
-  payload: Record<string, unknown>,
-): Record<string, unknown> {
-  const clean: Record<string, unknown> = {};
+  payload: WritePayload,
+): WritePayload {
+  const clean: WritePayload = {};
   for (const [key, value] of Object.entries(payload)) {
     if (!FINANCIAL_FIELDS.has(key)) {
-      clean[key] = value;
+      (clean as Record<string, unknown>)[key] = value;
     }
   }
   return clean;

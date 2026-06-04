@@ -1,7 +1,7 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
-import type { Item } from "@/types";
+import type { Item, WritePayload } from "@/types";
 import type { SemanticDictionaryEntry } from "../types";
 import {
   createSemanticContext,
@@ -41,12 +41,12 @@ export async function enrichItemFromDictionary(
   }
 
   const enriched = result.item;
-  const writePayload: Record<string, unknown> = {};
+  const writePayload: WritePayload = {};
   for (const key of ALLOWED_SEMANTIC_FIELDS) {
-    const newVal = (enriched as any)[key];
-    const oldVal = (item as any)[key];
+    const newVal = (enriched as Record<string, unknown>)[key];
+    const oldVal = (item as Record<string, unknown>)[key];
     if (newVal !== oldVal) {
-      writePayload[key] = newVal;
+      (writePayload as Record<string, unknown>)[key] = newVal;
     }
   }
 

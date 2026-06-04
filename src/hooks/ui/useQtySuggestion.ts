@@ -1,0 +1,43 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { computeQtySuggestion } from '@/lib/qtySuggestion';
+import { generateFingerprintString } from '@/services/semantic/fingerprint';
+import type { HistoryRecord } from '@/types';
+
+export function useQtySuggestion(
+  history: HistoryRecord[],
+  sharedListId: string | null,
+) {
+  const historyRef = useRef(history);
+  historyRef.current = history;
+
+  const cacheRef = useRef<Map<string, number | null>>(new Map());
+  const lastRoomRef = useRef<string | null>(sharedListId);
+
+  useEffect(() => {
+    if (lastRoomRef.current !== sharedListId) {
+      cacheRef.current.clear();
+      lastRoomRef.current = sharedListId;
+    }
+  }, [sharedListId]);
+
+  const getSuggestion = useCallback((itemName: string): number | null => {
+    if (!itemName || itemName.trim().length < 2) return null;
+
+    const fingerprint = generateFingerprintString(itemName);
+
+    if (cacheRef.current.has(fingerprint)) {
+      return cacheRef.current.get(fingerprint)!;
+    }
+
+    const suggestion = computeQtySuggestion(fingerprint, historyRef.current);
+    cacheRef.current.set(fingerprint, suggestion);
+
+    return suggestion;
+  }, []);
+
+  const clearCache = useCallback(() => {
+    cacheRef.current.clear();
+  }, []);
+
+  return { getSuggestion, clearCache };
+}

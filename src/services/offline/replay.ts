@@ -108,7 +108,20 @@ async function drainQueue(): Promise<void> {
     if (op) ops.push(op);
   }
 
-  await Promise.allSettled(ops.map(op => replayOperation(op)));
+  const byPath = new Map<string, WriteOperation[]>();
+  for (const op of ops) {
+    const existing = byPath.get(op.path);
+    if (existing) existing.push(op);
+    else byPath.set(op.path, [op]);
+  }
+
+  await Promise.allSettled(
+    Array.from(byPath.values()).map(async (chain) => {
+      for (const op of chain) {
+        await replayOperation(op);
+      }
+    }),
+  );
 }
 
 async function replayOperation(op: WriteOperation): Promise<void> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { doc, deleteDoc, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { executeChunkedBatch } from "@/lib/batchUtils";
@@ -113,6 +113,12 @@ export function useHistoryManagement(
   const { onError, onSuccess } = options || {};
   const [monthChanged, setMonthChanged] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
+  const historyRef = useRef(history);
+  historyRef.current = history;
 
   useEffect(() => {
     const current = getCurrentMonthKey();
@@ -126,7 +132,8 @@ export function useHistoryManagement(
 
   const acknowledgeMonthChange = useCallback((shouldClearBought: boolean) => {
     if (shouldClearBought && ready && sharedListId) {
-      const batchOps = items.map((it) => ({
+      const currentItems = itemsRef.current;
+      const batchOps = currentItems.map((it) => ({
         type: 'update' as const,
         path: `salas/${sharedListId}/items/${it.id}`,
         data: { status: ITEM_STATUS.PENDING },
@@ -136,7 +143,7 @@ export function useHistoryManagement(
         'writeBatch',
         batchOps,
         () => {
-          const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
+          const dbOps = currentItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
           return executeChunkedBatch(db, dbOps);
         },
         { priority: 'low' },
@@ -145,7 +152,7 @@ export function useHistoryManagement(
     }
     storage.set("MONTH", getCurrentMonthKey());
     setMonthChanged(false);
-  }, [items, sharedListId, ready, errorToast]);
+  }, [sharedListId, ready, errorToast]);
 
   const finalizeCurrentMonth = useCallback(async (options?: { force?: boolean; monthKey?: string }): Promise<FinalizeResult> => {
     if (isFinalizing) return { kind: "error", error: "Fechamento em andamento" };
@@ -155,13 +162,13 @@ export function useHistoryManagement(
 
     if (isFutureMonth(monthKey)) return { kind: "future" };
 
-    const pendingItems = items.filter((it) => it.status === ITEM_STATUS.PENDING);
+    const pendingItems = itemsRef.current.filter((it) => it.status === ITEM_STATUS.PENDING);
     if (pendingItems.length > 0) return { kind: "pending_items", pendingCount: pendingItems.length };
 
-    const snapshot = buildMonthSnapshot(monthKey, items, categories);
+    const snapshot = buildMonthSnapshot(monthKey, itemsRef.current, categoriesRef.current);
     if (snapshot.itemsCount === 0) return { kind: "empty" };
 
-    const existing = history.find((h) => h.id === monthKey);
+    const existing = historyRef.current.find((h) => h.id === monthKey);
     if (existing && !options?.force) return { kind: "exists", record: existing };
 
     setIsFinalizing(true);
@@ -187,7 +194,7 @@ export function useHistoryManagement(
     } finally {
       setIsFinalizing(false);
     }
-  }, [history, items, categories, sharedListId, ready, isFinalizing, errorToast, successToast]);
+  }, [sharedListId, ready, isFinalizing, errorToast, successToast]);
 
   const removeHistoryRecord = useCallback((id: string) => {
     if (!ready || !sharedListId) return;
@@ -203,7 +210,8 @@ export function useHistoryManagement(
 
   const clearHistory = useCallback(() => {
     if (!ready || !sharedListId) return;
-    const historyOps = history.map((h) => ({
+    const currentHistory = historyRef.current;
+    const historyOps = currentHistory.map((h) => ({
       type: 'delete' as const,
       path: `salas/${sharedListId}/historico/${h.id}`,
     }));
@@ -212,17 +220,17 @@ export function useHistoryManagement(
       'writeBatch',
       historyOps,
       () => {
-        const dbOps = history.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
+        const dbOps = currentHistory.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
         return executeChunkedBatch(db, dbOps);
       },
       { priority: 'low' },
     ).catch(() => errorToast("Erro ao limpar histórico"));
     touchRoom(sharedListId);
-  }, [history, sharedListId, ready, errorToast]);
+  }, [sharedListId, ready, errorToast]);
 
   const getYearSummary = useCallback((year: number = new Date().getFullYear()): YearSummary => {
     const yearPrefix = `${year}-`;
-    const ofYear = history.filter((h) => h.id.startsWith(yearPrefix));
+    const ofYear = historyRef.current.filter((h) => h.id.startsWith(yearPrefix));
     let totalSpent = 0, totalProjected = 0;
     const catAgg = new Map<string, { categoryId: string; name: string; color: string; spent: number }>();
     let peak: YearSummary["peakMonth"];
@@ -239,7 +247,7 @@ export function useHistoryManagement(
     });
 
     return { year, totalSpent, totalProjected, monthCount: ofYear.length, topCategories: Array.from(catAgg.values()).sort((a, b) => b.spent - a.spent).slice(0, 3), peakMonth: peak };
-  }, [history]);
+  }, []);
 
   return { history, monthChanged, acknowledgeMonthChange, finalizeCurrentMonth, isFinalizing, removeHistoryRecord, clearHistory, getYearSummary };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
@@ -47,6 +47,11 @@ import { normalizeForDedup } from "@/lib/textUtils";
 import { onDictionaryUpdate } from "@/services/semantic/dictionary";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
+import { computeRecurringItems, type RecurringItem } from "@/lib/recurringItems";
+import { RecurringItemsModal } from "@/components/RecurringItemsModal";
+import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
+import { ITEM_STATUS } from "@/constants/categories";
+import type { WritePayload } from "@/types";
 
 export default function ShoppingApp() {
   const { showToast } = useTopToast();
@@ -63,6 +68,65 @@ export default function ShoppingApp() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
+
+  const recurring = useMemo(
+    () => computeRecurringItems(list.history),
+    [list.history],
+  );
+
+  const recurringShownRef = useRef(false);
+  const recurringShownRoomRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (list.sharedListId && recurringShownRoomRef.current !== list.sharedListId) {
+      recurringShownRef.current = false;
+      recurringShownRoomRef.current = list.sharedListId;
+    }
+    if (
+      !recurringShownRef.current &&
+      list.sharedListId &&
+      !list.isLoading &&
+      list.items.length === 0 &&
+      recurring.totalItems > 0
+    ) {
+      recurringShownRef.current = true;
+      state.modals.recurring.setOpen(true);
+    }
+  }, [list.sharedListId, list.isLoading, list.items.length, recurring.totalItems]);
+
+  const handleRecurringConfirm = useCallback(async (items: RecurringItem[]) => {
+    const listId = list.sharedListId;
+    if (!listId) return;
+    for (const item of items) {
+      const key = normalizeForDedup(item.name);
+      const existing = list.items.find((it) => normalizeForDedup(it.name) === key);
+      if (existing) continue;
+
+      const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const payload = createItemPayload(
+        itemId,
+        item.name,
+        item.categoryId,
+        Math.round(item.avgQty) || 1,
+        ITEM_STATUS.PENDING,
+        undefined,
+      );
+      if (!payload) continue;
+
+      try {
+        await writeThrough(
+          `salas/${listId}/items/${itemId}`,
+          'setDoc',
+          payload as WritePayload,
+          () => setDoc(doc(db, 'salas', listId, 'items', itemId), payload),
+          { priority: 'critical', deduplicationKey: `item:${itemId}` },
+        );
+      } catch {
+        console.warn(`[RecurringItems] Falha ao adicionar "${item.name}"`);
+      }
+    }
+    touchRoom(listId);
+    state.modals.recurring.setOpen(false);
+  }, [list.sharedListId, list.items]);
 
   // Stable refs for handleBulkImportItem — avoids stale closure
   const sharedListIdRef = useRef(list.sharedListId);
@@ -140,13 +204,13 @@ export default function ShoppingApp() {
       }
 
       if (existing) {
-        const causal = createCausalPatch(existing as any, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
-        const reconciled = reconcileCausalPatch(existing as any, causal);
+        const causal = createCausalPatch(existing, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
+        const reconciled = reconcileCausalPatch(existing, causal);
         if ('discarded' in reconciled) {
           console.warn(`[handleBulkImportItem] Merge descartado para "${item.name}": ${reconciled.reason}`);
           return;
         }
-        const markerData: Record<string, unknown> = {
+        const markerData: WritePayload = {
           ...reconciled.writePayload,
           qty: markIncrement(finalQty),
           status: 'pending',
@@ -161,7 +225,7 @@ export default function ShoppingApp() {
           'updateDoc',
           markerData,
           () => {
-            const directUpdate: Record<string, unknown> = {
+            const directUpdate: WritePayload = {
               qty: increment(finalQty),
               price: reconciled.writePayload.price as number | null ?? null,
               totalPrice: reconciled.writePayload.totalPrice as number | null ?? null,
@@ -183,7 +247,7 @@ export default function ShoppingApp() {
           { qty: 1, price: null, totalPrice: null },
           { qty: finalQty, price: finalPrice ?? null },
         );
-        const markerPayload: Record<string, unknown> = {
+        const markerPayload: WritePayload = {
           id: itemId, name: item.name, categoryId: item.categoryId,
           qty: finalQty, price: finalPrice,
           status: 'pending', createdAt: markTimestamp(),
@@ -195,7 +259,7 @@ export default function ShoppingApp() {
           'setDoc',
           markerPayload,
           () => {
-            const directPayload: Record<string, unknown> = {
+            const directPayload: WritePayload = {
               id: itemId, name: item.name, categoryId: item.categoryId,
               qty: finalQty, price: finalPrice,
               status: 'pending', createdAt: serverTimestamp(),
@@ -411,6 +475,8 @@ export default function ShoppingApp() {
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
           onQRScan={() => setScannerOpen(true)}
+          hasRecurring={recurring.totalItems > 0}
+          onShowRecurring={() => state.modals.recurring.setOpen(true)}
         />
       )}
 
@@ -496,6 +562,13 @@ export default function ShoppingApp() {
         items={batchSegments ?? []}
         onConfirm={handleBatchConfirm}
         onCancel={handleBatchCancel}
+      />
+      <RecurringItemsModal
+        open={state.modals.recurring.open}
+        onOpenChange={(open) => state.modals.recurring.setOpen(open)}
+        recurring={recurring}
+        categories={list.categories}
+        onConfirm={handleRecurringConfirm}
       />
     </div>
   );

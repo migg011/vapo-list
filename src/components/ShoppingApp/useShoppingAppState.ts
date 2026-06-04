@@ -22,6 +22,7 @@ export function useShoppingAppState() {
   const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
   const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
 
   // ========== FILTER STATE ==========
   const [yearSelected, setYearSelected] = useState<number>(new Date().getFullYear());
@@ -34,6 +35,7 @@ export function useShoppingAppState() {
     overwriteMonth: { open: Boolean(overwriteTarget), record: overwriteTarget, setRecord: setOverwriteTarget },
     clearAfterFinalize: { open: Boolean(confirmClearAfterFinalize), data: confirmClearAfterFinalize, setData: setConfirmClearAfterFinalize },
     migration: { open: migrationModalOpen, setOpen: setMigrationModalOpen },
+    recurring: { open: recurringOpen, setOpen: setRecurringOpen },
   };
 
   const views = {

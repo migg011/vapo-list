@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   doc,
   updateDoc,
@@ -19,7 +19,7 @@ import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { reconcile, snapshotFromItem, reconcileCausalPatch } from "@/services/financial/reconciliator";
 import { createCausalPatch } from "@/services/financial/causalPatch";
-import type { Item, AddItemResult } from "@/types";
+import type { Item, AddItemResult, WritePayload } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
 interface UseItemOperationsOptions {
@@ -60,6 +60,8 @@ export function useItemOperations(
 ): UseItemOperationsResult {
   const { onError, onSuccess } = options || {};
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
   const errorToast = useCallback((msg: string, err?: unknown) => {
@@ -71,7 +73,7 @@ export function useItemOperations(
   const isNotFound = (err: unknown) => err instanceof Error && err.message.includes("not found");
 
   const addItem = useCallback(
-    async (name: string, fallbackCategoryId: string): Promise<AddItemResult> => {
+    async (name: string, fallbackCategoryId: string, suggestedQty?: number): Promise<AddItemResult> => {
       const validation = validateItemName(name);
       if (!validation.valid) return { kind: "error", error: validation.error };
       if (!ready) return { kind: "error", error: "Lista não disponível" };
@@ -79,9 +81,11 @@ export function useItemOperations(
       const cleanName = validation.value;
       const key = normalizeForDedup(cleanName);
 
-      const existing = items.find((it) => normalizeForDedup(it.name) === key);
+      const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
       if (existing) {
-        const causal = createCausalPatch(existing, 'merge_add', { qty: existing.qty + 1 });
+        const targetQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
+        const mergeQty = Math.max(1, targetQty - (existing.qty || 0));
+        const causal = createCausalPatch(existing, 'merge_add', { qty: existing.qty + mergeQty });
         const reconciled = reconcileCausalPatch(existing, causal);
         if ('discarded' in reconciled) {
           return { kind: 'error', error: 'Mutação stale — estado avançou' };
@@ -91,10 +95,10 @@ export function useItemOperations(
           'updateDoc',
           reconciled.writePayload,
           () => {
-            const payload: Record<string, unknown> = {
-              qty: increment(1),
+            const payload: WritePayload = {
+              qty: increment(mergeQty),
               ...reconciled.writePayload,
-              qty: increment(1),
+              qty: increment(mergeQty),
             };
             delete payload.authorityVersion;
             delete payload.originId;
@@ -125,7 +129,8 @@ export function useItemOperations(
       const categoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const itemId = uid();
 
-      const payload = createItemPayload(itemId, cleanName, categoryId, 1, ITEM_STATUS.PENDING, undefined);
+      const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
+      const payload = createItemPayload(itemId, cleanName, categoryId, finalQty, ITEM_STATUS.PENDING, undefined);
 
       if (!payload) {
         errorToast("Falha ao normalizar item");
@@ -136,7 +141,7 @@ export function useItemOperations(
         const addResult = await writeThrough(
           `salas/${sharedListId}/items/${itemId}`,
           'setDoc',
-          payload as Record<string, unknown>,
+          payload!,
           () => setDoc(itemDoc(sharedListId!, itemId), payload!),
           { priority: 'critical', deduplicationKey: `item:${itemId}` },
         );
@@ -150,7 +155,7 @@ export function useItemOperations(
       successToast(`${cleanName} adicionado`);
       return {
         kind: "added",
-        item: { id: itemId, name: cleanName, categoryId, qty: 1, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
+        item: { id: itemId, name: cleanName, categoryId, qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
         categoryId,
         autoDetected: Boolean(guessed),
         fromUserPref: Boolean(userPref),
@@ -160,12 +165,12 @@ export function useItemOperations(
         return { kind: "error", error: "Falha ao persistir item" };
       }
     },
-    [items, customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast],
+    [customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast],
   );
 
   const removeItem = useCallback(async (id: string) => {
     if (!ready) return;
-    const item = items.find((it) => it.id === id);
+    const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const result = await writeThrough(
       `salas/${sharedListId}/items/${id}`,
@@ -181,11 +186,11 @@ export function useItemOperations(
     }
     touchRoom(sharedListId!);
     successToast(`${item.name} removido`);
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const updateQty = useCallback((id: string, delta: number) => {
     if (!ready) return;
-    const item = items.find((it) => it.id === id);
+    const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const causal = createCausalPatch(item, 'qty_change', { qty: item.qty + delta });
     const reconciled = reconcileCausalPatch(item, causal);
@@ -210,12 +215,12 @@ export function useItemOperations(
       }
       successToast("Quantidade atualizada"); touchRoom(sharedListId!);
     });
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
     const safe = sanitizePrice(price);
-    const item = items.find((it) => it.id === id);
+    const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const causal = createCausalPatch(item, 'price_change', { price: safe });
     const reconciled = reconcileCausalPatch(item, causal);
@@ -240,11 +245,11 @@ export function useItemOperations(
       }
       if (reconciled.writePayload.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
     });
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const toggleBought = useCallback((id: string) => {
     if (!ready) return;
-    const item = items.find((it) => it.id === id);
+    const item = itemsRef.current.find((it) => it.id === id);
     if (!item || item.status === ITEM_STATUS.SKIP) return;
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
     writeThrough(
@@ -261,11 +266,11 @@ export function useItemOperations(
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
     });
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const toggleSkip = useCallback((id: string) => {
     if (!ready) return;
-    const item = items.find((it) => it.id === id);
+    const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
     writeThrough(
@@ -282,11 +287,11 @@ export function useItemOperations(
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
     });
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
 const resetAll = useCallback(async () => {
     if (!ready) return;
-    const batchOps = items.map((it) => ({
+    const batchOps = itemsRef.current.map((it) => ({
       type: 'update' as const,
       path: `salas/${sharedListId}/items/${it.id}`,
       data: { status: ITEM_STATUS.PENDING },
@@ -307,11 +312,11 @@ const resetAll = useCallback(async () => {
     }
     successToast("Lista resetada");
     touchRoom(sharedListId!);
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
-    const batchOps = items.map((it) => ({
+    const batchOps = itemsRef.current.map((it) => ({
       type: 'delete' as const,
       path: `salas/${sharedListId}/items/${it.id}`,
     }));
@@ -331,11 +336,11 @@ const resetAll = useCallback(async () => {
     }
     successToast("Lista limpa");
     touchRoom(sharedListId!);
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   const markAllBought = useCallback(async () => {
     if (!ready) return;
-    const pendingItems = items.filter((it) => it.status === ITEM_STATUS.PENDING);
+    const pendingItems = itemsRef.current.filter((it) => it.status === ITEM_STATUS.PENDING);
     if (pendingItems.length === 0) return;
     const batchOps = pendingItems.map((it) => ({
       type: 'update' as const,
@@ -358,7 +363,7 @@ const resetAll = useCallback(async () => {
     }
     successToast(`${pendingItems.length} ${pendingItems.length === 1 ? 'item marcado' : 'itens marcados'} como comprados`);
     touchRoom(sharedListId!);
-  }, [items, sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast]);
 
   return { highlightedId, addItem, removeItem, updateQty, updatePrice, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
 }

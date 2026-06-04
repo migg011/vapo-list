@@ -6,8 +6,8 @@ import { useFeedback } from '@/hooks/ui/useFeedback';
 export function useShoppingAppHandlers(list: UseShoppingListResult) {
   const { showSuccess, showError, showInfo } = useFeedback();
 
-  const handleAdd = async (name: string, fallback: string) => {
-    const r = await list.addItem(name, fallback);
+  const handleAdd = async (name: string, fallback: string, qty?: number) => {
+    const r = await list.addItem(name, fallback, qty);
     if (r.kind === 'error') return r;
 
     if (r.kind === 'merged') {

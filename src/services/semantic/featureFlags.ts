@@ -1,6 +1,6 @@
 function hasGeminiApiKey(): boolean {
   if (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) return true;
-  if (typeof import.meta !== "undefined" && (import.meta as any)?.env?.VITE_GEMINI_API_KEY) return true;
+  if (typeof import.meta !== "undefined" && (import.meta.env as Record<string, string | undefined>)?.VITE_GEMINI_API_KEY) return true;
   return false;
 }
 

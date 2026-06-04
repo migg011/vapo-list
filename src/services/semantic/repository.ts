@@ -51,13 +51,13 @@ export async function upsertFirestore(entry: SemanticDictionaryEntry): Promise<b
       }
       if (!canWrite(entry.canonicalFingerprint, entry.confidence)) return false;
       if (isFeatureEnabled("ENABLE_REVISION_HISTORY")) {
-        const snapshot: Record<string, unknown> = {};
+        const snapshot: Partial<Pick<typeof entry, 'displayName' | 'categoryId' | 'confidence' | 'source'>> = {};
         if (existingData.displayName !== entry.displayName) snapshot.displayName = existingData.displayName;
         if (existingData.categoryId !== entry.categoryId) snapshot.categoryId = existingData.categoryId;
         if (existingData.confidence.level !== entry.confidence.level) snapshot.confidence = existingData.confidence;
         if (existingData.source !== entry.source) snapshot.source = existingData.source;
         entry.revision = {
-          previousSnapshot: Object.keys(snapshot).length > 0 ? (snapshot as any) : undefined,
+          previousSnapshot: Object.keys(snapshot).length > 0 ? snapshot : undefined,
           changeReason: "auto-sync",
           changedBy: "system",
           version: (existingData.revision?.version ?? 0) + 1,

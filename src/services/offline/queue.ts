@@ -172,8 +172,12 @@ export function setupMultiTabCoordination(): () => void {
             status: 'deduplicated',
             error: 'multi_tab_coordination',
           });
-        }).catch(() => {});
+        }).catch((err) => {
+          console.warn("[OfflineQueue] removeWrite coordination failed:", err);
+        });
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn("[OfflineQueue] getWritesByDeduplicationKey coordination failed:", err);
+    });
   });
 }

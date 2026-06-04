@@ -1,6 +1,6 @@
 //BACKEND + INTEGRAÇÃO COM BANCO DE DADOS
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/useAuth";
 import { useDisplayName } from "./core/useDisplayName";
 import { useRoomOwnership } from "./core/useRoomOwnership";
@@ -13,8 +13,7 @@ import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./ui/useFeedback";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 import { startReplayScheduler, stopReplayScheduler } from "@/services/offline/replay";
-import type { Category } from "@/types";
-import type { UserPreferences } from "@/services/categorization/types";
+import type { Category, HistoryRecord, Item } from "@/types";
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
@@ -82,8 +81,12 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     return () => { stopReplayScheduler(); };
   }, []);
 
+  const stableItems = useStableItems(firebaseSync.items);
+  const stableCategories = useStableCategories(categories);
+  const stableHistory = useStableHistory(firebaseSync.history);
+
   const itemOps = useItemOperations(
-    firebaseSync.items,
+    stableItems,
     localCustomCategories,
     categorizationPreferences,
     roomMgmt.sharedListId,
@@ -92,8 +95,8 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   );
 
   const categoryMgmt = useCategoryManagement(
-    firebaseSync.items,
-    categories,
+    stableItems,
+    stableCategories,
     localCustomCategories,
     categorizationPreferences,
     roomMgmt.sharedListId,
@@ -104,19 +107,15 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   );
 
   const historyMgmt = useHistoryManagement(
-    firebaseSync.items,
-    categories,
-    firebaseSync.history,
+    stableItems,
+    stableCategories,
+    stableHistory,
     roomMgmt.sharedListId,
     ready,
     { onError, onSuccess },
   );
 
-  const stats = useShoppingListStats(firebaseSync.items, categories);
-
-  const sortedHistory = [...firebaseSync.history].sort((a, b) =>
-    a.id < b.id ? 1 : -1,
-  );
+  const stats = useShoppingListStats(stableItems, stableCategories);
 
   const isLoading = firebaseSync.isLoading || roomMgmt.isInitializing;
 
@@ -125,7 +124,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     return `${baseUrl}/join/${listId}`;
   }, []);
 
-  return {
+  return useMemo(() => ({
     sharedListId: roomMgmt.sharedListId,
     isInitializing: roomMgmt.isInitializing,
     ownerId: roomMgmt.currentUserId,
@@ -141,14 +140,14 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     roomOwnerName: firebaseSync.roomOwnerName,
     deleteRoom: ownership.deleteRoom,
 
-    items: firebaseSync.items,
-    categories,
+    items: stableItems,
+    categories: stableCategories,
     customCategories: localCustomCategories,
     categorizationPreferences,
     stats: stats.stats,
     itemsByCategory: stats.itemsByCategory,
     categoryReports: stats.categoryReports,
-    history: sortedHistory,
+    history: stableHistory,
     getYearSummary: historyMgmt.getYearSummary,
     finalizeCurrentMonth: historyMgmt.finalizeCurrentMonth,
     isFinalizing: historyMgmt.isFinalizing,
@@ -177,5 +176,65 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     isLoading,
     isOnline,
     isSyncing,
-  } as const;
+  }), [
+    roomMgmt.sharedListId, roomMgmt.isInitializing, roomMgmt.currentUserId,
+    roomMgmt.createRoom, roomMgmt.joinRoom, roomMgmt.leaveRoom,
+    generateInviteLink, displayName, setDisplayName,
+    ownership.isOwner, ownership.isDeleting, ownership.deleteRoom,
+    firebaseSync.roomOwnerName,
+    stableItems, stableCategories, localCustomCategories, categorizationPreferences,
+    stats.stats, stats.itemsByCategory, stats.categoryReports,
+    stableHistory,
+    historyMgmt.getYearSummary, historyMgmt.finalizeCurrentMonth, historyMgmt.isFinalizing,
+    historyMgmt.removeHistoryRecord, historyMgmt.clearHistory,
+    historyMgmt.monthChanged, historyMgmt.acknowledgeMonthChange,
+    itemOps.highlightedId,
+    itemOps.addItem, itemOps.removeItem, itemOps.updateQty, itemOps.updatePrice,
+    itemOps.toggleBought, itemOps.toggleSkip,
+    itemOps.resetAll, itemOps.clearAll, itemOps.markAllBought,
+    categoryMgmt.resetCustomCategories, categoryMgmt.resetPreferences,
+    categoryMgmt.addCategory, categoryMgmt.removeCategory, categoryMgmt.setItemCategory,
+    isLoading, firebaseSync.isOnline, firebaseSync.isSyncing,
+  ]);
+}
+
+// Stabilization utilities: prevent cascading re-renders when Firestore snapshot
+// produces a new array reference but content is identical.
+function useStableItems(items: Item[]): Item[] {
+  const ref = useRef<{ items: Item[]; map: Map<string, Item> } | null>(null);
+  const prev = ref.current;
+  if (!prev || items.length !== prev.map.size || items.some((it) => {
+    const existing = prev.map.get(it.id);
+    return !existing || existing.authorityVersion !== it.authorityVersion || existing.createdAt !== it.createdAt || existing.status !== it.status;
+  })) {
+    ref.current = { items, map: new Map(items.map((i) => [i.id, i])) };
+    return items;
+  }
+  return prev.items;
+}
+
+function useStableCategories(cats: Category[]): Category[] {
+  const ref = useRef<{ cats: Category[]; map: Map<string, Category> } | null>(null);
+  const prev = ref.current;
+  if (!prev || cats.length !== prev.map.size || cats.some((c) => {
+    const existing = prev.map.get(c.id);
+    return !existing || existing.name !== c.name || existing.color !== c.color;
+  })) {
+    ref.current = { cats, map: new Map(cats.map((c) => [c.id, c])) };
+    return cats;
+  }
+  return prev.cats;
+}
+
+function useStableHistory(hist: HistoryRecord[]): HistoryRecord[] {
+  const ref = useRef<{ hist: HistoryRecord[]; map: Map<string, HistoryRecord> } | null>(null);
+  const prev = ref.current;
+  if (!prev || hist.length !== prev.map.size || hist.some((h) => {
+    const existing = prev.map.get(h.id);
+    return !existing || existing.finalizedAt !== h.finalizedAt || existing.totalSpent !== h.totalSpent || existing.totalProjected !== h.totalProjected;
+  })) {
+    ref.current = { hist, map: new Map(hist.map((h) => [h.id, h])) };
+    return hist;
+  }
+  return prev.hist;
 }

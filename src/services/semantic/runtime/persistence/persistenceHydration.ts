@@ -99,7 +99,9 @@ export function scheduleSnapshot(): void {
   }
   snapshotTimer = setTimeout(() => {
     snapshotTimer = null;
-    persistSnapshot().catch(() => {});
+    persistSnapshot().catch((err) => {
+      console.warn("[PersistenceHydration] persistSnapshot failed:", err);
+    });
   }, DEBOUNCE_MS);
 }
 

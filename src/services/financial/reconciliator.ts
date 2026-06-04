@@ -21,7 +21,7 @@
 
 import type { CausalPatch } from './causalPatch';
 import { validateCausalPatch } from './causalPatch';
-import type { Item } from '@/types';
+import type { Item, WritePayload } from '@/types';
 
 export interface FinancialSnapshot {
   qty: number;
@@ -157,7 +157,7 @@ export function reconciliationToState(r: FinancialReconciliation): {
 export function reconcileCausalPatch(
   currentItem: Item | undefined,
   causalPatch: CausalPatch,
-): { writePayload: Record<string, unknown> } | { discarded: true; reason: string } {
+): { writePayload: WritePayload } | { discarded: true; reason: string } {
   const versionCheck = validateCausalPatch(causalPatch, currentItem);
   if (!versionCheck.valid) {
     return { discarded: true, reason: versionCheck.reason };
@@ -171,7 +171,7 @@ export function reconcileCausalPatch(
     finPatch,
   );
 
-  const writePayload: Record<string, unknown> = {
+  const writePayload: WritePayload = {
     qty: causalPatch.fields.qty !== undefined ? fin.qty : undefined,
     price: causalPatch.fields.price !== undefined ? fin.price : undefined,
     totalPrice: fin.totalPrice,
@@ -185,10 +185,10 @@ export function reconcileCausalPatch(
     }
   }
 
-  const cleaned: Record<string, unknown> = {};
+  const cleaned: WritePayload = {};
   for (const [key, value] of Object.entries(writePayload)) {
     if (value !== undefined) {
-      cleaned[key] = value;
+      (cleaned as Record<string, unknown>)[key] = value;
     }
   }
 

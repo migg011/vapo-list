@@ -74,7 +74,9 @@ export function useFirebaseSync(
       if (!snap.exists() || snap.data()?.status === "deleted") {
         triggerSessionEnd("not_found");
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn("[FirebaseSync] Room probe failed (non-critical):", err);
+    });
 
     const salaDoc = doc(db, "salas", sharedListId);
     const itemsCol = collection(db, "salas", sharedListId, "items");

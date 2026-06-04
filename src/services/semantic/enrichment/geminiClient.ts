@@ -17,10 +17,9 @@ function getApiKey(): string {
     return process.env.GEMINI_API_KEY || "";
   }
   if (typeof import.meta !== "undefined" && import.meta.env) {
-    return (import.meta as any).env?.VITE_GEMINI_API_KEY || "";
+    return (import.meta.env as Record<string, string | undefined>).VITE_GEMINI_API_KEY || "";
   }
-  const globalAny = globalThis as any;
-  return globalAny.__GEMINI_API_KEY || "";
+  return (globalThis as Record<string, string | undefined>).__GEMINI_API_KEY || "";
 }
 
 export interface GeminiClientConfig {

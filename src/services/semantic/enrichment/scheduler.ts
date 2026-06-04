@@ -276,14 +276,18 @@ function enrichFromCache(
   applyGeminiResult(fingerprint, cached);
 }
 
+let shadowSuppressed = false;
+
 function applyGeminiResult(
   fingerprint: string,
   result: { displayName: string; categoryId: string; categoryLabel: string; confidence: number }
 ): boolean {
   if (isShadowMode()) {
-    applyGeminiResult._shadowSuppressed = true;
+    shadowSuppressed = true;
     return false;
   }
+
+  shadowSuppressed = false;
 
   const existing = getL1Entry(fingerprint);
   if (existing?.reviewed) return false;
@@ -345,7 +349,6 @@ function applyGeminiResult(
 
   return true;
 }
-(applyGeminiResult as any)._shadowSuppressed = false;
 
 export function startGeminiScheduler(intervalMs: number = BATCH_INTERVAL_MS): void {
   if (schedulerRunning) return;
@@ -353,7 +356,9 @@ export function startGeminiScheduler(intervalMs: number = BATCH_INTERVAL_MS): vo
 
   schedulerRunning = true;
   schedulerTimer = setInterval(() => {
-    processGeminiBatch().catch(() => {});
+    processGeminiBatch().catch((err) => {
+      console.warn("[GeminiScheduler] processGeminiBatch failed:", err);
+    });
   }, intervalMs);
   recordGeminiMetric("gemini:scheduler:started", { intervalMs });
 }
@@ -376,7 +381,7 @@ export function isProcessing(): boolean {
 }
 
 export function isWriteSuppressed(): boolean {
-  return (applyGeminiResult as any)._shadowSuppressed === true;
+  return shadowSuppressed;
 }
 
 function sleep(ms: number): Promise<void> {

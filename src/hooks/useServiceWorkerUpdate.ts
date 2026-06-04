@@ -50,7 +50,9 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
     function checkForUpdate() {
       navigator.serviceWorker.getRegistration().then((reg) => {
         if (cancelled || !reg) return;
-        reg.update().catch(() => {});
+        reg.update().catch((err) => {
+          console.warn("[SW] Update check failed (non-critical):", err);
+        });
       });
     }
 

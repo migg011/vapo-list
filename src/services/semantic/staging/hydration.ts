@@ -66,7 +66,9 @@ export async function scheduleSemanticHydration(jobs: HydrationJob[]): Promise<v
 
   recordSemanticMetric('hydration:batch:created', { batchSize: batch.jobs.length, pendingBatches: getSchedulerState().pendingBatches });
 
-  processBatch(batch).catch(() => {});
+  processBatch(batch).catch((err) => {
+    console.warn("[Hydration] processBatch (enqueue) failed:", err);
+  });
 }
 
 async function processBatch(batch: { jobs: HydrationJob[]; createdAt: number }): Promise<void> {
@@ -79,7 +81,9 @@ async function processBatch(batch: { jobs: HydrationJob[]; createdAt: number }):
 
   const next = dequeueBatch();
   if (next) {
-    processBatch(next).catch(() => {});
+    processBatch(next).catch((err) => {
+      console.warn("[Hydration] processBatch (chain) failed:", err);
+    });
   }
 }
 

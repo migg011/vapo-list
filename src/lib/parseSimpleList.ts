@@ -57,7 +57,7 @@ function cleanVisualMarkers(line: string): string {
     .replace(/[☐☑☒✓✔✅]/g, "")
     .replace(/^\s*[•\-·*]\s+/g, "")
     .replace(/\s+[•\-·*]\s+/g, " ")
-    .replace(/[\u{1F300}-\u{1F9FF}]/gu, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{200D}\u{FE0F}]/gu, "")
     .replace(/[.,\-\s*_~]{3,}/g, " ")
     .trim();
 }
@@ -180,6 +180,17 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
   let qtyFound = false;
 
   for (let i = 0; i < tokens.length; i++) {
+    // Handle decimal + unit suffix (e.g. "2.5kg", "1,5l")
+    const decimalUnitMatch = tokens[i].match(/^([\d]+[.,][\d]+)\s*(g|kg|mg|ml|l|lt|lts)$/i);
+    if (decimalUnitMatch) {
+      const num = parseFloat(decimalUnitMatch[1].replace(',', '.'));
+      if (num > 0 && num < 10000 && Number.isFinite(num)) {
+        if (!qtyFound) { qty = Math.round(num); qtyFound = true; }
+        toRemove.add(i);
+        continue;
+      }
+    }
+
     const match = tokens[i].match(/(\d+)/);
     if (!match) continue;
     const num = parseInt(match[1], 10);
@@ -323,7 +334,9 @@ export function parseList(textoBruto: string): ParseResult {
 
   const semanticCandidates = collectSemanticCandidates(semanticInputs);
   if (semanticCandidates.length > 0) {
-    hydrateAllCandidates(semanticCandidates).catch(() => {});
+    hydrateAllCandidates(semanticCandidates).catch((err) => {
+      console.warn("[ParseSimpleList] hydrateAllCandidates failed:", err);
+    });
   }
 
   return { items, semanticCandidates };

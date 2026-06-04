@@ -26,6 +26,8 @@ interface ShoppingAppListViewProps {
   onHistoryClick: () => void;
   onExportPDF: () => void;
   onQRScan?: () => void;
+  hasRecurring?: boolean;
+  onShowRecurring?: () => void;
 }
 
 export function ShoppingAppListView({
@@ -41,6 +43,8 @@ export function ShoppingAppListView({
   onHistoryClick,
   onExportPDF,
   onQRScan,
+  hasRecurring,
+  onShowRecurring,
 }: ShoppingAppListViewProps) {
   return (
     <div>
@@ -66,6 +70,8 @@ export function ShoppingAppListView({
           onAddParsed={onAddItem}
           onAddCategory={onAddCategory}
           onMultiDetect={onMultiDetect}
+          history={list.history}
+          sharedListId={list.sharedListId}
         />
       </div>
 
@@ -79,7 +85,7 @@ export function ShoppingAppListView({
         ) : (
           <>
             {list.itemsByCategory.length === 0 ? (
-              <EmptyState />
+              <EmptyState hasRecurring={hasRecurring} onShowRecurring={onShowRecurring} />
             ) : (
               list.itemsByCategory.map(({ category, items }: { category: Category; items: Item[] }) => (
                 <CategorySection

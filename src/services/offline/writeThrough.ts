@@ -41,6 +41,15 @@ export async function writeThrough(
       await directWrite();
       recordWriteEvent({ operationId: `direct-${Date.now()}`, path, operation, timestamp: Date.now(), status: 'succeeded', latencyMs: performance.now() - start });
       broadcastWrite({ type: 'committed', path, deduplicationKey: options?.deduplicationKey, timestamp: Date.now() });
+
+      // Always enqueue after a successful direct write. The offline replay
+      // reconciliation layer (detectAndReconcile) compares queued authorityVersion
+      // against the server document. If the write already reached the server,
+      // the version matches and the replay skips. If the server write failed
+      // (e.g. offline transition), the replay applies the pending write.
+      const id = await enqueueWrite(path, operation, data, options);
+      recordWriteEvent({ operationId: id, path, operation, timestamp: Date.now(), status: 'submitted' });
+
       return { kind: 'direct' };
     } catch (err) {
       if (options?.shouldQueueOnError && !options.shouldQueueOnError(err)) {

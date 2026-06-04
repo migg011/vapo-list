@@ -146,7 +146,9 @@ export async function scheduleHydration(jobs: HydrationJob[]): Promise<void> {
 
   if (enqueued > 0) {
     incrementMetric('hydrationBatchSize');
-    processQueue().catch(() => {});
+    processQueue().catch((err) => {
+      console.warn("[HydrationScheduler] processQueue failed:", err);
+    });
   }
 }
 

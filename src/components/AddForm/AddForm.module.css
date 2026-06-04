@@ -19,8 +19,8 @@
 }
 
 .inputRow:focus-within {
-  border-color: hsl(var(--primary) / 0.5);
-  box-shadow: 0 2px 8px -2px hsl(0 0% 0% / 0.08), 0 0 0 3px hsl(var(--primary) / 0.08);
+  border-color: hsl(var(--border));
+  box-shadow: 0 2px 8px -2px hsl(0 0% 0% / 0.08), 0 0 0 3px hsl(var(--muted) / 0.6);
 }
 
 .input {
@@ -34,6 +34,11 @@
   color: hsl(var(--foreground));
   outline: none;
   min-width: 0;
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: 2px solid transparent;
 }
 
 .input::placeholder {
@@ -58,8 +63,8 @@
 }
 
 .addBtn {
-  background: linear-gradient(135deg, hsl(158 88% 42%) 0%, hsl(158 82% 32%) 100%);
-  color: hsl(0 0% 100%);
+  background: var(--gradient-brand, linear-gradient(135deg, hsl(158 88% 42%) 0%, hsl(158 82% 32%) 100%));
+  color: hsl(var(--primary-foreground));
   border: none;
   border-radius: 999px;
   width: 42px;
@@ -70,10 +75,76 @@
   justify-content: center;
   flex-shrink: 0;
   transition: transform 0.12s ease, box-shadow 0.18s ease, filter 0.15s ease;
-  box-shadow: 0 6px 20px -6px hsl(158 88% 30% / 0.55);
+  box-shadow: 0 6px 20px -6px hsl(var(--primary) / 0.35);
 }
 
 .addBtn:hover { filter: brightness(1.07); }
 .addBtn:active { transform: scale(0.93); }
+.addBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+  box-shadow: none;
+}
 
-.chips, .chip, .selected, .newChip, .label { display: none; }
+.qtyWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.qtyInput {
+  width: 42px;
+  height: 32px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: transparent;
+  text-align: center;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  outline: none;
+  padding: 0;
+  -moz-appearance: textfield;
+}
+
+.qtyInput::-webkit-outer-spin-button,
+.qtyInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.qtyInput:focus,
+.qtyInput:focus-visible {
+  outline: 2px solid transparent;
+  border-color: hsl(var(--border));
+  box-shadow: 0 0 0 2px hsl(var(--muted) / 0.5);
+}
+
+.qtyInputError {
+  border-color: hsl(var(--destructive) / 0.5);
+}
+
+.qtyInputError:focus,
+.qtyInputError:focus-visible {
+  border-color: hsl(var(--destructive) / 0.6);
+  box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.1);
+}
+
+.qtyBadge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 6px;
+  line-height: 1.2;
+  pointer-events: none;
+  white-space: nowrap;
+}
