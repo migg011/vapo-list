@@ -6,7 +6,8 @@ const FETCH_TIMEOUT_MS = 8_000;
 const MAX_RESPONSE_BYTES = 512_000;
 const MIN_HTML_LENGTH = 200;
 
-const SEFAZ_HOST_RE = /^(?:(?:www|www4|nfce|sistemas)\.)?sefaz\.([a-z]{2})\.gov\.br$/i;
+const SEFAZ_HOST_RE =
+  /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)?(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
@@ -191,6 +192,55 @@ export default async function handler(
     }
 
     const $ = cheerio.load(rawHtml);
+
+    const captchaRe =
+      /captcha|recaptcha|g-recaptcha|verificacao|anti-robô|anti.robot|verificar[\s-]*humanos/i;
+    if (captchaRe.test($.html())) {
+      jsonError(
+        res,
+        502,
+        "SEFAZ retornou página de verificação (CAPTCHA). Tente novamente mais tarde.",
+        "unavailable"
+      );
+      return;
+    }
+
+    const iframeSrc = $("iframe").attr("src");
+    if (iframeSrc && /^https?:\/\//i.test(iframeSrc)) {
+      try {
+        const iframeResp = await axios.get(iframeSrc, {
+          timeout: FETCH_TIMEOUT_MS,
+          maxRedirects: 3,
+          validateStatus: (status) => status < 400,
+          responseType: "text",
+          headers: {
+            "User-Agent": USER_AGENT,
+            Accept:
+              "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+          },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        if (
+          iframeResp.status < 400 &&
+          typeof iframeResp.data === "string" &&
+          iframeResp.data.length > MIN_HTML_LENGTH
+        ) {
+          const $inner = cheerio.load(iframeResp.data);
+          $inner("script, style, noscript").remove();
+          const innerHtml = $inner.html();
+          if (innerHtml && innerHtml.length > MIN_HTML_LENGTH) {
+            res.statusCode = 200;
+            res.setHeader("content-type", "application/json; charset=utf-8");
+            res.end(JSON.stringify({ html: innerHtml }));
+            return;
+          }
+        }
+      } catch {
+        // Fall through to main HTML processing
+      }
+    }
+
     $("script, style, noscript").remove();
     const cleanedHtml = $.html();
 

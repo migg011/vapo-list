@@ -47,7 +47,17 @@ function cleanPackagingAndUnits(text: string): string {
 }
 
 function stripHtml(text: string): string {
-  return text.replace(/<[^>]*>/g, " ");
+  return text
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[\u200B-\u200F]/g, "")
+    .replace(/[\u2028-\u202E]/g, "")
+    .replace(/[\u2060-\u2064]/g, "")
+    .replace(/\uFEFF/g, "")
+    .replace(/\u00A0/g, " ")
+    .replace(/\u00AD/g, "")
+    .replace(/[\u2000-\u200A]/g, " ")
+    .replace(/\u205F/g, " ")
+    .replace(/\u3000/g, " ");
 }
 
 function hasLetters(token: string): boolean {

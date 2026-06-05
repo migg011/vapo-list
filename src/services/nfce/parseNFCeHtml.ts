@@ -159,19 +159,20 @@ function isTotalRow(cells: string[]): boolean {
 const QTDE_PREFIX_RE = /(?:Qtde\.?|Quantidade|Qtd\.?)\s*[:.]?\s*/i;
 const VLR_PREFIX_RE = /(?:Vl\.?\s*(?:Unit\.?|Unitário)?)\s*[:.]?\s*/i;
 
-function extractFromSefazAmTable(table: Element): NFCeProduct[] {
-  const rows = table.querySelectorAll("tr[id]");
-  if (rows.length === 0) return [];
+const NAME_SELECTORS = "span.txtTit, span.nome-produto, span.descricao, span[data-campo='descricao'], span.produto-descricao, td.descricao, td.produto";
+const QTY_SELECTORS = "span.Rqtd, span.quantidade, span[data-campo='quantidade'], span.qtd, td.quantidade, td.qtd";
+const PRICE_SELECTORS = "span.valor, span.preco, span[data-campo='valor'], span.vlUnit, td.valor, td.preco";
+const TOTAL_SELECTORS = "span.valor, span.total, span[data-campo='valor-total'], span.vlTotal, td.total";
 
+function extractFromAltRows(rows: NodeListOf<Element>): NFCeProduct[] {
   const products: NFCeProduct[] = [];
-
   rows.forEach((row) => {
-    const nameEl = row.querySelector("span.txtTit");
+    const nameEl = row.querySelector(NAME_SELECTORS);
     const name = stripHtml(nameEl?.textContent ?? "");
     if (!name || name.length < 2) return;
 
     let qtyVal = 1;
-    const qtdEl = row.querySelector("span.Rqtd");
+    const qtdEl = row.querySelector(QTY_SELECTORS);
     if (qtdEl) {
       const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
       const qty = parseBrazilianNumber(raw);
@@ -181,7 +182,47 @@ function extractFromSefazAmTable(table: Element): NFCeProduct[] {
     }
 
     let price: number | undefined;
-    const valorEl = row.querySelector("span.valor");
+    const priceEl = row.querySelector(PRICE_SELECTORS);
+    if (priceEl) {
+      const raw = stripHtml(priceEl.textContent ?? "").trim();
+      const parsed = parseBrazilianNumber(raw);
+      if (parsed !== null) price = parsed;
+    }
+
+    products.push({ name, qty: qtyVal, price });
+  });
+  return dedupeByKey(products, (p) => p.name.toLowerCase());
+}
+
+function extractFromSefazAmTable(table: Element): NFCeProduct[] {
+  const rows = table.querySelectorAll("tr[id]");
+  if (rows.length === 0) {
+    const altRows = table.querySelectorAll(
+      "tr[data-item], tr[data-produto], tr[role='row']"
+    );
+    if (altRows.length === 0) return [];
+    return extractFromAltRows(altRows);
+  }
+
+  const products: NFCeProduct[] = [];
+
+  rows.forEach((row) => {
+    const nameEl = row.querySelector(NAME_SELECTORS);
+    const name = stripHtml(nameEl?.textContent ?? "");
+    if (!name || name.length < 2) return;
+
+    let qtyVal = 1;
+    const qtdEl = row.querySelector(QTY_SELECTORS);
+    if (qtdEl) {
+      const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
+      const qty = parseBrazilianNumber(raw);
+      if (qty !== null && qty >= 1) {
+        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+      }
+    }
+
+    let price: number | undefined;
+    const valorEl = row.querySelector(TOTAL_SELECTORS);
     if (valorEl) {
       const raw = stripHtml(valorEl.textContent ?? "").trim();
       const parsed = parseBrazilianNumber(raw);
@@ -260,6 +301,8 @@ function findProductTable(doc: Element): Element | null {
   const tableIds = [
     "tabResult", "resultado", "itens", "produtos",
     "tabelaItens", "itensNota", "Itens", "listItens",
+    "listaProdutos", "detalhamentoProdutos", "detalheProduto",
+    "corpoNota", "consultaNFCe",
   ];
 
   for (const id of tableIds) {
@@ -267,30 +310,43 @@ function findProductTable(doc: Element): Element | null {
     if (el && el.tagName === "TABLE") return el;
   }
 
+  const table = doc.querySelector(
+    'table[data-content-type*="produto"], table[data-content-type*="item"], ' +
+    'table[role="grid"], table[role="table"], ' +
+    'table[aria-label*="produto"], table[aria-label*="item"], table[aria-label*="Produto"]'
+  );
+  if (table) return table;
+
   const tables = doc.querySelectorAll("table");
   let best: Element | null = null;
   let bestScore = 0;
 
-  tables.forEach((table) => {
-    const className = (table.className ?? "").toString().toLowerCase();
-    const idAttr = (table.id ?? "").toLowerCase();
+  tables.forEach((tbl) => {
+    const className = (tbl.className ?? "").toString().toLowerCase();
+    const idAttr = (tbl.id ?? "").toLowerCase();
     const classId = `${className} ${idAttr}`;
     let score = 0;
 
-    if (/resultado|itens|produto|tabresult|nota|nfce/i.test(classId)) score += 3;
-    if (/total|subtotal|valor/i.test(classId)) score -= 2;
+    if (/resultado|itens|produto|tabresult|nota|nfce|detalhe|lista/i.test(classId)) score += 3;
+    if (/total|subtotal|valor|cabecalho|header|footer/i.test(classId)) score -= 2;
 
-    const trs = table.querySelectorAll("tr");
+    const trs = tbl.querySelectorAll("tr");
     score += trs.length;
 
-    const text = table.textContent ?? "";
+    const text = tbl.textContent ?? "";
     if (/arroz|feijão|açúcar|óleo|leite|pão|refrigerante|sabão|detergente/i.test(text))
       score += 3;
     if (/\d+,\d{2}/.test(text)) score += 2;
 
+    const firstRow = trs[0];
+    if (firstRow) {
+      const cells = firstRow.querySelectorAll("td, th");
+      if (cells.length >= 4) score += 1;
+    }
+
     if (score > bestScore) {
       bestScore = score;
-      best = table;
+      best = tbl;
     }
   });
 
@@ -323,5 +379,54 @@ export function parseNFCeItems(html: string): NFCeProduct[] {
     if (items.length > 0) return items;
   }
 
+  const textFallback = extractFromTextContent(doc);
+  if (textFallback.length > 0) return textFallback;
+
   return [];
+}
+
+const LINE_PRODUCT_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
+const SIMPLE_PRODUCT_RE = /^(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
+
+function extractFromTextContent(doc: Element): NFCeProduct[] {
+  const bodyText = doc.querySelector("body")?.textContent ?? "";
+  const lines = bodyText.split(/\n/).map((l) => l.trim()).filter(Boolean);
+
+  const products: NFCeProduct[] = [];
+
+  for (const line of lines) {
+    const m = LINE_PRODUCT_RE.exec(line);
+    if (m) {
+      const name = m[2].trim();
+      const qty = parseBrazilianNumber(m[3]);
+      const price = parseBrazilianNumber(m[4]);
+      if (name.length >= 3 && qty !== null && price !== null) {
+        products.push({
+          name,
+          qty: Math.min(Math.round(qty), MAX_QTY),
+          price,
+        });
+      }
+      continue;
+    }
+
+    const sm = SIMPLE_PRODUCT_RE.exec(line);
+    if (sm) {
+      const name = sm[1].trim();
+      const qty = parseBrazilianNumber(sm[2]);
+      const price = parseBrazilianNumber(sm[3]);
+      if (name.length >= 3 && qty !== null && price !== null) {
+        const hasProductWord = /[a-záàâãéèêíïóôõöúç]{4,}/i.test(name);
+        if (hasProductWord) {
+          products.push({
+            name,
+            qty: Math.min(Math.round(qty), MAX_QTY),
+            price,
+          });
+        }
+      }
+    }
+  }
+
+  return dedupeByKey(products, (p) => p.name.toLowerCase());
 }

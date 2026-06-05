@@ -67,9 +67,19 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
 
     if (rawItems.length === 0) {
       logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      const hasTable = /<table[\s>]/i.test(html);
+      const hasCaptcha = /captcha|recaptcha|verificação/i.test(html);
+      const hasIframe = /<iframe[\s>]/i.test(html);
+      const detail = hasCaptcha
+        ? "A SEFAZ exige verificação manual (CAPTCHA)."
+        : hasIframe
+          ? "A SEFAZ entregou a nota dentro de um iframe."
+          : hasTable
+            ? "A SEFAZ retornou tabelas, mas o formato não foi reconhecido."
+            : "A SEFAZ retornou HTML sem tabelas de produtos.";
       return {
         kind: "error",
-        error: "Nenhum produto encontrado na NFC-e. O formato pode não ser compatível.",
+        error: `Nenhum produto encontrado na NFC-e. ${detail}`,
       };
     }
 

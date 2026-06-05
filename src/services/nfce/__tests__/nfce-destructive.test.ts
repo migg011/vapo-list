@@ -39,8 +39,8 @@ describe("DESTRUCTIVE: Validator — Bypass attacks", () => {
     expect(validateNFCeQRCode(`https://sefaz.gov.br/NFCE?p=${CHAVE_44}`).valid).toBe(false);
   });
 
-  it("REJECTS protocol downgrade", () => {
-    expect(validateNFCeQRCode(`http://sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`).valid).toBe(false);
+  it("auto-upgrades HTTP protocol (legacy QR codes)", () => {
+    expect(validateNFCeQRCode(`http://sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`).valid).toBe(true);
   });
 
   it("REJECTS exotic protocols", () => {

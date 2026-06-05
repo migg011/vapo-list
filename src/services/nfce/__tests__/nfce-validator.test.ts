@@ -66,10 +66,9 @@ describe("validateNFCeQRCode", () => {
     expect(validateNFCeQRCode("this is not a url at all and is quite long").valid).toBe(false);
   });
 
-  it("validator itself rejects HTTP (normalization must happen before)", () => {
+  it("auto-upgrades HTTP to HTTPS (legacy QR codes accepted)", () => {
     const r = validateNFCeQRCode(`http://sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`);
-    expect(r.valid).toBe(false);
-    if (!r.valid) expect(r.error).toContain("HTTPS");
+    expect(r.valid).toBe(true);
   });
 
   it("rejects ftp protocol", () => {
@@ -285,6 +284,43 @@ describe("normalizeNFCeUrl → validateNFCeQRCode flow", () => {
     const normalized = normalizeNFCeUrl(secureUrl);
     expect(normalized).toBe(secureUrl);
     const r = validateNFCeQRCode(normalized);
+    expect(r.valid).toBe(true);
+  });
+
+  it("accepts fazenda.sp.gov.br domain (SEFAZ-SP)", () => {
+    const url = `https://www.nfce.fazenda.sp.gov.br/qrcode?p=${CHAVE_44}`;
+    const r = validateNFCeQRCode(url);
+    expect(r.valid).toBe(true);
+    expect(r.data?.state).toBe("SP");
+  });
+
+  it("accepts dfe.ms.gov.br domain (SEFAZ-MS)", () => {
+    const msChave = "50240112345678000100650010000001234000000019";
+    const url = `https://www.dfe.ms.gov.br/nfce/consulta?p=${msChave}`;
+    const r = validateNFCeQRCode(url);
+    expect(r.valid).toBe(true);
+    expect(r.data?.state).toBe("MS");
+  });
+
+  it("accepts app.sefaz.es.gov.br domain (SEFAZ-ES)", () => {
+    const esChave = "32240112345678000100650010000001234000000019";
+    const url = `https://app.sefaz.es.gov.br/consultaNFCe?p=${esChave}`;
+    const r = validateNFCeQRCode(url);
+    expect(r.valid).toBe(true);
+    expect(r.data?.state).toBe("ES");
+  });
+
+  it("accepts sefa.pa.gov.br domain (SEFAZ-PA)", () => {
+    const paChave = "15240112345678000100650010000001234000000019";
+    const url = `https://www.sefa.pa.gov.br/nfce/consulta?p=${paChave}`;
+    const r = validateNFCeQRCode(url);
+    expect(r.valid).toBe(true);
+    expect(r.data?.state).toBe("PA");
+  });
+
+  it("upgrades http:// to https:// before validation", () => {
+    const url = `http://sistemas.sefaz.am.gov.br/nfceweb/consultarNFCe.jsp?p=${AM_CHAVE}`;
+    const r = validateNFCeQRCode(url);
     expect(r.valid).toBe(true);
   });
 });

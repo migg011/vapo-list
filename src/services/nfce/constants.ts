@@ -46,4 +46,5 @@ export const ALLOWED_SEFAZ_SUBDOMAINS = [
   "sistemas",
 ];
 
-export const SEFAZ_HOST_RE = /^(?:(?:www|www4|nfce|sistemas)\.)?sefaz\.([a-z]{2})\.gov\.br$/i;
+export const SEFAZ_HOST_RE =
+  /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)*(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;

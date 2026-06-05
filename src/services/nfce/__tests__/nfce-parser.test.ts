@@ -220,4 +220,88 @@ describe("parseNFCeItems", () => {
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("CORRETO A");
   });
+
+  it("extracts from data-content-type table (SEFAZ 2026 React layout)", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <div id="produtos">
+        <table data-content-type="produtos">
+          <thead>
+            <tr>
+              <td>Item</td>
+              <td>Descrição</td>
+              <td>Qtde</td>
+              <td>Vl Unit</td>
+              <td>Vl Total</td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="Item">1</td>
+              <td data-label="Descrição do Produto"><span class="nome-produto">ARROZ TIPO 1 5KG</span></td>
+              <td data-label="Qtde"><span class="quantidade">2</span></td>
+              <td data-label="Vl. Unitário"><span class="valor">12,90</span></td>
+              <td data-label="Vl. Total"><span class="total">25,80</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].name).toBe("ARROZ TIPO 1 5KG");
+  });
+
+  it("extracts from role=grid table", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <table id="tabDados" role="grid">
+        <thead>
+          <tr>
+            <td>Produto</td>
+            <td>Qtd</td>
+            <td>Preço</td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="produto-descricao">FEIJAO CARIOCA 1KG</span></td>
+            <td><span class="qtd">3</span></td>
+            <td><span class="preco">8,99</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].name).toBe("FEIJAO CARIOCA 1KG");
+  });
+
+  it("extracts from text-based fallback (div-grid layout)", () => {
+    const html = `<!DOCTYPE html><html><body>
+      <div class="produto">
+        <div>1 - ARROZ BRANCO 5KG - 2 UN R$ 25,90</div>
+        <div>2 - FEIJAO CARIOCA 1KG - 3 UN R$ 8,99</div>
+      </div>
+    </body></html>`;
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items.some((i) => i.name.includes("ARROZ"))).toBe(true);
+  });
+
+  it("handles invisible characters in product names", () => {
+    const html = tableHtml(
+      row(["1", "001", "ARROZ\u200B\u200C BRANCO 5KG", "2", "UN", "12,90", "25,80"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].name).toBe("ARROZ BRANCO 5KG");
+  });
+
+  it("handles NBSP in product names", () => {
+    const html = tableHtml(
+      row(["1", "001", "FEIJ\u00A0AO CARIOCA 1KG", "1", "UN", "8,99", "8,99"])
+    );
+    const items = parseNFCeItems(html);
+    expect(items.length).toBeGreaterThanOrEqual(1);
+    expect(items[0].name).toBe("FEIJ AO CARIOCA 1KG");
+  });
 });

@@ -29,9 +29,14 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     }
   }
 
+  let normalized = rawData.trim();
+  if (/^http:\/\//i.test(normalized)) {
+    normalized = "https://" + normalized.slice(7);
+  }
+
   let url: URL;
   try {
-    url = new URL(rawData);
+    url = new URL(normalized);
   } catch {
     return { valid: false, error: "QR Code não contém uma URL válida" };
   }
@@ -62,7 +67,12 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     };
   }
 
-  if (!url.pathname.toLowerCase().includes("nfce") && !url.searchParams.has("chNFe")) {
+  if (
+    !url.pathname.toLowerCase().includes("nfce") &&
+    !url.pathname.toLowerCase().includes("qrcode") &&
+    !url.searchParams.has("chNFe") &&
+    !url.searchParams.has("p")
+  ) {
     return { valid: false, error: "URL não corresponde a uma NFC-e" };
   }
 
