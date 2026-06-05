@@ -89,6 +89,25 @@ async function applySilentUpdate(
   touchRoom(listId);
 }
 
+/**
+ * Stub para futura camada de reconciliação via IA (Gemini).
+ *
+ * Assinatura final preparada para receber os itens da NFC-e que não
+ * encontraram correspondência nas camadas 1 (fingerprint) e 2 (contenção segura),
+ * e os itens da lista ativa que ainda não foram pareados.
+ *
+ * Comportamento atual: retorna array vazio — placeholder arquitetural.
+ * A implementação real substituirá este stub quando o pipeline Gemini
+ * for ativado, analisando semântica dos nomes para encontrar matches
+ * que as heurísticas puramente sintáticas não capturam.
+ */
+export async function geminiReconcileFallback(
+  _unmatchedNfceItems: ParsedItem[],
+  _remainingListItems: Item[],
+): Promise<NFcEMatch[]> {
+  return [];
+}
+
 export async function reconcileListWithNFCe(
   nfceItems: ParsedItem[],
   activeList: Item[],
@@ -98,6 +117,7 @@ export async function reconcileListWithNFCe(
   const impulses: ParsedItem[] = [];
 
   const fingerprintMap = new Map<string, Item>();
+  const matchedListIds = new Set<string>();
 
   for (const listItem of activeList) {
     if (listItem.canonicalFingerprint) {
@@ -108,22 +128,35 @@ export async function reconcileListWithNFCe(
   for (const nfceItem of nfceItems) {
     const fp = generateFingerprintString(nfceItem.name);
     let match: Item | undefined = fingerprintMap.get(fp);
+    if (match && matchedListIds.has(match.id)) match = undefined;
 
     if (!match) {
       const dedupKey = normalizeForDedup(nfceItem.name);
-      match = activeList.find((li) => normalizeForDedup(li.name) === dedupKey);
+      match = activeList.find((li) => !matchedListIds.has(li.id) && normalizeForDedup(li.name) === dedupKey);
     }
 
     if (!match) {
-      match = activeList.find((li) => safeContainmentMatch(nfceItem.name, li));
+      match = activeList.find((li) => !matchedListIds.has(li.id) && safeContainmentMatch(nfceItem.name, li));
     }
 
     if (match) {
+      matchedListIds.add(match.id);
       matched.push({ nfceItem, listItem: match });
     } else {
       impulses.push(nfceItem);
     }
   }
+
+  const remainingListItems = activeList.filter((li) => !matchedListIds.has(li.id));
+  const geminiMatches = await geminiReconcileFallback(impulses, remainingListItems);
+
+  for (const gm of geminiMatches) {
+    matched.push(gm);
+  }
+
+  const finalImpulses = impulses.filter(
+    (ni) => !geminiMatches.some((gm) => gm.nfceItem === ni),
+  );
 
   await Promise.allSettled(
     matched.map(({ nfceItem, listItem }) =>
@@ -131,7 +164,7 @@ export async function reconcileListWithNFCe(
     ),
   );
 
-  return { matched, impulses };
+  return { matched, impulses: finalImpulses };
 }
 
 export async function addImpulseItems(
