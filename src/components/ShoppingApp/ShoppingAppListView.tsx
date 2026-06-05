@@ -27,6 +27,7 @@ interface ShoppingAppListViewProps {
   onExportPDF: () => void;
   onQRScan?: () => void;
   hasRecurring?: boolean;
+  recurringCount?: number;
   onShowRecurring?: () => void;
 }
 
@@ -44,6 +45,7 @@ export function ShoppingAppListView({
   onExportPDF,
   onQRScan,
   hasRecurring,
+  recurringCount,
   onShowRecurring,
 }: ShoppingAppListViewProps) {
   return (
@@ -85,7 +87,7 @@ export function ShoppingAppListView({
         ) : (
           <>
             {list.itemsByCategory.length === 0 ? (
-              <EmptyState hasRecurring={hasRecurring} onShowRecurring={onShowRecurring} />
+              <EmptyState hasRecurring={hasRecurring} recurringCount={recurringCount} onShowRecurring={onShowRecurring} />
             ) : (
               list.itemsByCategory.map(({ category, items }: { category: Category; items: Item[] }) => (
                 <CategorySection

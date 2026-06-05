@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
@@ -49,7 +49,8 @@ import { normalizeForDedup } from "@/lib/textUtils";
 import { onDictionaryUpdate } from "@/services/semantic/dictionary";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
-import { computeRecurringItems, type RecurringItem } from "@/lib/recurringItems";
+import { useRecurringItems } from "@/hooks/useRecurringItems";
+import type { SuggestedItem } from "@/services/analytics/getRecurrentItems";
 import { RecurringItemsModal } from "@/components/RecurringItemsModal";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
@@ -72,12 +73,9 @@ export default function ShoppingApp() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
+  const recurringItems = useRecurringItems(list.sharedListId, 6);
 
-  const recurring = useMemo(
-    () => computeRecurringItems(list.history),
-    [list.history],
-  );
-
+  const hasHistory = list.history.length > 0;
   const recurringShownRef = useRef(false);
   const recurringShownRoomRef = useRef<string | null>(null);
   useEffect(() => {
@@ -90,48 +88,64 @@ export default function ShoppingApp() {
       list.sharedListId &&
       !list.isLoading &&
       list.items.length === 0 &&
-      recurring.totalItems > 0 &&
+      hasHistory &&
       !localStorage.getItem(`vapo_list:dismiss_recurrent:${list.sharedListId}`)
     ) {
       recurringShownRef.current = true;
+      recurringItems.activate();
       state.modals.recurring.setOpen(true);
     }
-  }, [list.sharedListId, list.isLoading, list.items.length, recurring.totalItems]);
+  }, [list.sharedListId, list.isLoading, list.items.length, hasHistory]);
 
-  const handleRecurringConfirm = useCallback(async (items: RecurringItem[]) => {
+  useEffect(() => {
+    if (state.modals.recurring.open) {
+      recurringItems.activate();
+    }
+  }, [state.modals.recurring.open, recurringItems.activate]);
+
+  const handleAddRecurringItem = useCallback(async (item: SuggestedItem): Promise<boolean> => {
+    const listId = list.sharedListId;
+    if (!listId) return false;
+    const key = normalizeForDedup(item.name);
+    const existing = list.items.find((it) => normalizeForDedup(it.name) === key);
+    if (existing) return false;
+    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const payload = createItemPayload(
+      itemId,
+      item.name,
+      item.categoryId,
+      item.qty,
+      ITEM_STATUS.PENDING,
+      item.price,
+    );
+    if (!payload) return false;
+    try {
+      await writeThrough(
+        `salas/${listId}/items/${itemId}`,
+        'setDoc',
+        payload as WritePayload,
+        () => setDoc(doc(db, 'salas', listId, 'items', itemId), payload),
+        { priority: 'critical', deduplicationKey: `item:${itemId}` },
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }, [list.sharedListId, list.items]);
+
+  const handleAddAllRecurring = useCallback(async (items: SuggestedItem[]) => {
     const listId = list.sharedListId;
     if (!listId) return;
+    let count = 0;
     for (const item of items) {
-      const key = normalizeForDedup(item.name);
-      const existing = list.items.find((it) => normalizeForDedup(it.name) === key);
-      if (existing) continue;
-
-      const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      const payload = createItemPayload(
-        itemId,
-        item.name,
-        item.categoryId,
-        Math.round(item.avgQty) || 1,
-        ITEM_STATUS.PENDING,
-        undefined,
-      );
-      if (!payload) continue;
-
-      try {
-        await writeThrough(
-          `salas/${listId}/items/${itemId}`,
-          'setDoc',
-          payload as WritePayload,
-          () => setDoc(doc(db, 'salas', listId, 'items', itemId), payload),
-          { priority: 'critical', deduplicationKey: `item:${itemId}` },
-        );
-      } catch {
-        console.warn(`[RecurringItems] Falha ao adicionar "${item.name}"`);
-      }
+      const added = await handleAddRecurringItem(item);
+      if (added) count++;
     }
     touchRoom(listId);
-    state.modals.recurring.setOpen(false);
-  }, [list.sharedListId, list.items]);
+    if (count > 0) {
+      showToast(`${count} ${count === 1 ? "item adicionado" : "itens adicionados"}`, "success", 3000);
+    }
+  }, [handleAddRecurringItem, showToast]);
 
   // Stable refs for handleBulkImportItem — avoids stale closure
   const sharedListIdRef = useRef(list.sharedListId);
@@ -517,8 +531,9 @@ export default function ShoppingApp() {
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
           onQRScan={() => setScannerOpen(true)}
-          hasRecurring={recurring.totalItems > 0}
-          onShowRecurring={() => state.modals.recurring.setOpen(true)}
+          hasRecurring={hasHistory}
+          recurringCount={recurringItems.suggestedItems.length}
+          onShowRecurring={() => { recurringItems.activate(); state.modals.recurring.setOpen(true); }}
         />
       )}
 
@@ -615,9 +630,11 @@ export default function ShoppingApp() {
       <RecurringItemsModal
         open={state.modals.recurring.open}
         onOpenChange={(open) => state.modals.recurring.setOpen(open)}
-        recurring={recurring}
-        categories={list.categories}
-        onConfirm={handleRecurringConfirm}
+        items={recurringItems.suggestedItems}
+        isLoading={recurringItems.isLoading}
+        listItems={list.items}
+        onAddItem={handleAddRecurringItem}
+        onAddAll={handleAddAllRecurring}
         sharedListId={list.sharedListId}
       />
     </div>

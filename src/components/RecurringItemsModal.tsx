@@ -1,142 +1,135 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, Check, X, RotateCcw } from "lucide-react";
-import { useTopToast } from "@/contexts/TopToastContext";
-import type { RecurringItemsResult, RecurringItem } from "@/lib/recurringItems";
-import type { Category } from "@/types";
+import { Loader2, Check, Plus, RotateCcw } from "lucide-react";
+import { normalizeForDedup } from "@/lib/textUtils";
+import type { SuggestedItem } from "@/services/analytics/getRecurrentItems";
+import type { Item } from "@/types";
 
 interface RecurringItemsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  recurring: RecurringItemsResult;
-  categories: Category[];
-  onConfirm: (items: RecurringItem[]) => Promise<void>;
+  items: SuggestedItem[];
+  isLoading: boolean;
+  listItems: Item[];
+  onAddItem: (item: SuggestedItem) => Promise<boolean>;
+  onAddAll: (items: SuggestedItem[]) => Promise<void>;
   sharedListId?: string | null;
+}
+
+function formatPrice(value?: number): string {
+  if (value === undefined || value === null) return "";
+  return `R$ ${value.toFixed(2).replace(".", ",")}`;
+}
+
+function qtyLabel(qty: number): string {
+  return qty === 1 ? "" : `${qty}x `;
 }
 
 export function RecurringItemsModal({
   open,
   onOpenChange,
-  recurring,
-  categories,
-  onConfirm,
+  items,
+  isLoading,
+  listItems,
+  onAddItem,
+  onAddAll,
   sharedListId,
 }: RecurringItemsModalProps) {
-  const { showToast } = useTopToast();
   const [isImporting, setIsImporting] = useState(false);
   const importingRef = useRef(false);
-  const [selectedItems, setSelectedItems] = useState<Set<string>>(() => new Set());
+  const [addedKeys, setAddedKeys] = useState<Set<string>>(() => new Set());
   const [dismissChecked, setDismissChecked] = useState(false);
 
+  const existingSet = useMemo(
+    () => new Set(listItems.map((i) => normalizeForDedup(i.name))),
+    [listItems],
+  );
+
   useEffect(() => {
-    if (open) setDismissChecked(false);
+    if (open) {
+      setDismissChecked(false);
+      setAddedKeys(new Set());
+    }
   }, [open]);
 
   useEffect(() => {
     if (!open && dismissChecked && sharedListId) {
       try {
-        localStorage.setItem(`vapo_list:dismiss_recurrent:${sharedListId}`, '1');
-      } catch { /* localStorage may be full or unavailable */ }
+        localStorage.setItem(`vapo_list:dismiss_recurrent:${sharedListId}`, "1");
+      } catch { /* */ }
     }
   }, [open, dismissChecked, sharedListId]);
 
-  useEffect(() => {
-    if (open) {
-      const all = new Set<string>();
-      for (const cat of recurring.categories) {
-        for (const item of cat.items) {
-          all.add(`${item.name}::${item.categoryId}`);
-        }
-      }
-      setSelectedItems(all);
-    }
-  }, [open, recurring]);
+  const handleAddItem = useCallback(
+    async (item: SuggestedItem) => {
+      if (importingRef.current) return;
+      const key = normalizeForDedup(item.name);
+      if (existingSet.has(key)) return;
+      if (addedKeys.has(key)) return;
 
-  const toggleItem = useCallback((key: string) => {
-    setSelectedItems((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
+      const added = await onAddItem(item);
+      if (added) {
+        setAddedKeys((prev) => new Set(prev).add(key));
       }
-      return next;
-    });
-  }, []);
+    },
+    [onAddItem, existingSet, addedKeys],
+  );
 
-  const toggleCategory = useCallback((catId: string, items: RecurringItem[]) => {
-    setSelectedItems((prev) => {
-      const next = new Set(prev);
-      const catKeys = items.map((i) => `${i.name}::${i.categoryId}`);
-      const allSelected = catKeys.every((k) => next.has(k));
-      for (const k of catKeys) {
-        if (allSelected) {
-          next.delete(k);
-        } else {
-          next.add(k);
-        }
-      }
-      return next;
-    });
-  }, []);
-
-  const handleConfirm = useCallback(async () => {
-    if (importingRef.current) return;
+  const handleAddAll = useCallback(async () => {
+    if (importingRef.current || items.length === 0) return;
     importingRef.current = true;
     setIsImporting(true);
 
-    const selected: RecurringItem[] = [];
-    for (const cat of recurring.categories) {
-      for (const item of cat.items) {
-        if (selectedItems.has(`${item.name}::${item.categoryId}`)) {
-          selected.push(item);
-        }
-      }
-    }
-
     try {
-      await onConfirm(selected);
-      showToast(
-        `${selected.length} ${selected.length === 1 ? "item adicionado" : "itens adicionados"}`,
-        "success",
-        3000,
+      const toAdd = items.filter(
+        (it) =>
+          !existingSet.has(normalizeForDedup(it.name)) &&
+          !addedKeys.has(normalizeForDedup(it.name)),
       );
-    } catch {
-      showToast("Erro ao adicionar itens da lista anterior", "error");
+      if (toAdd.length === 0) return;
+
+      await onAddAll(toAdd);
+      const newKeys = new Set(addedKeys);
+      for (const it of toAdd) newKeys.add(normalizeForDedup(it.name));
+      setAddedKeys(newKeys);
     } finally {
       importingRef.current = false;
       setIsImporting(false);
     }
-  }, [recurring, selectedItems, onConfirm, showToast]);
+  }, [items, existingSet, addedKeys, onAddAll]);
 
-  const handleCancel = useCallback(() => {
-    if (importingRef.current) return;
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  const selectedCount = selectedItems.size;
-  const totalItems = recurring.totalItems;
-
-  const getCategoryName = (catId: string) =>
-    categories.find((c) => c.id === catId)?.name ?? catId;
-
-  const getCategoryColor = (catId: string) =>
-    categories.find((c) => c.id === catId)?.color ?? '#8A867C';
+  const pendingAddCount = useMemo(
+    () =>
+      items.filter(
+        (it) =>
+          !existingSet.has(normalizeForDedup(it.name)) &&
+          !addedKeys.has(normalizeForDedup(it.name)),
+      ).length,
+    [items, existingSet, addedKeys],
+  );
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o && !importingRef.current) onOpenChange(false); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o && !importingRef.current) onOpenChange(false);
+      }}
+    >
       <DialogContent
         className="sm:max-w-lg"
-        onInteractOutside={(e) => { if (isImporting) e.preventDefault(); }}
-        onEscapeKeyDown={(e) => { if (isImporting) e.preventDefault(); }}
+        onInteractOutside={(e) => {
+          if (isImporting) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (isImporting) e.preventDefault();
+        }}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -144,119 +137,98 @@ export function RecurringItemsModal({
             Lista do Mês Anterior
           </DialogTitle>
           <DialogDescription>
-            Com base nos seus últimos {recurring.monthsAnalyzed} meses de compras
+            Toque em um item para adicioná-lo à lista
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-80 overflow-y-auto -mx-1 space-y-3">
-          {recurring.categories.map((cat) => {
-            const catKeys = cat.items.map((i) => `${i.name}::${i.categoryId}`);
-            const allCatSelected = catKeys.every((k) => selectedItems.has(k));
-            const someCatSelected = catKeys.some((k) => selectedItems.has(k));
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <span className="ml-2 text-sm text-muted-foreground">
+              Carregando sugestões...
+            </span>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            Nenhum item recorrente encontrado nos últimos meses.
+          </div>
+        ) : (
+          <div className="max-h-80 overflow-y-auto -mx-1 space-y-1">
+            {items.map((item) => {
+              const key = normalizeForDedup(item.name);
+              const isExisting = existingSet.has(key);
+              const isAdded = addedKeys.has(key);
+              const isDisabled = isExisting || isAdded;
 
-            return (
-              <div key={cat.categoryId}>
+              return (
                 <button
+                  key={item.fingerprint}
                   type="button"
-                  onClick={() => toggleCategory(cat.categoryId, cat.items)}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-left transition-colors rounded hover:bg-muted/50"
+                  disabled={isDisabled}
+                  onClick={() => handleAddItem(item)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors text-left ${
+                    isDisabled
+                      ? "opacity-40 cursor-default"
+                      : "hover:bg-muted/50 active:bg-muted/80 cursor-pointer"
+                  }`}
                 >
-                  <div
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: getCategoryColor(cat.categoryId) }}
-                  />
-                  <span className="text-muted-foreground">
-                    {getCategoryName(cat.categoryId)}
-                  </span>
-                  <span className="text-muted-foreground/60 ml-auto">
-                    {cat.items.length}
-                  </span>
-                  <div className={`shrink-0 h-4 w-4 rounded border flex items-center justify-center transition-colors ${
-                    allCatSelected
-                      ? "bg-primary border-primary"
-                      : someCatSelected
-                        ? "bg-primary/20 border-primary/40"
-                        : "border-muted-foreground/30"
-                  }`}>
-                    {allCatSelected && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
-                    {someCatSelected && !allCatSelected && (
-                      <div className="h-1.5 w-1.5 rounded-sm bg-primary" />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium capitalize truncate">
+                      {qtyLabel(item.qty)}
+                      {item.name}
+                    </div>
+                    {item.price !== undefined && (
+                      <div className="text-xs text-muted-foreground/60 mt-0.5">
+                        {formatPrice(item.price)}{" "}
+                        <span className="text-[10px]">(média paga)</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    {isExisting ? (
+                      <span className="text-[11px] text-muted-foreground/40">
+                        já está na lista
+                      </span>
+                    ) : isAdded ? (
+                      <Check className="h-4 w-4 text-primary" />
+                    ) : (
+                      <Plus className="h-4 w-4 text-muted-foreground/60" />
                     )}
                   </div>
                 </button>
-
-                <div className="space-y-0.5 mt-0.5">
-                  {cat.items.map((item) => {
-                    const key = `${item.name}::${item.categoryId}`;
-                    const isSelected = selectedItems.has(key);
-                    const freqPct = Math.round((item.frequency / (item.totalMonths || 1)) * 100);
-
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => toggleItem(key)}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors text-left ${
-                          isSelected
-                            ? "bg-primary/10 border border-primary/20"
-                            : "bg-muted/20 border border-transparent opacity-60"
-                        }`}
-                      >
-                        <div className={`shrink-0 h-5 w-5 rounded border flex items-center justify-center transition-colors ${
-                          isSelected ? "bg-primary border-primary" : "border-muted-foreground/30"
-                        }`}>
-                          {isSelected && <Check className="h-3.5 w-3.5 text-primary-foreground" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium capitalize truncate">{item.name}</div>
-                        </div>
-                        <div className="shrink-0 flex items-center gap-2">
-                          <span className="text-[10px] text-muted-foreground">
-                            {item.frequency}/{item.totalMonths} meses
-                          </span>
-                          <div className="h-1 w-8 rounded-full bg-muted overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-primary/60"
-                              style={{ width: `${freqPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col gap-2 pt-3">
-          <Button onClick={handleConfirm} disabled={isImporting || selectedCount === 0}>
-            {isImporting ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-1" />
-            ) : (
-              <Check className="h-4 w-4 mr-1" />
-            )}
-            {isImporting
-              ? "Adicionando..."
-              : `Iniciar com ${selectedCount} ${selectedCount === 1 ? "item" : "itens"}`}
-          </Button>
-          <Button variant="outline" onClick={handleCancel} disabled={isImporting}>
-            <X className="h-4 w-4 mr-1" />
-            Cancelar
-          </Button>
-          <div className="flex items-center justify-center w-full mt-4">
-            <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={dismissChecked}
-                onChange={(e) => setDismissChecked(e.target.checked)}
-                className="h-3.5 w-3.5 rounded-sm border border-border accent-[hsl(var(--primary))]"
-              />
-              Não abrir automaticamente para esta sala
-            </label>
+              );
+            })}
           </div>
-        </div>
+        )}
+
+        {!isLoading && items.length > 0 && (
+          <div className="flex flex-col gap-2 pt-3">
+            <Button
+              onClick={handleAddAll}
+              disabled={isImporting || pendingAddCount === 0}
+            >
+              {isImporting ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-1" />
+              ) : (
+                <Check className="h-4 w-4 mr-1" />
+              )}
+              {isImporting
+                ? "Adicionando..."
+                : `Adicionar Todos os ${pendingAddCount} ${pendingAddCount === 1 ? "Item" : "Itens"}`}
+            </Button>
+            <div className="flex items-center justify-center w-full mt-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={dismissChecked}
+                  onChange={(e) => setDismissChecked(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded-sm border border-border accent-[hsl(var(--primary))]"
+                />
+                Não abrir automaticamente para esta sala
+              </label>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
