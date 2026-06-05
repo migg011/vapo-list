@@ -259,7 +259,7 @@ describe('Cenários distribuídos', () => {
   });
 
   it('Duas tabs mutando concorrentemente: autoridade da última versão', () => {
-    let item = makeItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 5 });
+    const item = makeItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 5 });
 
     // Tab A: altera qty (base 5)
     const tabA = createCausalPatch(item, 'qty_change', { qty: 10 });
@@ -271,11 +271,11 @@ describe('Cenários distribuídos', () => {
     expect(validateCausalPatch(tabB, item).valid).toBe(true);
 
     // Aplica A primeiro
-    let resultA = reconcileCausalPatch(item, tabA);
+    const resultA = reconcileCausalPatch(item, tabA);
     expect('discarded' in resultA).toBe(false);
 
     // Aplica B depois (B agora está stale porque A incrementou a versão)
-    let resultB = reconcileCausalPatch({ ...item, authorityVersion: 6 }, tabB);
+    const resultB = reconcileCausalPatch({ ...item, authorityVersion: 6 }, tabB);
     expect('discarded' in resultB).toBe(true);
     if ('discarded' in resultB) {
       expect(resultB.reason).toContain('regression');

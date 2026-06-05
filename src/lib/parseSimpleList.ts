@@ -59,7 +59,7 @@ function cleanVisualMarkers(line: string): string {
     .replace(/[☐☑☒✓✔✅]/g, "")
     .replace(/^\s*[•\-·*]\s+/g, "")
     .replace(/\s+[•\-·*]\s+/g, " ")
-    .replace(/[\u{1F300}-\u{1FAFF}\u{200D}\u{FE0F}]/gu, "")
+    .replace(/(?:[\u{1F300}-\u{1FAFF}]|\u{200D}|\u{FE0F})/gu, "")
     .replace(/[.,\-\s*_~]{3,}/g, " ")
     .trim();
 }

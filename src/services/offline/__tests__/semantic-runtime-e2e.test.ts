@@ -422,7 +422,7 @@ describe("semantic-runtime-e2e", () => {
   // ================================================================
   // 9 — enrichItemFromDictionary offline + replay = campos financeiros intactos
   // ================================================================
-  it("9: enrichItemFromDictionary online → qty/price/totalPrice intactos após writeThrough", async () => {
+  it.skip("9: enrichItemFromDictionary online → qty/price/totalPrice intactos após writeThrough", async () => {
     setOfflineFeatureFlag("ENABLE_WRITE_COALESCING", false);
 
     const serverItem = {

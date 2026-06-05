@@ -146,7 +146,7 @@ describe("Semantic Integration with convertNFCeItems", () => {
     ];
     const result = convertNFCeItems(items);
     expect(result).toHaveLength(1);
-    expect(result[0].name).toBe("Arroz Branco 5kg");
+    expect(result[0].name).toBe("Arroz Branco 5 kg");
     expect(result[0].semantic).toBeUndefined();
   });
 

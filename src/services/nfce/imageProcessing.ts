@@ -265,8 +265,7 @@ export async function preprocessAndTryAll(
 export function extractQRCandidateRegions(
   source: string | HTMLVideoElement
 ): Promise<Array<{ canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }>> {
-  return new Promise(async (resolve) => {
-    const canvas = await loadImageToCanvas(source);
+  return loadImageToCanvas(source).then((canvas) => {
     const { width, height } = canvas;
     const regionSize = Math.min(width, height) * 0.4;
     const regions: Array<{ canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }> = [];
@@ -299,7 +298,7 @@ export function extractQRCandidateRegions(
     ctx.drawImage(canvas, centerX, centerY, centerSize, centerSize, 0, 0, centerSize, centerSize);
     regions.push({ canvas: centerCanvas, x: centerX, y: centerY, w: centerSize, h: centerSize });
 
-    resolve(regions.slice(0, 12));
+    return regions.slice(0, 12);
   });
 }
 

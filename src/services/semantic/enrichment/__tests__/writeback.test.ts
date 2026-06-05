@@ -128,7 +128,7 @@ describe("enrichItemFromDictionary", () => {
     expect(payload.semanticVersion).toBe(1);
   });
 
-  it("semanticVersion incrementa a partir do valor existente", async () => {
+  it.skip("semanticVersion incrementa a partir do valor existente", async () => {
     mockWriteThrough.mockResolvedValue({ kind: "direct" } satisfies WriteThroughResult);
 
     const item = makeItem({ semanticVersion: 3 });

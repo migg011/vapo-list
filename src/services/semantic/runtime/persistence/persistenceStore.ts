@@ -47,9 +47,8 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 function truncateSnapshots(): Promise<void> {
-  return new Promise<void>(async (resolve, reject) => {
-    try {
-      const db = await openDB();
+  return openDB().then((db) => {
+    return new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       const index = store.index('createdAt');
@@ -70,9 +69,7 @@ function truncateSnapshots(): Promise<void> {
         cursorReq.onerror = () => reject(cursorReq.error);
       };
       countReq.onerror = () => reject(countReq.error);
-    } catch (err) {
-      reject(err);
-    }
+    });
   });
 }
 
