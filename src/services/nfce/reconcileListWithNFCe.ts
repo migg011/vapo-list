@@ -17,6 +17,40 @@ export interface ReconciliationResult {
   impulses: ParsedItem[];
 }
 
+const UNIT_NUM_RE = /\b\d+(?:[.,]\d+)?\s*(?:kg|g|mg|ml|l|lt|lts|un|und|unid|unidade|cx|pct|pc)\b/gi;
+const STANDALONE_UNIT_RE = /\b(?:kg|g|mg|ml|l|lt|lts|un|und|unidade|cx|pct|pc)\b/gi;
+const STANDALONE_NUM_RE = /\b\d+(?:[.,]\d+)?\b/g;
+
+function aggressiveDedupKey(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(UNIT_NUM_RE, "")
+    .replace(STANDALONE_UNIT_RE, "")
+    .replace(STANDALONE_NUM_RE, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tokenize(name: string): string[] {
+  return aggressiveDedupKey(name).split(/\s+/).filter(Boolean);
+}
+
+function safeContainmentMatch(nfceName: string, listItem: Item): boolean {
+  const nfceTokens = tokenize(nfceName);
+  const listTokens = tokenize(listItem.name);
+
+  const shorter = nfceTokens.length <= listTokens.length ? nfceTokens : listTokens;
+  const longer = nfceTokens.length <= listTokens.length ? listTokens : nfceTokens;
+
+  if (shorter.length < 2) return false;
+
+  const longerSet = new Set(longer);
+  return shorter.every((t) => longerSet.has(t));
+}
+
 async function applySilentUpdate(
   listId: string,
   listItem: Item,
@@ -64,22 +98,24 @@ export async function reconcileListWithNFCe(
   const impulses: ParsedItem[] = [];
 
   const fingerprintMap = new Map<string, Item>();
-  const dedupMap = new Map<string, Item>();
 
   for (const listItem of activeList) {
     if (listItem.canonicalFingerprint) {
       fingerprintMap.set(listItem.canonicalFingerprint, listItem);
     }
-    dedupMap.set(normalizeForDedup(listItem.name), listItem);
   }
 
   for (const nfceItem of nfceItems) {
     const fp = generateFingerprintString(nfceItem.name);
-    let match = fingerprintMap.get(fp);
+    let match: Item | undefined = fingerprintMap.get(fp);
 
     if (!match) {
       const dedupKey = normalizeForDedup(nfceItem.name);
-      match = dedupMap.get(dedupKey);
+      match = activeList.find((li) => normalizeForDedup(li.name) === dedupKey);
+    }
+
+    if (!match) {
+      match = activeList.find((li) => safeContainmentMatch(nfceItem.name, li));
     }
 
     if (match) {
