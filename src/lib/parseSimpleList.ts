@@ -10,6 +10,8 @@ export interface ParsedItem {
   categoryId: string;
   price?: number;
   totalPrice?: number;
+  /** String original do SEFAZ (não sanitizada), preservada para contexto do Gemini. */
+  rawName?: string;
   rawPrices?: number[];
   financialConfidence?: string;
   financialIntegrity?: {

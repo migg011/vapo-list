@@ -4,7 +4,8 @@ import { inferFinancialValues } from "@/services/financial/invariant";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { dedupeByKey } from "./utils";
-import { normalizeNFCeName, dedupeKeyNFCe } from "./normalizeNFCeName";
+import { dedupeKeyNFCe } from "./normalizeNFCeName";
+import { sanitizeProductName } from "@/utils/sanitizeProductName";
 import { isFeatureEnabled } from "../semantic/featureFlags";
 import { normalizeProductName } from "../semantic/normalizer";
 import { lookupSemantic, registerFromRaw } from "../semantic/dictionary";
@@ -34,7 +35,8 @@ function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
 export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
   const normalized = items.map((item) => ({
     ...item,
-    name: normalizeNFCeName(item.name),
+    rawName: item.name,
+    name: sanitizeProductName(item.name),
   }));
 
   const validItems = normalized.filter(
@@ -92,11 +94,12 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
         categoryLabel: DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY,
         source: "heuristic",
         normalizerVersion: "1.0.0",
-      };
+      } as ParsedItem["semantic"];
     }
 
     result.push({
       name: item.name,
+      rawName: (item as NFCeProduct & { rawName: string }).rawName,
       qty: inferred.quantity,
       price: inferred.unitPrice ?? validation.price ?? undefined,
       totalPrice: inferred.totalPrice ?? undefined,

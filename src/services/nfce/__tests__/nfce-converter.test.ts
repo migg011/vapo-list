@@ -15,7 +15,7 @@ describe("convertNFCeItems", () => {
   it("converts a single NFCeProduct to ParsedItem", () => {
     const items = convertNFCeItems([makeItem()]);
     expect(items).toHaveLength(1);
-    expect(items[0].name).toBe("Arroz Branco 5kg");
+    expect(items[0].name).toBe("Arroz Branco 5 kg");
     expect(items[0].qty).toBe(1);
     expect(items[0].price).toBeCloseTo(25.9);
     expect(typeof items[0].categoryId).toBe("string");
@@ -23,7 +23,7 @@ describe("convertNFCeItems", () => {
 
   it("normalizes names to Title Case", () => {
     const items = convertNFCeItems([makeItem({ name: "LEITE INTEGRAL 1L" })]);
-    expect(items[0].name).toBe("Leite Integral 1L");
+    expect(items[0].name).toBe("Leite Integral 1 l");
   });
 
   it("deduplicates same normalized name", () => {

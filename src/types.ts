@@ -133,6 +133,8 @@ export interface WritePayload {
   originId?: string;
   status?: string;
   updatedAt?: unknown;
+  /** String original do SEFAZ (não sanitizada), preservada para contexto do Gemini. */
+  rawName?: string;
   /** Campos semânticos permitidos no enrichment */
   canonicalFingerprint?: string;
   canonicalName?: string;

@@ -254,6 +254,7 @@ export default function ShoppingApp() {
           status: 'pending', createdAt: markTimestamp(),
         };
         if (fin.totalPrice !== null) markerPayload.totalPrice = fin.totalPrice;
+        if (item.rawName) markerPayload.rawName = item.rawName;
 
         const result = await writeThrough(
           `salas/${listId}/items/${itemId}`,
@@ -266,6 +267,7 @@ export default function ShoppingApp() {
               status: 'pending', createdAt: serverTimestamp(),
             };
             if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
+            if (item.rawName) directPayload.rawName = item.rawName;
             return setDoc(doc(db, 'salas', listId, 'items', itemId), directPayload);
           },
           { priority: 'critical', deduplicationKey: `item:${itemId}` },
