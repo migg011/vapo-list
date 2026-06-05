@@ -11,7 +11,10 @@ import {
 } from '@/services/categorization/userPreferences';
 import type { UserPreferences, UserPrefEntry } from '@/services/categorization/types';
 
-const ROOM_DOC = (roomId: string) => doc(db, 'salas', roomId);
+const ROOM_DOC = (roomId: string) => {
+  if (!db) throw new Error('Firestore not initialized');
+  return doc(db, 'salas', roomId);
+};
 
 interface UseUserPreferencesOptions {
   sharedListId: string | null;

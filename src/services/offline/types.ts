@@ -16,6 +16,7 @@ export interface WriteOperation {
   lastError?: string;
   deduplicationKey?: string;
   orderingGroup?: string;
+  dataIntegrityHash?: string;
 }
 
 export interface WriteEvent {
@@ -23,7 +24,7 @@ export interface WriteEvent {
   path: string;
   operation: WriteOperationKind;
   timestamp: number;
-  status: 'submitted' | 'succeeded' | 'failed' | 'retried' | 'deduplicated' | 'coalesced';
+  status: 'submitted' | 'succeeded' | 'failed' | 'retried' | 'deduplicated' | 'coalesced' | 'skipped';
   latencyMs?: number;
   error?: string;
 }

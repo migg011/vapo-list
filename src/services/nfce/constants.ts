@@ -3,18 +3,8 @@ import { MAX_PRICE, MAX_QTY } from "@/constants/financial";
 export { MAX_PRICE, MAX_QTY };
 export const ACCESS_KEY_LENGTH = 44;
 export const API_ENDPOINT = "/api/lookup-nfce";
-export const FETCH_TIMEOUT_MS = 8000;
-export const MAX_RESPONSE_BYTES = 512_000;
-export const MIN_HTML_LENGTH = 200;
-export const QR_FPS = 10;
-export const QR_BOX_SIZE = 250;
-export const QR_BOX_RATIO = 0.75;
-export const QR_ASPECT_RATIO = 1.0;
 export const QR_MULTI_ATTEMPT_COUNT = 5;
 export const QR_MULTI_ATTEMPT_DELAY_MS = 120;
-export const QR_PHOTO_CANDIDATE_SIZE = 200;
-export const QR_PHOTO_MAX_REGIONS = 12;
-export const QR_PHOTO_SCAN_SIZE = 150;
 
 export const UF_IBGE: Record<string, string> = {
   "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",
@@ -37,14 +27,6 @@ export const UF_NAMES: Record<string, string> = {
   SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe",
   TO: "Tocantins",
 };
-
-export const ALLOWED_SEFAZ_SUBDOMAINS = [
-  "sefaz",
-  "www",
-  "www4",
-  "nfce",
-  "sistemas",
-];
 
 export const SEFAZ_HOST_RE =
   /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)*(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;

@@ -14,6 +14,7 @@ import { useFeedback } from "./ui/useFeedback";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 import { startReplayScheduler, stopReplayScheduler } from "@/services/offline/replay";
 import type { Category, HistoryRecord, Item } from "@/types";
+import type { UserPreferences } from "@/services/categorization/types";
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
@@ -194,7 +195,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     itemOps.resetAll, itemOps.clearAll, itemOps.markAllBought,
     categoryMgmt.resetCustomCategories, categoryMgmt.resetPreferences,
     categoryMgmt.addCategory, categoryMgmt.removeCategory, categoryMgmt.setItemCategory,
-    isLoading, firebaseSync.isOnline, firebaseSync.isSyncing,
+    isLoading, isOnline, isSyncing,
   ]);
 }
 

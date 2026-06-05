@@ -24,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(user);
         setLoading(false);
       } else {
-        signInAnonymously(auth)
+        signInAnonymously(auth!)
           .then(({ user }) => {
             if (!isMounted) return;
             setUser(user);

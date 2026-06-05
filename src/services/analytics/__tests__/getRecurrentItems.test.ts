@@ -7,15 +7,16 @@ const NOW = 1749000000000; // 2026-06-04T00:00:00.000Z (approximately)
 const DAY = 86_400_000;
 
 function item(overrides: Partial<Item> & { name: string }): Item {
+  const { name, ...rest } = overrides;
   return {
     id: `item-${Math.random()}`,
-    name: overrides.name,
+    name,
     categoryId: "mercearia",
-    qty: overrides.qty ?? 1,
+    qty: rest.qty ?? 1,
     status: "bought",
-    createdAt: overrides.createdAt ?? NOW,
+    createdAt: rest.createdAt ?? NOW,
     authorityVersion: 0,
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -121,13 +122,46 @@ describe("getRecurrentItems", () => {
     expect(result).toHaveLength(30);
   });
 
-  it("preco medio corretamente calculado", () => {
+  it("mediana de preco com array impar", () => {
     const items = [
       item({ name: "Acucar", price: 5, createdAt: NOW - 10 * DAY }),
       item({ name: "Acucar", price: 7, createdAt: NOW - 20 * DAY }),
+      item({ name: "Acucar", price: 100, createdAt: NOW - 30 * DAY }),
     ];
     const result = getRecurrentItems(items);
-    expect(result[0].price).toBe(6);
+    expect(result[0].price).toBe(7);
+  });
+
+  it("mediana de preco com array par", () => {
+    const items = [
+      item({ name: "Oleo", price: 4, createdAt: NOW - 10 * DAY }),
+      item({ name: "Oleo", price: 6, createdAt: NOW - 20 * DAY }),
+    ];
+    const result = getRecurrentItems(items);
+    expect(result[0].price).toBe(5);
+  });
+
+  it("mediana resiste a outliers extremos", () => {
+    const items = [
+      item({ name: "Leite", price: 5, createdAt: NOW - 5 * DAY }),
+      item({ name: "Leite", price: 5.5, createdAt: NOW - 10 * DAY }),
+      item({ name: "Leite", price: 5.2, createdAt: NOW - 15 * DAY }),
+      item({ name: "Leite", price: 5.1, createdAt: NOW - 20 * DAY }),
+      item({ name: "Leite", price: 999, createdAt: NOW - 25 * DAY }),
+    ];
+    const result = getRecurrentItems(items);
+    expect(result[0].price).toBe(5.2);
+  });
+
+  it("ignora precos zerados e negativos no calculo da mediana", () => {
+    const items = [
+      item({ name: "Cafe", price: 0, createdAt: NOW - 5 * DAY }),
+      item({ name: "Cafe", price: -1, createdAt: NOW - 10 * DAY }),
+      item({ name: "Cafe", price: 10, createdAt: NOW - 15 * DAY }),
+      item({ name: "Cafe", price: 12, createdAt: NOW - 20 * DAY }),
+    ];
+    const result = getRecurrentItems(items);
+    expect(result[0].price).toBe(11);
   });
 
   it("ignora created_at undefined e nao quebra", () => {

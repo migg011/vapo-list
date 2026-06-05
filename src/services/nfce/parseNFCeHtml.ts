@@ -157,7 +157,6 @@ function isTotalRow(cells: string[]): boolean {
 }
 
 const QTDE_PREFIX_RE = /(?:Qtde\.?|Quantidade|Qtd\.?)\s*[:.]?\s*/i;
-const VLR_PREFIX_RE = /(?:Vl\.?\s*(?:Unit\.?|Unitário)?)\s*[:.]?\s*/i;
 
 const NAME_SELECTORS = "span.txtTit, span.nome-produto, span.descricao, span[data-campo='descricao'], span.produto-descricao, td.descricao, td.produto";
 const QTY_SELECTORS = "span.Rqtd, span.quantidade, span[data-campo='quantidade'], span.qtd, td.quantidade, td.qtd";
@@ -359,7 +358,7 @@ export function parseNFCeItems(html: string): NFCeProduct[] {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, "text/html");
 
-  const table = findProductTable(doc);
+  const table = findProductTable(doc as unknown as Element);
   if (table) {
     const amItems = extractFromSefazAmTable(table);
     if (amItems.length > 0) return amItems;
@@ -379,7 +378,7 @@ export function parseNFCeItems(html: string): NFCeProduct[] {
     if (items.length > 0) return items;
   }
 
-  const textFallback = extractFromTextContent(doc);
+  const textFallback = extractFromTextContent(doc as unknown as Element);
   if (textFallback.length > 0) return textFallback;
 
   return [];

@@ -41,7 +41,7 @@ export function computeRecurringItems(
   const totalMonths = recentMonths.length;
 
   if (totalMonths < MIN_MONTHS) {
-    return { categories: [], totalMonths, totalItems: 0 };
+    return { categories: [], totalItems: 0, monthsAnalyzed: totalMonths };
   }
 
   // Group by semantic fingerprint + categoryId instead of raw normalized name.

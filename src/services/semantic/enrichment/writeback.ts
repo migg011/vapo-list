@@ -1,5 +1,5 @@
 import { doc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { getDb } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
 import type { Item, WritePayload } from "@/types";
 import type { SemanticDictionaryEntry } from "../types";
@@ -20,7 +20,6 @@ export async function enrichItemFromDictionary(
   entry: SemanticDictionaryEntry,
   listId: string,
 ): Promise<EnrichWriteBackResult> {
-  console.log("[WRITEBACK]", item.name, entry.categoryId, "existing categoryId:", item.categoryId, "qty:", item.qty, "price:", item.price);
   const context = createSemanticContext(item);
 
   const enrichment: EnrichmentPayload = {
@@ -35,7 +34,7 @@ export async function enrichItemFromDictionary(
     normalizerVersion: entry.normalizerVersion,
   };
 
-  const result = safeApplySemanticToItem(item, enrichment, context);
+  const result = safeApplySemanticToItem(item, enrichment as unknown as Parameters<typeof safeApplySemanticToItem>[1], context);
   if (!result.applied || !result.item) {
     return { applied: false, reason: result.reason };
   }
@@ -43,27 +42,25 @@ export async function enrichItemFromDictionary(
   const enriched = result.item;
   const writePayload: WritePayload = {};
   for (const key of ALLOWED_SEMANTIC_FIELDS) {
-    const newVal = (enriched as Record<string, unknown>)[key];
-    const oldVal = (item as Record<string, unknown>)[key];
+    const newVal = (enriched as unknown as Record<string, unknown>)[key];
+    const oldVal = (item as unknown as Record<string, unknown>)[key];
     if (newVal !== oldVal) {
       (writePayload as Record<string, unknown>)[key] = newVal;
     }
   }
 
   if (Object.keys(writePayload).length === 0) {
-    console.log("[WRITEBACK] no_changes — skipping writeThrough", item.name);
     return { applied: false, reason: "no_changes" };
   }
 
   writePayload.semanticVersion = (enriched.semanticVersion ?? 0) + 1;
 
-  console.log("[WRITEBACK] will write", writePayload, "for", item.name);
   try {
     const wResult = await writeThrough(
       `salas/${listId}/items/${item.id}`,
       "updateDoc",
       writePayload,
-      () => updateDoc(doc(db, "salas", listId, "items", item.id), writePayload),
+      () => updateDoc(doc(getDb(), "salas", listId, "items", item.id), writePayload as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
       { priority: "low", deduplicationKey: `enrich:${item.id}` },
     );
     return { applied: wResult.kind !== "error" };

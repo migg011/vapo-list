@@ -1,4 +1,5 @@
 import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary } from '@/types';
+import type { UserPreferences } from '@/services/categorization/types';
 
 export interface UseShoppingListResult {
   sharedListId: string | null;
@@ -19,6 +20,7 @@ export interface UseShoppingListResult {
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
+  categorizationPreferences: UserPreferences | null;
   stats: ShoppingStats;
   itemsByCategory: Array<{ category: Category; items: Item[] }>;
   categoryReports: CategoryReport[];
@@ -27,6 +29,7 @@ export interface UseShoppingListResult {
   finalizeCurrentMonth: (options?: { force?: boolean }) => Promise<
     | { kind: 'future' }
     | { kind: 'empty' }
+    | { kind: 'pending_items'; pendingCount: number }
     | { kind: 'exists'; record: HistoryRecord }
     | { kind: 'saved'; record: HistoryRecord }
     | { kind: 'overwritten'; record: HistoryRecord }
@@ -40,14 +43,14 @@ export interface UseShoppingListResult {
   acknowledgeMonthChange: (clear: boolean) => void;
 
   addItem: (name: string, fallbackCategory?: string, qty?: number) => Promise<AddItemResult>;
-  removeItem: (id: string) => void;
+  removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
-  updatePrice: (id: string, price: number | null) => void;
+  updatePrice: (id: string, price: number | undefined) => void;
   toggleBought: (id: string) => void;
   toggleSkip: (id: string) => void;
-  resetAll: () => void;
-  clearAll: () => void;
-  markAllBought: () => void;
+  resetAll: () => Promise<void>;
+  clearAll: () => Promise<void>;
+  markAllBought: () => Promise<void>;
 
   resetCustomCategories: () => void;
   resetPreferences: () => void;
@@ -67,7 +70,7 @@ export interface ItemHandlers {
   onRemove: (id: string) => void;
   onRequestRemove: (item: Item) => void;
   onChangeCategory: (itemId: string, categoryId: string) => void;
-  onUpdatePrice: (id: string, price: number | null) => void;
+  onUpdatePrice: (id: string, price: number | undefined) => void;
 }
 
 export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary };

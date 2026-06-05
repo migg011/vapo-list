@@ -1,5 +1,5 @@
 import { collection, getDocs, doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { getDb } from "@/lib/firebase";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import type { Item } from "@/types";
 
@@ -47,7 +47,7 @@ export async function fetchHistoryWindow(
 
   const results = await Promise.allSettled(
     monthKeys.map(async (monthKey) => {
-      const ref = doc(db, "salas", roomId, "historico", monthKey);
+      const ref = doc(getDb(), "salas", roomId, "historico", monthKey);
       const snap = await getDoc(ref);
       if (!snap.exists()) return [];
 

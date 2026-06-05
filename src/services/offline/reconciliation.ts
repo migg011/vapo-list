@@ -52,7 +52,12 @@ export async function detectAndReconcile(
   const start = performance.now();
 
   try {
-    const ref = doc(db, ...path.split('/').filter(Boolean));
+    if (!db) {
+      setSyncState(path, 'divergent');
+      return { action: 'write', reason: 'firestore_not_initialized', conflict: { kind: 'no_conflict' } };
+    }
+    const segments = path.split('/').filter(Boolean);
+    const ref = doc(db, segments[0], ...segments.slice(1));
     const snap = await getDoc(ref);
 
     if (!snap.exists()) {

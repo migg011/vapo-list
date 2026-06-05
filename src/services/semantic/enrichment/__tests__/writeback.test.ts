@@ -107,7 +107,7 @@ describe("enrichItemFromDictionary", () => {
       source: "heuristic",
       reviewed: false,
       normalizerVersion: "1.0.0",
-    });
+    } as Partial<Item>);
     const entry = makeEntry();
 
     const result = await enrichItemFromDictionary(item, entry, "list-1");
@@ -167,7 +167,7 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment, context);
+    const result = safeApplySemanticToItem(item, enrichment as any, context);
     expect(result.applied).toBe(true);
     expect(result.item!.categoryId).toBe("laticinios");
     expect(result.item!.canonicalName).toBe("LEITE INTEGRAL 1L");
@@ -184,7 +184,7 @@ describe("enrichItemFromDictionary", () => {
       source: "heuristic",
       reviewed: false,
       normalizerVersion: "1.0.0",
-    });
+    } as Partial<Item>);
     const entry = makeEntry();
     const context = createSemanticContext(item);
 
@@ -200,7 +200,7 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment, context);
+    const result = safeApplySemanticToItem(item, enrichment as any, context);
     expect(result.applied).toBe(true);
 
     const deltaFields = Object.keys(enrichment).filter(

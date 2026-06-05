@@ -4,6 +4,7 @@ import { isOfflineFeatureEnabled } from './featureFlags';
 import { INCREMENT_MARKER } from './serializer';
 import { saveWrite, getPendingWrites, getWriteById, updateWriteStatus, removeWrite, getWritesByDeduplicationKey } from './storage';
 import { onBroadcast } from './broadcast';
+import { computeIntegrityHash } from './integrity';
 import type { OfflineBroadcastMessage } from './broadcast';
 
 let sequence = 0;
@@ -50,6 +51,9 @@ export async function enqueueWrite(
   },
 ): Promise<string> {
   const id = generateId();
+  const rawData = data as Record<string, unknown> | undefined;
+  const av = rawData?.authorityVersion as number | undefined;
+  const integrityHash = await computeIntegrityHash(data, id, path, av);
   const op: WriteOperation = {
     id,
     path,
@@ -62,6 +66,7 @@ export async function enqueueWrite(
     maxAttempts: options?.maxAttempts ?? 3,
     deduplicationKey: options?.deduplicationKey,
     orderingGroup: options?.orderingGroup,
+    dataIntegrityHash: integrityHash,
   };
 
   if (isOfflineFeatureEnabled('ENABLE_WRITE_COALESCING') && op.deduplicationKey) {

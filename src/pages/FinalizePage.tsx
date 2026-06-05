@@ -210,8 +210,8 @@ export default function FinalizePage() {
             <div className="flex gap-3 pt-4 border-t">
               <button
                 type="button"
-                onClick={() => {
-                  const result = list.finalizeCurrentMonth();
+                onClick={async () => {
+                  const result = await list.finalizeCurrentMonth();
                   if (result.kind === 'exists') {
                     // Permite sobrescrever ou mostra modal
                     showToast('Mês já finalizado', 'info');

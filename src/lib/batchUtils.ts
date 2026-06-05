@@ -1,4 +1,4 @@
-import { writeBatch, type Firestore, type DocumentReference, type Transaction } from 'firebase/firestore';
+import { writeBatch, type Firestore, type DocumentReference, type FieldValue } from 'firebase/firestore';
 
 const BATCH_LIMIT = 500;
 
@@ -21,7 +21,7 @@ export async function executeChunkedBatch(
           batch.set(op.ref, op.data!);
           break;
         case 'update':
-          batch.update(op.ref, op.data!);
+          batch.update(op.ref, op.data! as Record<string, FieldValue>);
           break;
         case 'delete':
           batch.delete(op.ref);

@@ -59,7 +59,6 @@ export function attachSemanticStatus(
 }
 
 export async function hydrateAllCandidates(candidates: SemanticCandidate[]): Promise<void> {
-  console.log("[HYDRATION ENTRY]", candidates.length);
   if (candidates.length === 0) return;
   if (!isFeatureEnabled('ENABLE_SEMANTIC_PIPELINE')) return;
 

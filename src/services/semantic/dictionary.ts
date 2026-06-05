@@ -16,7 +16,6 @@ export function onDictionaryUpdate(cb: DictionaryObserver): () => void {
 }
 
 function notifyObservers(entry: SemanticDictionaryEntry): void {
-  console.log("[DICTIONARY] notifying", entry.canonicalFingerprint, entry.categoryId);
   for (const cb of observers) {
     try { cb(entry); } catch { /* observer isolation */ }
   }

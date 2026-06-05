@@ -12,7 +12,7 @@ export default function RoomManager({ onJoined }: RoomManagerProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useFeedbackToast();
-  const { createRoom, joinRoom, isMigrating, isInitializing } = useShoppingList(
+  const { createRoom, joinRoom, isInitializing } = useShoppingList(
     {
       onError: (error: string) => {
         setError(error);

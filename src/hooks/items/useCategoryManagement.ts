@@ -23,8 +23,14 @@ interface UseCategoryManagementResult {
   resetPreferences: () => void;
 }
 
-const salaDoc = (id: string) => doc(db, "salas", id);
-const itemDoc = (listId: string, itemId: string) => doc(db, "salas", listId, "items", itemId);
+const salaDoc = (id: string) => {
+  if (!db) throw new Error('Firestore not initialized');
+  return doc(db, "salas", id);
+};
+const itemDoc = (listId: string, itemId: string) => {
+  if (!db) throw new Error('Firestore not initialized');
+  return doc(db, "salas", listId, "items", itemId);
+};
 
 export function useCategoryManagement(
   items: Item[],
@@ -71,6 +77,7 @@ export function useCategoryManagement(
           { type: 'update' as const, ref: itemDoc(sharedListId!, id), data: { categoryId, updatedAt: serverTimestamp() } as Record<string, unknown> },
         ];
         const { executeChunkedBatch } = await import('@/lib/batchUtils');
+        if (!db) throw new Error('Firestore not initialized');
         await executeChunkedBatch(db, batch);
       },
       { priority: 'medium' },

@@ -37,6 +37,7 @@ if (typeof window !== 'undefined') {
 }
 
 async function probeFirestore(): Promise<void> {
+  if (!db) return;
   try {
     const start = performance.now();
     await getDoc(doc(db, 'salas', '__probe__'));

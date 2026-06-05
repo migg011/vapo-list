@@ -123,12 +123,12 @@ export function validateSnapshot(snapshot: unknown): {
     return { valid: false, reason: 'invalid_overflow' };
   }
 
-  const computed = computeChecksum(data as RuntimeSnapshotPayload);
+  const computed = computeChecksum(data as unknown as RuntimeSnapshotPayload);
   if (s.checksum !== computed) {
     return { valid: false, reason: 'checksum_mismatch' };
   }
 
-  return { valid: true, parsed: s as SemanticRuntimeSnapshot };
+  return { valid: true, parsed: s as unknown as SemanticRuntimeSnapshot };
 }
 
 export function getSchemaVersion(): number {

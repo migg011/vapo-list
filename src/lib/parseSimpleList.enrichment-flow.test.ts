@@ -16,7 +16,7 @@ import type { Item } from '@/types';
 import type { WriteThroughResult } from '@/services/offline/writeThrough';
 import type { SemanticDictionaryEntry } from '@/services/semantic/types';
 
-const mockWriteThrough = vi.hoisted(() => vi.fn<(key: string) => Promise<WriteThroughResult>>());
+const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<WriteThroughResult>>());
 vi.mock('@/services/offline/writeThrough', () => ({
   writeThrough: mockWriteThrough,
 }));
@@ -357,7 +357,7 @@ describe('Enrichment flow — local pipeline', () => {
         reviewed: entry.reviewed,
         normalizerVersion: entry.normalizerVersion,
       };
-      const result = safeApplySemanticToItem(item, enrichment, context);
+      const result = safeApplySemanticToItem(item, enrichment as any, context);
       expect(result.applied).toBe(false);
       expect(result.reason).toContain('already enriched');
     });

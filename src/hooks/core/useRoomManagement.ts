@@ -12,9 +12,13 @@ interface UseRoomManagementOptions {
 
 const generateListId = () => {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let part1 = "", part2 = "";
-  for (let i = 0; i < 4; i++) { part1 += alphabet[Math.floor(Math.random() * alphabet.length)]; part2 += alphabet[Math.floor(Math.random() * alphabet.length)]; }
-  return `${part1}-${part2}`;
+  const array = new Uint8Array(8);
+  crypto.getRandomValues(array);
+  let id = "";
+  for (let i = 0; i < 8; i++) {
+    id += alphabet[array[i] % alphabet.length];
+  }
+  return `${id.slice(0, 4)}-${id.slice(4, 8)}`;
 };
 
 export function useRoomManagement(

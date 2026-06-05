@@ -258,7 +258,7 @@ export function ShareRoomDialog({
           {/* Action Buttons */}
           <div className="space-y-2">
             {/* Native Share API */}
-            {navigator.share && (
+            {typeof navigator.share === 'function' && (
               <Button
                 variant="outline"
                 className="w-full"

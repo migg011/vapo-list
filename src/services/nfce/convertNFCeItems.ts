@@ -3,7 +3,7 @@ import { validateFinancialItem } from "@/utils/validation/validateItemName";
 import { inferFinancialValues } from "@/services/financial/invariant";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
-import { dedupeByKey } from "./utils";
+import { dedupeByKey, stripHtml } from "./utils";
 import { dedupeKeyNFCe } from "./normalizeNFCeName";
 import { sanitizeProductName } from "@/utils/sanitizeProductName";
 import { isFeatureEnabled } from "../semantic/featureFlags";
@@ -14,6 +14,15 @@ import { recordSemanticMetric } from "../semantic/metrics";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 
 const FALLBACK_CATEGORY = "outros";
+
+function sanitizeRawName(raw: string): string {
+  return stripHtml(raw)
+    .normalize("NFC")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
   const prices: number[] = [];
@@ -35,7 +44,7 @@ function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
 export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
   const normalized = items.map((item) => ({
     ...item,
-    rawName: item.name,
+    rawName: sanitizeRawName(item.name),
     name: sanitizeProductName(item.name),
   }));
 
@@ -94,7 +103,7 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
         categoryLabel: DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY,
         source: "heuristic",
         normalizerVersion: "1.0.0",
-      } as ParsedItem["semantic"];
+      } as unknown as ParsedItem["semantic"];
     }
 
     result.push({

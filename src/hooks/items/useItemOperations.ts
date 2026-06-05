@@ -47,8 +47,10 @@ const uid = () =>
 
 import { normalizeForDedup } from "@/lib/textUtils";
 
-const itemDoc = (listId: string, itemId: string) =>
-  doc(db, "salas", listId, "items", itemId);
+const itemDoc = (listId: string, itemId: string) => {
+  if (!db) throw new Error('Firestore not initialized');
+  return doc(db, "salas", listId, "items", itemId);
+};
 
 export function useItemOperations(
   items: Item[],
@@ -75,10 +77,10 @@ export function useItemOperations(
   const addItem = useCallback(
     async (name: string, fallbackCategoryId: string, suggestedQty?: number): Promise<AddItemResult> => {
       const validation = validateItemName(name);
-      if (!validation.valid) return { kind: "error", error: validation.error };
+      if (!validation.valid) return { kind: "error", error: validation.error ?? "Nome inválido" };
       if (!ready) return { kind: "error", error: "Lista não disponível" };
 
-      const cleanName = validation.value;
+      const cleanName = validation.value ?? name;
       const key = normalizeForDedup(cleanName);
 
       const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
@@ -96,15 +98,14 @@ export function useItemOperations(
           reconciled.writePayload,
           () => {
             const payload: WritePayload = {
-              qty: increment(mergeQty),
               ...reconciled.writePayload,
-              qty: increment(mergeQty),
+              qty: increment(mergeQty) as unknown as number,
             };
             delete payload.authorityVersion;
             delete payload.originId;
             payload.authorityVersion = causal.authorityVersion;
             payload.originId = causal.originId;
-            return updateDoc(itemDoc(sharedListId!, existing.id), payload);
+            return updateDoc(itemDoc(sharedListId!, existing.id), payload as Record<string, import('firebase/firestore').FieldValue>);
           },
           { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
         );
@@ -119,18 +120,18 @@ export function useItemOperations(
         successToast(`+1 ${cleanName}`);
         return {
           kind: "merged",
-          item: { ...existing, qty: fin.qty, price: fin.price ?? undefined, totalPrice: fin.totalPrice ?? undefined, status: ITEM_STATUS.PENDING },
+          item: { ...existing, qty: reconciled.writePayload.qty ?? (existing.qty + mergeQty), price: reconciled.writePayload.price ?? existing.price, totalPrice: reconciled.writePayload.totalPrice ?? undefined, status: ITEM_STATUS.PENDING },
           categoryId: existing.categoryId,
         };
       }
 
-      const userPref = customCategories[categoryKey(cleanName)];
+      const userPref = customCategories[categoryKey(cleanName) ?? ''];
       const guessed = userPref ?? categorize(cleanName, categorizationPreferences).categoryId;
       const categoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const itemId = uid();
 
       const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
-      const payload = createItemPayload(itemId, cleanName, categoryId, finalQty, ITEM_STATUS.PENDING, undefined);
+      const payload = createItemPayload(itemId, cleanName, categoryId ?? "outros", finalQty, ITEM_STATUS.PENDING, undefined);
 
       if (!payload) {
         errorToast("Falha ao normalizar item");
@@ -155,8 +156,8 @@ export function useItemOperations(
       successToast(`${cleanName} adicionado`);
       return {
         kind: "added",
-        item: { id: itemId, name: cleanName, categoryId, qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
-        categoryId,
+        item: { id: itemId, name: cleanName, categoryId: categoryId ?? "outros", qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
+        categoryId: categoryId ?? "outros",
         autoDetected: Boolean(guessed),
         fromUserPref: Boolean(userPref),
       };
@@ -302,6 +303,7 @@ const resetAll = useCallback(async () => {
       batchOps,
       () => {
         const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.PENDING } }));
+        if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
       { priority: 'medium' },
@@ -326,6 +328,7 @@ const resetAll = useCallback(async () => {
       batchOps,
       () => {
         const dbOps = items.map((it) => ({ type: 'delete' as const, ref: itemDoc(sharedListId!, it.id) }));
+        if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
       { priority: 'medium' },
@@ -353,6 +356,7 @@ const resetAll = useCallback(async () => {
       batchOps,
       () => {
         const dbOps = pendingItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.BOUGHT, updatedAt: serverTimestamp() } }));
+        if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
       { priority: 'medium' },

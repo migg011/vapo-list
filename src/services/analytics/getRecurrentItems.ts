@@ -46,10 +46,15 @@ function modeValue(
   return sorted[0][0];
 }
 
-function averagePrice(prices: (number | undefined)[]): number | undefined {
-  const defined = prices.filter((p): p is number => p !== undefined && p > 0);
-  if (defined.length === 0) return undefined;
-  return defined.reduce((a, b) => a + b, 0) / defined.length;
+function medianPrice(prices: (number | undefined)[]): number | undefined {
+  const valid = prices.filter((p): p is number => p !== undefined && p > 0);
+  if (valid.length === 0) return undefined;
+  const sorted = [...valid].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  return sorted[mid];
 }
 
 export function getRecurrentItems(items: Item[]): SuggestedItem[] {
@@ -80,7 +85,7 @@ export function getRecurrentItems(items: Item[]): SuggestedItem[] {
     const qty = modeValue(group.map((i) => ({ qty: i.qty, createdAt: i.createdAt })));
 
     const prices = group.map((i) => i.price);
-    const price = averagePrice(prices);
+    const price = medianPrice(prices);
 
     const names = group.map((i) => i.name);
     const name = names.reduce((a, b) => (a.length >= b.length ? a : b));

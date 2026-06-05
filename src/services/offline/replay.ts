@@ -10,6 +10,7 @@ import { deserializeForFirestore } from './serializer';
 import { detectAndReconcile, setSyncState } from './reconciliation';
 import type { WriteOperation } from './types';
 import type { ReconciliationResult } from './reconciliation';
+import { computeIntegrityHash } from './integrity';
 
 let running = false;
 let pollingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -21,14 +22,16 @@ const BATCH_CHUNK_SIZE = 500;
 type BatchEntry = { type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> };
 
 async function commitBatchChunked(entries: BatchEntry[]): Promise<void> {
+  if (!db) return;
   for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
     const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
     const batch = writeBatch(db);
     for (const entry of chunk) {
-      const ref = doc(db, ...parsePath(entry.path));
+      const segments = parsePath(entry.path);
+      const ref = doc(db, segments[0], ...segments.slice(1));
       const entryData = entry.data ? deserializeForFirestore(entry.data) : undefined;
       if (entry.type === 'set') batch.set(ref, entryData as Record<string, unknown>);
-      else if (entry.type === 'update') batch.update(ref, entryData as Record<string, unknown>);
+      else if (entry.type === 'update') batch.update(ref, entryData as Record<string, import('firebase/firestore').FieldValue>);
       else if (entry.type === 'delete') batch.delete(ref);
     }
     await batch.commit();
@@ -126,6 +129,27 @@ async function drainQueue(): Promise<void> {
 
 async function replayOperation(op: WriteOperation): Promise<void> {
   try {
+    // Integrity check: verify SHA-256 hash before processing
+    if (op.dataIntegrityHash) {
+      const rawData = op.data as Record<string, unknown> | undefined;
+      const av = rawData?.authorityVersion as number | undefined;
+      const expectedHash = await computeIntegrityHash(op.data, op.id, op.path, av);
+      if (expectedHash !== op.dataIntegrityHash) {
+        const errorMsg = `integrity_mismatch:stored=${op.dataIntegrityHash}!=computed=${expectedHash}`;
+        recordWriteEvent({
+          operationId: op.id,
+          path: op.path,
+          operation: op.operation,
+          timestamp: Date.now(),
+          status: 'failed',
+          error: errorMsg,
+        });
+        setSyncState(op.path, 'divergent');
+        await failWrite(op.id, errorMsg);
+        return;
+      }
+    }
+
     if (isOfflineFeatureEnabled('ENABLE_RECONCILIATION') && op.operation === 'writeBatch') {
       const entries = op.data as Array<{ type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> }>;
       const results = await Promise.all(entries.map(entry => {
@@ -171,17 +195,23 @@ async function replayOperation(op: WriteOperation): Promise<void> {
 
     switch (op.operation) {
       case 'setDoc': {
-        const ref = doc(db, ...parsePath(op.path));
+        if (!db) throw new Error('Firestore not initialized');
+        const segments = parsePath(op.path);
+        const ref = doc(db, segments[0], ...segments.slice(1));
         await setDoc(ref, data as Record<string, unknown>, { merge: true });
         break;
       }
       case 'updateDoc': {
-        const ref = doc(db, ...parsePath(op.path));
-        await updateDoc(ref, data as Record<string, unknown>);
+        if (!db) throw new Error('Firestore not initialized');
+        const segments = parsePath(op.path);
+        const ref = doc(db, segments[0], ...segments.slice(1));
+        await updateDoc(ref, data as Record<string, import('firebase/firestore').FieldValue>);
         break;
       }
       case 'deleteDoc': {
-        const ref = doc(db, ...parsePath(op.path));
+        if (!db) throw new Error('Firestore not initialized');
+        const segments = parsePath(op.path);
+        const ref = doc(db, segments[0], ...segments.slice(1));
         await deleteDoc(ref);
         break;
       }

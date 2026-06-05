@@ -126,6 +126,8 @@ export interface HistoryRecord {
  * Substitui Record<string, unknown> em toda a cadeia writeThrough/reconciliator.
  */
 export interface WritePayload {
+  /** Identificador do item (usado em setDoc). */
+  id?: string;
   qty?: number;
   price?: number | null;
   totalPrice?: number | null;
@@ -133,6 +135,7 @@ export interface WritePayload {
   originId?: string;
   status?: string;
   updatedAt?: unknown;
+  createdAt?: unknown;
   /** String original do SEFAZ (não sanitizada), preservada para contexto do Gemini. */
   rawName?: string;
   /** Campos semânticos permitidos no enrichment */
@@ -147,6 +150,7 @@ export interface WritePayload {
   normalizerVersion?: string;
   semanticVersion?: number;
   /** Flexibilidade controlada para casos de uso específicos */
+  [key: string]: unknown;
 }
 
 /**

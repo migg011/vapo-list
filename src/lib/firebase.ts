@@ -1,6 +1,7 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore } from "firebase/firestore";
 import { getAuth, Auth, connectAuthEmulator } from "firebase/auth";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken, AppCheck } from "firebase/app-check";
 
 const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
 const ENV_FIREBASE_AUTH_DOMAIN = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
@@ -8,6 +9,7 @@ const ENV_FIREBASE_PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID;
 const ENV_FIREBASE_STORAGE_BUCKET = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET;
 const ENV_FIREBASE_MESSAGING_SENDER_ID = import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID;
 const ENV_FIREBASE_APP_ID = import.meta.env.VITE_FIREBASE_APP_ID;
+const ENV_RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 
 function validateFirebaseConfig(): { valid: boolean; missingKeys: string[] } {
   const missingKeys: string[] = [];
@@ -53,18 +55,37 @@ if (isFirebaseConfigured && typeof window !== "undefined") {
     try {
       db = initializeFirestore(app, {
         localCache: persistentLocalCache({
-          tabManager: persistentSingleTabManager(),
+          tabManager: persistentSingleTabManager(undefined),
           cacheSizeBytes: 100 * 1024 * 1024, // 100 MB limit
         }),
         experimentalAutoDetectLongPolling: true,
-        useFetchStreams: false,
       });
     } catch {
       try {
-        db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true, useFetchStreams: false });
+        db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
       } catch {
         db = initializeFirestore(app, {});
       }
+    }
+
+    // App Check: protege contra abuso da API fora do PWA oficial
+    // Produção: definir VITE_RECAPTCHA_SITE_KEY no ambiente
+    // Desenvolvimento: usar FIREBASE_APPCHECK_DEBUG_TOKEN no console do navegador
+    try {
+      if (ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } else if (import.meta.env.DEV && typeof self !== "undefined") {
+        (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+        initializeAppCheck(app, {
+          provider: new ReCaptchaEnterpriseProvider("debug-token"),
+          isTokenAutoRefreshEnabled: true,
+        });
+      }
+    } catch {
+      // App Check não é crítico para operação — falha silenciosa
     }
   } catch (err) {
     console.error("Firebase initialization failed:", err);

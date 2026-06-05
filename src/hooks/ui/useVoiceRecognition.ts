@@ -1,5 +1,51 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+interface SpeechRecognition extends EventTarget {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+interface SpeechRecognitionEvent extends Event {
+  resultIndex: number;
+  results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionResultList {
+  length: number;
+  item(index: number): SpeechRecognitionResult;
+  [index: number]: SpeechRecognitionResult;
+}
+
+interface SpeechRecognitionResult {
+  length: number;
+  item(index: number): SpeechRecognitionAlternative;
+  [index: number]: SpeechRecognitionAlternative;
+  isFinal: boolean;
+}
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+  confidence: number;
+}
+
+interface SpeechRecognitionErrorEvent extends Event {
+  error: string;
+  message: string;
+}
+
+interface WindowWithSpeechRecognition extends Window {
+  SpeechRecognition?: new () => SpeechRecognition;
+  webkitSpeechRecognition?: new () => SpeechRecognition;
+}
+
 /**
  * Estrutura de resultado de parsing de voz
  * Contém ação, item, quantidade e nível de confiança
@@ -116,8 +162,8 @@ function detectAction(
 ): { action: keyof typeof ACTION_KEYWORDS; confidence: number } {
   const words = normalizedText.split(/\s+/).filter(Boolean);
 
-  let bestMatch = {
-    action: "add" as const,
+  let bestMatch: { action: keyof typeof ACTION_KEYWORDS; confidence: number; matchCount: number } = {
+    action: "add",
     confidence: 0,
     matchCount: 0,
   };
@@ -365,11 +411,9 @@ export function useVoiceRecognition() {
       return;
     }
 
-    // TypeScript doesn't have built-in types for SpeechRecognition, so we need to extend Window
-    // and cast to ensure type safety without using 'any'
     const SpeechRecognitionAPI =
-      (window as unknown as { SpeechRecognition?: SpeechRecognition; webkitSpeechRecognition?: SpeechRecognition }).SpeechRecognition ||
-      (window as unknown as { SpeechRecognition?: SpeechRecognition; webkitSpeechRecognition?: SpeechRecognition }).webkitSpeechRecognition;
+      (window as unknown as WindowWithSpeechRecognition).SpeechRecognition ||
+      (window as unknown as WindowWithSpeechRecognition).webkitSpeechRecognition;
 
     if (!SpeechRecognitionAPI) {
       setIsSupported(false);

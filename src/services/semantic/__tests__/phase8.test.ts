@@ -589,7 +589,7 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
 
   describe("Structured Outputs — Schema, Prompt, Validation", () => {
     it("createEnrichmentResponseSchema is ARRAY of OBJECT", () => {
-      const schema = createEnrichmentResponseSchema();
+      const schema = createEnrichmentResponseSchema() as any;
       expect(schema.type).toBe("array");
       expect(schema.items).toBeDefined();
       const items = schema.items as Record<string, unknown>;
@@ -597,7 +597,7 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
     });
 
     it("schema has all 6 fields", () => {
-      const schema = createEnrichmentResponseSchema();
+      const schema = createEnrichmentResponseSchema() as any;
       const items = schema.items as any;
       const props = items.properties;
       expect(props.canonicalFingerprint.type).toBe("string");
@@ -609,7 +609,7 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
     });
 
     it("schema requires 5 fields (reasoning is optional)", () => {
-      const schema = createEnrichmentResponseSchema();
+      const schema = createEnrichmentResponseSchema() as any;
       const items = schema.items as any;
       expect(items.required).toContain("canonicalFingerprint");
       expect(items.required).toContain("displayName");
@@ -1108,6 +1108,7 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
       clearGeminiCache();
       configureGeminiCache(3600000);
       const bigCache = Array.from({ length: 510 }, (_, i) => ({
+        canonicalFingerprint: `v1__fp_${i}`,
         fingerprint: `v1__fp_${i}`,
         displayName: `Product ${i}`,
         categoryId: "outros",

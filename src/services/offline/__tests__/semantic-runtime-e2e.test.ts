@@ -182,11 +182,11 @@ async function flushReplay(): Promise<void> {
     }
     const data = rawData ?? {};
     if (op.operation === "updateDoc") {
-      (await import("firebase/firestore")).updateDoc({ path: op.path }, data);
+      (await import("firebase/firestore")).updateDoc({ path: op.path } as any, data as any);
     } else if (op.operation === "setDoc") {
-      (await import("firebase/firestore")).setDoc({ path: op.path }, data, { merge: true });
+      (await import("firebase/firestore")).setDoc({ path: op.path } as any, data as any, { merge: true });
     } else if (op.operation === "deleteDoc") {
-      (await import("firebase/firestore")).deleteDoc({ path: op.path });
+      (await import("firebase/firestore")).deleteDoc({ path: op.path } as any);
     }
     await completeWrite(op.id);
   }
@@ -309,7 +309,7 @@ describe("semantic-runtime-e2e", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(advancedItem, enrichment, context);
+    const result = safeApplySemanticToItem(advancedItem, enrichment as any, context);
     expect(result.applied).toBe(false);
     expect(result.reason).toContain("stale");
   });

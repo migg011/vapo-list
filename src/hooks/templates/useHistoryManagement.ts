@@ -43,8 +43,14 @@ class ExistingRecordError extends Error {
   }
 }
 
-const historicoDoc = (id: string, hid: string) => doc(db, "salas", id, "historico", hid);
-const itemDoc = (listId: string, itemId: string) => doc(db, "salas", listId, "items", itemId);
+const historicoDoc = (id: string, hid: string) => {
+  if (!db) throw new Error('Firestore not initialized');
+  return doc(db, "salas", id, "historico", hid);
+};
+const itemDoc = (listId: string, itemId: string) => {
+  if (!db) throw new Error('Firestore not initialized');
+  return doc(db, "salas", listId, "items", itemId);
+};
 
 function buildMonthSnapshot(monthKey: string, items: Item[], categories: Category[]): HistoryRecord {
   const categoryTotals: HistoryRecord["categoryTotals"] = {};
@@ -144,6 +150,7 @@ export function useHistoryManagement(
         batchOps,
         () => {
           const dbOps = currentItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
+          if (!db) throw new Error('Firestore not initialized');
           return executeChunkedBatch(db, dbOps);
         },
         { priority: 'low' },
@@ -173,6 +180,7 @@ export function useHistoryManagement(
 
     setIsFinalizing(true);
     try {
+      if (!db) throw new Error('Firestore not initialized');
       await runTransaction(db, async (tx) => {
         const ref = historicoDoc(sharedListId, monthKey);
         const existingInTxn = await tx.get(ref);
@@ -221,6 +229,7 @@ export function useHistoryManagement(
       historyOps,
       () => {
         const dbOps = currentHistory.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
+        if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
       { priority: 'low' },

@@ -7,6 +7,8 @@ export interface FinancialMetrics {
   parserPriceAmbiguities: number;
   /** Semantic enrichment payloads discarded because the item changed after scheduling */
   semanticGuardDiscardStale: number;
+  /** Semantic enrichment payloads discarded because the item was already enriched */
+  semanticGuardAlreadyEnriched: number;
   /** Semantic enrichment payloads blocked because they contained financial fields */
   semanticGuardBlockFinancialField: number;
   /** Items where financial monotonicity was enforced (totalPrice = qty × price) */
@@ -23,6 +25,7 @@ const metrics: FinancialMetrics = {
   invariantViolations: 0,
   parserPriceAmbiguities: 0,
   semanticGuardDiscardStale: 0,
+  semanticGuardAlreadyEnriched: 0,
   semanticGuardBlockFinancialField: 0,
   semanticGuardFinancialMonotonicity: 0,
   semanticGuardApplied: 0,
@@ -47,5 +50,5 @@ export function resetFinancialMetrics(): void {
 }
 
 export function logFinancialMetrics(): void {
-  console.log("[FinancialMetrics]", JSON.stringify(metrics, null, 2));
+  /* console output removed — kept for future integration */
 }

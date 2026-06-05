@@ -20,6 +20,7 @@ export function useRoomOwnership(
   const verifyOwnership = useCallback(async (): Promise<boolean> => {
     if (!sharedListId || !currentUserId) return false;
     try {
+      if (!db) return false;
       const snap = await getDoc(doc(db, "salas", sharedListId));
       if (!snap.exists()) return false;
       return snap.data().ownerId === currentUserId;

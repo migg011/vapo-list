@@ -1,4 +1,4 @@
-import type { Item, WritePayload, EnrichmentPayload } from "@/types";
+import type { Item, WritePayload } from "@/types";
 import { recordFinancialMetric } from "./metrics";
 
 /**
@@ -60,7 +60,7 @@ export function createSemanticContext(item: Item): SemanticContext {
       price: item.price,
       totalPrice: item.totalPrice,
     },
-    capturedUpdatedAt: item.updatedAt,
+    capturedUpdatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : undefined,
   };
 }
 
@@ -162,7 +162,6 @@ export function safeApplySemanticToItem(
       applied: false,
       reason: `Enrichment stale: semanticVersion changed (ctx:${context.semanticVersion}, current:${existingItem.semanticVersion ?? 0}) or financial snapshot diverged`,
     };
-    console.log('[SEMANTIC_GUARD] stale — rejected', result);
     return result;
   }
 
@@ -170,12 +169,10 @@ export function safeApplySemanticToItem(
   if ((existingItem.semanticVersion ?? 0) > 0) {
     recordFinancialMetric("semanticGuardAlreadyEnriched", 1);
     const result = { applied: false, reason: "item already enriched (semanticVersion > 0)" };
-    console.log('[SEMANTIC_GUARD] already enriched — rejected', result);
     return result;
   }
 
   if (isFinanciallyResolved(existingItem)) {
-    console.log('[SEMANTIC_GUARD] financially resolved item', { qty: existingItem.qty, price: existingItem.price, totalPrice: existingItem.totalPrice });
     recordFinancialMetric("semanticGuardFinancialMonotonicity", 1);
   }
 
@@ -195,9 +192,9 @@ export function safeApplySemanticToItem(
   };
 
   for (const key of ALLOWED_SEMANTIC_FIELDS) {
-    const val = (enrichment as Record<string, unknown>)[key];
+    const val = (enrichment as unknown as Record<string, unknown>)[key];
     if (val !== undefined) {
-      (updatedItem as Record<string, unknown>)[key] = val;
+      (updatedItem as unknown as Record<string, unknown>)[key] = val;
     }
   }
 

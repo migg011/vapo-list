@@ -9,6 +9,7 @@ async function deleteSubcollectionInBatches(
   listId: string,
   subCol: string,
 ): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized');
   while (true) {
     const snap = await getDocs(
       collection(db, "salas", listId, subCol),
@@ -38,6 +39,7 @@ export interface CascadeDeleteResult {
 export function cascadeDeleteRoom(listId: string): Promise<CascadeDeleteResult> {
   return (async () => {
     try {
+      if (!db) throw new Error('Firestore not initialized');
       for (const subCol of SUBCOLLECTIONS) {
         await deleteSubcollectionInBatches(listId, subCol);
       }

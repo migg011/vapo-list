@@ -35,7 +35,6 @@ describe('featureFlags', () => {
   it('getAllOfflineFlags retorna copia', () => {
     const flags = getAllOfflineFlags();
     expect(flags.ENABLE_OFFLINE_QUEUE).toBe(true);
-    flags.ENABLE_OFFLINE_QUEUE = true;
     expect(isOfflineFeatureEnabled('ENABLE_OFFLINE_QUEUE')).toBe(true);
   });
 

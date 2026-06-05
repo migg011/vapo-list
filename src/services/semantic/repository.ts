@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, getDocs, collection, query, orderBy, limit as fbLimit } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { getDb } from "@/lib/firebase";
 import type { SemanticDictionaryEntry } from "./types";
 import { isFeatureEnabled } from "./featureFlags";
 import { recordSemanticMetric } from "./metrics";
@@ -11,7 +11,7 @@ const WRITE_COOLDOWN_MS = 300_000;
 const lastWriteTime = new Map<string, number>();
 
 function entryDoc(fingerprint: string) {
-  return doc(db, COLLECTION, fingerprint);
+  return doc(getDb(), COLLECTION, fingerprint);
 }
 
 function canWrite(fingerprint: string, newConfidence: { level: string; score: number }): boolean {
@@ -87,7 +87,7 @@ export async function hydrateTopEntries(count: number = HYDRATION_LIMIT): Promis
   if (!isFeatureEnabled("ENABLE_HYDRATION_ON_BOOT")) return [];
   try {
     const q = query(
-      collection(db, COLLECTION),
+      collection(getDb(), COLLECTION),
       orderBy("updatedAt", "desc"),
       fbLimit(count)
     );

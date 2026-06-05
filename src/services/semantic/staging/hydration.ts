@@ -88,14 +88,12 @@ async function processBatch(batch: { jobs: HydrationJob[]; createdAt: number }):
 }
 
 async function processSingleJob(job: HydrationJob): Promise<void> {
-  console.log("[PROCESS JOB]", job.rawName, "len:", job.rawName.length);
   try {
     const { rawName, fingerprint, categoryId } = job;
 
     shadowCompare(rawName, rawName);
 
     const lookup = await lookupSemantic(rawName);
-    console.log("[LOOKUP]", rawName, "hit:", lookup.hit, "occurrences:", getHydrationOccurrences(fingerprint));
 
     if (lookup.hit && lookup.entry) {
       recordSemanticMetric('hydration:lookup:hit', { fingerprint });
@@ -110,8 +108,6 @@ async function processSingleJob(job: HydrationJob): Promise<void> {
     occurrenceCache.set(fingerprint, currentOccurrences);
 
     recordSemanticMetric('hydration:occurrence', { fingerprint, occurrences: currentOccurrences });
-
-    console.log("[OCCURRENCES]", rawName, currentOccurrences, "/", MIN_OCCURRENCES_FOR_DICTIONARY);
 
     if (currentOccurrences < MIN_OCCURRENCES_FOR_DICTIONARY) {
       recordSemanticMetric('hydration:deferred:insufficient_occurrences', {
@@ -131,8 +127,6 @@ async function processSingleJob(job: HydrationJob): Promise<void> {
       false,
     );
 
-    console.log("[REGISTER CALL]", rawName, categoryId, currentOccurrences);
-    console.log("[HYDRATION] registering", rawName, categoryId, currentOccurrences);
     registerFromRaw(rawName, categoryId, catLabel, 'heuristic', false);
     recordSemanticMetric('hydration:registered', { fingerprint, source: 'manual_parse', occurrences: currentOccurrences });
 
@@ -160,7 +154,7 @@ async function processSingleJob(job: HydrationJob): Promise<void> {
       error: err instanceof Error ? err.message : String(err),
     });
   } finally {
-    clearPendingHydration(fingerprint);
+    clearPendingHydration(job.fingerprint);
   }
 }
 

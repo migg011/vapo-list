@@ -291,7 +291,7 @@ describe("normalizeNFCeUrl → validateNFCeQRCode flow", () => {
     const url = `https://www.nfce.fazenda.sp.gov.br/qrcode?p=${CHAVE_44}`;
     const r = validateNFCeQRCode(url);
     expect(r.valid).toBe(true);
-    expect(r.data?.state).toBe("SP");
+    if (r.valid) expect(r.data.state).toBe("SP");
   });
 
   it("accepts dfe.ms.gov.br domain (SEFAZ-MS)", () => {
@@ -299,7 +299,7 @@ describe("normalizeNFCeUrl → validateNFCeQRCode flow", () => {
     const url = `https://www.dfe.ms.gov.br/nfce/consulta?p=${msChave}`;
     const r = validateNFCeQRCode(url);
     expect(r.valid).toBe(true);
-    expect(r.data?.state).toBe("MS");
+    if (r.valid) expect(r.data.state).toBe("MS");
   });
 
   it("accepts app.sefaz.es.gov.br domain (SEFAZ-ES)", () => {
@@ -307,7 +307,7 @@ describe("normalizeNFCeUrl → validateNFCeQRCode flow", () => {
     const url = `https://app.sefaz.es.gov.br/consultaNFCe?p=${esChave}`;
     const r = validateNFCeQRCode(url);
     expect(r.valid).toBe(true);
-    expect(r.data?.state).toBe("ES");
+    if (r.valid) expect(r.data.state).toBe("ES");
   });
 
   it("accepts sefa.pa.gov.br domain (SEFAZ-PA)", () => {
@@ -315,7 +315,7 @@ describe("normalizeNFCeUrl → validateNFCeQRCode flow", () => {
     const url = `https://www.sefa.pa.gov.br/nfce/consulta?p=${paChave}`;
     const r = validateNFCeQRCode(url);
     expect(r.valid).toBe(true);
-    expect(r.data?.state).toBe("PA");
+    if (r.valid) expect(r.data.state).toBe("PA");
   });
 
   it("upgrades http:// to https:// before validation", () => {

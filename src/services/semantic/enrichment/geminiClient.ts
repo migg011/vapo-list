@@ -19,7 +19,7 @@ function getApiKey(): string {
   if (typeof import.meta !== "undefined" && import.meta.env) {
     return (import.meta.env as Record<string, string | undefined>).VITE_GEMINI_API_KEY || "";
   }
-  return (globalThis as Record<string, string | undefined>).__GEMINI_API_KEY || "";
+  return (globalThis as unknown as Record<string, string | undefined>).__GEMINI_API_KEY || "";
 }
 
 export interface GeminiClientConfig {

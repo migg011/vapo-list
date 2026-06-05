@@ -77,7 +77,8 @@ async function applySilentUpdate(
         ...markerPayload,
         updatedAt: serverTimestamp(),
       };
-      return updateDoc(doc(db, "salas", listId, "items", listItem.id), directPayload);
+      if (!db) throw new Error('Firestore not initialized');
+      return updateDoc(doc(db, "salas", listId, "items", listItem.id), directPayload as Record<string, import('firebase/firestore').FieldValue>);
     },
     { priority: "critical", deduplicationKey: `reconcile:${listItem.id}` },
   );
@@ -200,7 +201,8 @@ export async function addImpulseItems(
             ...markerPayload,
             createdAt: serverTimestamp(),
           };
-          return setDoc(doc(db, "salas", listId, "items", itemId), directPayload);
+          if (!db) throw new Error('Firestore not initialized');
+          return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
         },
         { priority: "critical", deduplicationKey: `impulse:${itemId}` },
       );

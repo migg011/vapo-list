@@ -99,6 +99,7 @@ function findTopCategory(totals: HistoryRecord['categoryTotals']): { id: string;
 
 export async function seedHistory(sharedListId: string): Promise<void> {
   if (!sharedListId) throw new Error('sharedListId é obrigatório');
+  if (!db) throw new Error('Firestore not initialized');
 
   const monthKeys = getPastMonthKeys(6);
   const allDefs = [...PROFILE_A, ...PROFILE_B, ...PROFILE_C];
@@ -158,6 +159,7 @@ export async function seedHistory(sharedListId: string): Promise<void> {
 
 export async function repairCategoryTotals(sharedListId: string): Promise<{ repaired: number }> {
   if (!sharedListId) throw new Error('sharedListId é obrigatório');
+  if (!db) throw new Error('Firestore not initialized');
 
   const col = collection(db, 'salas', sharedListId, 'historico');
   const snap = await getDocs(query(col));

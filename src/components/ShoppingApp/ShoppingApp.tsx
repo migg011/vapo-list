@@ -35,7 +35,7 @@ import type { ItemSegment } from '@/lib/detectItemSegments';
 import { fetchNFCeHtml } from '@/services/nfce/nfceLookup';
 import type { NFCeData } from '@/services/nfce/types';
 import { db } from '@/lib/firebase';
-import { doc, setDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
 import { writeThrough } from '@/services/offline/writeThrough';
 import { markIncrement, markTimestamp } from '@/services/offline/serializer';
 import styles from './ShoppingApp.module.css';
@@ -123,8 +123,8 @@ export default function ShoppingApp() {
       await writeThrough(
         `salas/${listId}/items/${itemId}`,
         'setDoc',
-        payload as WritePayload,
-        () => setDoc(doc(db, 'salas', listId, 'items', itemId), payload),
+        payload as unknown as WritePayload,
+        () => { if (!db) throw new Error('Firestore not initialized'); return setDoc(doc(db, 'salas', listId, 'items', itemId), payload); },
         { priority: 'critical', deduplicationKey: `item:${itemId}` },
       );
       return true;
@@ -158,7 +158,6 @@ export default function ShoppingApp() {
     const listId = sharedListIdRef.current;
     if (!listId) return;
     const unsub = onDictionaryUpdate((entry) => {
-      console.log("[OBSERVER]", entry.canonicalFingerprint, entry.categoryId, entry.displayName);
       const fp = entry.canonicalFingerprint;
       const currentItems = itemsRef.current;
       for (const item of currentItems) {
@@ -166,7 +165,7 @@ export default function ShoppingApp() {
         if (itemFp === fp) {
           enrichItemFromDictionary(item, entry, listId).then((res) => {
             if (res.applied) {
-              console.log(`[Enrichment] "${item.name}" → ${entry.displayName}`);
+              /* enrichment applied silently */
             }
           });
         }
@@ -231,7 +230,7 @@ export default function ShoppingApp() {
         }
         const markerData: WritePayload = {
           ...reconciled.writePayload,
-          qty: markIncrement(finalQty),
+          qty: markIncrement(finalQty) as unknown as number,
           status: 'pending',
         };
         if (markerData.authorityVersion !== undefined) {
@@ -245,7 +244,7 @@ export default function ShoppingApp() {
           markerData,
           () => {
             const directUpdate: WritePayload = {
-              qty: increment(finalQty),
+              qty: increment(finalQty) as unknown as number,
               price: reconciled.writePayload.price as number | null ?? null,
               totalPrice: reconciled.writePayload.totalPrice as number | null ?? null,
               status: 'pending',
@@ -253,7 +252,8 @@ export default function ShoppingApp() {
               originId: causal.originId,
               updatedAt: serverTimestamp(),
             };
-            return updateDoc(doc(db, 'salas', listId, 'items', existing.id), directUpdate);
+            if (!db) throw new Error('Firestore not initialized');
+            return updateDoc(doc(db, 'salas', listId, 'items', existing.id), directUpdate as DocumentData);
           },
           { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
         );
@@ -286,7 +286,8 @@ export default function ShoppingApp() {
             };
             if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
             if (item.rawName) directPayload.rawName = item.rawName;
-            return setDoc(doc(db, 'salas', listId, 'items', itemId), directPayload);
+            if (!db) throw new Error('Firestore not initialized');
+            return setDoc(doc(db, 'salas', listId, 'items', itemId), directPayload as DocumentData);
           },
           { priority: 'critical', deduplicationKey: `item:${itemId}` },
         );

@@ -6,6 +6,7 @@ const TOUCH_THROTTLE_MS = 30_000;
 const lastTouch = new Map<string, number>();
 
 export function touchRoom(listId: string): void {
+  if (!db) return;
   const now = Date.now();
   const last = lastTouch.get(listId);
   if (last && now - last < TOUCH_THROTTLE_MS) return;

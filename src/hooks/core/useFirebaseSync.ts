@@ -161,7 +161,7 @@ export function useFirebaseSync(
         const currentVersion = existing?.authorityVersion ?? 0;
 
         if (incomingVersion < currentVersion) {
-          recordWriteEvent({ operationId: `snapshot-items-version-stale-${Date.now()}`, path: `salas/${sharedListId}/items/${d.id}`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'version_regression', details: `local=${currentVersion}>snapshot=${incomingVersion}` });
+          recordWriteEvent({ operationId: `snapshot-items-version-stale-${Date.now()}`, path: `salas/${sharedListId}/items/${d.id}`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: `version_regression:local=${currentVersion}>snapshot=${incomingVersion}` });
           remote.push(existing!);
           continue;
         }
