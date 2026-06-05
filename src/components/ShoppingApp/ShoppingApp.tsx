@@ -4,6 +4,8 @@ import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
 import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import { NFCeScannerModal } from '@/components/NFCeScanner/NFCeScannerModal';
+import { ImpulseItemsModal } from '@/components/NFCeScanner/ImpulseItemsModal';
+import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -65,6 +67,8 @@ export default function ShoppingApp() {
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [batchSegments, setBatchSegments] = useState<ItemSegment[] | null>(null);
+  const [impulseItems, setImpulseItems] = useState<ParsedItem[] | null>(null);
+  const [isImportingImpulses, setIsImportingImpulses] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const handlers = useShoppingAppHandlers(list);
@@ -345,6 +349,25 @@ export default function ShoppingApp() {
     setBatchSegments(null);
   }, [handleBulkImportItem, showToast]);
 
+  const handleAddImpulses = useCallback(async (items: ParsedItem[]) => {
+    const listId = sharedListIdRef.current;
+    if (!listId || isImportingImpulses) return;
+    setIsImportingImpulses(true);
+    try {
+      await addImpulseItems(items, listId);
+      showToast(`${items.length} ${items.length === 1 ? "item adicionado" : "itens adicionados"} ao histórico`, "success", 3000);
+    } catch {
+      showToast("Erro ao adicionar itens", "error");
+    } finally {
+      setIsImportingImpulses(false);
+      setImpulseItems(null);
+    }
+  }, [showToast]);
+
+  const handleDiscardImpulses = useCallback(() => {
+    setImpulseItems(null);
+  }, []);
+
   const handleBatchCancel = useCallback(() => {
     setBatchSegments(null);
   }, []);
@@ -354,7 +377,23 @@ export default function ShoppingApp() {
     try {
       const result = await fetchNFCeHtml(data);
       if (result.kind === "success") {
-        setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
+        const listId = sharedListIdRef.current;
+        if (!listId) {
+          setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
+          return;
+        }
+        const { matched, impulses } = await reconcileListWithNFCe(
+          result.items,
+          itemsRef.current,
+          listId,
+        );
+        if (matched.length > 0) {
+          const msg = `${matched.length} ${matched.length === 1 ? "item atualizado" : "itens atualizados"} automaticamente`;
+          showToast(msg, "success", 3000);
+        }
+        if (impulses.length > 0) {
+          setImpulseItems(impulses);
+        }
       } else if (result.kind === "unavailable") {
         showToast("SEFAZ indisponível no momento", "warning", 5000);
       } else {
@@ -565,6 +604,13 @@ export default function ShoppingApp() {
         items={batchSegments ?? []}
         onConfirm={handleBatchConfirm}
         onCancel={handleBatchCancel}
+      />
+      <ImpulseItemsModal
+        open={impulseItems !== null}
+        onOpenChange={(open) => { if (!open && !isImportingImpulses) setImpulseItems(null); }}
+        items={impulseItems ?? []}
+        onAddToHistory={handleAddImpulses}
+        onDiscard={handleDiscardImpulses}
       />
       <RecurringItemsModal
         open={state.modals.recurring.open}
