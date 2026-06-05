@@ -99,11 +99,12 @@ export function RecurringItemsModal({
       const newKeys = new Set(addedKeys);
       for (const it of toAdd) newKeys.add(normalizeForDedup(it.name));
       setAddedKeys(newKeys);
+      onOpenChange(false);
     } finally {
       importingRef.current = false;
       setIsImporting(false);
     }
-  }, [items, existingSet, addedKeys, onAddAll]);
+  }, [items, existingSet, addedKeys, onAddAll, onOpenChange]);
 
   const pendingAddCount = useMemo(
     () =>

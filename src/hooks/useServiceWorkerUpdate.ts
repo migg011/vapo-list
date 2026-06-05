@@ -89,23 +89,20 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
 
     sessionStorage.setItem("vapolist-updated", "1");
 
-    const swActivated = new Promise<boolean>((resolve) => {
-      const onControllerChange = () => {
-        navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-        resolve(true);
-      };
-      navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    let reloaded = false;
+    const safeReload = () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
 
-      setTimeout(() => {
-        navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-        resolve(false);
-      }, 10000);
+    navigator.serviceWorker.addEventListener("controllerchange", safeReload, {
+      once: true,
     });
 
     waitingSW.postMessage({ type: "SKIP_WAITING" });
 
-    const activated = await swActivated;
-    window.location.reload();
+    setTimeout(safeReload, 300);
   }, [waitingSW]);
 
   const dismissUpdate = useCallback(() => {
