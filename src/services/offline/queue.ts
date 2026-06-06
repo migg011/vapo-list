@@ -77,6 +77,9 @@ export async function enqueueWrite(
         last.data = sumIncrementDeltas(last.data, op.data);
         last.attemptCount = 0;
         last.lastError = undefined;
+        const mergedData = last.data as Record<string, unknown> | undefined;
+        const mergedAv = mergedData?.authorityVersion as number | undefined;
+        last.dataIntegrityHash = await computeIntegrityHash(last.data, last.id, last.path, mergedAv);
         await saveWrite(last);
         recordWriteEvent({ operationId: last.id, path, operation, timestamp: Date.now(), status: 'coalesced' });
         return last.id;

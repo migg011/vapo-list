@@ -1,10 +1,22 @@
+function canonicalStringify(value: unknown): string {
+  if (value === null) return 'null';
+  const t = typeof value;
+  if (t !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return '[' + value.map(canonicalStringify).join(',') + ']';
+  }
+  const keys = Object.keys(value as Record<string, unknown>).sort();
+  const pairs = keys.map((k) => JSON.stringify(k) + ':' + canonicalStringify((value as Record<string, unknown>)[k]));
+  return '{' + pairs.join(',') + '}';
+}
+
 export async function computeIntegrityHash(
   data: unknown,
   operationId: string,
   path: string,
   authorityVersion?: number,
 ): Promise<string> {
-  const canonical = JSON.stringify({
+  const canonical = canonicalStringify({
     d: data,
     i: operationId,
     p: path,
