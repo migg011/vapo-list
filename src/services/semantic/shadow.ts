@@ -21,14 +21,16 @@ export function shadowCompare(rawName: string, oldResult: string): ShadowCompari
   const semantic = normalizeProductName(rawName);
   const oldFp = stripAccents(oldResult.toLowerCase())
     .replace(/[^a-z0-9]/g, "");
+  const newFp = semantic.fingerprint;
+  const newFpNormalized = newFp.replace(/^v\d+__/, "");
 
   const comparison: ShadowComparison = {
     rawName,
     oldNormalization: oldResult,
     newCanonicalName: semantic.canonicalName,
     oldFingerprint: oldFp,
-    newFingerprint: semantic.fingerprint,
-    diverges: oldFp !== semantic.fingerprint,
+    newFingerprint: newFp,
+    diverges: oldFp !== newFpNormalized,
   };
 
   shadowLog.push(comparison);
@@ -42,7 +44,7 @@ export function shadowCompare(rawName: string, oldResult: string): ShadowCompari
       old: oldResult,
       new: semantic.canonicalName,
       oldFp: oldFp,
-      newFp: semantic.fingerprint,
+      newFp: newFp,
     });
   }
 

@@ -35,7 +35,7 @@ service cloud.firestore {
     // --- ROOM RULES ---
     
     match /salas/{salaId} {
-      allow get: if isAuthenticated() && isRoomMember(salaId);
+      allow get: if isAuthenticated();
       allow list: if false;
       
       allow create: if isAuthenticated() && isServerTimestamp('createdAt') &&
@@ -58,24 +58,19 @@ service cloud.firestore {
       
       // Items
       match /items/{itemId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated();
         
         allow create, update: if 
           isAuthenticated() &&
           isRoomMember(salaId) &&
-          // name: validate type + no HTML tags (only when being written)
           (resource == null || !('name' in request.resource.data.diff(resource.data).affectedKeys()) ||
            (isValidName(request.resource.data.name) && hasNoHtmlTags(request.resource.data.name))) &&
-          // qty: validate type + range (only when being written)
           (resource == null || !('qty' in request.resource.data.diff(resource.data).affectedKeys()) ||
            (isInt(request.resource.data.qty) && request.resource.data.qty > 0)) &&
-          // status: validate enum (only when being written)
           (resource == null || !('status' in request.resource.data.diff(resource.data).affectedKeys()) ||
            request.resource.data.status in ['pending', 'bought', 'skip']) &&
-          // price: validate type (only when being written)
           (resource == null || !('price' in request.resource.data.diff(resource.data).affectedKeys()) ||
            request.resource.data.price == null || request.resource.data.price is number) &&
-          // totalPrice: validate type + consistency (only when being written)
           (resource == null || !('totalPrice' in request.resource.data.diff(resource.data).affectedKeys()) ||
            (request.resource.data.totalPrice == null || request.resource.data.totalPrice is number)) &&
           isString(request.resource.data.get('categoryId', '')) &&
@@ -100,7 +95,7 @@ service cloud.firestore {
       
       // Monthly History
       match /historico/{recordId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated();
         allow create: if isAuthenticated() && isRoomMember(salaId) && recordId.matches('^[0-9]{4}-[0-9]{2}$');
         allow update, delete: if false;
       }
