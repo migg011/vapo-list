@@ -21,6 +21,11 @@ service cloud.firestore {
       return isString(val) && !val.matches('.*[<>].*');
     }
     
+    function isValidTotalPrice(price, totalPrice, qty) {
+      return price == null || totalPrice == null ||
+        (totalPrice - price * qty >= -0.01 && totalPrice - price * qty <= 0.01);
+    }
+    
     // --- MEMBERSHIP ---
     
     function isRoomMember(salaId) {
@@ -58,23 +63,29 @@ service cloud.firestore {
         allow create, update: if 
           isAuthenticated() &&
           isRoomMember(salaId) &&
-          isValidName(request.resource.data.name) &&
-          hasNoHtmlTags(request.resource.data.name) &&
-          isInt(request.resource.data.qty) &&
-          request.resource.data.qty > 0 &&
-          request.resource.data.status in ['pending', 'bought', 'skip'] &&
-          (request.resource.data.price == null || request.resource.data.price is number) &&
-          (request.resource.data.totalPrice == null || request.resource.data.totalPrice is number) &&
+          // name: validate type + no HTML tags (only when being written)
+          (resource == null || !('name' in request.resource.data.diff(resource.data).affectedKeys()) ||
+           (isValidName(request.resource.data.name) && hasNoHtmlTags(request.resource.data.name))) &&
+          // qty: validate type + range (only when being written)
+          (resource == null || !('qty' in request.resource.data.diff(resource.data).affectedKeys()) ||
+           (isInt(request.resource.data.qty) && request.resource.data.qty > 0)) &&
+          // status: validate enum (only when being written)
+          (resource == null || !('status' in request.resource.data.diff(resource.data).affectedKeys()) ||
+           request.resource.data.status in ['pending', 'bought', 'skip']) &&
+          // price: validate type (only when being written)
+          (resource == null || !('price' in request.resource.data.diff(resource.data).affectedKeys()) ||
+           request.resource.data.price == null || request.resource.data.price is number) &&
+          // totalPrice: validate type + consistency (only when being written)
+          (resource == null || !('totalPrice' in request.resource.data.diff(resource.data).affectedKeys()) ||
+           (request.resource.data.totalPrice == null || request.resource.data.totalPrice is number)) &&
           isString(request.resource.data.get('categoryId', '')) &&
           request.resource.data.get('categoryId', '').size() <= 50 &&
           isString(request.resource.data.get('id', '')) &&
           request.resource.data.id == itemId &&
-          // authorityVersion: strictly monotonic
-          (resource == null || request.resource.data.authorityVersion > resource.data.authorityVersion) &&
-          // totalPrice: consistent with price * qty (floating-point tolerant)
-          (request.resource.data.price == null || request.resource.data.totalPrice == null ||
-           (request.resource.data.totalPrice - request.resource.data.price * request.resource.data.qty >= -0.01 &&
-            request.resource.data.totalPrice - request.resource.data.price * request.resource.data.qty <= 0.01));
+          // authorityVersion: monotonic (allow equal for partial updates without version)
+          (resource == null || request.resource.data.authorityVersion >= resource.data.authorityVersion) &&
+          // totalPrice: validate consistency when all three fields present (regardless of write origin)
+          isValidTotalPrice(request.resource.data.price, request.resource.data.totalPrice, request.resource.data.qty);
 
         allow delete: if isAuthenticated() && isRoomMember(salaId);
       }

@@ -138,8 +138,11 @@ export function useFirebaseSync(
     const unsubItems = onSnapshot(itemsCol, (snap) => {
       if (!isMounted || sessionEnded) return;
 
+      // Ignore snapshots while local writes are pending — avoids UI flicker
+      // from the race between optimistic local state and server confirmation
       if (snap.metadata.hasPendingWrites) {
         recordWriteEvent({ operationId: `snapshot-items-pending-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+        return;
       }
 
       if (!snap.metadata.fromCache) {
