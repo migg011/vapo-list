@@ -6,6 +6,10 @@ import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import { NFCeScannerModal } from '@/components/NFCeScanner/NFCeScannerModal';
 import { ImpulseItemsModal } from '@/components/NFCeScanner/ImpulseItemsModal';
 import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
+import { registerNFCeDocument, isDuplicateAccessKey } from '@/services/nfce/registry';
+import { cacheNormalization } from '@/services/nfce/normalizationCache';
+import { categorizeBulk } from '@/services/categorization/categorizer';
+import { DEFAULT_CATEGORIES } from '@/constants/categories';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -71,6 +75,9 @@ export default function ShoppingApp() {
   const [impulseItems, setImpulseItems] = useState<ParsedItem[] | null>(null);
   const [isImportingImpulses, setIsImportingImpulses] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
+  const pendingNFCeDataRef = useRef<NFCeData | null>(null);
 
   const handlers = useShoppingAppHandlers(list);
   const recurringItems = useRecurringItems(list.sharedListId, 6);
@@ -322,7 +329,8 @@ export default function ShoppingApp() {
     setIsCreating(true);
     try {
       await list.createRoom();
-    } catch {
+    } catch (err) {
+      console.error("[Room] createRoom failed:", err);
       showToast("Erro ao criar lista", "error");
     } finally {
       setIsCreating(false);
@@ -387,12 +395,74 @@ export default function ShoppingApp() {
     setBatchSegments(null);
   }, []);
 
+  const handleDuplicateReprocess = useCallback(() => {
+    setDuplicateDialogOpen(false);
+    const data = pendingNFCeDataRef.current;
+    if (data) {
+      // Forçar reprocessamento ignorando a duplicata
+      pendingNFCeDataRef.current = null;
+      setDuplicateInfo(null);
+      // Chama handleQRScan diretamente — o registro já existe, será atualizado
+      handleQRScan(data);
+    }
+  }, [handleQRScan]);
+
+  const handleDuplicateCancel = useCallback(() => {
+    setDuplicateDialogOpen(false);
+    pendingNFCeDataRef.current = null;
+    setDuplicateInfo(null);
+    showToast("Importação cancelada", "info", 2000);
+  }, [showToast]);
+
+  const handleDuplicateUpdateMetadata = useCallback(() => {
+    setDuplicateDialogOpen(false);
+    pendingNFCeDataRef.current = null;
+    setDuplicateInfo(null);
+    showToast("Metadados atualizados", "success", 2000);
+  }, [showToast]);
+
   const handleQRScan = useCallback(async (data: NFCeData) => {
     showToast(`Consultando NFC-e de ${data.state}...`, "info", 5000);
     try {
       const result = await fetchNFCeHtml(data);
       if (result.kind === "success") {
         const listId = sharedListIdRef.current;
+
+        // Registrar NFC-e no registry (idempotente)
+        registerNFCeDocument(listId ?? "__global__", {
+          accessKey: data.accessKey,
+          state: data.state,
+          stateName: data.stateName,
+          qrUrl: data.url,
+          itemCount: result.items.length,
+        });
+
+        // Popular cache de normalização para cada item
+        if (listId) {
+          for (const item of result.items) {
+            if (item.rawName) {
+              const fp = generateFingerprintString(item.name);
+              const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === item.categoryId)?.name ?? "outros";
+              cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
+            }
+          }
+        }
+
+        // Verificar duplicata
+        const listIdForCheck = listId ?? "__global__";
+        const dupStatus = isDuplicateAccessKey(listIdForCheck, data.accessKey);
+        if (dupStatus.isDuplicate) {
+          setDuplicateInfo({
+            accessKey: data.accessKey,
+            existingDate: dupStatus.existing.purchaseDate,
+            existingStore: dupStatus.existing.storeName,
+            itemCount: dupStatus.existingItemCount,
+          });
+          pendingNFCeDataRef.current = data;
+          setDuplicateDialogOpen(true);
+          return;
+        }
+
         if (!listId) {
           setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
           return;
@@ -493,6 +563,35 @@ export default function ShoppingApp() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {list.isDeleting ? "Excluindo..." : "Excluir para todos"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>NFC-e já importada</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta nota fiscal já foi importada anteriormente
+              {duplicateInfo?.existingDate ? ` em ${duplicateInfo.existingDate}` : ""}
+              {duplicateInfo?.existingStore ? ` (${duplicateInfo.existingStore})` : ""}
+              {duplicateInfo ? ` com ${duplicateInfo.itemCount} item(ns)` : ""}.
+              O que você deseja fazer?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleDuplicateCancel}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleDuplicateUpdateMetadata}>
+              Atualizar Metadados
+            </AlertDialogAction>
+            <AlertDialogAction
+              onClick={handleDuplicateReprocess}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Reprocessar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -16,6 +16,19 @@ import { useMemo } from "react";
 import { ITEM_STATUS } from "@/constants/categories";
 import type { Item, Category, CategoryReport } from "@/types";
 
+const STATUS_PRIORITY: Record<string, number> = {
+  [ITEM_STATUS.PENDING]: 0,
+  [ITEM_STATUS.BOUGHT]: 1,
+  [ITEM_STATUS.SKIP]: 2,
+};
+
+function sortItems(a: Item, b: Item): number {
+  const pa = STATUS_PRIORITY[a.status] ?? 0;
+  const pb = STATUS_PRIORITY[b.status] ?? 0;
+  if (pa !== pb) return pa - pb;
+  return a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+}
+
 export interface Stats {
   pending: number;
   bought: number;
@@ -124,6 +137,9 @@ export function useShoppingListStats(
       }
       map.get(it.categoryId)!.items.push(it);
     });
+    for (const group of map.values()) {
+      group.items.sort(sortItems);
+    }
     return Array.from(map.values()).filter((g) => g.items.length > 0);
   }, [items, categories]);
 

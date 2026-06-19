@@ -1,7 +1,7 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore } from "firebase/firestore";
 import { getAuth, Auth, connectAuthEmulator } from "firebase/auth";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken, AppCheck } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 
 const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
 const ENV_FIREBASE_AUTH_DOMAIN = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
@@ -70,19 +70,22 @@ if (isFirebaseConfigured && typeof window !== "undefined") {
 
     // App Check: protege contra abuso da API fora do PWA oficial
     // Produção: definir VITE_RECAPTCHA_SITE_KEY no ambiente
-    // Desenvolvimento: usar FIREBASE_APPCHECK_DEBUG_TOKEN no console do navegador
+    // Desenvolvimento: não inicializar — App Check exige chave real ou token registrado
     try {
       if (ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
         initializeAppCheck(app, {
           provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
           isTokenAutoRefreshEnabled: true,
         });
-      } else if (import.meta.env.DEV && typeof self !== "undefined") {
-        (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-        initializeAppCheck(app, {
-          provider: new ReCaptchaEnterpriseProvider("debug-token"),
-          isTokenAutoRefreshEnabled: true,
-        });
+      } else if (import.meta.env.DEV) {
+        console.warn(
+          "[Firebase] App Check não configurado. Para ativar em dev:\n" +
+          "  1. Abra o console do navegador, execute:\n" +
+          "     self.FIREBASE_APPCHECK_DEBUG_TOKEN = true\n" +
+          "  2. Copie o token gerado e registre em:\n" +
+          "     https://console.firebase.google.com/project/_/appcheck/apps\n" +
+          "  3. Defina VITE_RECAPTCHA_SITE_KEY no .env.local para produção"
+        );
       }
     } catch {
       // App Check não é crítico para operação — falha silenciosa
