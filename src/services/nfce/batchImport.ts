@@ -17,12 +17,14 @@
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import type { WritePayload } from "@/types";
 import type { NFCeImportBatch } from "./registryTypes";
+import type { ForensicNormalizationResult, ForensicAuditReport } from "./forensicTypes";
 import { registerImportBatch, registerNFCeDocument, getBatchesByAccessKey } from "./registry";
 import {
   cacheNormalization,
   hasNormalizedEntry,
   lookupNormalized,
 } from "./normalizationCache";
+import { parseForensicDeterministic } from "./forensicPipeline";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { categorizeBulk } from "@/services/categorization/categorizer";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
@@ -48,6 +50,8 @@ export interface BatchImportItem {
   fingerprint: string;
   /** Se o nome foi obtido do cache de normalização. */
   fromCache: boolean;
+  /** Relatório de auditoria forense (quando disponível). */
+  auditoria?: ForensicAuditReport;
 }
 
 /**
@@ -62,6 +66,8 @@ export interface BatchImportResult {
   cacheHits: number;
   /** Quantos itens foram processados normalmente. */
   cacheMisses: number;
+  /** Confiança média factual do batch (derivada dos flags de auditoria). */
+  confiancaMediaFactual: number;
 }
 
 /**
@@ -89,24 +95,40 @@ export function prepareBatchImport(
   for (const item of items) {
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-    // Verificar cache de normalização primeiro
-    const cached = item.rawName ? lookupNormalized(roomId, item.rawName) : null;
+    // Usar pipeline forense para normalização completa
+    const forensicResult = item.rawName
+      ? parseForensicDeterministic(item.rawName, roomId)
+      : null;
 
     let canonicalName: string;
     let fingerprint: string;
     let categoryId: string;
     let categoryLabel: string;
     let fromCache: boolean;
+    let auditoria: ForensicAuditReport | undefined;
 
-    if (cached) {
-      // Cache hit — usar nome canônico do cache
-      canonicalName = cached.canonicalName;
-      fingerprint = cached.fingerprint;
-      categoryId = cached.categoryId;
-      categoryLabel = cached.categoryLabel;
+    if (forensicResult?.fromCache) {
+      // Cache hit via pipeline forense
+      canonicalName = forensicResult.nomeCanonico;
+      fingerprint = forensicResult.fingerprint;
+      categoryId = forensicResult.categoriaMercado;
+      categoryLabel =
+        DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ??
+        FALLBACK_CATEGORY;
       fromCache = true;
+      auditoria = forensicResult.auditoria;
+    } else if (forensicResult) {
+      // Pipeline forense processou (cache miss)
+      canonicalName = forensicResult.nomeCanonico;
+      fingerprint = forensicResult.fingerprint;
+      categoryId = forensicResult.categoriaMercado;
+      categoryLabel =
+        DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ??
+        FALLBACK_CATEGORY;
+      fromCache = false;
+      auditoria = forensicResult.auditoria;
     } else {
-      // Cache miss — processar normalmente
+      // Sem rawName — usar fallback
       canonicalName = item.name;
       fingerprint = generateFingerprintString(item.name);
       categoryId = item.categoryId || categorizeBulk(item.name);
@@ -114,18 +136,6 @@ export function prepareBatchImport(
         DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ??
         FALLBACK_CATEGORY;
       fromCache = false;
-
-      // Registrar no cache para futuras importações
-      if (item.rawName) {
-        cacheNormalization(
-          roomId,
-          item.rawName,
-          canonicalName,
-          categoryId,
-          categoryLabel,
-          fingerprint,
-        );
-      }
     }
 
     result.push({
@@ -136,6 +146,7 @@ export function prepareBatchImport(
       canonicalName,
       fingerprint,
       fromCache,
+      auditoria,
     });
   }
 
@@ -168,11 +179,24 @@ export function registerBatchImport(
   const cacheHits = linkedItems.filter((i) => i.fromCache).length;
   const cacheMisses = linkedItems.filter((i) => !i.fromCache).length;
 
+  // Calcular confiança média factual do batch
+  const confidences = linkedItems
+    .filter((i) => i.auditoria?.confiancaFactual !== undefined)
+    .map((i) => i.auditoria!.confiancaFactual);
+  const confiancaMediaFactual =
+    confidences.length > 0
+      ? Math.round(
+          (confidences.reduce((sum, c) => sum + c, 0) / confidences.length) *
+            100,
+        ) / 100
+      : 1.0;
+
   return {
     items: linkedItems,
     batch,
     cacheHits,
     cacheMisses,
+    confiancaMediaFactual,
   };
 }
 
