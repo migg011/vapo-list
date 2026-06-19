@@ -1,4 +1,4 @@
-import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { touchRoom } from "@/lib/firebaseUtils";
@@ -6,6 +6,8 @@ import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
 import type { Item, WritePayload } from "@/types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
+import { getDb } from "@/lib/firebase";
+import { generateKey } from "@/services/semantic/productMappings";
 
 export interface NFcEMatch {
   nfceItem: ParsedItem;
@@ -168,46 +170,67 @@ export async function reconcileListWithNFCe(
   return { matched, impulses: finalImpulses };
 }
 
+async function ensureProductMapping(rawName: string): Promise<void> {
+  try {
+    const db = getDb();
+    const key = generateKey(rawName);
+    const docRef = doc(db, "product_mappings", key);
+    const docSnap = await getDoc(docRef);
+    
+    if (!docSnap.exists()) {
+      const displayName = rawName.trim();
+      await setDoc(docRef, { 
+        displayName, 
+        updatedAt: Date.now() 
+      });
+    }
+  } catch (error) {
+    console.warn(`[productMappings] Could not ensure mapping for "${rawName}":`, error);
+  }
+}
+
 export async function addImpulseItems(
   items: ParsedItem[],
   listId: string,
 ): Promise<void> {
-  await Promise.allSettled(
-    items.map((item) => {
-      const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      const now = Date.now();
+  const itemWrites = items.map(async (item) => {
+    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const now = Date.now();
 
-      const markerPayload: WritePayload = {
-        id: itemId,
-        name: item.name,
-        categoryId: item.categoryId,
-        qty: item.qty,
-        price: item.price,
-        totalPrice: item.totalPrice,
-        rawName: item.rawName,
-        status: "bought",
-        createdAt: now,
-        originId,
-        authorityVersion: 1,
-      };
+    const markerPayload: WritePayload = {
+      id: itemId,
+      name: item.name,
+      categoryId: item.categoryId,
+      qty: item.qty,
+      price: item.price,
+      totalPrice: item.totalPrice,
+      rawName: item.rawName,
+      status: "bought",
+      createdAt: now,
+      originId,
+      authorityVersion: 1,
+    };
 
-      return writeThrough(
-        `salas/${listId}/items/${itemId}`,
-        "setDoc",
-        markerPayload,
-        () => {
-          const directPayload: WritePayload = {
-            ...markerPayload,
-            createdAt: serverTimestamp(),
-          };
-          if (!db) throw new Error('Firestore not initialized');
-          return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
-        },
-        { priority: "critical", deduplicationKey: `impulse:${itemId}` },
-      );
-    }),
-  );
+    await ensureProductMapping(item.rawName).catch(() => {});
+
+    return writeThrough(
+      `salas/${listId}/items/${itemId}`,
+      "setDoc",
+      markerPayload,
+      () => {
+        const directPayload: WritePayload = {
+          ...markerPayload,
+          createdAt: serverTimestamp(),
+        };
+        if (!db) throw new Error('Firestore not initialized');
+        return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
+      },
+      { priority: "critical", deduplicationKey: `impulse:${itemId}` },
+    );
+  });
+
+  await Promise.allSettled(itemWrites);
 
   touchRoom(listId);
 }

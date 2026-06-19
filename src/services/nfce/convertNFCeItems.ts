@@ -78,13 +78,12 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
     });
 
     const categoryId = categorizeBulk(item.name);
-    let semantic: ParsedItem["semantic"] = undefined;
+
+    let canonicalName = item.name;
+    let displayName = item.name;
+    let semantic: ParsedItem["semantic"] | undefined = undefined;
 
     if (useSemantic) {
-      shadowCompare(item.name, item.name);
-
-      let canonicalName = item.name;
-      let displayName = item.name;
       try {
         const normalized = await normalizeProductName(item.name);
         if (normalized && normalized.canonicalName) {
@@ -97,17 +96,15 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
         recordSemanticMetric("pipeline:normalize:error");
       }
 
-      lookupSemantic(canonicalName).then((lookup) => {
-        if (lookup.hit && lookup.entry) {
-          recordSemanticMetric("pipeline:hit", { fingerprint: lookup.fingerprint });
-        } else {
-          const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
-          registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
-          recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
-        }
-      }).catch(() => {
-        recordSemanticMetric("pipeline:lookup:error");
-      });
+      const lookup = await lookupSemantic(canonicalName).catch(() => ({ hit: false, entry: null, fingerprint: "" }));
+
+      if (lookup.hit && lookup.entry) {
+        recordSemanticMetric("pipeline:hit", { fingerprint: lookup.fingerprint });
+      } else {
+        const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
+        registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
+        recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
+      }
 
       semantic = {
         canonicalFingerprint: "",
@@ -116,7 +113,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
         categoryLabel: DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY,
         source: "heuristic",
         normalizerVersion: "1.0.0",
-      } as unknown as ParsedItem["semantic"];
+      };
     }
 
     result.push({
