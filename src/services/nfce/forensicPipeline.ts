@@ -19,6 +19,7 @@ import type {
   TransformationLevel,
   MarketCategory,
 } from "./forensicTypes";
+import { VOLATILITY_THRESHOLD } from "./forensicTypes";
 import { lookupNormalized, cacheNormalization } from "./normalizationCache";
 import { normalizeNFCeName, dedupeKeyNFCe } from "./normalizeNFCeName";
 import { categorizeBulk } from "@/services/categorization/categorizer";
@@ -236,8 +237,8 @@ export function parseForensicDeterministic(
     confiancaFactual: confianca,
   };
 
-  // 14. Persistir no cache
-  if (roomId) {
+  // 14. Persistir no cache (apenas se NÃO for volátil)
+  if (roomId && confianca >= VOLATILITY_THRESHOLD) {
     cacheNormalization(
       roomId,
       rawName,
@@ -257,6 +258,7 @@ export function parseForensicDeterministic(
     auditoria,
     fromCache: false,
     fingerprint,
+    isVolatile: confianca < VOLATILITY_THRESHOLD,
   };
 }
 
@@ -330,6 +332,7 @@ function emptyResult(rawName: string): ForensicNormalizationResult {
     },
     fromCache: false,
     fingerprint: "",
+    isVolatile: true,
   };
 }
 
@@ -366,5 +369,6 @@ function cachedToResult(
     },
     fromCache: true,
     fingerprint: cached.fingerprint,
+    isVolatile: false,
   };
 }

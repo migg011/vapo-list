@@ -11,6 +11,21 @@
 
 /* ──────────────────────── Enums & Constants ──────────────────────── */
 
+/**
+ * Limite crítico de contaminação do lote.
+ * Se QUALQUER item do lote pontuar abaixo deste valor, o lote é
+ * sinalizado como contaminado (hasContamination = true).
+ */
+export const CONTAMINATION_THRESHOLD = 0.80;
+
+/**
+ * Limite de volatilidade do item.
+ * Itens com confiança >= este valor alimentam o Cache Global.
+ * Itens com confiança < este valor são isVolatile = true e ficam
+ * isolados no escopo local da compra.
+ */
+export const VOLATILITY_THRESHOLD = 0.85;
+
 /** Classificação da unidade de medida original extraída da NFC-e. */
 export type UnitMeasure =
   | "un"   // unidade
@@ -176,4 +191,121 @@ export interface ForensicNormalizationResult {
 
   /** Fingerprint canónico para deduplicação. */
   fingerprint: string;
+
+  /**
+   * Indicador de volatilidade do item.
+   * true se a confiança factual < VOLATILITY_THRESHOLD (0.85).
+   * Itens voláteis NÃO alimentam o Cache Global nem o motor estatístico.
+   * Persistem apenas no escopo local da compra para revisão manual.
+   */
+  isVolatile: boolean;
+}
+
+/* ──────────────────────── Batch Contamination ──────────────────────── */
+
+/**
+ * Metadados factuais de risco no nível do lote (batch) ou da NFC-e pai.
+ *
+ * Calculado a partir dos filhos individuais após consolidação do lote.
+ * NUNCA é autoavaliado — é derivado exclusivamente dos flags binários
+ * de cada item individual.
+ */
+export interface BatchContaminationMetadata {
+  /**
+   * Menor confiança factual encontrada entre todos os itens do lote.
+   * Permite ao frontend e ao motor estatístico avaliar o risco mais
+   * crítico sem percorrer todos os itens.
+   */
+  minConfidenceInBatch: number;
+
+  /**
+   * Sinalizador binário de contaminação do lote.
+   * true se QUALQUER item individual pontuar abaixo de
+   * CONTAMINATION_THRESHOLD (0.80).
+   */
+  hasContamination: boolean;
+
+  /**
+   * Quantidade de itens voláteis no lote.
+   * Útil para o frontend exibir "X itens precisam de atenção".
+   */
+  volatileCount: number;
+
+  /**
+   * Quantidade total de itens no lote.
+   * Usado para cálculo de proporção e para garantir integridade matemática.
+   */
+  totalCount: number;
+
+  /**
+   * Soma de todas as confianças factuais do lote.
+   * Usado para calcular média sem precisar de reduce repetido.
+   */
+  sumConfidence: number;
+
+  /**
+   * Confiança média factual do lote (sumConfidence / totalCount).
+   * Mantido como cache para evitar recálculo.
+   */
+  avgConfidenceInBatch: number;
+}
+
+/**
+ * Resultado da consolidação de um lote de importação.
+ * Contém os itens processados, metadados de contaminação
+ * e garantia de integridade matemática.
+ */
+export interface BatchConsolidationResult {
+  /** Itens processados com classificação de volatilidade. */
+  items: BatchConsolidatedItem[];
+
+  /** Metadados de contaminação do lote (calculado a partir dos filhos). */
+  contamination: BatchContaminationMetadata;
+}
+
+/**
+ * Item consolidado no lote — extensão do BatchImportItem com
+ * classificação de volatilidade e campos de integridade.
+ */
+export interface BatchConsolidatedItem {
+  /** Nome canônico normalizado. */
+  canonicalName: string;
+
+  /** Fingerprint canônico. */
+  fingerprint: string;
+
+  /** ID único do item. */
+  itemId: string;
+
+  /** ID do batch de importação. */
+  batchId: string;
+
+  /** Chave de acesso da NFC-e de origem. */
+  accessKey: string;
+
+  /** Confiança factual derivada dos flags (0.1 a 1.0). */
+  confidence: number;
+
+  /**
+   * Classificação de volatilidade.
+   * true = item isolado, não alimenta cache global nem motor estatístico.
+   * false = item limpo, alimenta cache global permanentemente.
+   */
+  isVolatile: boolean;
+
+  /** Se o nome veio do cache de normalização. */
+  fromCache: boolean;
+
+  /** Relatório de auditoria forense. */
+  auditoria: ForensicAuditReport;
+
+  /** ParsedItem original extraído da NFC-e (preservado para rastreabilidade). */
+  parsedItem: {
+    name: string;
+    rawName?: string;
+    qty: number;
+    categoryId: string;
+    price?: number;
+    totalPrice?: number;
+  };
 }

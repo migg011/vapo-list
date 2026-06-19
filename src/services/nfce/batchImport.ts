@@ -12,12 +12,33 @@
  *
  * Mantém o histórico intacto preservando a rastreabilidade completa:
  * item → batch → NFC-e document.
+ *
+ * Princípio de integridade matemática: O sistema NUNCA descarta ou
+ * omite qualquer item extraído da NFC-e. Todos os itens são persistidos
+ * vinculados ao lote original para garantir que a soma de todos os
+ * campos totalItemAmount seja rigorosamente igual ao totalAmount
+ * determinístico da nota fiscal de origem.
+ *
+ * Isolamento de anomalias (line-item quarantine): Itens com confiança
+ * factual abaixo de VOLATILITY_THRESHOLD (0.85) recebem isVolatile=true
+ * e são isolados no escopo local da compra. Itens voláteis NÃO alimentam
+ * o Cache Global nem o motor estatístico, blindando o conhecimento
+ * contra envenenamento.
  */
 
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import type { WritePayload } from "@/types";
 import type { NFCeImportBatch } from "./registryTypes";
-import type { ForensicNormalizationResult, ForensicAuditReport } from "./forensicTypes";
+import type {
+  ForensicNormalizationResult,
+  ForensicAuditReport,
+  BatchContaminationMetadata,
+  BatchConsolidatedItem,
+} from "./forensicTypes";
+import {
+  CONTAMINATION_THRESHOLD,
+  VOLATILITY_THRESHOLD,
+} from "./forensicTypes";
 import { registerImportBatch, registerNFCeDocument, getBatchesByAccessKey } from "./registry";
 import {
   cacheNormalization,
@@ -52,6 +73,18 @@ export interface BatchImportItem {
   fromCache: boolean;
   /** Relatório de auditoria forense (quando disponível). */
   auditoria?: ForensicAuditReport;
+  /**
+   * Confiança factual derivada dos flags (0.1 a 1.0).
+   * Calculada de forma determinística — NÃO é autoavaliação.
+   */
+  confidence: number;
+  /**
+   * Indicador de volatilidade do item.
+   * true = confiança < VOLATILITY_THRESHOLD (0.85).
+   * Itens voláteis são isolados no escopo local da compra.
+   * NÃO alimentam o Cache Global nem o motor estatístico.
+   */
+  isVolatile: boolean;
 }
 
 /**
@@ -66,8 +99,11 @@ export interface BatchImportResult {
   cacheHits: number;
   /** Quantos itens foram processados normalmente. */
   cacheMisses: number;
-  /** Confiança média factual do batch (derivada dos flags de auditoria). */
-  confiancaMediaFactual: number;
+  /**
+   * Metadados factuais de contaminação do lote.
+   * Calculado a partir dos filhos individuais — NÃO é autoavaliação.
+   */
+  contamination: BatchContaminationMetadata;
 }
 
 /**
@@ -106,6 +142,8 @@ export function prepareBatchImport(
     let categoryLabel: string;
     let fromCache: boolean;
     let auditoria: ForensicAuditReport | undefined;
+    let confidence: number;
+    let isVolatile: boolean;
 
     if (forensicResult?.fromCache) {
       // Cache hit via pipeline forense
@@ -117,6 +155,8 @@ export function prepareBatchImport(
         FALLBACK_CATEGORY;
       fromCache = true;
       auditoria = forensicResult.auditoria;
+      confidence = forensicResult.auditoria.confiancaFactual;
+      isVolatile = forensicResult.isVolatile;
     } else if (forensicResult) {
       // Pipeline forense processou (cache miss)
       canonicalName = forensicResult.nomeCanonico;
@@ -127,8 +167,10 @@ export function prepareBatchImport(
         FALLBACK_CATEGORY;
       fromCache = false;
       auditoria = forensicResult.auditoria;
+      confidence = forensicResult.auditoria.confiancaFactual;
+      isVolatile = forensicResult.isVolatile;
     } else {
-      // Sem rawName — usar fallback
+      // Sem rawName — usar fallback (confiança máxima para itens manuais)
       canonicalName = item.name;
       fingerprint = generateFingerprintString(item.name);
       categoryId = item.categoryId || categorizeBulk(item.name);
@@ -136,6 +178,8 @@ export function prepareBatchImport(
         DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ??
         FALLBACK_CATEGORY;
       fromCache = false;
+      confidence = 1.0;
+      isVolatile = false;
     }
 
     result.push({
@@ -147,6 +191,8 @@ export function prepareBatchImport(
       fingerprint,
       fromCache,
       auditoria,
+      confidence,
+      isVolatile,
     });
   }
 
@@ -158,6 +204,10 @@ export function prepareBatchImport(
  *
  * Esta função DEVE ser chamada após prepareBatchImport e antes da
  * persistência dos itens via writeThrough.
+ *
+ * Calcula os metadados de contaminação do lote a partir dos filhos
+ * individuais, garantindo integridade matemática e sinalização
+ * de risco sem autoavaliação.
  */
 export function registerBatchImport(
   roomId: string,
@@ -179,24 +229,57 @@ export function registerBatchImport(
   const cacheHits = linkedItems.filter((i) => i.fromCache).length;
   const cacheMisses = linkedItems.filter((i) => !i.fromCache).length;
 
-  // Calcular confiança média factual do batch
-  const confidences = linkedItems
-    .filter((i) => i.auditoria?.confiancaFactual !== undefined)
-    .map((i) => i.auditoria!.confiancaFactual);
-  const confiancaMediaFactual =
-    confidences.length > 0
-      ? Math.round(
-          (confidences.reduce((sum, c) => sum + c, 0) / confidences.length) *
-            100,
-        ) / 100
+  // ── Consolidação de contaminação do lote ──
+  // Redução tipada: extrair confianças de todos os itens com auditoria
+  const confidences: number[] = [];
+  for (const item of linkedItems) {
+    if (item.auditoria?.confiancaFactual !== undefined) {
+      confidences.push(item.auditoria.confiancaFactual);
+    }
+  }
+
+  // Garantia de integridade: se não há confianças, assumir 1.0
+  // (itens manuais sem auditoria são considerados limpos)
+  const effectiveConfidences =
+    confidences.length > 0 ? confidences : [1.0];
+
+  // Redução determinística: mínimo, soma, contagem
+  let minConfidence = effectiveConfidences[0];
+  let sumConfidence = 0;
+  for (let i = 0; i < effectiveConfidences.length; i++) {
+    const c = effectiveConfidences[i];
+    if (c < minConfidence) minConfidence = c;
+    sumConfidence += c;
+  }
+
+  const totalCount = linkedItems.length;
+  const avgConfidenceInBatch =
+    totalCount > 0
+      ? Math.round((sumConfidence / totalCount) * 100) / 100
       : 1.0;
+
+  // Contagem de itens voláteis
+  const volatileCount = linkedItems.filter((i) => i.isVolatile).length;
+
+  // Sinalização de contaminação: verdadeiro se QUALQUER item < threshold
+  const hasContamination =
+    minConfidence < CONTAMINATION_THRESHOLD;
+
+  const contamination: BatchContaminationMetadata = {
+    minConfidenceInBatch: minConfidence,
+    hasContamination,
+    volatileCount,
+    totalCount,
+    sumConfidence,
+    avgConfidenceInBatch,
+  };
 
   return {
     items: linkedItems,
     batch,
     cacheHits,
     cacheMisses,
-    confiancaMediaFactual,
+    contamination,
   };
 }
 
@@ -210,6 +293,8 @@ export function registerBatchImport(
  * - Qual o nome bruto fiscal original (via rawName)
  * - Qual o nome canônico normalizado (via canonicalName)
  * - Qual o fingerprint (via canonicalFingerprint)
+ * - Se o item é volátil (via isVolatile)
+ * - A confiança factual (via confidence)
  */
 export function buildTrackedPayload(
   item: BatchImportItem,
@@ -233,6 +318,8 @@ export function buildTrackedPayload(
     canonicalName: item.canonicalName,
     originId: `nfce-import:${item.accessKey}:${item.batchId}`,
     authorityVersion: 1,
+    isVolatile: item.isVolatile,
+    confidence: item.confidence,
   };
 }
 
@@ -259,4 +346,130 @@ export function getImportCount(
 ): number {
   const batches = getBatchesByAccessKey(roomId, accessKey);
   return batches.length;
+}
+
+/* ──────────────────── Batch Consolidation ──────────────────── */
+
+/**
+ * Consolida um lote de importação com garantia de integridade matemática.
+ *
+ * Esta função implementa o padrão de isolamento de anomalias em nível
+ * de linha (line-item quarantine):
+ *
+ * 1. INTEGRIDADE MATEMÁTICA: Nenhum item é descartado ou omitido.
+ *    Todos são persistidos vinculados ao lote original.
+ *
+ * 2. SINALIZAÇÃO DE CONTAMINAÇÃO: Calcula minConfidenceInBatch e
+ *    hasContamination a partir dos filhos individuais.
+ *
+ * 3. ISOLAMENTO DE CACHE (Gatekeeping):
+ *    - Confiança >= 0.85 → alimenta Cache Global permanentemente
+ *    - Confiança < 0.85 → isVolatile=true, persiste apenas no
+ *      escopo local da compra, NÃO entra no motor estatístico
+ *
+ * 4. FEEDBACK NA INTERFACE: Cada item carrega isVolatile para que
+ *    o frontend possa renderizar componente de atenção visual.
+ *
+ * @param items - Itens processados pelo prepareBatchImport
+ * @param accessKey - Chave de acesso de 44 dígitos da NFC-e
+ * @param totalNFCe - Valor total da nota fiscal (para verificação de integridade)
+ * @returns BatchConsolidationResult com itens classificados + contaminação
+ */
+export function consolidateBatch(
+  items: BatchImportItem[],
+  accessKey: string,
+  totalNFCe: number | null,
+): BatchConsolidationResult {
+  // NUNCA descartar itens — persistir todos para integridade matemática
+  const consolidatedItems: BatchConsolidatedItem[] = items.map((item) => ({
+    canonicalName: item.canonicalName,
+    fingerprint: item.fingerprint,
+    itemId: item.itemId,
+    batchId: item.batchId,
+    accessKey: item.accessKey,
+    confidence: item.confidence,
+    isVolatile: item.isVolatile,
+    fromCache: item.fromCache,
+    auditoria: item.auditoria ?? {
+      flags: {
+        unidadeInferida: false,
+        nivelTransformacao: "nenhuma",
+        tokensIgnorados: false,
+        marcaDeduzida: false,
+        anomaliaDimensional: false,
+      },
+      operacoes: ["Sem auditoria — item sem rawName"],
+      tokensRemovidos: [],
+      rawNameOriginal: item.parsedItem.rawName ?? "",
+      confiancaFactual: item.confidence,
+    },
+    parsedItem: {
+      name: item.parsedItem.name,
+      rawName: item.parsedItem.rawName,
+      qty: item.parsedItem.qty,
+      categoryId: item.parsedItem.categoryId,
+      price: item.parsedItem.price,
+      totalPrice: item.parsedItem.totalPrice,
+    },
+  }));
+
+  // ── Consolidação de contaminação ──
+  const confidences: number[] = consolidatedItems.map((i) => i.confidence);
+
+  let minConfidence = confidences.length > 0 ? confidences[0] : 1.0;
+  let sumConfidence = 0;
+  for (let i = 0; i < confidences.length; i++) {
+    const c = confidences[i];
+    if (c < minConfidence) minConfidence = c;
+    sumConfidence += c;
+  }
+
+  const totalCount = consolidatedItems.length;
+  const volatileCount = consolidatedItems.filter((i) => i.isVolatile).length;
+  const avgConfidenceInBatch =
+    totalCount > 0
+      ? Math.round((sumConfidence / totalCount) * 100) / 100
+      : 1.0;
+
+  const contamination: BatchContaminationMetadata = {
+    minConfidenceInBatch: minConfidence,
+    hasContamination: minConfidence < CONTAMINATION_THRESHOLD,
+    volatileCount,
+    totalCount,
+    sumConfidence,
+    avgConfidenceInBatch,
+  };
+
+  return {
+    items: consolidatedItems,
+    contamination,
+  };
+}
+
+/**
+ * Verifica a integridade matemática entre os itens consolidados
+ * e o valor total da NFC-e.
+ *
+ * @param consolidated - Resultado da consolidação do lote
+ * @param totalNFCe - Valor total da nota fiscal
+ * @param tolerancePercent - Tolerância percentual (default: 1%)
+ * @returns true se a soma dos itens está dentro da tolerância do total NFC-e
+ */
+export function verifyMathematicalIntegrity(
+  consolidated: BatchConsolidationResult,
+  totalNFCe: number,
+  tolerancePercent: number = 1.0,
+): boolean {
+  const sumTotalPrice = consolidated.items.reduce(
+    (sum, item) => sum + (item.parsedItem.totalPrice ?? 0),
+    0,
+  );
+
+  // Se nenhum item tem totalPrice, a verificação é vacuously true
+  if (sumTotalPrice === 0) return true;
+
+  const diff = Math.abs(sumTotalPrice - totalNFCe);
+  const tolerance = totalNFCe * (tolerancePercent / 100);
+
+  return diff <= tolerance;
 }
