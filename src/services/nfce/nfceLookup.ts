@@ -83,7 +83,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
       };
     }
 
-    const items = convertNFCeItems(rawItems);
+    const items = await convertNFCeItems(rawItems);
 
     if (items.length === 0) {
       logNfceLookupTiming(data.url, Date.now() - startTime, "error");
@@ -95,8 +95,13 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
 
     logNfceLookupTiming(data.url, Date.now() - startTime, "success");
     return { kind: "success", items };
-  } catch {
+  } catch (err: unknown) {
     logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+    console.error("[nfceLookup] Fetch error:", {
+      name: err instanceof Error ? err.name : typeof err,
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack?.split("\n").slice(0, 3).join("\n") : undefined,
+    });
     return {
       kind: "error",
       error: "Erro de conexão ao consultar NFC-e. Verifique sua internet e tente novamente.",

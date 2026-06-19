@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, Check, Plus, RotateCcw } from "lucide-react";
-import { normalizeForDedup } from "@/lib/textUtils";
+import { normalizeForDedupSorted } from "@/lib/textUtils";
 import type { SuggestedItem } from "@/services/analytics/getRecurrentItems";
 import type { Item } from "@/types";
 
@@ -48,7 +48,7 @@ export function RecurringItemsModal({
   const [dismissChecked, setDismissChecked] = useState(false);
 
   const existingSet = useMemo(
-    () => new Set(listItems.map((i) => normalizeForDedup(i.name))),
+    () => new Set(listItems.map((i) => normalizeForDedupSorted(i.name))),
     [listItems],
   );
 
@@ -70,7 +70,7 @@ export function RecurringItemsModal({
   const handleAddItem = useCallback(
     async (item: SuggestedItem) => {
       if (importingRef.current) return;
-      const key = normalizeForDedup(item.name);
+      const key = normalizeForDedupSorted(item.name);
       if (existingSet.has(key)) return;
       if (addedKeys.has(key)) return;
 
@@ -90,14 +90,14 @@ export function RecurringItemsModal({
     try {
       const toAdd = items.filter(
         (it) =>
-          !existingSet.has(normalizeForDedup(it.name)) &&
-          !addedKeys.has(normalizeForDedup(it.name)),
+          !existingSet.has(normalizeForDedupSorted(it.name)) &&
+          !addedKeys.has(normalizeForDedupSorted(it.name)),
       );
       if (toAdd.length === 0) return;
 
       await onAddAll(toAdd);
       const newKeys = new Set(addedKeys);
-      for (const it of toAdd) newKeys.add(normalizeForDedup(it.name));
+      for (const it of toAdd) newKeys.add(normalizeForDedupSorted(it.name));
       setAddedKeys(newKeys);
       onOpenChange(false);
     } finally {
@@ -110,8 +110,8 @@ export function RecurringItemsModal({
     () =>
       items.filter(
         (it) =>
-          !existingSet.has(normalizeForDedup(it.name)) &&
-          !addedKeys.has(normalizeForDedup(it.name)),
+          !existingSet.has(normalizeForDedupSorted(it.name)) &&
+          !addedKeys.has(normalizeForDedupSorted(it.name)),
       ).length,
     [items, existingSet, addedKeys],
   );
@@ -156,7 +156,7 @@ export function RecurringItemsModal({
         ) : (
           <div className="max-h-80 overflow-y-auto -mx-1 space-y-1">
             {items.map((item) => {
-              const key = normalizeForDedup(item.name);
+              const key = normalizeForDedupSorted(item.name);
               const isExisting = existingSet.has(key);
               const isAdded = addedKeys.has(key);
               const isDisabled = isExisting || isAdded;

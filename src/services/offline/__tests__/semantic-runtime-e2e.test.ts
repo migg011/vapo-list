@@ -182,11 +182,11 @@ async function flushReplay(): Promise<void> {
     }
     const data = rawData ?? {};
     if (op.operation === "updateDoc") {
-      (await import("firebase/firestore")).updateDoc({ path: op.path } as any, data as any);
+      (await import("firebase/firestore")).updateDoc({ path: op.path } as unknown as import("firebase/firestore").DocumentReference, data as Record<string, unknown>);
     } else if (op.operation === "setDoc") {
-      (await import("firebase/firestore")).setDoc({ path: op.path } as any, data as any, { merge: true });
+      (await import("firebase/firestore")).setDoc({ path: op.path } as unknown as import("firebase/firestore").DocumentReference, data as Record<string, unknown>, { merge: true });
     } else if (op.operation === "deleteDoc") {
-      (await import("firebase/firestore")).deleteDoc({ path: op.path } as any);
+      (await import("firebase/firestore")).deleteDoc({ path: op.path } as unknown as import("firebase/firestore").DocumentReference);
     }
     await completeWrite(op.id);
   }
@@ -309,7 +309,7 @@ describe("semantic-runtime-e2e", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(advancedItem, enrichment as any, context);
+    const result = safeApplySemanticToItem(advancedItem, enrichment as import("../../financial/semanticGuard").EnrichmentPayload, context);
     expect(result.applied).toBe(false);
     expect(result.reason).toContain("stale");
   });
@@ -371,7 +371,7 @@ describe("semantic-runtime-e2e", () => {
   it("6: safeApplySemanticToItem rejeita enrichment que contém qty/price", () => {
     const item = makeItem();
     const context = createSemanticContext(item);
-    const enrichment = {
+    const enrichment: Record<string, unknown> = {
       canonicalFingerprint: "fp",
       canonicalName: "Test",
       displayName: "Test",
@@ -383,7 +383,7 @@ describe("semantic-runtime-e2e", () => {
       price: 0.01,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment as any, context);
+    const result = safeApplySemanticToItem(item, enrichment as unknown as import("../../financial/semanticGuard").EnrichmentPayload, context);
     expect(result.applied).toBe(false);
     expect(result.reason).toContain("financial");
   });

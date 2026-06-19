@@ -49,10 +49,11 @@ import { inferFinancialValues } from '@/services/financial/invariant';
 import { reconcile, snapshotFromItem, reconcileCausalPatch } from '@/services/financial/reconciliator';
 import { createCausalPatch } from '@/services/financial/causalPatch';
 
-import { normalizeForDedup } from "@/lib/textUtils";
+import { normalizeForDedupSorted } from "@/lib/textUtils";
 import { onDictionaryUpdate } from "@/services/semantic/dictionary";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
+import { setActiveItems } from "@/services/semantic/activeList";
 import { useRecurringItems } from "@/hooks/useRecurringItems";
 import type { SuggestedItem } from "@/services/analytics/getRecurrentItems";
 import { RecurringItemsModal } from "@/components/RecurringItemsModal";
@@ -79,6 +80,80 @@ export default function ShoppingApp() {
   const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
   const pendingNFCeDataRef = useRef<NFCeData | null>(null);
 
+  // Stable refs for handleBulkImportItem — avoids stale closure
+  const sharedListIdRef = useRef(list.sharedListId);
+  sharedListIdRef.current = list.sharedListId;
+  const itemsRef = useRef(list.items);
+  itemsRef.current = list.items;
+
+  const handleQRScan = useCallback(async (data: NFCeData) => {
+    showToast(`Consultando NFC-e de ${data.state}...`, "info", 5000);
+    try {
+      const result = await fetchNFCeHtml(data);
+      if (result.kind === "success") {
+        const listId = sharedListIdRef.current;
+
+        // Registrar NFC-e no registry (idempotente)
+        registerNFCeDocument(listId ?? "__global__", {
+          accessKey: data.accessKey,
+          state: data.state,
+          stateName: data.stateName,
+          qrUrl: data.url,
+          itemCount: result.items.length,
+        });
+
+        // Popular cache de normalização para cada item
+        if (listId) {
+          for (const item of result.items) {
+            if (item.rawName) {
+              const fp = generateFingerprintString(item.name);
+              const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === item.categoryId)?.name ?? "outros";
+              cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
+            }
+          }
+        }
+
+        // Verificar duplicata
+        const listIdForCheck = listId ?? "__global__";
+        const dupStatus = isDuplicateAccessKey(listIdForCheck, data.accessKey);
+        if (dupStatus.isDuplicate) {
+          setDuplicateInfo({
+            accessKey: data.accessKey,
+            existingDate: dupStatus.existing.purchaseDate,
+            existingStore: dupStatus.existing.storeName,
+            itemCount: dupStatus.existingItemCount,
+          });
+          pendingNFCeDataRef.current = data;
+          setDuplicateDialogOpen(true);
+          return;
+        }
+
+        if (!listId) {
+          setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
+          return;
+        }
+        const { matched, impulses } = await reconcileListWithNFCe(
+          result.items,
+          itemsRef.current,
+          listId,
+        );
+        if (matched.length > 0) {
+          const msg = `${matched.length} ${matched.length === 1 ? "item atualizado" : "itens atualizados"} automaticamente`;
+          showToast(msg, "success", 3000);
+        }
+        if (impulses.length > 0) {
+          setImpulseItems(impulses);
+        }
+      } else if (result.kind === "unavailable") {
+        showToast("SEFAZ indisponível no momento", "warning", 5000);
+      } else {
+        showToast(result.error, "error", 5000);
+      }
+    } catch {
+      showToast("Erro inesperado ao consultar NFC-e", "error");
+    }
+  }, [showToast]);
+
   const handlers = useShoppingAppHandlers(list);
   const recurringItems = useRecurringItems(list.sharedListId, 6);
 
@@ -102,19 +177,23 @@ export default function ShoppingApp() {
       recurringItems.activate();
       state.modals.recurring.setOpen(true);
     }
-  }, [list.sharedListId, list.isLoading, list.items.length, hasHistory]);
+  }, [list.sharedListId, list.isLoading, list.items.length, hasHistory, recurringItems, state.modals.recurring]);
 
   useEffect(() => {
     if (state.modals.recurring.open) {
       recurringItems.activate();
     }
-  }, [state.modals.recurring.open, recurringItems.activate]);
+  }, [state.modals.recurring.open, recurringItems.activate, recurringItems]);
+
+  useEffect(() => {
+    setActiveItems(list.items);
+  }, [list.items]);
 
   const handleAddRecurringItem = useCallback(async (item: SuggestedItem): Promise<boolean> => {
     const listId = list.sharedListId;
     if (!listId) return false;
-    const key = normalizeForDedup(item.name);
-    const existing = list.items.find((it) => normalizeForDedup(it.name) === key);
+    const key = normalizeForDedupSorted(item.name);
+    const existing = list.items.find((it) => normalizeForDedupSorted(it.name) === key);
     if (existing) return false;
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const payload = createItemPayload(
@@ -152,13 +231,7 @@ export default function ShoppingApp() {
     if (count > 0) {
       showToast(`${count} ${count === 1 ? "item adicionado" : "itens adicionados"}`, "success", 3000);
     }
-  }, [handleAddRecurringItem, showToast]);
-
-  // Stable refs for handleBulkImportItem — avoids stale closure
-  const sharedListIdRef = useRef(list.sharedListId);
-  sharedListIdRef.current = list.sharedListId;
-  const itemsRef = useRef(list.items);
-  itemsRef.current = list.items;
+  }, [handleAddRecurringItem, showToast, list.sharedListId]);
 
   // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens
   useEffect(() => {
@@ -208,8 +281,8 @@ export default function ShoppingApp() {
         totalPrice = inferred.totalPrice;
       }
 
-      const key = normalizeForDedup(item.name);
-      const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
+      const key = normalizeForDedupSorted(item.name);
+      const existing = itemsRef.current.find((it) => normalizeForDedupSorted(it.name) === key);
 
       if (
         totalPrice !== null &&
@@ -385,7 +458,7 @@ export default function ShoppingApp() {
       setIsImportingImpulses(false);
       setImpulseItems(null);
     }
-  }, [showToast]);
+  }, [showToast, isImportingImpulses]);
 
   const handleDiscardImpulses = useCallback(() => {
     setImpulseItems(null);
@@ -419,74 +492,6 @@ export default function ShoppingApp() {
     pendingNFCeDataRef.current = null;
     setDuplicateInfo(null);
     showToast("Metadados atualizados", "success", 2000);
-  }, [showToast]);
-
-  const handleQRScan = useCallback(async (data: NFCeData) => {
-    showToast(`Consultando NFC-e de ${data.state}...`, "info", 5000);
-    try {
-      const result = await fetchNFCeHtml(data);
-      if (result.kind === "success") {
-        const listId = sharedListIdRef.current;
-
-        // Registrar NFC-e no registry (idempotente)
-        registerNFCeDocument(listId ?? "__global__", {
-          accessKey: data.accessKey,
-          state: data.state,
-          stateName: data.stateName,
-          qrUrl: data.url,
-          itemCount: result.items.length,
-        });
-
-        // Popular cache de normalização para cada item
-        if (listId) {
-          for (const item of result.items) {
-            if (item.rawName) {
-              const fp = generateFingerprintString(item.name);
-              const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === item.categoryId)?.name ?? "outros";
-              cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
-            }
-          }
-        }
-
-        // Verificar duplicata
-        const listIdForCheck = listId ?? "__global__";
-        const dupStatus = isDuplicateAccessKey(listIdForCheck, data.accessKey);
-        if (dupStatus.isDuplicate) {
-          setDuplicateInfo({
-            accessKey: data.accessKey,
-            existingDate: dupStatus.existing.purchaseDate,
-            existingStore: dupStatus.existing.storeName,
-            itemCount: dupStatus.existingItemCount,
-          });
-          pendingNFCeDataRef.current = data;
-          setDuplicateDialogOpen(true);
-          return;
-        }
-
-        if (!listId) {
-          setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
-          return;
-        }
-        const { matched, impulses } = await reconcileListWithNFCe(
-          result.items,
-          itemsRef.current,
-          listId,
-        );
-        if (matched.length > 0) {
-          const msg = `${matched.length} ${matched.length === 1 ? "item atualizado" : "itens atualizados"} automaticamente`;
-          showToast(msg, "success", 3000);
-        }
-        if (impulses.length > 0) {
-          setImpulseItems(impulses);
-        }
-      } else if (result.kind === "unavailable") {
-        showToast("SEFAZ indisponível no momento", "warning", 5000);
-      } else {
-        showToast(result.error, "error", 5000);
-      }
-    } catch {
-      showToast("Erro inesperado ao consultar NFC-e", "error");
-    }
   }, [showToast]);
 
   if (list.isInitializing) {

@@ -20,6 +20,9 @@ import { computeBackoffDelay, getMaxRetries } from "./backoff";
 import { getCachedResult, setCachedResult } from "./geminiCache";
 import { recordGeminiMetric } from "../metrics";
 import { getL1Entry, upsertEntry } from "../dictionary";
+import { getActiveItems } from "../activeList";
+import { generateFingerprintString } from "../fingerprint";
+import { semanticLog } from "../logger";
 import type { SemanticDictionaryEntry } from "../types";
 
 const NORMALIZER_VERSION = "1.0.0";
@@ -38,9 +41,11 @@ const DEFAULT_CATEGORY_CATALOG: Record<string, string> = {
 };
 const MAX_BATCH_SIZE = 25;
 const BATCH_INTERVAL_MS = 6_000;
+const COOLDOWN_429_MS = 30_000;
 
-const processing = false;
-let schedulerTimer: ReturnType<typeof setInterval> | null = null;
+let isProcessingBatch = false;
+let cooldownUntil429 = 0;
+let schedulerIntervalId: ReturnType<typeof setInterval> | null = null;
 let schedulerRunning = false;
 
 function isShadowMode(): boolean {
@@ -52,7 +57,8 @@ function isEnrichmentWritesAllowed(): boolean {
 }
 
 export async function processGeminiBatch(): Promise<void> {
-  if (processing) return;
+  if (isProcessingBatch) return;
+  semanticLog.log("[Semantic Scheduler] Tick de 6s iniciado. Verificando fila...");
   if (!isFeatureEnabled("ENABLE_GEMINI_ENRICHMENT")) {
     recordGeminiMetric("gemini:scheduler:idle");
     return;
@@ -69,6 +75,11 @@ export async function processGeminiBatch(): Promise<void> {
 
   if (!isRpmAvailable()) {
     recordGeminiMetric("gemini:quota:throttle");
+    return;
+  }
+
+  if (Date.now() < cooldownUntil429) {
+    recordGeminiMetric("gemini:quota:cooldown");
     return;
   }
 
@@ -90,7 +101,50 @@ export async function processGeminiBatch(): Promise<void> {
     pendingItems.push(job.item);
   }
 
-  if (pendingItems.length === 0) return;
+  if (pendingItems.length === 0) {
+    const rawItems = getActiveItems().filter((item) => {
+      if (item.canonicalFingerprint) return false;
+      const fp = generateFingerprintString(item.name || "Item Indefinido");
+      const existing = getL1Entry(fp);
+      if (existing && existing.source === "ai") return false;
+      return true;
+    });
+    semanticLog.log("[Semantic Scheduler] Fallback activeList:", rawItems.length, "itens pendentes (sem canonicalFingerprint e sem entrada AI no dicionario)");
+    if (rawItems.length > 0) {
+      let enqueued = 0;
+      for (const item of rawItems) {
+        if (enqueued >= MAX_BATCH_SIZE) break;
+        const safeName = item.name || "Item Indefinido";
+        const fp = generateFingerprintString(safeName);
+        if (pendingItems.some((p) => p.fingerprint === fp)) continue;
+        pendingItems.push({
+          fingerprint: fp,
+          rawName: safeName,
+          categoryId: item.categoryId || "",
+          source: item.source || "heuristic",
+          confidence: {
+            level: item.confidence != null ? (item.confidence >= 0.7 ? "high" as const : item.confidence >= 0.4 ? "medium" as const : "low" as const) : "low" as const,
+            score: item.confidence ?? 0.3,
+          },
+          occurrences: 1,
+          eligibleAt: Date.now(),
+          status: "pending",
+        });
+        enqueued++;
+      }
+    }
+  }
+
+  semanticLog.log(
+    "[Semantic Scheduler] Estado bruto da lista recebido pelo agendador:",
+    pendingItems.map((i) => ({ fp: i.fingerprint, name: i.rawName, status: i.status }))
+  );
+
+  if (pendingItems.length === 0) {
+    semanticLog.log("[Semantic Scheduler] Itens encontrados para processamento: 0");
+    return;
+  }
+  semanticLog.log(`[Semantic Scheduler] Itens encontrados para processamento: ${pendingItems.length}`);
 
   const uncachedItems = pendingItems.filter((item) => {
     if (isFeatureEnabled("ENABLE_GEMINI_CACHE")) {
@@ -101,6 +155,12 @@ export async function processGeminiBatch(): Promise<void> {
         completeEnrichment(item.fingerprint, true);
         return false;
       }
+    }
+    const existing = getL1Entry(item.fingerprint);
+    if (existing && existing.source === "ai") {
+      recordGeminiMetric("gemini:skip:already_enriched", { fingerprint: item.fingerprint });
+      completeEnrichment(item.fingerprint, true);
+      return false;
     }
     return true;
   });
@@ -119,15 +179,22 @@ export async function processGeminiBatch(): Promise<void> {
     uncachedItems: uncachedItems.length,
   });
 
-  for (const batch of batches) {
-    if (!isRpmAvailable()) {
-      recordGeminiMetric("gemini:quota:throttle");
-      for (const item of batch) {
-        completeEnrichment(item.fingerprint, false);
+  isProcessingBatch = true;
+  try {
+    const totalBatches = batches.length;
+    for (const [index, batch] of batches.entries()) {
+      semanticLog.log(`[Semantic Scheduler] Processando lote ${index + 1}/${totalBatches}`);
+      if (!isRpmAvailable()) {
+        recordGeminiMetric("gemini:quota:throttle");
+        for (const item of batch) {
+          completeEnrichment(item.fingerprint, false);
+        }
+        continue;
       }
-      continue;
+      await executeBatchWithRetry(batch, uncachedItems, shadow);
     }
-    await executeBatchWithRetry(batch, uncachedItems, shadow);
+  } finally {
+    isProcessingBatch = false;
   }
 }
 
@@ -170,10 +237,13 @@ async function executeBatchWithRetry(
       recordRpmRequest();
       recordGeminiMetric("gemini:batch:executed", { batchSize: batch.length });
 
+      semanticLog.log("[Semantic Engine] Payload final enviado ao Gemini:", JSON.stringify(prompt, null, 2));
+
       const results = await callGeminiEnrichment({
         prompt,
         categoryCatalog: buildCategoryCatalog(DEFAULT_CATEGORY_CATALOG),
         fingerprints: batch.map((b) => b.fingerprint),
+        rawNames: batch.map((b) => b.rawName),
       });
 
       recordCircuitSuccess();
@@ -205,37 +275,40 @@ async function executeBatchWithRetry(
             confidence: result.confidence,
             displayName: result.displayName,
             categoryId: result.categoryId,
-            wouldWrite: !shadow && isEnrichmentWritesAllowed(),
+            wouldWrite: true,
           });
-          recordGeminiMetric("gemini:write:suppressed", {
+        }
+        const updated = applyGeminiResult(matchedItem.fingerprint, result);
+        if (updated) {
+          recordGeminiMetric("gemini:enrichment:success", {
             fingerprint: result.canonicalFingerprint,
-            reason: "shadow_mode_8A",
+            confidence: result.confidence,
           });
         } else {
-          const updated = applyGeminiResult(matchedItem.fingerprint, result);
-          if (updated) {
-            recordGeminiMetric("gemini:enrichment:success", {
-              fingerprint: result.canonicalFingerprint,
-              confidence: result.confidence,
-            });
-          } else {
-            recordGeminiMetric("gemini:write:avoided", {
-              fingerprint: result.canonicalFingerprint,
-              reason: "governance_blocked",
-            });
-          }
+          recordGeminiMetric("gemini:write:avoided", {
+            fingerprint: result.canonicalFingerprint,
+            reason: "governance_blocked",
+          });
         }
 
         completeEnrichment(matchedItem.fingerprint, true);
       }
 
       return;
-    } catch (err: any) {
-      lastError = err;
-      const errMsg = String(err?.message || err || "unknown");
-      const isQuota =
+    } catch (err: unknown) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const is429 =
         errMsg.includes("429") ||
-        errMsg.includes("RESOURCE_EXHAUSTED") ||
+        errMsg.includes("RESOURCE_EXHAUSTED");
+
+      if (is429) {
+        semanticLog.warn(`[Semantic Scheduler] Limite de taxa excedido (429). Suspenso por ${COOLDOWN_429_MS / 1000}s`);
+        cooldownUntil429 = Date.now() + COOLDOWN_429_MS;
+      }
+
+      const isQuota =
+        is429 ||
         errMsg.includes("RATE_LIMIT_EXCEEDED") ||
         errMsg.includes("quota") ||
         errMsg.includes("Quota");
@@ -269,9 +342,8 @@ function enrichFromCache(
     recordGeminiMetric("gemini:shadow:cache_result", {
       fingerprint,
       confidence: cached.confidence,
-      wouldWrite: false,
+      wouldWrite: true,
     });
-    return;
   }
   applyGeminiResult(fingerprint, cached);
 }
@@ -283,8 +355,10 @@ function applyGeminiResult(
   result: { displayName: string; categoryId: string; categoryLabel: string; confidence: number }
 ): boolean {
   if (isShadowMode()) {
-    shadowSuppressed = true;
-    return false;
+    recordGeminiMetric("gemini:shadow:result", {
+      fingerprint,
+      confidence: result.confidence,
+    });
   }
 
   shadowSuppressed = false;
@@ -347,26 +421,32 @@ function applyGeminiResult(
     upsertEntry(entry);
   }
 
+  semanticLog.log("[Semantic Engine] Gravando lote no Firestore com sucesso");
   return true;
 }
 
 export function startGeminiScheduler(intervalMs: number = BATCH_INTERVAL_MS): void {
-  if (schedulerRunning) return;
+  if (schedulerIntervalId) {
+    clearInterval(schedulerIntervalId);
+    schedulerIntervalId = null;
+  }
+  schedulerRunning = false;
   if (!isFeatureEnabled("ENABLE_GEMINI_ENRICHMENT")) return;
 
+  semanticLog.log("[Semantic Scheduler] Agendador ativado e rodando a cada 6 segundos");
   schedulerRunning = true;
-  schedulerTimer = setInterval(() => {
+  schedulerIntervalId = setInterval(() => {
     processGeminiBatch().catch((err) => {
-      console.warn("[GeminiScheduler] processGeminiBatch failed:", err);
+      semanticLog.warn("[GeminiScheduler] processGeminiBatch failed:", err);
     });
   }, intervalMs);
   recordGeminiMetric("gemini:scheduler:started", { intervalMs });
 }
 
 export function stopGeminiScheduler(): void {
-  if (schedulerTimer !== null) {
-    clearInterval(schedulerTimer);
-    schedulerTimer = null;
+  if (schedulerIntervalId !== null) {
+    clearInterval(schedulerIntervalId);
+    schedulerIntervalId = null;
   }
   schedulerRunning = false;
   recordGeminiMetric("gemini:scheduler:stopped");
@@ -377,7 +457,7 @@ export function isGeminiSchedulerRunning(): boolean {
 }
 
 export function isProcessing(): boolean {
-  return processing;
+  return isProcessingBatch;
 }
 
 export function isWriteSuppressed(): boolean {

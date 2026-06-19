@@ -18,6 +18,8 @@ import type {
   UnitMeasure,
   TransformationLevel,
   MarketCategory,
+  BatchSizeValidationResult,
+  GeminiOutputItem,
 } from "./forensicTypes";
 import { VOLATILITY_THRESHOLD } from "./forensicTypes";
 import { lookupNormalized, cacheNormalization } from "./normalizationCache";
@@ -173,7 +175,7 @@ export function parseForensicDeterministic(
   const nameTokens = cleanTokens.filter(
     (t) => !NUMERIC_ONLY.test(t) && !EAN_RE.test(t),
   );
-  let nomeCanonico = normalizeNFCeName(nameTokens.join(" "));
+  const nomeCanonico = normalizeNFCeName(nameTokens.join(" "));
 
   // 8. Determinar nível de transformação
   const rawClean = rawName
@@ -290,6 +292,149 @@ export function calcularConfiancaFactual(flags: ForensicAuditFlags): number {
   if (flags.anomaliaDimensional) confianca -= 0.15;
 
   return Math.max(0.1, Math.round(confianca * 100) / 100);
+}
+
+/* ──────────────────── Deterministic ID ──────────────────── */
+
+/**
+ * Gera um deterministicId imutável para um item NFC-e.
+ *
+ * Usa SHA-256 via Web Crypto API com o formato:
+ *   "sha256::<hex>"
+ * onde <hex> = SHA-256(accessKey + "::" + rawName + "::" + index).
+ *
+ * O index garante unicidade mesmo para produtos idênticos na mesma nota.
+ * O deterministicId é imutável: para a mesma tríade (accessKey, rawName, index),
+ * o hash gerado será sempre o mesmo.
+ *
+ * @param accessKey - Chave de acesso de 44 dígitos
+ * @param rawName - Nome bruto fiscal
+ * @param index - Índice do item no lote (0-based)
+ * @returns deterministicId no formato "sha256::<hex>"
+ */
+export async function generateDeterministicId(
+  accessKey: string,
+  rawName: string,
+  index: number,
+): Promise<string> {
+  const data = `${accessKey}::${rawName}::${index}`;
+  const encoder = new TextEncoder();
+  const encoded = encoder.encode(data);
+
+  let hashBuffer: ArrayBuffer;
+  try {
+    hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+  } catch {
+    // Fallback para ambiente sem Web Crypto (test/SSR)
+    // Usar stringificação determinística
+    const str = data + ":nodigest";
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    return `sha256::fallback_${Math.abs(hash).toString(16).padStart(8, "0")}`;
+  }
+
+  const hashArray = new Uint8Array(hashBuffer);
+  const hexBytes: string[] = [];
+  for (let i = 0; i < hashArray.length; i++) {
+    hexBytes.push(hashArray[i].toString(16).padStart(2, "0"));
+  }
+  const hex = hexBytes.join("");
+
+  return `sha256::${hex}`;
+}
+
+/**
+ * Gera deterministicIds para todos os itens de um lote em paralelo.
+ *
+ * @param accessKey - Chave de acesso da NFC-e
+ * @param items - Lista de rawNames
+ * @returns Promise<Array<{ deterministicId: string; rawName: string }>>
+ */
+export async function generateBatchDeterministicIds(
+  accessKey: string,
+  items: string[],
+): Promise<Array<{ deterministicId: string; rawName: string }>> {
+  const promises = items.map((rawName, index) =>
+    generateDeterministicId(accessKey, rawName, index).then((detId) => ({
+      deterministicId: detId,
+      rawName,
+    })),
+  );
+
+  return Promise.all(promises);
+}
+
+/* ──────────────────── Batch Size Validation ──────────────────── */
+
+/**
+ * Valida a integridade do tamanho do lote pós-Gemini.
+ *
+ * Verifica se o número de itens recebidos corresponde exatamente
+ * ao número de itens enviados, e lista os deterministicIds faltantes
+ * ou extras.
+ *
+ * @param sentIds  - deterministicIds enviados na requisição
+ * @param receivedIds - deterministicIds recebidos na resposta
+ * @returns BatchSizeValidationResult com análise completa
+ */
+export function validateBatchSize(
+  sentIds: string[],
+  receivedIds: string[],
+): BatchSizeValidationResult {
+  const sentSet = new Set(sentIds);
+  const receivedSet = new Set(receivedIds);
+
+  const missingIds: string[] = sentIds.filter((id) => !receivedSet.has(id));
+  const extraIds: string[] = receivedIds.filter((id) => !sentSet.has(id));
+
+  return {
+    isValid:
+      sentIds.length === receivedIds.length &&
+      missingIds.length === 0 &&
+      extraIds.length === 0,
+    sentCount: sentIds.length,
+    receivedCount: receivedIds.length,
+    missingIds,
+    extraIds,
+  };
+}
+
+/**
+ * Gera fallback elegante para itens faltantes na resposta do Gemini.
+ *
+ * Quando o Gemini omite itens (violando o contrato de tamanho),
+ * este gerador cria entradas de fallback que serão isoladas na
+ * quarentena por baixa confiança.
+ *
+ * @param missingDeterministicIds - IDs dos itens não respondidos
+ * @returns Array de itens de fallback
+ */
+export function generateFallbackItems(
+  missingDeterministicIds: string[],
+): GeminiOutputItem[] {
+  return missingDeterministicIds.map((detId) => ({
+    deterministicId: detId,
+    nomeCanonico: "",
+    quantidade: 1,
+    unidadeMedida: "un" as UnitMeasure,
+    multiplicadorEmbalagem: 1,
+    categoriaMercado: "outros" as MarketCategory,
+    auditoria: {
+      flags: {
+        unidadeInferida: true,
+        nivelTransformacao: "alteracao_drastica" as TransformationLevel,
+        tokensIgnorados: true,
+        marcaDeduzida: false,
+        anomaliaDimensional: false,
+      },
+      operacoes: ["Item não respondido — falha elegante ativada pelo backend"],
+      tokensRemovidos: [],
+    },
+  }));
 }
 
 /* ──────────────────── Helpers ──────────────────── */

@@ -30,8 +30,8 @@ describe("normalizeNFCeName", () => {
     });
 
     it("returns empty for null/undefined", () => {
-      expect(normalizeNFCeName(null as any)).toBe("");
-      expect(normalizeNFCeName(undefined as any)).toBe("");
+      expect(normalizeNFCeName(null as unknown as string)).toBe("");
+      expect(normalizeNFCeName(undefined as unknown as string)).toBe("");
     });
   });
 

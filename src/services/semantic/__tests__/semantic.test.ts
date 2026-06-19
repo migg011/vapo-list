@@ -91,7 +91,7 @@ describe("Semantic Fingerprint Engine", () => {
     });
 
     it("null input returns empty fingerprint", () => {
-      const fp = generateFingerprint(null as any);
+      const fp = generateFingerprint(null as unknown as string);
       expect(fp.brand).toBe("");
     });
   });
@@ -103,16 +103,16 @@ describe("Semantic Fingerprint Engine", () => {
       expect(str).toBe("v1__italac__leite__integral__1l");
     });
 
-    it("omits empty segments", () => {
+    it("fills empty segments with placeholder", () => {
       const fp = generateFingerprint("ARROZ");
       const str = fingerprintToString(fp);
-      expect(str).toBe("v1__arroz");
+      expect(str).toBe("v1__x__arroz__x__x");
     });
 
     it("handles brand only", () => {
       const fp = generateFingerprint("ITALAC");
       const str = fingerprintToString(fp);
-      expect(str).toBe("v1__italac");
+      expect(str).toBe("v1__italac__x__x__x");
     });
   });
 
@@ -206,55 +206,55 @@ describe("Semantic Fingerprint Engine", () => {
 });
 
 describe("normalizeProductName", () => {
-  it("extracts brand, product, variant, volume", () => {
-    const n = normalizeProductName("LEITE ITALAC INTEGRAL 1L");
+  it("extracts brand, product, variant, volume", async () => {
+    const n = await normalizeProductName("LEITE ITALAC INTEGRAL 1L");
     expect(n.brand).toBe("italac");
     expect(n.product).toBe("leite");
     expect(n.variant).toBe("integral");
     expect(n.volume).toBe("1l");
   });
 
-  it("resolves variant aliases", () => {
-    const n = normalizeProductName("LEITE ITALAC INT 1L");
+  it("resolves variant aliases", async () => {
+    const n = await normalizeProductName("LEITE ITALAC INT 1L");
     expect(n.variant).toBe("integral");
   });
 
-  it("removes noise tokens", () => {
-    const n = normalizeProductName("LEITE INTEGRAL TP CX UN 1L");
+  it("removes noise tokens", async () => {
+    const n = await normalizeProductName("LEITE INTEGRAL TP CX UN 1L");
     expect(n.product).toBe("leite");
     expect(n.variant).toBe("integral");
   });
 
-  it("handles brand: tio joão", () => {
-    const n = normalizeProductName("ARROZ TIO JOÃO 5KG");
+  it("handles brand: tio joão", async () => {
+    const n = await normalizeProductName("ARROZ TIO JOÃO 5KG");
     expect(n.brand).toBe("tiojao");
     expect(n.product).toBe("arroz");
     expect(n.volume).toBe("5kg");
   });
 
-  it("handles brand: 3 corações", () => {
-    const n = normalizeProductName("CAFÉ 3 CORAÇÕES 500G");
+  it("handles brand: 3 corações", async () => {
+    const n = await normalizeProductName("CAFÉ 3 CORAÇÕES 500G");
     expect(n.brand).toBe("3coracoes");
     expect(n.product).toBe("cafe");
   });
 
-  it("preserves sem lactose variant", () => {
-    const n = normalizeProductName("LEITE INTEGRAL SEM LACTOSE 1L");
+  it("preserves sem lactose variant", async () => {
+    const n = await normalizeProductName("LEITE INTEGRAL SEM LACTOSE 1L");
     expect(n.variant).toBe("semlactose");
   });
 
-  it("produces canonical name", () => {
-    const n = normalizeProductName("LEITE ITALAC INTEGRAL 1L");
+  it("produces canonical name", async () => {
+    const n = await normalizeProductName("LEITE ITALAC INTEGRAL 1L");
     expect(n.canonicalName).toBe("italac leite integral 1l");
   });
 
-  it("generates fingerprint string", () => {
-    const n = normalizeProductName("LEITE ITALAC INTEGRAL 1L");
+  it("generates fingerprint string", async () => {
+    const n = await normalizeProductName("LEITE ITALAC INTEGRAL 1L");
     expect(n.fingerprint).toBe("v1__italac__leite__integral__1l");
   });
 
-  it("empty input", () => {
-    const n = normalizeProductName("");
+  it("empty input", async () => {
+    const n = await normalizeProductName("");
     expect(n.canonicalName).toBe("");
     expect(n.fingerprint).toBe("");
   });

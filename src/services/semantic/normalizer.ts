@@ -1,3 +1,4 @@
+import { getProductMapping } from "./productMappings";
 import {
   BRAND_ALIASES,
   VARIANT_ALIASES,
@@ -7,7 +8,6 @@ import {
   VOLUME_PATTERNS,
   EAN_PATTERN,
 } from "./constants";
-import { generateFingerprintString } from "./fingerprint";
 import { stripAccents, removeInvisibleChars } from "./textUtils";
 
 const NORM_BRAND: Record<string, string> = {};
@@ -42,7 +42,7 @@ function resolveVolumeTokens(tokens: string[]): { volume: string; cleaned: strin
       }
     }
     const next = tokens[i + 1] ?? "";
-    if (next) {
+    if (next && !/^\d+$/.test(tokens[i])) {
       const pair = `${tokens[i]}${next}`;
       for (const vp of VOLUME_PATTERNS) {
         const anchored = new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags);
@@ -59,7 +59,7 @@ function resolveVolumeTokens(tokens: string[]): { volume: string; cleaned: strin
   return { volume: "", cleaned: tokens };
 }
 
-interface NormalizedProduct {
+export interface NormalizedProduct {
   brand: string;
   product: string;
   variant: string;
@@ -68,11 +68,7 @@ interface NormalizedProduct {
   fingerprint: string;
 }
 
-export function normalizeProductName(rawName: string): NormalizedProduct {
-  if (!rawName || typeof rawName !== "string") {
-    return { brand: "", product: "", variant: "", volume: "", canonicalName: "", fingerprint: "" };
-  }
-
+export function normalizeProductNameSync(rawName: string): NormalizedProduct {
   let text = removeInvisibleChars(rawName);
   text = stripAccents(text.toLowerCase());
   text = text.replace(/[^\w\s]/g, " ");
@@ -142,7 +138,37 @@ export function normalizeProductName(rawName: string): NormalizedProduct {
 
   const product = tokens.join(" ");
   const canonicalName = [brand, product, variant, volume].filter(Boolean).join(" ");
-  const fingerprint = generateFingerprintString(rawName);
+  const fingerprint = ["v1", brand || "x", product || "x", variant || "x", volume || "x"].join("__");
 
   return { brand, product, variant, volume, canonicalName, fingerprint };
+}
+
+export function fingerprintFromComponents(components: {
+  brand: string;
+  product: string;
+  variant: string;
+  volume: string;
+}): string {
+  return ["v1", components.brand || "x", components.product || "x", components.variant || "x", components.volume || "x"]
+    .join("__");
+}
+
+export async function normalizeProductName(rawName: string): Promise<NormalizedProduct> {
+  if (!rawName || typeof rawName !== "string") {
+    return { brand: "", product: "", variant: "", volume: "", canonicalName: "", fingerprint: "" };
+  }
+
+  const mapped = await getProductMapping(rawName);
+  if (mapped) {
+    return {
+      brand: "",
+      product: mapped,
+      variant: "",
+      volume: "",
+      canonicalName: mapped,
+      fingerprint: fingerprintFromComponents({ brand: "", product: mapped, variant: "", volume: "" }),
+    };
+  }
+
+  return normalizeProductNameSync(rawName);
 }

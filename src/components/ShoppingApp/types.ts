@@ -46,6 +46,7 @@ export interface UseShoppingListResult {
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;
+  updateItemName: (id: string, newName: string) => void;
   toggleBought: (id: string) => void;
   toggleSkip: (id: string) => void;
   resetAll: () => Promise<void>;
@@ -71,6 +72,7 @@ export interface ItemHandlers {
   onRequestRemove: (item: Item) => void;
   onChangeCategory: (itemId: string, categoryId: string) => void;
   onUpdatePrice: (id: string, price: number | undefined) => void;
+  onUpdateName: (id: string, newName: string) => void;
 }
 
 export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary };

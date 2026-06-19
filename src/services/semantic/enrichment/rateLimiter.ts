@@ -1,7 +1,7 @@
 const MAX_RPM = 10;
 const WINDOW_MS = 60_000;
 const MIN_INTERVAL_MS = WINDOW_MS / MAX_RPM;
-const TOKEN_ESTIMATE_RATIO = 4;
+const TOKEN_ESTIMATE_RATIO = 2.5;
 const DEFAULT_TPM_THRESHOLD = 10_000;
 
 const requestTimestamps: number[] = [];
@@ -14,7 +14,7 @@ export function configureRateLimiter(threshold: number): void {
 export function isRpmAvailable(): boolean {
   const now = Date.now();
   const cutoff = now - WINDOW_MS;
-  while (requestTimestamps.length > 0 && requestTimestamps[0] < cutoff) {
+  while (requestTimestamps.length > 0 && requestTimestamps[0] <= cutoff) {
     requestTimestamps.shift();
   }
   return requestTimestamps.length < MAX_RPM;
@@ -23,7 +23,7 @@ export function isRpmAvailable(): boolean {
 export function getRpmUsed(): number {
   const now = Date.now();
   const cutoff = now - WINDOW_MS;
-  while (requestTimestamps.length > 0 && requestTimestamps[0] < cutoff) {
+  while (requestTimestamps.length > 0 && requestTimestamps[0] <= cutoff) {
     requestTimestamps.shift();
   }
   return requestTimestamps.length;

@@ -14,6 +14,7 @@ import Index from "./pages/Index";
 import JoinRoomPage from "./pages/JoinRoomPage";
 import FinalizePage from "./pages/FinalizePage";
 import NotFound from "./pages/NotFound";
+import { startGeminiScheduler } from "./services/semantic/enrichment/scheduler";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,6 +32,10 @@ function HydrationSafe({ children }: { children: React.ReactNode }) {
 }
 
 const App = () => {
+  useEffect(() => {
+    startGeminiScheduler();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

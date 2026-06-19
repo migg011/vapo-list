@@ -113,7 +113,7 @@ export function useRoomManagement(
     setSharedListId(trimmed);
     onRoomJoined?.(trimmed);
     return trimmed;
-  }, [onRoomJoined]);
+  }, [onRoomJoined, displayName]);
 
   const leaveRoom = useCallback(() => {
     localStorage.removeItem("sharedListId");

@@ -34,6 +34,10 @@ export function useFirebaseSync(
   const [roomOwnerId, setRoomOwnerId] = useState<string | null>(null);
   const [roomOwnerName, setRoomOwnerName] = useState<string | null>(null);
   const [roomStatus, setRoomStatus] = useState<string | null>(null);
+
+  // Stable refs — avoids re-subscribing onSnapshot when items changes
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const onSessionEndRef = useRef(onSessionEnd);
   onSessionEndRef.current = onSessionEnd;
   const sharedListIdRef = useRef(sharedListId);
@@ -154,7 +158,7 @@ export function useFirebaseSync(
         return;
       }
 
-      const currentMap = new Map(items.map((it) => [it.id, it]));
+      const currentMap = new Map(itemsRef.current.map((it) => [it.id, it]));
 
       const remote: Item[] = [];
       for (const d of snap.docs) {

@@ -3,7 +3,7 @@ import { db } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
-import { normalizeForDedup } from "@/lib/textUtils";
+import { normalizeForDedupSorted } from "@/lib/textUtils";
 import type { Item, WritePayload } from "@/types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 
@@ -132,8 +132,8 @@ export async function reconcileListWithNFCe(
     if (match && matchedListIds.has(match.id)) match = undefined;
 
     if (!match) {
-      const dedupKey = normalizeForDedup(nfceItem.name);
-      match = activeList.find((li) => !matchedListIds.has(li.id) && normalizeForDedup(li.name) === dedupKey);
+      const dedupKey = normalizeForDedupSorted(nfceItem.name);
+      match = activeList.find((li) => !matchedListIds.has(li.id) && normalizeForDedupSorted(li.name) === dedupKey);
     }
 
     if (!match) {

@@ -15,6 +15,7 @@ import { enrichItemFromDictionary } from '@/services/semantic/enrichment/writeba
 import type { Item } from '@/types';
 import type { WriteThroughResult } from '@/services/offline/writeThrough';
 import type { SemanticDictionaryEntry } from '@/services/semantic/types';
+import type { EnrichmentPayload } from '@/services/financial/semanticGuard';
 
 const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<WriteThroughResult>>());
 vi.mock('@/services/offline/writeThrough', () => ({
@@ -357,7 +358,7 @@ describe('Enrichment flow — local pipeline', () => {
         reviewed: entry.reviewed,
         normalizerVersion: entry.normalizerVersion,
       };
-      const result = safeApplySemanticToItem(item, enrichment as any, context);
+      const result = safeApplySemanticToItem(item, enrichment as EnrichmentPayload, context);
       expect(result.applied).toBe(false);
       expect(result.reason).toContain('already enriched');
     });

@@ -124,6 +124,7 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     onRequestRemove: () => {},
     onChangeCategory: list.setItemCategory,
     onUpdatePrice: list.updatePrice,
+    onUpdateName: list.updateItemName,
   };
 
   return {

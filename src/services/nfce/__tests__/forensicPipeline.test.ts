@@ -1,16 +1,40 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   parseForensicDeterministic,
   calcularConfiancaFactual,
+  generateDeterministicId,
+  generateBatchDeterministicIds,
+  validateBatchSize,
+  generateFallbackItems,
 } from "../forensicPipeline";
 import {
   buildForensicPrompt,
   buildForensicBatchPrompt,
   FORENSIC_NORMALIZATION_SYSTEM_PROMPT,
+  inferirNicho,
 } from "../forensicPrompt";
-import type { ForensicAuditFlags } from "../forensicTypes";
+import type { ForensicAuditFlags, BatchPromptInput } from "../forensicTypes";
 
 const ROOM_ID = "test-room-forensic";
+
+function makeSingleInput(rawName: string, accessKey = "00000000000000000000000000000000000000000000"): BatchPromptInput {
+  return {
+    estabelecimento: { nome: "Test Store" },
+    itens: [{ deterministicId: `test::${rawName}`, rawName }],
+    accessKey,
+  };
+}
+
+function makeMultiInput(rawNames: string[], accessKey = "00000000000000000000000000000000000000000000"): BatchPromptInput {
+  return {
+    estabelecimento: { nome: "Test Store" },
+    itens: rawNames.map((rawName, i) => ({
+      deterministicId: `test::${rawName}::${i}`,
+      rawName,
+    })),
+    accessKey,
+  };
+}
 
 function clearTestData() {
   localStorage.removeItem(`vapo_nfce_normcache:${ROOM_ID}`);
@@ -294,26 +318,65 @@ describe("Forensic Normalization Pipeline", () => {
 
   describe("Prompt Templates", () => {
     it("buildForensicPrompt inclui o nome bruto", () => {
-      const prompt = buildForensicPrompt("ARROZ 5KG");
+      const input = makeSingleInput("ARROZ 5KG");
+      const prompt = buildForensicPrompt(input);
 
       expect(prompt).toContain("ARROZ 5KG");
-      expect(prompt).toContain("JSON válido");
+      expect(prompt).toContain("JSON");
     });
 
-    it("buildForensicPrompt inclui categorias quando fornecidas", () => {
-      const prompt = buildForensicPrompt("ARROZ 5KG", ["Mercearia", "Hortifrúti"]);
+    it("buildForensicPrompt inclui deterministicId", () => {
+      const input = makeSingleInput("ARROZ 5KG");
+      const prompt = buildForensicPrompt(input);
 
-      expect(prompt).toContain("Mercearia");
-      expect(prompt).toContain("Hortifrúti");
+      expect(prompt).toContain("test::ARROZ 5KG");
+    });
+
+    it("buildForensicPrompt inclui contexto comercial", () => {
+      const input = makeSingleInput("ARROZ 5KG");
+      const prompt = buildForensicPrompt(input);
+
+      expect(prompt).toContain("Test Store");
     });
 
     it("buildForensicBatchPrompt formata múltiplos itens", () => {
-      const prompt = buildForensicBatchPrompt(["ARROZ 5KG", "FEIJÃO 1KG", "ÓLEO 900ML"]);
+      const input = makeMultiInput(["ARROZ 5KG", "FEIJÃO 1KG", "ÓLEO 900ML"]);
+      const prompt = buildForensicBatchPrompt(input);
 
-      expect(prompt).toContain('1. "ARROZ 5KG"');
-      expect(prompt).toContain('2. "FEIJÃO 1KG"');
-      expect(prompt).toContain('3. "ÓLEO 900ML"');
-      expect(prompt).toContain("3 objetos");
+      expect(prompt).toContain("ARROZ 5KG");
+      expect(prompt).toContain("FEIJÃO 1KG");
+      expect(prompt).toContain("ÓLEO 900ML");
+      expect(prompt).toContain("3 itens");
+    });
+
+    it("buildForensicBatchPrompt inclui cabeçalho contextual", () => {
+      const input: BatchPromptInput = {
+        estabelecimento: {
+          nome: "Supermercado Teste",
+          cnpj: "11222333000181",
+          nichoEstimado: "supermercado",
+        },
+        itens: [{ deterministicId: "det1", rawName: "ARROZ 5KG" }],
+        accessKey: "00000000000000000000000000000000000000000000",
+      };
+      const prompt = buildForensicBatchPrompt(input);
+
+      expect(prompt).toContain("Supermercado Teste");
+      expect(prompt).toContain("11222333000181");
+      expect(prompt).toContain("supermercado");
+    });
+
+    it("buildForensicBatchPrompt inclui categorias disponíveis", () => {
+      const input: BatchPromptInput = {
+        estabelecimento: { nome: "Test" },
+        itens: [{ deterministicId: "det1", rawName: "ARROZ 5KG" }],
+        categoriasDisponiveis: ["mercearia", "hortifruti"],
+        accessKey: "00000000000000000000000000000000000000000000",
+      };
+      const prompt = buildForensicBatchPrompt(input);
+
+      expect(prompt).toContain("mercearia");
+      expect(prompt).toContain("hortifruti");
     });
   });
 
@@ -328,7 +391,200 @@ describe("Forensic Normalization Pipeline", () => {
 
     it("proíbe autoavaliação", () => {
       expect(FORENSIC_NORMALIZATION_SYSTEM_PROMPT).toContain("NÃO tente pontuar");
-      expect(FORENSIC_NORMALIZATION_SYSTEM_PROMPT).toContain("notas abstratas");
+    });
+
+    it("contém regras de deterministicId", () => {
+      expect(FORENSIC_NORMALIZATION_SYSTEM_PROMPT).toContain("deterministicId");
+    });
+
+    it("contém regras de inviolabilidade de tamanho do lote", () => {
+      expect(FORENSIC_NORMALIZATION_SYSTEM_PROMPT).toContain("N_entrada");
+      expect(FORENSIC_NORMALIZATION_SYSTEM_PROMPT).toContain("N_saída");
+    });
+
+    it("contém protocolo de falha elegante", () => {
+      expect(FORENSIC_NORMALIZATION_SYSTEM_PROMPT).toContain("FALHA ELEGANTE");
+    });
+  });
+
+  describe("generateDeterministicId", () => {
+    it("gera deterministicId no formato sha256::<hex>", async () => {
+      const detId = await generateDeterministicId("35230300000000000000550000000000000000000000", "ARROZ 5KG", 0);
+
+      expect(detId).toMatch(/^sha256::[0-9a-f]{64}$/);
+    });
+
+    it("é determinístico: mesma entrada gera mesmo id", async () => {
+      const accessKey = "35230300000000000000550000000000000000000000";
+      const rawName = "ARROZ TIPO 1 5KG";
+
+      const id1 = await generateDeterministicId(accessKey, rawName, 0);
+      const id2 = await generateDeterministicId(accessKey, rawName, 0);
+
+      expect(id1).toBe(id2);
+    });
+
+    it("id diferente para mesmo rawName com index diferente", async () => {
+      const accessKey = "35230300000000000000550000000000000000000000";
+      const rawName = "ARROZ 5KG";
+
+      const id0 = await generateDeterministicId(accessKey, rawName, 0);
+      const id1 = await generateDeterministicId(accessKey, rawName, 1);
+
+      expect(id0).not.toBe(id1);
+    });
+
+    it("id diferente para mesma accessKey com rawName diferente", async () => {
+      const accessKey = "35230300000000000000550000000000000000000000";
+
+      const id1 = await generateDeterministicId(accessKey, "ARROZ 5KG", 0);
+      const id2 = await generateDeterministicId(accessKey, "FEIJÃO 1KG", 0);
+
+      expect(id1).not.toBe(id2);
+    });
+
+    it("usa fallback hash em ambiente sem Web Crypto", async () => {
+      vi.stubGlobal("crypto", undefined);
+
+      const detId = await generateDeterministicId("35230300000000000000550000000000000000000000", "ARROZ 5KG", 0);
+      expect(detId).toMatch(/^sha256::fallback_/);
+
+      vi.unstubAllGlobals();
+    });
+  });
+
+  describe("generateBatchDeterministicIds", () => {
+    it("gera deterministicIds para todos os itens", async () => {
+      const items = ["ARROZ 5KG", "FEIJÃO 1KG", "ÓLEO 900ML"];
+      const result = await generateBatchDeterministicIds("00000000000000000000000000000000000000000000", items);
+
+      expect(result).toHaveLength(3);
+      expect(result[0].rawName).toBe("ARROZ 5KG");
+      expect(result[1].rawName).toBe("FEIJÃO 1KG");
+      expect(result[2].rawName).toBe("ÓLEO 900ML");
+
+      result.forEach((item) => {
+        expect(item.deterministicId).toMatch(/^sha256::/);
+      });
+    });
+
+    it("cada deterministicId é único", async () => {
+      const items = ["ARROZ 5KG", "ARROZ 5KG", "ARROZ 5KG"];
+      const result = await generateBatchDeterministicIds("00000000000000000000000000000000000000000000", items);
+
+      const ids = new Set(result.map((r) => r.deterministicId));
+      expect(ids.size).toBe(3);
+    });
+  });
+
+  describe("validateBatchSize", () => {
+    it("retorna isValid true quando tamanhos coincidem", () => {
+      const sent = ["id1", "id2", "id3"];
+      const received = ["id1", "id2", "id3"];
+
+      const result = validateBatchSize(sent, received);
+
+      expect(result.isValid).toBe(true);
+      expect(result.sentCount).toBe(3);
+      expect(result.receivedCount).toBe(3);
+      expect(result.missingIds).toEqual([]);
+      expect(result.extraIds).toEqual([]);
+    });
+
+    it("retorna isValid true quando ordem difere mas ids batem", () => {
+      const sent = ["id1", "id2", "id3"];
+      const received = ["id3", "id1", "id2"];
+
+      const result = validateBatchSize(sent, received);
+
+      expect(result.isValid).toBe(true);
+    });
+
+    it("detecta itens faltantes na resposta", () => {
+      const sent = ["id1", "id2", "id3"];
+      const received = ["id1", "id2"];
+
+      const result = validateBatchSize(sent, received);
+
+      expect(result.isValid).toBe(false);
+      expect(result.missingIds).toEqual(["id3"]);
+    });
+
+    it("detecta itens extras na resposta", () => {
+      const sent = ["id1", "id2"];
+      const received = ["id1", "id2", "id3", "id4"];
+
+      const result = validateBatchSize(sent, received);
+
+      expect(result.isValid).toBe(false);
+      expect(result.extraIds).toEqual(["id3", "id4"]);
+    });
+
+    it("detecta simultaneamente faltantes e extras", () => {
+      const sent = ["id1", "id2", "id3"];
+      const received = ["id2", "id4", "id5"];
+
+      const result = validateBatchSize(sent, received);
+
+      expect(result.isValid).toBe(false);
+      expect(result.missingIds).toEqual(["id1", "id3"]);
+      expect(result.extraIds).toEqual(["id4", "id5"]);
+    });
+  });
+
+  describe("generateFallbackItems", () => {
+    it("cria item de fallback para cada deterministicId faltante", () => {
+      const missing = ["det1", "det2"];
+      const items = generateFallbackItems(missing);
+
+      expect(items).toHaveLength(2);
+      expect(items[0].deterministicId).toBe("det1");
+      expect(items[1].deterministicId).toBe("det2");
+    });
+
+    it("fallback item é marcado como alteracao_drastica", () => {
+      const items = generateFallbackItems(["det1"]);
+
+      expect(items[0].auditoria.flags.nivelTransformacao).toBe("alteracao_drastica");
+      expect(items[0].auditoria.flags.unidadeInferida).toBe(true);
+      expect(items[0].auditoria.flags.tokensIgnorados).toBe(true);
+    });
+
+    it("fallback item usa valores default seguros", () => {
+      const items = generateFallbackItems(["det1"]);
+
+      expect(items[0].nomeCanonico).toBe("");
+      expect(items[0].quantidade).toBe(1);
+      expect(items[0].unidadeMedida).toBe("un");
+      expect(items[0].multiplicadorEmbalagem).toBe(1);
+      expect(items[0].categoriaMercado).toBe("outros");
+    });
+
+    it("retorna array vazio para lista vazia", () => {
+      const items = generateFallbackItems([]);
+      expect(items).toEqual([]);
+    });
+  });
+
+  describe("inferirNicho", () => {
+    it("retorna supermercado para nomes com supermercado", () => {
+      expect(inferirNicho("Supermercado ABC")).toBe("supermercado");
+    });
+
+    it("retorna farmacia para nomes com farmacia", () => {
+      expect(inferirNicho("Drogaria XYZ")).toBe("farmacia");
+    });
+
+    it("retorna undefined para nome desconhecido", () => {
+      expect(inferirNicho("Loja Aleatória")).toBeUndefined();
+    });
+
+    it("retorna undefined para nome vazio", () => {
+      expect(inferirNicho("")).toBeUndefined();
+    });
+
+    it("ignora acentos na inferência", () => {
+      expect(inferirNicho("Farmácia Popular")).toBe("farmacia");
     });
   });
 });

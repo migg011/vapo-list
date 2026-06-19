@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Item } from "@/types";
 import type { SemanticDictionaryEntry } from "../../types";
 import type { WriteThroughResult } from "@/services/offline/writeThrough";
+import type { EnrichmentPayload } from "@/services/financial/semanticGuard";
 
 const mockWriteThrough = vi.hoisted(() => vi.fn());
 vi.mock("@/services/offline/writeThrough", () => ({
@@ -167,7 +168,7 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment as any, context);
+    const result = safeApplySemanticToItem(item, enrichment as EnrichmentPayload, context);
     expect(result.applied).toBe(true);
     expect(result.item!.categoryId).toBe("laticinios");
     expect(result.item!.canonicalName).toBe("LEITE INTEGRAL 1L");
@@ -200,11 +201,11 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment as any, context);
+    const result = safeApplySemanticToItem(item, enrichment as EnrichmentPayload, context);
     expect(result.applied).toBe(true);
 
     const deltaFields = Object.keys(enrichment).filter(
-      k => (item as any)[k] !== (enrichment as any)[k],
+      k => (item as unknown as Record<string, unknown>)[k] !== (enrichment as unknown as Record<string, unknown>)[k],
     );
     expect(deltaFields).toHaveLength(0);
   });

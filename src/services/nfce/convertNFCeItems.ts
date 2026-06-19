@@ -41,7 +41,7 @@ function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
   return prices;
 }
 
-export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
+export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem[]> {
   const normalized = items.map((item) => ({
     ...item,
     rawName: sanitizeRawName(item.name),
@@ -83,13 +83,26 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
     if (useSemantic) {
       shadowCompare(item.name, item.name);
 
-      lookupSemantic(item.name).then((lookup) => {
+      let canonicalName = item.name;
+      let displayName = item.name;
+      try {
+        const normalized = await normalizeProductName(item.name);
+        if (normalized && normalized.canonicalName) {
+          canonicalName = normalized.canonicalName;
+          displayName = canonicalName.split(" ").map(
+            (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s
+          ).join(" ");
+        }
+      } catch {
+        recordSemanticMetric("pipeline:normalize:error");
+      }
+
+      lookupSemantic(canonicalName).then((lookup) => {
         if (lookup.hit && lookup.entry) {
           recordSemanticMetric("pipeline:hit", { fingerprint: lookup.fingerprint });
         } else {
-          const normalized = normalizeProductName(item.name);
           const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
-          registerFromRaw(item.name, categoryId, catLabel, "heuristic", false);
+          registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
           recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
         }
       }).catch(() => {
@@ -98,8 +111,8 @@ export function convertNFCeItems(items: NFCeProduct[]): ParsedItem[] {
 
       semantic = {
         canonicalFingerprint: "",
-        canonicalName: item.name,
-        displayName: item.name,
+        canonicalName,
+        displayName,
         categoryLabel: DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY,
         source: "heuristic",
         normalizerVersion: "1.0.0",

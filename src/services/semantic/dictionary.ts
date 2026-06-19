@@ -141,6 +141,10 @@ export function getL1Entry(fp: string): SemanticDictionaryEntry | undefined {
   return l1Cache.get(fp)?.entry;
 }
 
+export function getAllL1Entries(): SemanticDictionaryEntry[] {
+  return Array.from(l1Cache.values()).map((e) => e.entry);
+}
+
 export function clearDictionary(): void {
   l1Cache.clear();
 }

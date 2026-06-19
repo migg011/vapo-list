@@ -17,6 +17,8 @@ import { validateItemName, sanitizePrice } from "@/utils/validation/validateItem
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
+import { normalizeProductName } from "@/services/semantic/normalizer";
+import { saveProductMapping } from "@/services/semantic/productMappings";
 import { reconcile, snapshotFromItem, reconcileCausalPatch } from "@/services/financial/reconciliator";
 import { createCausalPatch } from "@/services/financial/causalPatch";
 import type { Item, AddItemResult, WritePayload } from "@/types";
@@ -33,6 +35,7 @@ interface UseItemOperationsResult {
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;
+  updateName: (id: string, newName: string) => void;
   toggleBought: (id: string) => void;
   toggleSkip: (id: string) => void;
   resetAll: () => Promise<void>;
@@ -45,7 +48,7 @@ const uid = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-import { normalizeForDedup } from "@/lib/textUtils";
+import { normalizeForDedup, normalizeForDedupSorted } from "@/lib/textUtils";
 
 const itemDoc = (listId: string, itemId: string) => {
   if (!db) throw new Error('Firestore not initialized');
@@ -81,9 +84,47 @@ export function useItemOperations(
       if (!ready) return { kind: "error", error: "Lista não disponível" };
 
       const cleanName = validation.value ?? name;
-      const key = normalizeForDedup(cleanName);
+      const titleCase = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+      const normalized = await normalizeProductName(cleanName);
+      const displayName = normalized.canonicalName
+        ? normalized.canonicalName.split(" ").map(titleCase).join(" ")
+        : cleanName;
 
-      const existing = itemsRef.current.find((it) => normalizeForDedup(it.name) === key);
+      const userPref = customCategories[categoryKey(displayName) ?? ''];
+      const guessed = userPref ?? categorize(displayName, categorizationPreferences).categoryId;
+      const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
+      const categoryId = rawCategoryId.toLowerCase();
+
+      const canonicalName = normalized.canonicalName || displayName;
+      const canonicalKey = normalizeForDedupSorted(canonicalName);
+
+      // --- DEBUG DE DEDUPLICAÇÃO ---
+      if (import.meta.env.DEV) {
+        console.log("=== INICIANDO DEBUG DE DEDUPLICAÇÃO ===");
+        console.log("Input bruto:", cleanName);
+        console.log("CanonicalName calculado:", canonicalName);
+        console.log("Categoria calculada:", categoryId);
+        itemsRef.current.forEach((item) => {
+          const itemCanonical = item.canonicalName || item.name;
+          const normalizedNew = normalizeForDedup(canonicalName);
+          const normalizedExisting = normalizeForDedup(itemCanonical);
+          console.log(`Verificando item: ${item.name}`);
+          console.log(`  -> Cat ID (Novo/Existente): ${categoryId} === ${item.categoryId}`);
+          console.log(`  -> Norm ID (Novo/Existente): ${normalizedNew} === ${normalizedExisting}`);
+          if (normalizedNew === normalizedExisting && categoryId === item.categoryId) {
+            console.log("  -> [MATCH ENCONTRADO]");
+          } else {
+            console.log("  -> [SEM MATCH]");
+          }
+        });
+      }
+
+      const existing = itemsRef.current.find((it) => {
+        const itCanonical = it.canonicalName || it.name;
+        const itKey = normalizeForDedupSorted(itCanonical);
+        return itKey === canonicalKey && it.categoryId.toLowerCase() === categoryId;
+      });
+
       if (existing) {
         const targetQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
         const mergeQty = Math.max(1, targetQty - (existing.qty || 0));
@@ -111,13 +152,13 @@ export function useItemOperations(
         );
         if (mergeResult.kind === 'error') {
           if (mergeResult.error.includes('not found')) return { kind: 'error', error: 'Falha ao persistir alteração' };
-          errorToast(`Erro ao atualizar "${cleanName}"`, new Error(mergeResult.error));
+          errorToast(`Erro ao atualizar "${displayName}"`, new Error(mergeResult.error));
           return { kind: 'error', error: 'Falha ao persistir alteração' };
         }
         touchRoom(sharedListId!);
         setHighlightedId(existing.id);
         setTimeout(() => setHighlightedId(null), 1200);
-        successToast(`+1 ${cleanName}`);
+        successToast(`+1 ${displayName}`);
         return {
           kind: "merged",
           item: { ...existing, qty: reconciled.writePayload.qty ?? (existing.qty + mergeQty), price: reconciled.writePayload.price ?? existing.price, totalPrice: reconciled.writePayload.totalPrice ?? undefined, status: ITEM_STATUS.PENDING },
@@ -125,13 +166,10 @@ export function useItemOperations(
         };
       }
 
-      const userPref = customCategories[categoryKey(cleanName) ?? ''];
-      const guessed = userPref ?? categorize(cleanName, categorizationPreferences).categoryId;
-      const categoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const itemId = uid();
 
       const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
-      const payload = createItemPayload(itemId, cleanName, categoryId ?? "outros", finalQty, ITEM_STATUS.PENDING, undefined);
+      const payload = createItemPayload(itemId, displayName, categoryId ?? "outros", finalQty, ITEM_STATUS.PENDING, undefined);
 
       if (!payload) {
         errorToast("Falha ao normalizar item");
@@ -147,22 +185,22 @@ export function useItemOperations(
           { priority: 'critical', deduplicationKey: `item:${itemId}` },
         );
         if (addResult.kind === 'error') {
-          if (!String(addResult.error).includes('not found')) errorToast(`Erro ao adicionar "${cleanName}"`, new Error(addResult.error));
+          if (!String(addResult.error).includes('not found')) errorToast(`Erro ao adicionar "${displayName}"`, new Error(addResult.error));
           return { kind: "error", error: "Falha ao persistir item" };
         }
         touchRoom(sharedListId!);
         setHighlightedId(itemId);
         setTimeout(() => setHighlightedId(null), 1200);
-      successToast(`${cleanName} adicionado`);
+      successToast(`${displayName} adicionado`);
       return {
         kind: "added",
-        item: { id: itemId, name: cleanName, categoryId: categoryId ?? "outros", qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
+        item: { id: itemId, name: displayName, categoryId: categoryId ?? "outros", qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
         categoryId: categoryId ?? "outros",
         autoDetected: Boolean(guessed),
         fromUserPref: Boolean(userPref),
       };
       } catch (err) {
-        if (!isNotFound(err)) errorToast(`Erro ao adicionar "${cleanName}"`, err);
+        if (!isNotFound(err)) errorToast(`Erro ao adicionar "${displayName}"`, err);
         return { kind: "error", error: "Falha ao persistir item" };
       }
     },
@@ -215,6 +253,33 @@ export function useItemOperations(
         return;
       }
       successToast("Quantidade atualizada"); touchRoom(sharedListId!);
+    });
+  }, [sharedListId, ready, errorToast, successToast]);
+
+  const updateName = useCallback((id: string, newName: string) => {
+    if (!ready) return;
+    const item = itemsRef.current.find((it) => it.id === id);
+    if (!item || !newName.trim() || newName.trim() === item.name) return;
+    const oldName = item.name;
+    writeThrough(
+      `salas/${sharedListId}/items/${id}`,
+      'updateDoc',
+      { name: newName.trim(), updatedAt: markTimestamp() },
+      () => updateDoc(itemDoc(sharedListId!, id), { name: newName.trim(), updatedAt: serverTimestamp() }),
+      { priority: 'high', deduplicationKey: `rename:${id}` },
+    ).then(async (result) => {
+      if (result.kind === 'error') {
+        if (result.error.includes('not found')) return;
+        errorToast("Erro ao renomear item", new Error(result.error));
+        return;
+      }
+      try {
+        await saveProductMapping(oldName, newName.trim());
+        successToast(`Sistema aprendeu o novo nome: ${newName.trim()}`);
+      } catch {
+        successToast("Nome atualizado");
+      }
+      touchRoom(sharedListId!);
     });
   }, [sharedListId, ready, errorToast, successToast]);
 
@@ -314,7 +379,7 @@ const resetAll = useCallback(async () => {
     }
     successToast("Lista resetada");
     touchRoom(sharedListId!);
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, items]);
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
@@ -339,7 +404,7 @@ const resetAll = useCallback(async () => {
     }
     successToast("Lista limpa");
     touchRoom(sharedListId!);
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, items]);
 
   const markAllBought = useCallback(async () => {
     if (!ready) return;
@@ -369,5 +434,5 @@ const resetAll = useCallback(async () => {
     touchRoom(sharedListId!);
   }, [sharedListId, ready, errorToast, successToast]);
 
-  return { highlightedId, addItem, removeItem, updateQty, updatePrice, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
+  return { highlightedId, addItem, removeItem, updateQty, updatePrice, updateName, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
 }

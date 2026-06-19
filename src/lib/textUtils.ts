@@ -7,3 +7,7 @@ export function normalizeForDedup(s: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export function normalizeForDedupSorted(s: string): string {
+  return normalizeForDedup(s).split(" ").sort().join(" ");
+}

@@ -32,6 +32,12 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(request.auth.uid));
     }
     
+    // --- PRODUCT MAPPINGS (User Corrections Cache) ---
+    
+    match /product_mappings/{docId} {
+      allow read, write: if isAuthenticated();
+    }
+    
     // --- ROOM RULES ---
     
     match /salas/{salaId} {

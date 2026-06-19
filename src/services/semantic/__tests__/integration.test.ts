@@ -33,22 +33,22 @@ describe("Feature Flags", () => {
     setFeatureFlag("ENABLE_FIRESTORE_DICTIONARY", false);
   });
 
-  it("defaults to disabled", () => {
+  it("defaults to disabled", async () => {
     expect(isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE")).toBe(false);
   });
 
-  it("can be toggled", () => {
+  it("can be toggled", async () => {
     setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", true);
     expect(isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE")).toBe(true);
     setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", false);
     expect(isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE")).toBe(false);
   });
 
-  it("unknown flag returns false", () => {
+  it("unknown flag returns false", async () => {
     expect(isFeatureEnabled("UNKNOWN_FLAG")).toBe(false);
   });
 
-  it("getAllFlags returns current state", () => {
+  it("getAllFlags returns current state", async () => {
     const flags = getAllFlags();
     expect(flags).toHaveProperty("ENABLE_SEMANTIC_PIPELINE");
     expect(flags).toHaveProperty("ENABLE_SHADOW_LOGGING");
@@ -61,18 +61,18 @@ describe("Shadow Comparison", () => {
     setFeatureFlag("ENABLE_SHADOW_LOGGING", true);
   });
 
-  it("records comparison when logging enabled", () => {
+  it("records comparison when logging enabled", async () => {
     shadowCompare("ARROZ BRANCO", "arroz branco");
     expect(getShadowLog()).toHaveLength(1);
   });
 
-  it("returns null when logging disabled", () => {
+  it("returns null when logging disabled", async () => {
     setFeatureFlag("ENABLE_SHADOW_LOGGING", false);
     const result = shadowCompare("ARROZ BRANCO", "arroz branco");
     expect(result).toBeNull();
   });
 
-  it("detects divergence", () => {
+  it("detects divergence", async () => {
     const result = shadowCompare("LEITE ITALAC INT 1L", "leite italac int 1l");
     expect(result).not.toBeNull();
     if (result) {
@@ -80,7 +80,7 @@ describe("Shadow Comparison", () => {
     }
   });
 
-  it("no divergence for identical semantic normalization", () => {
+  it("no divergence for identical semantic normalization", async () => {
     registerFromRaw("ARROZ BRANCO", "mercearia", "Mercearia");
     const result = shadowCompare("ARROZ BRANCO", "arroz branco");
     expect(result).not.toBeNull();
@@ -89,7 +89,7 @@ describe("Shadow Comparison", () => {
     }
   });
 
-  it("divergence rate calculates correctly", () => {
+  it("divergence rate calculates correctly", async () => {
     shadowCompare("A", "a");
     shadowCompare("B", "b");
     shadowCompare("C", "c");
@@ -97,7 +97,7 @@ describe("Shadow Comparison", () => {
     expect(getDivergenceRate()).toBeLessThanOrEqual(1);
   });
 
-  it("clearShadowLog resets", () => {
+  it("clearShadowLog resets", async () => {
     shadowCompare("A", "a");
     clearShadowLog();
     expect(getShadowLog()).toHaveLength(0);
@@ -109,24 +109,24 @@ describe("Semantic Metrics", () => {
     clearSemanticMetrics();
   });
 
-  it("records metrics", () => {
+  it("records metrics", async () => {
     recordSemanticMetric("lookup:hit", { fp: "v1__arroz" });
     expect(getSemanticHitRate()).toBe(1);
   });
 
-  it("hit rate with misses", () => {
+  it("hit rate with misses", async () => {
     recordSemanticMetric("lookup:hit");
     recordSemanticMetric("lookup:miss");
     expect(getSemanticHitRate()).toBe(0.5);
   });
 
-  it("miss rate", () => {
+  it("miss rate", async () => {
     recordSemanticMetric("lookup:hit");
     recordSemanticMetric("lookup:miss");
     expect(getSemanticMissRate()).toBe(0.5);
   });
 
-  it("clearSemanticMetrics resets", () => {
+  it("clearSemanticMetrics resets", async () => {
     recordSemanticMetric("lookup:hit");
     clearSemanticMetrics();
     expect(getSemanticHitRate()).toBe(0);
@@ -140,56 +140,56 @@ describe("Semantic Integration with convertNFCeItems", () => {
     clearShadowLog();
   });
 
-  it("behaves identically without feature flag", () => {
+  it("behaves identically without feature flag", async () => {
     const items: NFCeProduct[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
-    const result = convertNFCeItems(items);
+    const result = await convertNFCeItems(items);
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe("Arroz Branco 5 kg");
     expect(result[0].semantic).toBeUndefined();
   });
 
-  it("adds semantic data with feature flag ON", () => {
+  it("adds semantic data with feature flag ON", async () => {
     setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", true);
     const items: NFCeProduct[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
-    const result = convertNFCeItems(items);
+    const result = await convertNFCeItems(items);
     expect(result).toHaveLength(1);
     expect(result[0].semantic).toBeDefined();
     expect(result[0].semantic?.source).toBe("heuristic");
   });
 
-  it("uses dictionary hit when available", () => {
+  it("uses dictionary hit when available", async () => {
     setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", true);
     registerFromRaw("ARROZ BRANCO 5KG", "mercearia", "Mercearia", "manual", true);
     const items: NFCeProduct[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
-    const result = convertNFCeItems(items);
+    const result = await convertNFCeItems(items);
     expect(result[0].categoryId).toBe("mercearia");
     expect(result[0].semantic).toBeDefined();
     expect(result[0].semantic?.source).toBe("heuristic");
   });
 
-  it("fallback to categorizer on miss", () => {
+  it("fallback to categorizer on miss", async () => {
     setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", true);
     const items: NFCeProduct[] = [
       { name: "LEITE INTEGRAL 1L", qty: 1, price: 4.8 },
     ];
-    const result = convertNFCeItems(items);
+    const result = await convertNFCeItems(items);
     expect(result).toHaveLength(1);
     expect(result[0].categoryId).toBeTruthy();
     expect(result[0].semantic).toBeDefined();
   });
 
-  it("never blocks import on semantic failure", () => {
+  it("never blocks import on semantic failure", async () => {
     setFeatureFlag("ENABLE_SEMANTIC_PIPELINE", true);
     const items: NFCeProduct[] = [
       { name: "A", qty: 1, price: 1.0 },
     ];
-    const result = convertNFCeItems(items);
+    const result = await convertNFCeItems(items);
     expect(result).toHaveLength(0);
   });
 });
@@ -199,20 +199,20 @@ describe("Reviewed Protection", () => {
     clearDictionary();
   });
 
-  it("manual entries have high confidence", () => {
+  it("manual entries have high confidence", async () => {
     const entry = registerFromRaw("TEST", "outros", "Outros", "manual", true);
     expect(entry.confidence.level).toBe("high");
     expect(entry.confidence.score).toBe(1.0);
     expect(entry.reviewed).toBe(true);
   });
 
-  it("heuristic entries have medium confidence", () => {
+  it("heuristic entries have medium confidence", async () => {
     const entry = registerFromRaw("TEST", "outros", "Outros", "heuristic", false);
     expect(entry.confidence.level).toBe("medium");
     expect(entry.reviewed).toBe(false);
   });
 
-  it("existing reviewed entries are not overwritten", () => {
+  it("existing reviewed entries are not overwritten", async () => {
     registerFromRaw("TEST", "laticinios", "Laticínios", "manual", true);
     const entry2 = registerFromRaw("TEST", "mercearia", "Mercearia", "heuristic", false);
     expect(entry2.categoryId).toBe("laticinios");
@@ -256,7 +256,7 @@ describe("Semantic Lookup Integration", () => {
 });
 
 describe("NormalizeProductName Integration", () => {
-  it("produces stable fingerprints for real SEFAZ products", () => {
+  it("produces stable fingerprints for real SEFAZ products", async () => {
     const products = [
       "LEITE ITALAC INTEGRAL 1L",
       "ARROZ TIO JOÃO 5KG",
@@ -265,21 +265,21 @@ describe("NormalizeProductName Integration", () => {
       "ÓLEO DE SOJA LIZA 900ML",
     ];
     for (const p of products) {
-      const n = normalizeProductName(p);
+      const n = await normalizeProductName(p);
       expect(n.fingerprint).toBeTruthy();
       expect(n.fingerprint.startsWith("v1")).toBe(true);
     }
   });
 
-  it("same product with different casing produces same fingerprint", () => {
-    const a = normalizeProductName("LEITE ITALAC INT 1L");
-    const b = normalizeProductName("leite italac int 1l");
+  it("same product with different casing produces same fingerprint", async () => {
+    const a = await normalizeProductName("LEITE ITALAC INT 1L");
+    const b = await normalizeProductName("leite italac int 1l");
     expect(a.fingerprint).toBe(b.fingerprint);
   });
 
-  it("alias convergence: int → integral", () => {
-    const a = normalizeProductName("LEITE ITALAC INT 1L");
-    const b = normalizeProductName("LEITE ITALAC INTEGRAL 1L");
+  it("alias convergence: int → integral", async () => {
+    const a = await normalizeProductName("LEITE ITALAC INT 1L");
+    const b = await normalizeProductName("LEITE ITALAC INTEGRAL 1L");
     expect(a.fingerprint).toBe(b.fingerprint);
     expect(a.variant).toBe("integral");
     expect(b.variant).toBe("integral");

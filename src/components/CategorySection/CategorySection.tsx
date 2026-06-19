@@ -16,6 +16,7 @@ interface CategorySectionProps {
     onRequestRemove: (item: Item) => void;
     onChangeCategory: (id: string, categoryId: string) => void;
     onUpdatePrice: (id: string, price: number | undefined) => void;
+    onUpdateName: (id: string, newName: string) => void;
   };
 }
 

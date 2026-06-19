@@ -1,4 +1,3 @@
-import { normalizeProductName } from "./normalizer";
 import { generateFingerprintString } from "./fingerprint";
 import { isFeatureEnabled } from "./featureFlags";
 import { stripAccents } from "./textUtils";
@@ -12,40 +11,28 @@ export interface ShadowComparison {
   diverges: boolean;
 }
 
-const shadowLog: ShadowComparison[] = [];
+let shadowLog: ShadowComparison[] = [];
 const MAX_SHADOW_LOG = 200;
 
 export function shadowCompare(rawName: string, oldResult: string): ShadowComparison | null {
   if (!isFeatureEnabled("ENABLE_SHADOW_LOGGING")) return null;
 
-  const semantic = normalizeProductName(rawName);
+  const newFp = generateFingerprintString(rawName);
   const oldFp = stripAccents(oldResult.toLowerCase())
     .replace(/[^a-z0-9]/g, "");
-  const newFp = semantic.fingerprint;
-  const newFpNormalized = newFp.replace(/^v\d+__/, "");
 
   const comparison: ShadowComparison = {
     rawName,
     oldNormalization: oldResult,
-    newCanonicalName: semantic.canonicalName,
+    newCanonicalName: oldResult,
     oldFingerprint: oldFp,
     newFingerprint: newFp,
-    diverges: oldFp !== newFpNormalized,
+    diverges: oldFp !== newFp.replace(/^v\d+__/, ""),
   };
 
   shadowLog.push(comparison);
   if (shadowLog.length > MAX_SHADOW_LOG) {
     shadowLog.shift();
-  }
-
-  if (comparison.diverges && typeof console !== "undefined") {
-    console.debug("[Semantic Shadow] DIVERGENCE:", {
-      raw: rawName,
-      old: oldResult,
-      new: semantic.canonicalName,
-      oldFp: oldFp,
-      newFp: newFp,
-    });
   }
 
   return comparison;

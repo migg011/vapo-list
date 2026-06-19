@@ -16,6 +16,7 @@ interface ItemRowProps {
   onRemove: (id: string) => void;
   onChangeCategory: (id: string, categoryId: string) => void;
   onUpdatePrice: (id: string, price: number | undefined) => void;
+  onUpdateName: (id: string, newName: string) => void;
 }
 
 interface ItemRowComponentProps extends ItemRowProps {
@@ -32,12 +33,40 @@ function ItemRowComponent({
   onRemove,
   onChangeCategory,
   onUpdatePrice,
+  onUpdateName,
   forwardedRef,
 }: ItemRowComponentProps) {
   const isBought = item.status === ITEM_STATUS.BOUGHT;
   const isSkip = item.status === ITEM_STATUS.SKIP;
   const stateClass = isBought ? styles.bought : isSkip ? styles.skip : '';
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editValue, setEditValue] = useState("");
+
+  const startEditing = () => {
+    if (isBought || isSkip) return;
+    setEditValue(item.name);
+    setEditing(true);
+  };
+
+  const commitEditing = () => {
+    const trimmed = editValue.trim();
+    if (!trimmed || trimmed === item.name) {
+      setEditing(false);
+      return;
+    }
+    onUpdateName(item.id, trimmed);
+    setEditing(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitEditing();
+    } else if (e.key === "Escape") {
+      setEditing(false);
+    }
+  };
 
   const handleDecrement = () => {
     if (item.qty <= 1) {
@@ -95,13 +124,29 @@ function ItemRowComponent({
           )}
         </button>
 
-        <button
-          type="button"
-          className={styles.nameZone}
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-        >
-          <span className={styles.name}>{item.name}</span>
+        <div className={styles.nameZone}>
+          {editing ? (
+            <input
+              type="text"
+              className={styles.nameInput}
+              value={editValue}
+              onChange={(e) => setEditValue(e.target.value)}
+              onBlur={commitEditing}
+              onKeyDown={handleKeyDown}
+              autoFocus
+              aria-label="Editar nome do produto"
+            />
+          ) : (
+            <button
+              type="button"
+              className={styles.nameClickable}
+              onClick={startEditing}
+              onDoubleClick={() => setExpanded((v) => !v)}
+              aria-label={`Editar ${item.name}`}
+            >
+              <span className={styles.name}>{item.name}</span>
+            </button>
+          )}
           {(safeTotalPrice || isSkip) && (
             <span className={styles.metaLine}>
               {isSkip && <span className={styles.skipBadge}>Pausado</span>}
@@ -110,7 +155,7 @@ function ItemRowComponent({
               )}
             </span>
           )}
-        </button>
+        </div>
 
         <div className={styles.qty}>
           <button
@@ -219,7 +264,8 @@ const categoriesEqual = (prev: ItemRowProps, next: ItemRowProps): boolean => {
     prev.onUpdateQty === next.onUpdateQty &&
     prev.onRemove === next.onRemove &&
     prev.onChangeCategory === next.onChangeCategory &&
-    prev.onUpdatePrice === next.onUpdatePrice;
+    prev.onUpdatePrice === next.onUpdatePrice &&
+    prev.onUpdateName === next.onUpdateName;
 };
 
 const ItemRow = memo(ItemRowComponent, categoriesEqual);

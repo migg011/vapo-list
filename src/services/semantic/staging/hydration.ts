@@ -11,8 +11,8 @@ import { recordSemanticMetric } from '../metrics';
 import { DEFAULT_CATEGORIES } from '@/constants/categories';
 
 const FALLBACK_CATEGORY = 'outros';
-const MIN_OCCURRENCES_FOR_DICTIONARY = 3;
-const MIN_OCCURRENCES_FOR_ENRICHMENT = 5;
+const MIN_OCCURRENCES_FOR_DICTIONARY = 1;
+const MIN_OCCURRENCES_FOR_ENRICHMENT = 1;
 
 const occurrenceCache = new Map<string, number>();
 const pendingHydration = new Set<string>();
@@ -118,7 +118,7 @@ async function processSingleJob(job: HydrationJob): Promise<void> {
       return;
     }
 
-    const normalized = normalizeProductName(rawName);
+    const normalized = await normalizeProductName(rawName);
     const catLabel = getCategoryLabel(categoryId);
 
     const confidence = computeEscalatedConfidence(

@@ -80,7 +80,7 @@ describe('Cenário real: qty increment + delayed semantic enrichment', () => {
     });
 
     // safeApply: deve DETECTAR stale e DESCARTAR
-    const result = safeApplySemanticToItem(mutatedItem, enrichment as any, ctx);
+    const result = safeApplySemanticToItem(mutatedItem, enrichment, ctx);
 
     expect(result.applied).toBe(false);
     expect(result.reason).toContain('stale');
@@ -111,7 +111,7 @@ describe('Cenário real: qty increment + delayed semantic enrichment', () => {
     });
 
     // Nenhuma mutação aconteceu entre schedule e apply
-    const result = safeApplySemanticToItem(item, enrichment as any, ctx);
+    const result = safeApplySemanticToItem(item, enrichment, ctx);
 
     expect(result.applied).toBe(true);
     expect(result.item).toBeDefined();
@@ -135,7 +135,7 @@ describe('Authority separation', () => {
       totalPrice: 3, // Campo financeiro NÃO autorizado
     } as unknown as EnrichmentPayload;
 
-    const result = safeApplySemanticToItem(item, badEnrichment as any, ctx);
+    const result = safeApplySemanticToItem(item, badEnrichment, ctx);
 
     expect(result.applied).toBe(false);
     expect(result.reason).toContain('totalPrice');
@@ -151,7 +151,7 @@ describe('Authority separation', () => {
       qty: 5,
     } as unknown as EnrichmentPayload;
 
-    const result = safeApplySemanticToItem(item, badEnrichment as any, ctx);
+    const result = safeApplySemanticToItem(item, badEnrichment, ctx);
     expect(result.applied).toBe(false);
     expect(result.reason).toContain('qty');
   });
@@ -165,7 +165,7 @@ describe('Authority separation', () => {
       price: 10,
     } as unknown as EnrichmentPayload;
 
-    const result = safeApplySemanticToItem(item, badEnrichment as any, ctx);
+    const result = safeApplySemanticToItem(item, badEnrichment, ctx);
     expect(result.applied).toBe(false);
     expect(result.reason).toContain('price');
   });
@@ -175,7 +175,7 @@ describe('Authority separation', () => {
     const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
     const ctx = createSemanticContext(item);
 
-    const result = safeApplySemanticToItem(item, makeEnrichment() as any, ctx);
+    const result = safeApplySemanticToItem(item, makeEnrichment(), ctx);
     expect(result.applied).toBe(true);
     expect(getFinancialMetrics().semanticGuardApplied).toBe(1);
   });
@@ -216,7 +216,7 @@ describe('Late async mutation via semanticVersion', () => {
 
     // Mesmo com financial snapshot idêntico, enrichment é stale por semanticVersion
     const enrichment = makeEnrichment({ displayName: 'Arroz Parboilizado' });
-    const result = safeApplySemanticToItem(mutatedItem, enrichment as any, ctx);
+    const result = safeApplySemanticToItem(mutatedItem, enrichment, ctx);
 
     expect(result.applied).toBe(false);
     expect(result.reason).toContain('semanticVersion');
@@ -300,18 +300,18 @@ describe('isEnrichmentStale', () => {
 
 describe('enrichmentContainsFinancialFields', () => {
   it('detecta totalPrice', () => {
-    expect(enrichmentContainsFinancialFields({ totalPrice: 50 } as any)).toBe('totalPrice');
+    expect(enrichmentContainsFinancialFields({ totalPrice: 50, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBe('totalPrice');
   });
 
   it('detecta qty', () => {
-    expect(enrichmentContainsFinancialFields({ qty: 5 } as any)).toBe('qty');
+    expect(enrichmentContainsFinancialFields({ qty: 5, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBe('qty');
   });
 
   it('detecta price', () => {
-    expect(enrichmentContainsFinancialFields({ price: 10 } as any)).toBe('price');
+    expect(enrichmentContainsFinancialFields({ price: 10, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBe('price');
   });
 
   it('retorna null para payload limpo', () => {
-    expect(enrichmentContainsFinancialFields({ displayName: 'Teste' } as any)).toBeNull();
+    expect(enrichmentContainsFinancialFields({ displayName: 'Teste', canonicalFingerprint: '', canonicalName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBeNull();
   });
 });
