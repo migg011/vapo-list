@@ -6,7 +6,7 @@ import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import { NFCeScannerModal } from '@/components/NFCeScanner/NFCeScannerModal';
 import { ImpulseItemsModal } from '@/components/NFCeScanner/ImpulseItemsModal';
 import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
-import { registerNFCeDocument, isDuplicateAccessKey } from '@/services/nfce/registry';
+import { registerNFCeDocument, isDuplicateAccessKey, removeNFCeDocument } from '@/services/nfce/registry';
 import { cacheNormalization } from '@/services/nfce/normalizationCache';
 import { categorizeBulk } from '@/services/categorization/categorizer';
 import { DEFAULT_CATEGORIES } from '@/constants/categories';
@@ -93,7 +93,22 @@ export default function ShoppingApp() {
       if (result.kind === "success") {
         const listId = sharedListIdRef.current;
 
-        // Registrar NFC-e no registry (idempotente)
+        // Verificar duplicata ANTES de registrar
+        const listIdForCheck = listId ?? "__global__";
+        const dupStatus = isDuplicateAccessKey(listIdForCheck, data.accessKey);
+        if (dupStatus.isDuplicate) {
+          setDuplicateInfo({
+            accessKey: data.accessKey,
+            existingDate: dupStatus.existing.purchaseDate,
+            existingStore: dupStatus.existing.storeName,
+            itemCount: dupStatus.existingItemCount,
+          });
+          pendingNFCeDataRef.current = data;
+          setDuplicateDialogOpen(true);
+          return;
+        }
+
+        // Registrar NFC-e no registry
         registerNFCeDocument(listId ?? "__global__", {
           accessKey: data.accessKey,
           state: data.state,
@@ -111,21 +126,6 @@ export default function ShoppingApp() {
               cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
             }
           }
-        }
-
-        // Verificar duplicata
-        const listIdForCheck = listId ?? "__global__";
-        const dupStatus = isDuplicateAccessKey(listIdForCheck, data.accessKey);
-        if (dupStatus.isDuplicate) {
-          setDuplicateInfo({
-            accessKey: data.accessKey,
-            existingDate: dupStatus.existing.purchaseDate,
-            existingStore: dupStatus.existing.storeName,
-            itemCount: dupStatus.existingItemCount,
-          });
-          pendingNFCeDataRef.current = data;
-          setDuplicateDialogOpen(true);
-          return;
         }
 
         if (!listId) {
@@ -472,10 +472,12 @@ export default function ShoppingApp() {
     setDuplicateDialogOpen(false);
     const data = pendingNFCeDataRef.current;
     if (data) {
-      // Forçar reprocessamento ignorando a duplicata
       pendingNFCeDataRef.current = null;
       setDuplicateInfo(null);
-      // Chama handleQRScan diretamente — o registro já existe, será atualizado
+      const listId = sharedListIdRef.current;
+      if (listId) {
+        removeNFCeDocument(listId, data.accessKey);
+      }
       handleQRScan(data);
     }
   }, [handleQRScan]);

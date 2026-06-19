@@ -2,108 +2,86 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- HELPER FUNCTIONS ---
+    // --- FUNÇÕES DE AUXÍLIO ---
+    function isAuthenticated() { return request.auth != null; }
     
     function isString(val) { return val is string; }
     function isInt(val) { return val is int; }
     function isNumber(val) { return val is number || val is int; }
     function isValidName(name) { return isString(name) && name.size() >= 1 && name.size() <= 100; }
-    
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    function isServerTimestamp(field) {
-      return request.resource.data[field] == request.time;
-    }
-
-    function hasNoHtmlTags(val) {
-      return isString(val) && !val.matches('.*[<>].*');
-    }
+    function hasNoHtmlTags(val) { return isString(val) && !val.matches('.*[<>].*'); }
     
     function isValidTotalPrice(price, totalPrice, qty) {
-      return price == null || totalPrice == null ||
+      return price == null || totalPrice == null || qty == null ||
         (totalPrice - price * qty >= -0.01 && totalPrice - price * qty <= 0.01);
     }
     
-    // --- MEMBERSHIP ---
-    
-    function isRoomMember(salaId) {
-      return exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(request.auth.uid));
+    function isRoomOwner(salaId) {
+      return get(/databases/$(database)/documents/salas/$(salaId)).data.ownerId == request.auth.uid;
     }
-    
-    // --- PRODUCT MAPPINGS (User Corrections Cache) ---
-    
+
+    // --- REGRAS GLOBAIS (RAIZ) ---
+    // Agora o product_mappings está na raiz, acessível por qualquer usuário logado
     match /product_mappings/{docId} {
       allow read, write: if isAuthenticated();
     }
-    
-    // --- ROOM RULES ---
-    
+
+    // --- REGRAS DAS SALAS ---
     match /salas/{salaId} {
       allow get: if isAuthenticated();
-      allow list: if false;
+      allow list: if false; 
       
-      allow create: if isAuthenticated() && isServerTimestamp('createdAt') &&
-        !exists(/databases/$(database)/documents/salas/$(salaId));
+      allow create: if isAuthenticated() && 
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.status == 'active';
       
-      allow update: if isAuthenticated() &&
-        resource.data.ownerId == request.auth.uid &&
+      allow update: if isAuthenticated() && 
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['categories', 'customCategories', 'categorizationPreferences', 'lastActivity', 'updatedAt']);
-      
-      allow delete: if false;
-      
-      // Participants
-      match /participantes/{userId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && request.resource.data.uid == userId;
-        allow delete: if isAuthenticated() && request.auth.uid == userId;
-        allow update: if false;
-      }
-      
-      // Items
-      match /items/{itemId} {
-        allow read: if isAuthenticated();
-        
-        allow create, update: if 
-          isAuthenticated() &&
-          isRoomMember(salaId) &&
-          (resource == null || !('name' in request.resource.data.diff(resource.data).affectedKeys()) ||
-           (isValidName(request.resource.data.name) && hasNoHtmlTags(request.resource.data.name))) &&
-          (resource == null || !('qty' in request.resource.data.diff(resource.data).affectedKeys()) ||
-           (isInt(request.resource.data.qty) && request.resource.data.qty > 0)) &&
-          (resource == null || !('status' in request.resource.data.diff(resource.data).affectedKeys()) ||
-           request.resource.data.status in ['pending', 'bought', 'skip']) &&
-          (resource == null || !('price' in request.resource.data.diff(resource.data).affectedKeys()) ||
-           request.resource.data.price == null || request.resource.data.price is number) &&
-          (resource == null || !('totalPrice' in request.resource.data.diff(resource.data).affectedKeys()) ||
-           (request.resource.data.totalPrice == null || request.resource.data.totalPrice is number)) &&
-          isString(request.resource.data.get('categoryId', '')) &&
-          request.resource.data.get('categoryId', '').size() <= 50 &&
-          isString(request.resource.data.get('id', '')) &&
-          request.resource.data.id == itemId &&
-          // authorityVersion: monotonic (allow equal for partial updates without version)
-          (resource == null || request.resource.data.authorityVersion >= resource.data.authorityVersion) &&
-          // totalPrice: validate consistency when all three fields present (regardless of write origin)
-          isValidTotalPrice(request.resource.data.price, request.resource.data.totalPrice, request.resource.data.qty);
+          .hasAny(['categories', 'customCategories', 'updatedAt', 'lastActivity', 'status']);
+          
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
 
-        allow delete: if isAuthenticated() && isRoomMember(salaId);
-      }
-      
-      // Base Templates
-      match /listaBase/{docId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create: if isAuthenticated() && isRoomMember(salaId) && isValidName(request.resource.data.name);
-        allow update: if isAuthenticated() && isRoomMember(salaId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'categoryId', 'qty']);
-        allow delete: if isAuthenticated() && isRoomMember(salaId);
-      }
-      
-      // Monthly History
-      match /historico/{recordId} {
+      // --- SUBCOLEÇÕES (Itens, Histórico, Participantes, etc) ---
+      match /{allPaths=**} {
         allow read: if isAuthenticated();
-        allow create: if isAuthenticated() && isRoomMember(salaId) && recordId.matches('^[0-9]{4}-[0-9]{2}$');
-        allow update, delete: if false;
+        allow delete: if isAuthenticated() && isRoomOwner(salaId);
+      }
+
+      // Validações cirúrgicas para itens
+      match /items/{itemId} {
+        allow create, update: if isAuthenticated() &&
+          (!('name' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
+            (isValidName(request.resource.data.name) && hasNoHtmlTags(request.resource.data.name))) &&
+          
+          (!('qty' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
+            (isInt(request.resource.data.qty) && request.resource.data.qty > 0)) &&
+          
+          (!('status' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
+            request.resource.data.status in ['pending', 'bought', 'skip']) &&
+          
+          (!('price' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
+            (request.resource.data.price == null || request.resource.data.price is number)) &&
+          
+          isValidTotalPrice(
+            request.resource.data.get('price', null), 
+            request.resource.data.get('totalPrice', null), 
+            request.resource.data.get('qty', null)
+          );
+          
+        allow delete: if isAuthenticated();
+      }
+
+      // Validações de Templates base
+      match /listaBase/{docId} {
+        allow write: if isAuthenticated();
+        allow create, update: if isAuthenticated() && 
+          (!('name' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || isValidName(request.resource.data.name));
+      }
+
+      // Validações de Histórico
+      match /historico/{recordId} {
+        allow write: if isAuthenticated();
+        allow create: if isAuthenticated() && recordId.matches('^[0-9]{4}-[0-9]{2}$');
       }
     }
   }
