@@ -78,6 +78,8 @@ export default function ShoppingApp() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
+  const [nfcTotalValue, setNfcTotalValue] = useState<number | null>(null);
+  const [reconcileVersion, setReconcileVersion] = useState(0);
   const pendingNFCeDataRef = useRef<NFCeData | null>(null);
 
   // Stable refs for handleBulkImportItem — avoids stale closure
@@ -85,6 +87,15 @@ export default function ShoppingApp() {
   sharedListIdRef.current = list.sharedListId;
   const itemsRef = useRef(list.items);
   itemsRef.current = list.items;
+
+  const handleOpenScanner = useCallback(() => {
+    setImpulseItems(null);
+    setDuplicateDialogOpen(false);
+    setDuplicateInfo(null);
+    setNfcTotalValue(null);
+    pendingNFCeDataRef.current = null;
+    setScannerOpen(true);
+  }, []);
 
   const handleQRScan = useCallback(async (data: NFCeData) => {
     console.log("[DIAG:handleQRScan] INÍCIO - accessKey:", data.accessKey, "listId:", sharedListIdRef.current);
@@ -139,6 +150,8 @@ export default function ShoppingApp() {
             }
           }
         }
+
+        setNfcTotalValue(result.totalValue);
 
         if (!listId) {
           console.log("[DIAG:handleQRScan] Modo batch - setando batchSegments com", result.items.length, "itens");
@@ -465,6 +478,7 @@ export default function ShoppingApp() {
     setIsImportingImpulses(true);
     try {
       await addImpulseItems(items, listId);
+      setReconcileVersion(v => v + 1);
       // Defer UI update to next frame to avoid jank with large lists
       requestAnimationFrame(() => {
         showToast(`${items.length} ${items.length === 1 ? "item adicionado" : "itens adicionados"} ao histórico`, "success", 3000);
@@ -656,10 +670,12 @@ export default function ShoppingApp() {
           onReportClick={() => state.views.set('report')}
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
-          onQRScan={() => setScannerOpen(true)}
+          onQRScan={handleOpenScanner}
           hasRecurring={hasHistory}
           recurringCount={recurringItems.suggestedItems.length}
           onShowRecurring={() => { recurringItems.activate(); state.modals.recurring.setOpen(true); }}
+          nfcTotalValue={nfcTotalValue}
+          reconcileVersion={reconcileVersion}
         />
       )}
 

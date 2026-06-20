@@ -29,6 +29,8 @@ interface ShoppingAppListViewProps {
   hasRecurring?: boolean;
   recurringCount?: number;
   onShowRecurring?: () => void;
+  nfcTotalValue?: number | null;
+  reconcileVersion?: number;
 }
 
 export function ShoppingAppListView({
@@ -47,6 +49,8 @@ export function ShoppingAppListView({
   hasRecurring,
   recurringCount,
   onShowRecurring,
+  nfcTotalValue,
+  reconcileVersion,
 }: ShoppingAppListViewProps) {
   return (
     <div>
@@ -63,6 +67,8 @@ export function ShoppingAppListView({
         onFinalizeClick={onFinalizeClick}
         onHistoryClick={onHistoryClick}
         onQRScan={onQRScan}
+        nfcTotalValue={nfcTotalValue}
+        reconcileVersion={reconcileVersion}
       />
 
       <div className="px-4 mt-3">
