@@ -1,6 +1,6 @@
 import { parseNFCeItems } from "./parseNFCeHtml";
 import { convertNFCeItems } from "./convertNFCeItems";
-import type { NFCeLookupResult, NFCeData } from "./types";
+import type { NFCeLookupResult, NFCeData, ParseResult } from "./types";
 import { API_ENDPOINT } from "./constants";
 import { logNfceLookupTiming, logNfceParserResult } from "./observability";
 
@@ -62,10 +62,10 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
       };
     }
 
-    const rawItems = parseNFCeItems(html);
-    logNfceParserResult(rawItems.length, "columnar", html.length);
+    const parseResult: ParseResult = parseNFCeItems(html);
+    logNfceParserResult(parseResult.items.length, "columnar", html.length);
 
-    if (rawItems.length === 0) {
+    if (parseResult.items.length === 0) {
       logNfceLookupTiming(data.url, Date.now() - startTime, "error");
       const hasTable = /<table[\s>]/i.test(html);
       const hasCaptcha = /captcha|recaptcha|verificação/i.test(html);
@@ -83,7 +83,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
       };
     }
 
-    const items = await convertNFCeItems(rawItems);
+    const items = await convertNFCeItems(parseResult.items);
 
     if (items.length === 0) {
       logNfceLookupTiming(data.url, Date.now() - startTime, "error");
@@ -94,7 +94,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     }
 
     logNfceLookupTiming(data.url, Date.now() - startTime, "success");
-    return { kind: "success", items };
+    return { kind: "success", items, totalValue: parseResult.totalValue };
   } catch (err: unknown) {
     logNfceLookupTiming(data.url, Date.now() - startTime, "error");
     console.error("[nfceLookup] Fetch error:", {

@@ -19,8 +19,13 @@ export interface NFCeProduct {
   totalPrice?: number;
 }
 
+export interface ParseResult {
+  items: NFCeProduct[];
+  totalValue?: number;
+}
+
 export type NFCeLookupResult =
-  | { kind: "success"; items: ParsedItem[] }
+  | { kind: "success"; items: ParsedItem[]; totalValue?: number }
   | { kind: "error"; error: string }
   | { kind: "unavailable"; error?: string };
 

@@ -14,6 +14,11 @@ interface ColumnGuess {
   totalIdx: number;
 }
 
+interface ParseResult {
+  items: NFCeProduct[];
+  totalValue?: number;
+}
+
 function guessColumns(sampleRow: string[]): ColumnGuess | null {
   const colCount = sampleRow.length;
   if (colCount < 2) return null;
@@ -116,11 +121,27 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
   };
 }
 
-function extractRowCells(row: Element): string[] {
-  const cells: string[] = [];
-  const tds = row.querySelectorAll("td, th");
-  tds.forEach((td) => cells.push(stripHtml(td.textContent ?? "")));
-  return cells;
+function extractTotalFromTable(table: Element): number | undefined {
+  const tfoot = table.querySelector("tfoot");
+  if (!tfoot) return undefined;
+
+  const text = tfoot.textContent ?? "";
+  
+  // Procurar por "Valor Total" ou "Total" no rodapé
+  const totalMatches = text.match(/(?:valor\s+total|total\s+da\s+nfce|total\s+geral|valor\s+total\s+da\s+nota)[^\d]*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i);
+  if (totalMatches && totalMatches[1]) {
+    return parseBrazilianNumber(totalMatches[1]);
+  }
+
+  // Fallback: último valor monetário no tfoot
+  const priceMatches = text.match(/(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/g);
+  if (priceMatches && priceMatches.length > 0) {
+    // Pegar o maior valor (geralmente o total)
+    const values = priceMatches.map(parseBrazilianNumber).filter((v): v is number => v !== null);
+    if (values.length > 0) return Math.max(...values);
+  }
+
+  return undefined;
 }
 
 function isHeaderRow(cells: string[]): boolean {
@@ -156,6 +177,13 @@ function isTotalRow(cells: string[]): boolean {
     cells.length - 1;
 }
 
+function extractRowCells(row: Element): string[] {
+  const cells: string[] = [];
+  const tds = row.querySelectorAll("td, th");
+  tds.forEach((td) => cells.push(stripHtml(td.textContent ?? "")));
+  return cells;
+}
+
 const QTDE_PREFIX_RE = /(?:Qtde\.?|Quantidade|Qtd\.?)\s*[:.]?\s*/i;
 
 const NAME_SELECTORS = "span.txtTit, span.nome-produto, span.descricao, span[data-campo='descricao'], span.produto-descricao, td.descricao, td.produto";
@@ -163,7 +191,7 @@ const QTY_SELECTORS = "span.Rqtd, span.quantidade, span[data-campo='quantidade']
 const PRICE_SELECTORS = "span.valor, span.preco, span[data-campo='valor'], span.vlUnit, td.valor, td.preco";
 const TOTAL_SELECTORS = "span.valor, span.total, span[data-campo='valor-total'], span.vlTotal, td.total";
 
-function extractFromAltRows(rows: NodeListOf<Element>): NFCeProduct[] {
+function extractFromAltRows(rows: NodeListOf<Element>): ParseResult {
   const products: NFCeProduct[] = [];
   rows.forEach((row) => {
     const nameEl = row.querySelector(NAME_SELECTORS);
@@ -190,16 +218,31 @@ function extractFromAltRows(rows: NodeListOf<Element>): NFCeProduct[] {
 
     products.push({ name, qty: qtyVal, price });
   });
-  return dedupeByKey(products, (p) => p.name.toLowerCase());
+  
+  // Try to find parent table for total value
+  const firstRow = rows[0];
+  let table: Element | null = null;
+  if (firstRow) {
+    let parent = firstRow.parentElement;
+    while (parent && parent.tagName !== "TABLE") {
+      parent = parent.parentElement;
+    }
+    table = parent;
+  }
+  
+  return {
+    items: dedupeByKey(products, (p) => p.name.toLowerCase()),
+    totalValue: table ? extractTotalFromTable(table) : undefined,
+  };
 }
 
-function extractFromSefazAmTable(table: Element): NFCeProduct[] {
+function extractFromSefazAmTable(table: Element): ParseResult {
   const rows = table.querySelectorAll("tr[id]");
   if (rows.length === 0) {
     const altRows = table.querySelectorAll(
       "tr[data-item], tr[data-produto], tr[role='row']"
     );
-    if (altRows.length === 0) return [];
+    if (altRows.length === 0) return { items: [] };
     return extractFromAltRows(altRows);
   }
 
@@ -231,12 +274,15 @@ function extractFromSefazAmTable(table: Element): NFCeProduct[] {
     products.push({ name, qty: qtyVal, price });
   });
 
-  return dedupeByKey(products, (p) => p.name.toLowerCase());
+  return {
+    items: dedupeByKey(products, (p) => p.name.toLowerCase()),
+    totalValue: extractTotalFromTable(table),
+  };
 }
 
-function extractFromTable(table: Element): NFCeProduct[] {
+function extractFromTable(table: Element): ParseResult {
   const rows = table.querySelectorAll("tr");
-  if (rows.length < 2) return [];
+  if (rows.length < 2) return { items: [] };
 
   const allData: { cells: string[] }[] = [];
   rows.forEach((row) => {
@@ -248,11 +294,11 @@ function extractFromTable(table: Element): NFCeProduct[] {
     allData.push({ cells });
   });
 
-  if (allData.length === 0) return [];
+  if (allData.length === 0) return { items: [] };
 
   const sampleRow = allData.length > 1 ? allData[1].cells : allData[0].cells;
   const guess = guessColumns(sampleRow);
-  if (!guess) return [];
+  if (!guess) return { items: [] };
 
   const warnings: ParserWarning[] = [];
   const products: NFCeProduct[] = [];
@@ -293,7 +339,11 @@ function extractFromTable(table: Element): NFCeProduct[] {
     });
   }
 
-  return dedupeByKey(products, (p) => p.name.toLowerCase());
+  const totalValue = extractTotalFromTable(table);
+  return {
+    items: dedupeByKey(products, (p) => p.name.toLowerCase()),
+    totalValue,
+  };
 }
 
 function findProductTable(doc: Element): Element | null {
@@ -352,36 +402,36 @@ function findProductTable(doc: Element): Element | null {
   return best;
 }
 
-export function parseNFCeItems(html: string): NFCeProduct[] {
-  if (!html || html.length < 50) return [];
+export function parseNFCeItems(html: string): ParseResult {
+  if (!html || html.length < 50) return { items: [] };
 
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, "text/html");
 
   const table = findProductTable(doc as unknown as Element);
   if (table) {
-    const amItems = extractFromSefazAmTable(table);
-    if (amItems.length > 0) return amItems;
+    const amResult = extractFromSefazAmTable(table);
+    if (amResult.items.length > 0) return amResult;
 
-    const items = extractFromTable(table);
-    if (items.length > 0) return items;
+    const tableResult = extractFromTable(table);
+    if (tableResult.items.length > 0) return tableResult;
   }
 
   const allTables = doc.querySelectorAll("table");
   for (const t of allTables) {
     if (t === table) continue;
 
-    const amItems = extractFromSefazAmTable(t);
-    if (amItems.length > 0) return amItems;
+    const amResult = extractFromSefazAmTable(t);
+    if (amResult.items.length > 0) return amResult;
 
-    const items = extractFromTable(t);
-    if (items.length > 0) return items;
+    const tableResult = extractFromTable(t);
+    if (tableResult.items.length > 0) return tableResult;
   }
 
   const textFallback = extractFromTextContent(doc as unknown as Element);
-  if (textFallback.length > 0) return textFallback;
+  if (textFallback.length > 0) return { items: textFallback };
 
-  return [];
+  return { items: [] };
 }
 
 const LINE_PRODUCT_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;

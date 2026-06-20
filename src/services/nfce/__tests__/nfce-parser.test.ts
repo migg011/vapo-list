@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseNFCeItems } from "@/services/nfce/parseNFCeHtml";
+import type { ParseResult } from "@/services/nfce/types";
 
 function tableHtml(rows: string): string {
   return `<!DOCTYPE html><html><body>
@@ -26,13 +27,17 @@ function row(cells: string[]): string {
   return `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
 }
 
+function getItems(result: ParseResult) {
+  return result.items;
+}
+
 describe("parseNFCeItems", () => {
   it("returns empty array for empty HTML", () => {
-    expect(parseNFCeItems("")).toEqual([]);
+    expect(getItems(parseNFCeItems(""))).toEqual([]);
   });
 
   it("returns empty array for HTML without table", () => {
-    expect(parseNFCeItems("<html><body><p>no table</p></body></html>")).toEqual([]);
+    expect(getItems(parseNFCeItems("<html><body><p>no table</p></body></html>"))).toEqual([]);
   });
 
   it("extracts items from standard table", () => {
@@ -40,7 +45,8 @@ describe("parseNFCeItems", () => {
       row(["1", "7891234567890", "ARROZ BRANCO 5KG", "2", "UN", "25,90", "51,80"]) +
       row(["2", "7890987654321", "FEIJÃO PRETO 1KG", "3", "UN", "8,50", "25,50"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("ARROZ BRANCO 5KG");
     expect(items[0].qty).toBe(2);
@@ -55,7 +61,8 @@ describe("parseNFCeItems", () => {
       row(["1", "0001", "LEITE INTEGRAL 1L", "6", "UN", "4,50", "27,00"]) +
       row(["", "", "TOTAL", "", "", "", "27,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe("LEITE INTEGRAL 1L");
   });
@@ -68,7 +75,8 @@ describe("parseNFCeItems", () => {
         <tr><td>2</td><td>FEIJÃO</td><td>1</td><td>UN</td><td>7,50</td><td>7,50</td></tr>
       </table>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("ARROZ");
     expect(items[1].name).toBe("FEIJÃO");
@@ -78,7 +86,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "0001", "PRODUTO CARO", "1", "UN", "1.250,90", "1.250,90"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].price).toBe(1250.9);
   });
@@ -90,7 +99,8 @@ describe("parseNFCeItems", () => {
         <tr><td>1</td><td>CAFÉ 500G</td><td>15,90</td></tr>
       </table>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe("CAFÉ 500G");
     expect(items[0].qty).toBe(1);
@@ -102,7 +112,8 @@ describe("parseNFCeItems", () => {
       row(["1", "001", "ARROZ BRANCO", "2", "UN", "10,00", "20,00"]) +
       row(["2", "002", "Arroz Branco", "1", "UN", "10,00", "10,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
   });
 
@@ -115,7 +126,8 @@ describe("parseNFCeItems", () => {
         <tr><td>3</td><td>ÓLEO DE SOJA</td><td>1</td><td>UN</td><td>6,50</td><td>6,50</td></tr>
       </table>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -126,7 +138,8 @@ describe("parseNFCeItems", () => {
         <tr><td>001</td><td>AÇÚCAR REFINADO 1KG</td><td>5</td><td>PC</td><td>3,99</td><td>19,95</td></tr>
       </table>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe("AÇÚCAR REFINADO 1KG");
     expect(items[0].qty).toBe(5);
@@ -137,7 +150,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "001", "ARROZ &amp; FEIJÃO", "1", "UN", "12,00", "12,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toContain("ARROZ");
   });
@@ -149,7 +163,8 @@ describe("parseNFCeItems", () => {
       return row([String(i + 1), `00${i + 1}`, `PRODUTO ${i + 1}`, String((i % 5) + 1), "UN", unitPrice, total]);
     }).join("\n");
     const html = tableHtml(rows);
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(10);
   });
 
@@ -158,7 +173,8 @@ describe("parseNFCeItems", () => {
       row(["1", "001", "ARROZ", "2", "UN", "10,00", "20,00"]) +
       row(["2", "002", "DESCONTO", "1", "UN", "-5,00", "-5,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -166,7 +182,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "001", "AMOSTRA GRATIS", "1", "UN", "0,00", "0,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -174,7 +191,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "001", "<script>alert(1)</script>ARROZ", "1", "UN", "10,00", "10,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).not.toContain("<script>");
   });
@@ -185,14 +203,16 @@ describe("parseNFCeItems", () => {
         <tr><th>Item</th><th>Produto</th><th>Qtd</th><th>Preço</th></tr>
       </table>
     </body></html>`;
-    expect(parseNFCeItems(html)).toEqual([]);
+    const result = parseNFCeItems(html);
+    expect(getItems(result)).toEqual([]);
   });
 
   it("handles qty=0 (falls back to 1)", () => {
     const html = tableHtml(
       row(["1", "001", "PRODUTO", "0", "UN", "10,00", "10,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].qty).toBe(1);
   });
@@ -201,7 +221,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "001", "PRODUTO", "1000", "UN", "10,00", "10000,00"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].qty).toBe(999);
   });
@@ -216,7 +237,8 @@ describe("parseNFCeItems", () => {
         <tr><td>2</td><td>CORRETO B</td><td>1</td><td>UN</td><td>5,00</td><td>5,00</td></tr>
       </table>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("CORRETO A");
   });
@@ -246,7 +268,8 @@ describe("parseNFCeItems", () => {
         </table>
       </div>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("ARROZ TIPO 1 5KG");
   });
@@ -270,7 +293,8 @@ describe("parseNFCeItems", () => {
         </tbody>
       </table>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("FEIJAO CARIOCA 1KG");
   });
@@ -282,7 +306,8 @@ describe("parseNFCeItems", () => {
         <div>2 - FEIJAO CARIOCA 1KG - 3 UN R$ 8,99</div>
       </div>
     </body></html>`;
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items.some((i) => i.name.includes("ARROZ"))).toBe(true);
   });
@@ -291,7 +316,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "001", "ARROZ\u200B\u200C BRANCO 5KG", "2", "UN", "12,90", "25,80"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("ARROZ BRANCO 5KG");
   });
@@ -300,7 +326,8 @@ describe("parseNFCeItems", () => {
     const html = tableHtml(
       row(["1", "001", "FEIJ\u00A0AO CARIOCA 1KG", "1", "UN", "8,99", "8,99"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("FEIJ AO CARIOCA 1KG");
   });

@@ -3,13 +3,17 @@ import { validateNFCeQRCode } from "@/services/nfce/validateNFCe";
 import { normalizeNFCeUrl } from "@/services/nfce/utils";
 import { parseNFCeItems } from "@/services/nfce/parseNFCeHtml";
 import { convertNFCeItems } from "@/services/nfce/convertNFCeItems";
-import type { NFCeProduct } from "@/services/nfce/types";
+import type { NFCeProduct, ParseResult } from "@/services/nfce/types";
 
 const CHAVE_44 = "35200627089397000106550010000012341876543210";
 const AM_CHAVE = "13240112345678000100650010000001234000000019";
 
 function makeProduct(overrides: Partial<NFCeProduct> = {}): NFCeProduct {
   return { name: "ARROZ BRANCO 5KG", qty: 1, price: 25.9, ...overrides };
+}
+
+function getItems(result: ParseResult) {
+  return result.items;
 }
 
 function tableHtml(rows: string): string {
@@ -147,14 +151,15 @@ describe("DESTRUCTIVE: HTTP→HTTPS Normalization — Security", () => {
 
 describe("DESTRUCTIVE: Parser — Edge cases", () => {
   it("returns [] for empty/null HTML", async () => {
-    expect(parseNFCeItems("")).toEqual([]);
-    expect(parseNFCeItems("<html></html>")).toEqual([]);
+    expect(getItems(parseNFCeItems(""))).toEqual([]);
+    expect(getItems(parseNFCeItems("<html></html>"))).toEqual([]);
   });
 
   it("handles extremely long product names", async () => {
     const longName = "A".repeat(500);
     const html = tableHtml(row(["1", longName, "1", "UN", "10,00", "10,00"]));
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     if (items.length > 0) {
       expect(items[0].name).toBe(longName);
     }
@@ -162,7 +167,8 @@ describe("DESTRUCTIVE: Parser — Edge cases", () => {
 
   it("handles prices with 3+ decimal digits", async () => {
     const html = tableHtml(row(["1", "PRODUTO", "1", "UN", "25,999", "25,999"]));
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     if (items.length > 0) {
       expect(items[0].price).toBe(26);
     }
@@ -170,7 +176,8 @@ describe("DESTRUCTIVE: Parser — Edge cases", () => {
 
   it("handles qty as decimal (falls back to 1 if not integer)", async () => {
     const html = tableHtml(row(["1", "PRODUTO KG", "1,5", "KG", "10,00", "15,00"]));
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].qty).toBe(1);
   });
@@ -181,7 +188,8 @@ describe("DESTRUCTIVE: Parser — Edge cases", () => {
       row(["X", "Y"]) +
       row(["2", "FEIJÃO", "3", "UN", "8,50", "25,50"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items.length).toBe(2);
   });
 
@@ -190,7 +198,8 @@ describe("DESTRUCTIVE: Parser — Edge cases", () => {
       row(["1", "ARROZ", "1", "UN", "10,00", "10,00"])
     ).join("");
     const html = tableHtml(rows);
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(1);
   });
 
@@ -199,7 +208,8 @@ describe("DESTRUCTIVE: Parser — Edge cases", () => {
       row(["1", "PRODUTO A", "1", "UN", "10,50", "10,50"]) +
       row(["2", "PRODUTO B", "2", "UN", "1.250,90", "2.501,80"])
     );
-    const items = parseNFCeItems(html);
+    const result = parseNFCeItems(html);
+    const items = getItems(result);
     expect(items).toHaveLength(2);
     expect(items[1].price).toBe(1250.9);
   });
@@ -279,7 +289,7 @@ describe("DESTRUCTIVE: Full pipeline — parse → convert", () => {
       row(["1", "ARROZ BRANCO 5KG", "2", "UN", "25,90", "51,80"]) +
       row(["2", "FEIJÃO PRETO 1KG", "3", "UN", "8,50", "25,50"])
     );
-    const parsed = parseNFCeItems(html);
+    const parsed = getItems(parseNFCeItems(html));
     const converted = await convertNFCeItems(parsed);
     expect(converted).toHaveLength(2);
     expect(converted[0].name).toBe("Arroz Branco 5 kg");
@@ -293,14 +303,13 @@ describe("DESTRUCTIVE: Full pipeline — parse → convert", () => {
       row(["1", "ARROZ", "2", "UN", "25,90", "51,80"]) +
       row(["2", "PRODUTO OVERPRICED", "1", "UN", "99999,00", "99999,00"])
     );
-    const parsed = parseNFCeItems(html);
+    const parsed = getItems(parseNFCeItems(html));
     const converted = await convertNFCeItems(parsed);
     expect(converted.length).toBeLessThanOrEqual(1);
   });
 
   it("empty input → empty output", async () => {
-    const parsed = parseNFCeItems("");
-    const converted = await convertNFCeItems(parsed);
+    const converted = await convertNFCeItems([]);
     expect(converted).toEqual([]);
   });
 });

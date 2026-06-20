@@ -93,22 +93,24 @@ export default function ShoppingApp() {
       if (result.kind === "success") {
         const listId = sharedListIdRef.current;
 
-        // Verificar duplicata ANTES de registrar
-        const listIdForCheck = listId ?? "__global__";
-        const dupStatus = isDuplicateAccessKey(listIdForCheck, data.accessKey);
-        if (dupStatus.isDuplicate) {
-          setDuplicateInfo({
-            accessKey: data.accessKey,
-            existingDate: dupStatus.existing.purchaseDate,
-            existingStore: dupStatus.existing.storeName,
-            itemCount: dupStatus.existingItemCount,
-          });
-          pendingNFCeDataRef.current = data;
-          setDuplicateDialogOpen(true);
-          return;
+        // Verificar duplicata APENAS se já temos um listId válido (sala selecionada)
+        // Sem listId, não há sala para verificar duplicatas - evita falso positivo "__global__"
+        if (listId) {
+          const dupStatus = isDuplicateAccessKey(listId, data.accessKey);
+          if (dupStatus.isDuplicate) {
+            setDuplicateInfo({
+              accessKey: data.accessKey,
+              existingDate: dupStatus.existing.purchaseDate,
+              existingStore: dupStatus.existing.storeName,
+              itemCount: dupStatus.existingItemCount,
+            });
+            pendingNFCeDataRef.current = data;
+            setDuplicateDialogOpen(true);
+            return;
+          }
         }
 
-        // Registrar NFC-e no registry
+        // Registrar NFC-e no registry (com listId ou global para batch)
         registerNFCeDocument(listId ?? "__global__", {
           accessKey: data.accessKey,
           state: data.state,

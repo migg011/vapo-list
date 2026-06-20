@@ -5,6 +5,11 @@ import { generateFingerprintString } from "@/services/semantic/fingerprint";
 
 const mockWriteThrough = vi.hoisted(() => vi.fn());
 const mockTouchRoom = vi.hoisted(() => vi.fn());
+const mockWriteBatch = vi.hoisted(() => vi.fn(() => ({
+  set: vi.fn(),
+  commit: vi.fn().mockResolvedValue(undefined),
+})));
+const mockDoc = vi.hoisted(() => vi.fn((...args: unknown[]) => ({ _path: args })));
 
 vi.mock("@/services/offline/writeThrough", () => ({
   writeThrough: mockWriteThrough,
@@ -19,10 +24,11 @@ vi.mock("@/lib/firebaseUtils", () => ({
 }));
 
 vi.mock("firebase/firestore", () => ({
-  doc: vi.fn((...args: unknown[]) => ({ _path: args })),
+  doc: mockDoc,
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
   serverTimestamp: vi.fn(() => "server-ts"),
+  writeBatch: mockWriteBatch,
 }));
 
 /* ────────────────────────── Helpers ──────────────────────── */
@@ -184,17 +190,15 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
   });
 
   describe("addImpulseItems", () => {
-    it("chama writeThrough para cada item", async () => {
+    it("usa writeBatch para salvar todos os itens", async () => {
       const items = [
         makeParsedItem({ name: "Item Novo 1" }),
         makeParsedItem({ name: "Item Novo 2" }),
       ];
 
-      mockWriteThrough.mockResolvedValue({ kind: "success" });
-
       await addImpulseItems(items, "room-1");
 
-      expect(mockWriteThrough).toHaveBeenCalledTimes(2);
+      expect(mockWriteBatch).toHaveBeenCalledTimes(1);
       expect(mockTouchRoom).toHaveBeenCalledTimes(1);
     });
   });

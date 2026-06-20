@@ -1,4 +1,4 @@
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { touchRoom } from "@/lib/firebaseUtils";
@@ -193,12 +193,20 @@ export async function addImpulseItems(
   items: ParsedItem[],
   listId: string,
 ): Promise<void> {
-  const itemWrites = items.map(async (item) => {
+  // Ensure product mappings in parallel (fire-and-forget, don't block)
+  await Promise.allSettled(
+    items.map((item) => ensureProductMapping(item.rawName).catch(() => {}))
+  );
+
+  // Use writeBatch for atomic, single-request write of all items
+  const batch = writeBatch(db);
+  const now = Date.now();
+
+  for (const item of items) {
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    const now = Date.now();
 
-    const markerPayload: WritePayload = {
+    const payload = {
       id: itemId,
       name: item.name,
       categoryId: item.categoryId,
@@ -207,30 +215,55 @@ export async function addImpulseItems(
       totalPrice: item.totalPrice,
       rawName: item.rawName,
       status: "bought",
-      createdAt: now,
+      createdAt: serverTimestamp(),
       originId,
       authorityVersion: 1,
     };
 
-    await ensureProductMapping(item.rawName).catch(() => {});
+    const docRef = doc(db, "salas", listId, "items", itemId);
+    batch.set(docRef, payload);
+  }
 
-    return writeThrough(
-      `salas/${listId}/items/${itemId}`,
-      "setDoc",
-      markerPayload,
-      () => {
-        const directPayload: WritePayload = {
-          ...markerPayload,
-          createdAt: serverTimestamp(),
-        };
-        if (!db) throw new Error('Firestore not initialized');
-        return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
-      },
-      { priority: "critical", deduplicationKey: `impulse:${itemId}` },
-    );
-  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    console.error("[addImpulseItems] Batch write failed, falling back to individual writes:", error);
+    // Fallback to individual writes via writeThrough
+    const itemWrites = items.map(async (item) => {
+      const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-  await Promise.allSettled(itemWrites);
+      const markerPayload: WritePayload = {
+        id: itemId,
+        name: item.name,
+        categoryId: item.categoryId,
+        qty: item.qty,
+        price: item.price,
+        totalPrice: item.totalPrice,
+        rawName: item.rawName,
+        status: "bought",
+        createdAt: now,
+        originId,
+        authorityVersion: 1,
+      };
+
+      return writeThrough(
+        `salas/${listId}/items/${itemId}`,
+        "setDoc",
+        markerPayload,
+        () => {
+          const directPayload: WritePayload = {
+            ...markerPayload,
+            createdAt: serverTimestamp(),
+          };
+          if (!db) throw new Error('Firestore not initialized');
+          return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
+        },
+        { priority: "critical", deduplicationKey: `impulse:${itemId}` },
+      );
+    });
+    await Promise.allSettled(itemWrites);
+  }
 
   touchRoom(listId);
 }
