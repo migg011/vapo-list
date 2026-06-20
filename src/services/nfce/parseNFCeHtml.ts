@@ -161,14 +161,14 @@ function isHeaderRow(cells: string[]): boolean {
 }
 
 function isTotalRow(cells: string[]): boolean {
+  if (cells.length <= 2) {
+    const labelCell = cells[0]?.trim().toLowerCase() ?? "";
+    if (/^(?:total|subtotal|valor\s+total)/i.test(labelCell)) return true;
+    if (cells.every((c) => ONLY_NUM_RE.test(c.trim().replace(/\s+/g, "")))) return true;
+    return false;
+  }
   const joined = cells.join(" ").toLowerCase();
-  if (
-    joined.includes("total") ||
-    joined.includes("subtotal") ||
-    joined.includes("valor total")
-  )
-    return true;
-  if (cells.length <= 2) return true;
+  if (joined.includes("total") || joined.includes("subtotal")) return true;
   const hasProductName = cells.some(
     (c) =>
       /[a-záàâãéèêíïóôõöúçñ]{4,}/i.test(c.trim()) &&
@@ -238,43 +238,52 @@ function extractFromAltRows(rows: NodeListOf<Element>): ParseResult {
   };
 }
 
-function extractFromSefazAmTable(table: Element): ParseResult {
-  const rows = table.querySelectorAll("tr[id]");
-  if (rows.length === 0) {
-    const altRows = table.querySelectorAll(
-      "tr[data-item], tr[data-produto], tr[role='row']"
-    );
-    if (altRows.length === 0) return { items: [] };
-    return extractFromAltRows(altRows);
+function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
+  const nameEl = row.querySelector(NAME_SELECTORS);
+  const name = stripHtml(nameEl?.textContent ?? "");
+  if (!name || name.length < 2) return null;
+
+  let qtyVal = 1;
+  const qtdEl = row.querySelector(QTY_SELECTORS);
+  if (qtdEl) {
+    const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
+    const qty = parseBrazilianNumber(raw);
+    if (qty !== null && qty >= 1) {
+      qtyVal = Math.min(Math.round(qty), MAX_QTY);
+    }
   }
 
+  let price: number | undefined;
+  const valorEl = row.querySelector(TOTAL_SELECTORS);
+  if (valorEl) {
+    const raw = stripHtml(valorEl.textContent ?? "").trim();
+    const parsed = parseBrazilianNumber(raw);
+    if (parsed !== null) price = parsed;
+  }
+
+  return { name, qty: qtyVal, price };
+}
+
+function extractFromSefazAmTable(table: Element): ParseResult {
+  const allRows = table.querySelectorAll("tr");
   const products: NFCeProduct[] = [];
 
-  rows.forEach((row) => {
-    const nameEl = row.querySelector(NAME_SELECTORS);
-    const name = stripHtml(nameEl?.textContent ?? "");
-    if (!name || name.length < 2) return;
+  allRows.forEach((row) => {
+    const product = extractRowWithSpanSelectors(row);
+    if (product) products.push(product);
+  });
 
-    let qtyVal = 1;
-    const qtdEl = row.querySelector(QTY_SELECTORS);
-    if (qtdEl) {
-      const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
-      const qty = parseBrazilianNumber(raw);
-      if (qty !== null && qty >= 1) {
-        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+  if (products.length === 0) {
+    const altRows = table.querySelectorAll(
+      "tr[data-item], tr[data-produto], tr[role='row'], tr[id], tr"
+    );
+    for (const row of altRows) {
+      const product = extractRowWithSpanSelectors(row);
+      if (product && !products.some(p => p.name.toLowerCase() === product.name.toLowerCase())) {
+        products.push(product);
       }
     }
-
-    let price: number | undefined;
-    const valorEl = row.querySelector(TOTAL_SELECTORS);
-    if (valorEl) {
-      const raw = stripHtml(valorEl.textContent ?? "").trim();
-      const parsed = parseBrazilianNumber(raw);
-      if (parsed !== null) price = parsed;
-    }
-
-    products.push({ name, qty: qtyVal, price });
-  });
+  }
 
   return {
     items: dedupeByKey(products, (p) => p.name.toLowerCase()),

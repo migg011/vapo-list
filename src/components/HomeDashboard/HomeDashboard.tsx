@@ -66,16 +66,6 @@ export function HomeDashboard({
               {formatBRL(stats.projected)}
             </p>
           </div>
-          {nfcTotalValue !== null && nfcTotalValue !== undefined && (
-            <div className="text-right min-w-0 border-l border-border/40 pl-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-green-600/80">
-                Total NFC-e
-              </p>
-              <p className="text-sm font-extrabold text-green-600 tabular-nums leading-none mt-1">
-                {formatBRL(nfcTotalValue)}
-              </p>
-            </div>
-          )}
         </div>
 
         {/* Barra de progresso */}

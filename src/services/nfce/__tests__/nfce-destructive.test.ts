@@ -228,8 +228,10 @@ describe("DESTRUCTIVE: Converter — Financial boundary attacks", () => {
     expect(await convertNFCeItems([makeProduct({ price: NaN })])).toHaveLength(0);
   });
 
-  it("REJECTS negative price", async () => {
-    expect(await convertNFCeItems([makeProduct({ price: -10 })])).toHaveLength(0);
+  it("ALLOWS negative price (discount/tax line)", async () => {
+    const items = await convertNFCeItems([makeProduct({ price: -10 })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].price).toBe(-10);
   });
 
   it("REJECTS price > MAX_PRICE", async () => {

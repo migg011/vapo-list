@@ -61,6 +61,22 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
   const result: ParsedItem[] = [];
 
   for (const item of deduped) {
+    // Negative prices (discounts, taxes, service charges): pass through directly
+    // without validation, so they contribute correctly to the receipt total.
+    if (item.price !== undefined && item.price !== null && Number.isFinite(item.price) && item.price < 0) {
+      const catId = categorizeBulk(item.name);
+      result.push({
+        name: item.name,
+        rawName: (item as NFCeProduct & { rawName: string }).rawName,
+        qty: 1,
+        price: item.price,
+        totalPrice: item.price,
+        rawPrices: [item.price],
+        categoryId: catId,
+      });
+      continue;
+    }
+
     const validation = validateFinancialItem(
       item.price ?? undefined,
       item.qty
