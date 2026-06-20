@@ -465,12 +465,17 @@ export default function ShoppingApp() {
     setIsImportingImpulses(true);
     try {
       await addImpulseItems(items, listId);
-      showToast(`${items.length} ${items.length === 1 ? "item adicionado" : "itens adicionados"} ao histórico`, "success", 3000);
+      // Defer UI update to next frame to avoid jank with large lists
+      requestAnimationFrame(() => {
+        showToast(`${items.length} ${items.length === 1 ? "item adicionado" : "itens adicionados"} ao histórico`, "success", 3000);
+        setImpulseItems(null);
+        setIsImportingImpulses(false);
+      });
     } catch {
-      showToast("Erro ao adicionar itens", "error");
-    } finally {
-      setIsImportingImpulses(false);
-      setImpulseItems(null);
+      requestAnimationFrame(() => {
+        showToast("Erro ao adicionar itens", "error");
+        setIsImportingImpulses(false);
+      });
     }
   }, [showToast, isImportingImpulses]);
 
