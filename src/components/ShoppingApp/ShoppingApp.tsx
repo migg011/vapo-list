@@ -87,17 +87,24 @@ export default function ShoppingApp() {
   itemsRef.current = list.items;
 
   const handleQRScan = useCallback(async (data: NFCeData) => {
+    console.log("[DIAG:handleQRScan] INÍCIO - accessKey:", data.accessKey, "listId:", sharedListIdRef.current);
+    console.log("[DIAG:handleQRScan] Estado da lista no momento:", { itemsCount: itemsRef.current?.length, listId: sharedListIdRef.current });
+
     showToast(`Consultando NFC-e de ${data.state}...`, "info", 5000);
     try {
       const result = await fetchNFCeHtml(data);
+      console.log("[DIAG:handleQRScan] fetchNFCeHtml resultou em:", result.kind, result.kind === "success" ? `${result.items.length} itens, totalValue: ${result.totalValue}` : "");
       if (result.kind === "success") {
         const listId = sharedListIdRef.current;
 
         // Verificar duplicata APENAS se já temos um listId válido (sala selecionada)
         // Sem listId, não há sala para verificar duplicatas - evita falso positivo "__global__"
         if (listId) {
+          console.log("[DIAG:handleQRScan] Verificando duplicata - listId:", listId, "accessKey:", data.accessKey);
           const dupStatus = isDuplicateAccessKey(listId, data.accessKey);
+          console.log("[DIAG:handleQRScan] Resultado duplicata:", JSON.stringify(dupStatus));
           if (dupStatus.isDuplicate) {
+            console.log("[DIAG:handleQRScan] DUPLICATA DETECTADA - motivo:", `Chave ${data.accessKey} já registrada na sala ${listId} em ${dupStatus.existing?.purchaseDate}`);
             setDuplicateInfo({
               accessKey: data.accessKey,
               existingDate: dupStatus.existing.purchaseDate,
@@ -108,6 +115,9 @@ export default function ShoppingApp() {
             setDuplicateDialogOpen(true);
             return;
           }
+          console.log("[DIAG:handleQRScan] Nenhuma duplicata encontrada, prosseguindo");
+        } else {
+          console.log("[DIAG:handleQRScan] Sem listId (modo batch), pulando verificação de duplicata");
         }
 
         // Registrar NFC-e no registry (com listId ou global para batch)
@@ -131,6 +141,7 @@ export default function ShoppingApp() {
         }
 
         if (!listId) {
+          console.log("[DIAG:handleQRScan] Modo batch - setando batchSegments com", result.items.length, "itens");
           setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
           return;
         }
@@ -139,6 +150,7 @@ export default function ShoppingApp() {
           itemsRef.current,
           listId,
         );
+        console.log("[DIAG:handleQRScan] Reconciliação completa - matched:", matched.length, "impulses:", impulses.length);
         if (matched.length > 0) {
           const msg = `${matched.length} ${matched.length === 1 ? "item atualizado" : "itens atualizados"} automaticamente`;
           showToast(msg, "success", 3000);

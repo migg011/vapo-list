@@ -71,24 +71,34 @@ export function isDuplicateAccessKey(
   roomId: string,
   accessKey: string,
 ): NFCeDuplicateStatus {
+  console.log("[DIAG:isDuplicateAccessKey] Verificando duplicata - roomId:", roomId, "accessKey:", accessKey);
+
   if (!accessKey || accessKey.length !== 44) {
+    console.log("[DIAG:isDuplicateAccessKey] AccessKey inválida (length:", accessKey?.length, "), retornando false");
     return { isDuplicate: false };
   }
 
   const registry = loadRegistry(roomId);
+  console.log("[DIAG:isDuplicateAccessKey] Registry carregado para roomId:", roomId, "- chaves no registry:", Object.keys(registry).length);
+  
   const existing = registry[accessKey];
+  console.log("[DIAG:isDuplicateAccessKey] Registro existente para", accessKey, ":", existing ? "SIM" : "NÃO");
 
   if (!existing) {
+    console.log("[DIAG:isDuplicateAccessKey] Nenhum registro encontrado, retornando false");
     return { isDuplicate: false };
   }
 
   const batches = loadBatches(roomId);
+  console.log("[DIAG:isDuplicateAccessKey] Batches carregados para roomId:", roomId, "- total batches:", Object.keys(batches).length);
+  
   let existingItemCount = 0;
   for (const batch of Object.values(batches)) {
     if (batch.accessKey === accessKey) {
       existingItemCount += batch.itemCount;
     }
   }
+  console.log("[DIAG:isDuplicateAccessKey] Itens já importados desta chave:", existingItemCount);
 
   return {
     isDuplicate: true,
