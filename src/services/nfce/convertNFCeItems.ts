@@ -26,15 +26,14 @@ function sanitizeRawName(raw: string): string {
 
 function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
   const prices: number[] = [];
-  if (typeof unitPrice === "number" && Number.isFinite(unitPrice) && unitPrice >= 0) {
+  if (typeof unitPrice === "number" && Number.isFinite(unitPrice)) {
     prices.push(unitPrice);
   }
   if (
     totalPrice !== undefined &&
     totalPrice !== null &&
     typeof totalPrice === "number" &&
-    Number.isFinite(totalPrice) &&
-    totalPrice >= 0
+    Number.isFinite(totalPrice)
   ) {
     prices.push(totalPrice);
   }
@@ -63,15 +62,20 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
   for (const item of deduped) {
     // Negative prices (discounts, taxes, service charges): pass through directly
     // without validation, so they contribute correctly to the receipt total.
-    if (item.price !== undefined && item.price !== null && Number.isFinite(item.price) && item.price < 0) {
+    if (
+      (item.price !== undefined && item.price !== null && Number.isFinite(item.price) && item.price < 0) ||
+      (item.totalPrice !== undefined && item.totalPrice !== null && Number.isFinite(item.totalPrice) && item.totalPrice < 0 &&
+       (item.price === undefined || item.price === null))
+    ) {
+      const effectivePrice = item.price ?? item.totalPrice!;
       const catId = categorizeBulk(item.name);
       result.push({
         name: item.name,
         rawName: (item as NFCeProduct & { rawName: string }).rawName,
         qty: 1,
-        price: item.price,
-        totalPrice: item.price,
-        rawPrices: [item.price],
+        price: effectivePrice,
+        totalPrice: effectivePrice,
+        rawPrices: [effectivePrice],
         categoryId: catId,
       });
       continue;

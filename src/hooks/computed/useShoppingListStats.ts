@@ -64,14 +64,12 @@ export function useShoppingListStats(
       if (it.status === ITEM_STATUS.SKIP) return;
       const subtotal =
         typeof it.totalPrice === "number" &&
-        Number.isFinite(it.totalPrice) &&
-        it.totalPrice >= 0
+        Number.isFinite(it.totalPrice)
           ? it.totalPrice
           : (() => {
               const price =
                 typeof it.price === "number" &&
-                Number.isFinite(it.price) &&
-                it.price >= 0
+                Number.isFinite(it.price)
                   ? it.price
                   : 0;
               const qty =
@@ -88,7 +86,6 @@ export function useShoppingListStats(
         typeof it.totalPrice === "number" &&
         typeof it.price === "number" &&
         Number.isFinite(it.price) &&
-        it.price >= 0 &&
         typeof it.qty === "number" &&
         it.qty > 0
       ) {
@@ -169,14 +166,12 @@ export function useShoppingListStats(
       r.itemCount += 1;
       const sub =
         typeof it.totalPrice === "number" &&
-        Number.isFinite(it.totalPrice) &&
-        it.totalPrice >= 0
+        Number.isFinite(it.totalPrice)
           ? it.totalPrice
           : (() => {
               const price =
                 typeof it.price === "number" &&
-                Number.isFinite(it.price) &&
-                it.price >= 0
+                Number.isFinite(it.price)
                   ? it.price
                   : 0;
               const qty =

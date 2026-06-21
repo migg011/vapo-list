@@ -151,6 +151,7 @@ function isHeaderRow(cells: string[]): boolean {
     /^[a-záàâãéèêíïóôõöúçñ\s]+$/i.test(c.trim())
   ).length;
   if (alphaOnly === cells.length) return true;
+  if (cells.some((c) => /\d/.test(c))) return false;
   const shortNonNumeric = cells.filter(
     (c) =>
       c.trim().length > 0 &&
@@ -261,6 +262,15 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
     if (parsed !== null) price = parsed;
   }
 
+  if (price === undefined) {
+    const r$Span = [...row.querySelectorAll("span")].find(s => s.className.includes("R$"));
+    if (r$Span) {
+      const raw = stripHtml(r$Span.textContent ?? "").trim();
+      const parsed = parseBrazilianNumber(raw);
+      if (parsed !== null) price = parsed;
+    }
+  }
+
   return { name, qty: qtyVal, price };
 }
 
@@ -298,7 +308,7 @@ function extractFromTable(table: Element): ParseResult {
   const allData: { cells: string[] }[] = [];
   rows.forEach((row) => {
     const cells = extractRowCells(row);
-    if (cells.length < 3) return;
+    if (cells.length < 2) return;
     if (isTotalRow(cells)) return;
     if (isHeaderRow(cells)) return;
     if (!cells.some((c) => c.length > 0)) return;
@@ -433,16 +443,40 @@ export function parseNFCeItems(html: string): ParseResult {
   if (table) {
     const amResult = extractFromSefazAmTable(table);
     console.log("[DIAG:parseNFCeItems] extractFromSefazAmTable retornou", amResult.items.length, "itens, totalValue:", amResult.totalValue);
-    if (amResult.items.length > 0) {
-      amResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] Item ${i}:`, JSON.stringify(item)));
-      result = amResult;
-    } else {
-      const tableResult = extractFromTable(table);
-      console.log("[DIAG:parseNFCeItems] extractFromTable retornou", tableResult.items.length, "itens, totalValue:", tableResult.totalValue);
-      if (tableResult.items.length > 0) {
-        tableResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] Item ${i}:`, JSON.stringify(item)));
-        result = tableResult;
+    amResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] SEFAZ-AM Item ${i}:`, JSON.stringify(item)));
+
+    const tableResult = extractFromTable(table);
+    console.log("[DIAG:parseNFCeItems] extractFromTable retornou", tableResult.items.length, "itens, totalValue:", tableResult.totalValue);
+    tableResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] TABLE Item ${i}:`, JSON.stringify(item)));
+
+    const merged: NFCeProduct[] = [];
+    const seen = new Map<string, number>();
+    const preferItem = (item: NFCeProduct) => {
+      const key = item.name.toLowerCase();
+      const existing = seen.get(key);
+      if (existing === undefined) {
+        seen.set(key, merged.length);
+        merged.push(item);
+        return;
       }
+      const current = merged[existing];
+      const hasPrice = (p: NFCeProduct) => p.price !== undefined && p.totalPrice !== undefined;
+      if (hasPrice(item) && !hasPrice(current)) {
+        merged[existing] = item;
+      } else if (item.price !== undefined && current.price === undefined) {
+        merged[existing] = item;
+      } else if (item.totalPrice !== undefined && current.totalPrice === undefined) {
+        merged[existing] = item;
+      }
+    };
+    for (const item of [...amResult.items, ...tableResult.items]) {
+      preferItem(item);
+    }
+    if (merged.length > 0) {
+      result = {
+        items: merged,
+        totalValue: amResult.totalValue ?? tableResult.totalValue,
+      };
     }
   }
 
