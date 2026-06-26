@@ -62,6 +62,8 @@ import type { WritePayload } from "@/types";
 const NFCeScannerModal = lazy(() => import('@/components/NFCeScanner/NFCeScannerModal').then(m => ({ default: m.NFCeScannerModal })));
 const ImpulseItemsModal = lazy(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
 
+type NFCeProcessingStage = "idle" | "fetch" | "parse" | "render";
+
 class LazyModalBoundary extends Component<{ children: ReactNode; name: string }, { hasError: boolean }> {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
@@ -90,7 +92,9 @@ export default function ShoppingApp() {
   const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
   const [nfcTotalValue, setNfcTotalValue] = useState<number | null>(null);
   const [reconcileVersion, setReconcileVersion] = useState(0);
+  const [nfcProcessing, setNfcProcessing] = useState<NFCeProcessingStage>("idle");
   const pendingNFCeDataRef = useRef<NFCeData | null>(null);
+  const nfcProcessingRef = useRef(false);
 
   // Stable refs for handleBulkImportItem — avoids stale closure
   const sharedListIdRef = useRef(list.sharedListId);
@@ -99,6 +103,7 @@ export default function ShoppingApp() {
   itemsRef.current = list.items;
 
   const handleOpenScanner = useCallback(() => {
+    if (nfcProcessingRef.current) return;
     setImpulseItems(null);
     setDuplicateDialogOpen(false);
     setDuplicateInfo(null);
@@ -108,14 +113,18 @@ export default function ShoppingApp() {
   }, []);
 
   const handleQRScan = useCallback(async (data: NFCeData) => {
+    if (nfcProcessingRef.current) return;
+    nfcProcessingRef.current = true;
     console.log("[DIAG:handleQRScan] INÍCIO - accessKey:", data.accessKey, "listId:", sharedListIdRef.current);
     console.log("[DIAG:handleQRScan] Estado da lista no momento:", { itemsCount: itemsRef.current?.length, listId: sharedListIdRef.current });
 
-    showToast(`Consultando NFC-e de ${data.state}...`, "info", 5000);
+    setScannerOpen(false);
+    setNfcProcessing("fetch");
     try {
       const result = await fetchNFCeHtml(data);
       console.log("[DIAG:handleQRScan] fetchNFCeHtml resultou em:", result.kind, result.kind === "success" ? `${result.items.length} itens, totalValue: ${result.totalValue}` : "");
       if (result.kind === "success") {
+        setNfcProcessing("parse");
         const listId = sharedListIdRef.current;
 
         // Verificar duplicata APENAS se já temos um listId válido (sala selecionada)
@@ -166,8 +175,11 @@ export default function ShoppingApp() {
         if (!listId) {
           console.log("[DIAG:handleQRScan] Modo batch - setando batchSegments com", result.items.length, "itens");
           setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
+          setNfcProcessing("idle");
+          nfcProcessingRef.current = false;
           return;
         }
+        setNfcProcessing("render");
         const { matched, impulses } = await reconcileListWithNFCe(
           result.items,
           itemsRef.current,
@@ -188,6 +200,9 @@ export default function ShoppingApp() {
       }
     } catch {
       showToast("Erro inesperado ao consultar NFC-e", "error");
+    } finally {
+      setNfcProcessing("idle");
+      nfcProcessingRef.current = false;
     }
   }, [showToast]);
 
@@ -575,6 +590,24 @@ export default function ShoppingApp() {
 
   return (
     <div className={styles.app}>
+      {nfcProcessing !== "idle" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-4 rounded-xl bg-card p-8 shadow-2xl border border-border">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-muted border-t-primary" />
+            <div className="text-center space-y-1">
+              <p className="text-sm font-medium text-foreground">
+                {nfcProcessing === "fetch" && "Lendo dados da NFC-e..."}
+                {nfcProcessing === "parse" && "Processando itens..."}
+                {nfcProcessing === "render" && "Finalizando lista..."}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Aguarde, nao feche esta tela
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <DisplayNameModal
         open={!list.displayName}
         onConfirm={list.setDisplayName}
