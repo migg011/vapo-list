@@ -202,49 +202,45 @@ export function useShoppingList(options?: UseShoppingListOptions) {
 
 // Stabilization utilities: prevent cascading re-renders when Firestore snapshot
 // produces a new array reference but content is identical.
-function useStableItems(items: Item[]): Item[] {
-  const ref = useRef<{ items: Item[]; map: Map<string, Item> } | null>(null);
+
+/**
+ * Comparação rasa dinâmica: itera sobre todas as chaves existentes no objeto
+ * anterior. Se um novo campo for adicionado ao modelo de dados, será detectado
+ * automaticamente porque o Map do snapshot terá uma chave que o Map anterior não tem.
+ * Seguro contra novos campos — sem manutenção manual.
+ */
+function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const k = keysA[i];
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
+
+function useStableArray<T extends { id: string }>(input: T[]): T[] {
+  const ref = useRef<{ items: T[]; map: Map<string, T> } | null>(null);
   const prev = ref.current;
-  if (!prev || items.length !== prev.map.size || items.some((it) => {
+  if (!prev || input.length !== prev.map.size || input.some((it) => {
     const existing = prev.map.get(it.id);
-    return !existing ||
-      existing.name !== it.name ||
-      existing.categoryId !== it.categoryId ||
-      existing.qty !== it.qty ||
-      existing.status !== it.status ||
-      existing.price !== it.price ||
-      existing.totalPrice !== it.totalPrice ||
-      existing.authorityVersion !== it.authorityVersion ||
-      existing.createdAt !== it.createdAt;
+    return !existing || !shallowEqual(existing as Record<string, unknown>, it as Record<string, unknown>);
   })) {
-    ref.current = { items, map: new Map(items.map((i) => [i.id, i])) };
-    return items;
+    ref.current = { items: input, map: new Map(input.map((i) => [i.id, i])) };
+    return input;
   }
   return prev.items;
 }
 
+function useStableItems(items: Item[]): Item[] {
+  return useStableArray(items);
+}
+
 function useStableCategories(cats: Category[]): Category[] {
-  const ref = useRef<{ cats: Category[]; map: Map<string, Category> } | null>(null);
-  const prev = ref.current;
-  if (!prev || cats.length !== prev.map.size || cats.some((c) => {
-    const existing = prev.map.get(c.id);
-    return !existing || existing.name !== c.name || existing.color !== c.color;
-  })) {
-    ref.current = { cats, map: new Map(cats.map((c) => [c.id, c])) };
-    return cats;
-  }
-  return prev.cats;
+  return useStableArray(cats);
 }
 
 function useStableHistory(hist: HistoryRecord[]): HistoryRecord[] {
-  const ref = useRef<{ hist: HistoryRecord[]; map: Map<string, HistoryRecord> } | null>(null);
-  const prev = ref.current;
-  if (!prev || hist.length !== prev.map.size || hist.some((h) => {
-    const existing = prev.map.get(h.id);
-    return !existing || existing.finalizedAt !== h.finalizedAt || existing.totalSpent !== h.totalSpent || existing.totalProjected !== h.totalProjected;
-  })) {
-    ref.current = { hist, map: new Map(hist.map((h) => [h.id, h])) };
-    return hist;
-  }
-  return prev.hist;
+  return useStableArray(hist);
 }
