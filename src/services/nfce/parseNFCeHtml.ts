@@ -478,13 +478,18 @@ export function parseNFCeItems(html: string): ParseResult {
       const existingIdx = seen.get(key);
       if (existingIdx === undefined) {
         seen.set(key, merged.length);
-        merged.push({ ...item });
+        const entry = { ...item };
+        // Initialize totalPrice from qty*price on first insert
+        if (entry.totalPrice === undefined && entry.price !== undefined) {
+          entry.totalPrice = Math.round(entry.qty * entry.price * 100) / 100;
+        }
+        merged.push(entry);
         return;
       }
-      // Accumulate qty and sum totalPrice, calculating from qty*price when totalPrice is missing
+      // Accumulate: qty increment + sum of line totals
       const current = merged[existingIdx];
+      const lineTotal = item.qty * item.price;
       current.qty += item.qty;
-      const lineTotal = item.totalPrice ?? (item.price !== undefined ? item.qty * item.price : 0);
       current.totalPrice = (current.totalPrice ?? 0) + lineTotal;
     };
     for (const item of [...amResult.items, ...tableResult.items]) {

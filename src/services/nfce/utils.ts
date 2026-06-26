@@ -57,12 +57,17 @@ export function accumulateByName(
     const key = item.name.toLowerCase();
     const existing = map.get(key);
     if (!existing) {
-      map.set(key, { ...item });
+      const entry = { ...item };
+      // Initialize totalPrice from qty*price on first insert
+      if (entry.totalPrice === undefined && entry.price !== undefined) {
+        entry.totalPrice = Math.round(entry.qty * entry.price * 100) / 100;
+      }
+      map.set(key, entry);
       continue;
     }
-    // Accumulate qty and sum totalPrice, calculating from qty*price when totalPrice is missing
+    // Accumulate: qty increment + sum of line totals
+    const lineTotal = item.qty * item.price;
     existing.qty += item.qty;
-    const lineTotal = item.totalPrice ?? (item.price !== undefined ? item.qty * item.price : 0);
     existing.totalPrice = (existing.totalPrice ?? 0) + lineTotal;
   }
   return Array.from(map.values());
