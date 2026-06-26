@@ -61,11 +61,11 @@ export function accumulateByName(
       continue;
     }
     existing.qty += item.qty;
+    if (item.price !== undefined) {
+      existing.price = (existing.price ?? 0) + item.price;
+    }
     if (item.totalPrice !== undefined) {
       existing.totalPrice = (existing.totalPrice ?? 0) + item.totalPrice;
-    }
-    if (item.price !== undefined && existing.price === undefined) {
-      existing.price = item.price;
     }
   }
   return Array.from(map.values());

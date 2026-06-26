@@ -481,15 +481,14 @@ export function parseNFCeItems(html: string): ParseResult {
         merged.push({ ...item });
         return;
       }
-      // Accumulate: sum qty and totalPrice for same-name items
+      // Accumulate: sum qty, price and totalPrice for same-name items
       const current = merged[existingIdx];
       current.qty += item.qty;
+      if (item.price !== undefined) {
+        current.price = (current.price ?? 0) + item.price;
+      }
       if (item.totalPrice !== undefined) {
         current.totalPrice = (current.totalPrice ?? 0) + item.totalPrice;
-      }
-      // Keep the best price available
-      if (item.price !== undefined && current.price === undefined) {
-        current.price = item.price;
       }
     };
     for (const item of [...amResult.items, ...tableResult.items]) {
