@@ -669,20 +669,19 @@ export default function ShoppingApp() {
           <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
             <AlertDialogAction
               onClick={handleDuplicateReprocess}
-              className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+              className="w-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700 border-0"
             >
               Reprocessar
             </AlertDialogAction>
             <AlertDialogAction
               onClick={handleDuplicateUpdateMetadata}
-              variant="outline"
-              className="w-full border-emerald-600/30 text-emerald-400 hover:bg-emerald-600/10"
+              className="w-full bg-transparent border border-emerald-500/40 text-emerald-400 font-medium hover:bg-emerald-500/10"
             >
               Atualizar Metadados
             </AlertDialogAction>
             <AlertDialogCancel
               onClick={handleDuplicateCancel}
-              className="w-full border-0 text-zinc-400 hover:text-zinc-300 hover:bg-transparent"
+              className="w-full bg-transparent border-0 text-zinc-400 font-normal hover:text-zinc-200 hover:bg-white/5"
             >
               Cancelar
             </AlertDialogCancel>
