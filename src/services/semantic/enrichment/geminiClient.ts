@@ -45,7 +45,7 @@ export function initializeGeminiClient(config?: GeminiClientConfig): boolean {
   try {
     genAI = new GoogleGenerativeAI(apiKey);
     modelInitialized = true;
-    semanticLog.log("[Semantic Engine] Cliente Gemini inicializado com sucesso. Chave: " + apiKey.substring(0, 4) + "...");
+    semanticLog.log("[Semantic Engine] Cliente Gemini inicializado com sucesso.");
     return true;
   } catch (err) {
     console.error("[Semantic Engine] Erro ao inicializar cliente Gemini:", err);

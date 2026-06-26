@@ -165,17 +165,17 @@ export function JoinRoomPage() {
           navigate("/");
           return;
         }
-        // Outros erros
+        // Outros erros — nunca expor mensagens internas do Firebase
         else {
           setError({
             code: "unknown",
             message: "Erro ao conectar",
-            details: err.message,
+            details: "Tente novamente mais tarde.",
           });
           setState("error");
           toast({
             title: "Erro ao conectar",
-            description: err.message,
+            description: "Tente novamente mais tarde.",
             variant: "destructive",
             duration: 4000,
           });

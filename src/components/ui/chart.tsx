@@ -6,6 +6,14 @@ import { cn } from "@/lib/utils";
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
 
+// Validação de cores CSS para prevenir injeção
+const SAFE_COLOR_REGEX = /^#[0-9a-fA-F]{3,8}$/;
+function sanitizeColor(color: string | undefined): string | null {
+  if (!color) return null;
+  // Permitir apenas hex colors seguros
+  return SAFE_COLOR_REGEX.test(color) ? color : null;
+}
+
 export type ChartConfig = {
   [k in string]: {
     label?: React.ReactNode;
@@ -75,8 +83,10 @@ ${prefix} [data-chart=${id}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
+    const safeColor = sanitizeColor(color);
+    return safeColor ? `  --color-${key}: ${safeColor};` : null;
   })
+  .filter(Boolean)
   .join("\n")}
 }
 `,
