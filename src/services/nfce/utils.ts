@@ -60,10 +60,10 @@ export function accumulateByName(
       map.set(key, { ...item });
       continue;
     }
-    // Accumulate qty, keep unit price immutable, recalculate totalPrice
+    // Accumulate qty and sum totalPrice directly from each line
     existing.qty += item.qty;
-    if (existing.price !== undefined) {
-      existing.totalPrice = Math.round(existing.qty * existing.price * 100) / 100;
+    if (item.totalPrice !== undefined) {
+      existing.totalPrice = (existing.totalPrice ?? 0) + item.totalPrice;
     }
   }
   return Array.from(map.values());
