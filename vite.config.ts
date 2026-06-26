@@ -18,7 +18,10 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ["favicon.svg", "favicon.ico"],
       workbox: {
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        skipWaiting: true,
+        clientsClaim: true,
       },
+      cleanupOutdatedCaches: true,
       manifest: {
         name: "VapoList",
         short_name: "Vapo",

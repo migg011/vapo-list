@@ -21,6 +21,16 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("[ErrorBoundary]", error, errorInfo);
+    const msg = error?.message ?? "";
+    if (
+      msg.includes("ChunkLoadError") ||
+      msg.includes("Loading chunk") ||
+      msg.includes("dynamically imported module") ||
+      msg.includes("Failed to fetch dynamically imported module")
+    ) {
+      console.error("[ErrorBoundary] Chunk load failed — reloading");
+      window.location.reload();
+    }
   }
 
   render() {
