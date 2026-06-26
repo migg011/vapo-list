@@ -204,10 +204,49 @@ export function useShoppingList(options?: UseShoppingListOptions) {
 // produces a new array reference but content is identical.
 
 /**
+ * Compara dois valores individuais de forma inteligente:
+ * - Primitivos: igualdade estrita (===)
+ * - Objetos com .isEqual() (Firebase Timestamp, GeoPoint): usa o método nativo
+ * - Objetos simples: comparação rasa das chaves
+ */
+function areValuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  if (typeof a !== typeof b) return false;
+  if (typeof a !== "object") return false;
+
+  // Firebase Timestamp, GeoPoint, DocumentReference — método nativo de igualdade
+  const aObj = a as Record<string, unknown>;
+  const bObj = b as Record<string, unknown>;
+  if (typeof aObj.isEqual === "function" && typeof bObj.isEqual === "function") {
+    return (aObj.isEqual as (other: unknown) => boolean)(bObj);
+  }
+
+  // Arrays: comparação element-wise
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!areValuesEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  // Objetos simples: comparação rasa recursiva
+  const keysA = Object.keys(aObj);
+  const keysB = Object.keys(bObj);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const k = keysA[i];
+    if (!areValuesEqual(aObj[k], bObj[k])) return false;
+  }
+  return true;
+}
+
+/**
  * Comparação rasa dinâmica: itera sobre todas as chaves existentes no objeto
  * anterior. Se um novo campo for adicionado ao modelo de dados, será detectado
- * automaticamente porque o Map do snapshot terá uma chave que o Map anterior não tem.
- * Seguro contra novos campos — sem manutenção manual.
+ * automaticamente. Seguro contra novos campos — sem manutenção manual.
+ * Suporta Firebase Timestamp via .isEqual().
  */
 function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   const keysA = Object.keys(a);
@@ -215,7 +254,7 @@ function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): b
   if (keysA.length !== keysB.length) return false;
   for (let i = 0; i < keysA.length; i++) {
     const k = keysA[i];
-    if (a[k] !== b[k]) return false;
+    if (!areValuesEqual(a[k], b[k])) return false;
   }
   return true;
 }
