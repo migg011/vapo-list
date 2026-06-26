@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, Component, type ReactNode, type ErrorInfo } from 'react';
+import { Copy } from 'lucide-react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
@@ -652,30 +653,39 @@ export default function ShoppingApp() {
       </AlertDialog>
 
       <AlertDialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>NFC-e já importada</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta nota fiscal já foi importada anteriormente
-              {duplicateInfo?.existingDate ? ` em ${duplicateInfo.existingDate}` : ""}
-              {duplicateInfo?.existingStore ? ` (${duplicateInfo.existingStore})` : ""}
-              {duplicateInfo ? ` com ${duplicateInfo.itemCount} item(ns)` : ""}.
-              O que você deseja fazer?
+        <AlertDialogContent className="rounded-2xl p-6 max-w-sm">
+          <AlertDialogHeader className="items-center text-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+              <Copy className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <AlertDialogTitle className="text-lg">NFC-e ja importada</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-relaxed">
+              {duplicateInfo && duplicateInfo.itemCount > 0
+                ? `Esta nota ja foi importada anteriormente${duplicateInfo.existingDate ? ` em ${duplicateInfo.existingDate}` : ""}${duplicateInfo.existingStore ? ` (${duplicateInfo.existingStore})` : ""} com ${duplicateInfo.itemCount} item(ns).`
+                : "Esta nota fiscal foi identificada no sistema, mas nenhum item foi computado ainda."}
+              {" "}O que voce deseja fazer?
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleDuplicateCancel}>
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={handleDuplicateUpdateMetadata}>
-              Atualizar Metadados
-            </AlertDialogAction>
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
             <AlertDialogAction
               onClick={handleDuplicateReprocess}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
             >
               Reprocessar
             </AlertDialogAction>
+            <AlertDialogAction
+              onClick={handleDuplicateUpdateMetadata}
+              variant="outline"
+              className="w-full border-emerald-600/30 text-emerald-400 hover:bg-emerald-600/10"
+            >
+              Atualizar Metadados
+            </AlertDialogAction>
+            <AlertDialogCancel
+              onClick={handleDuplicateCancel}
+              className="w-full border-0 text-zinc-400 hover:text-zinc-300 hover:bg-transparent"
+            >
+              Cancelar
+            </AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
