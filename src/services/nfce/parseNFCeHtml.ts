@@ -1,5 +1,5 @@
 import type { NFCeProduct, ParserWarning } from "./types";
-import { parseBrazilianNumber, stripHtml, dedupeByKey } from "./utils";
+import { parseBrazilianNumber, stripHtml, dedupeByKey, accumulateByName } from "./utils";
 import { MAX_QTY } from "./constants";
 
 const EAN_RE = /^\d{8,14}$/;
@@ -247,7 +247,7 @@ function extractFromAltRows(rows: NodeListOf<Element>): ParseResult {
   }
   
   return {
-    items: dedupeByKey(products, (p) => p.name.toLowerCase()),
+    items: accumulateByName(products),
     totalValue: table ? extractTotalFromText(table.textContent ?? "") : undefined,
   };
 }
@@ -313,7 +313,7 @@ function extractFromSefazAmTable(table: Element): ParseResult {
   }
 
   return {
-    items: dedupeByKey(products, (p) => p.name.toLowerCase()),
+    items: accumulateByName(products),
     totalValue: extractTotalFromText(table.textContent ?? ""),
   };
 }
@@ -384,7 +384,7 @@ function extractFromTable(table: Element): ParseResult {
 
   const totalValue = extractTotalFromText(table.textContent ?? "");
   return {
-    items: dedupeByKey(products, (p) => p.name.toLowerCase()),
+    items: accumulateByName(products),
     totalValue,
   };
 }
@@ -475,20 +475,21 @@ export function parseNFCeItems(html: string): ParseResult {
     const seen = new Map<string, number>();
     const preferItem = (item: NFCeProduct) => {
       const key = item.name.toLowerCase();
-      const existing = seen.get(key);
-      if (existing === undefined) {
+      const existingIdx = seen.get(key);
+      if (existingIdx === undefined) {
         seen.set(key, merged.length);
-        merged.push(item);
+        merged.push({ ...item });
         return;
       }
-      const current = merged[existing];
-      const hasPrice = (p: NFCeProduct) => p.price !== undefined && p.totalPrice !== undefined;
-      if (hasPrice(item) && !hasPrice(current)) {
-        merged[existing] = item;
-      } else if (item.price !== undefined && current.price === undefined) {
-        merged[existing] = item;
-      } else if (item.totalPrice !== undefined && current.totalPrice === undefined) {
-        merged[existing] = item;
+      // Accumulate: sum qty and totalPrice for same-name items
+      const current = merged[existingIdx];
+      current.qty += item.qty;
+      if (item.totalPrice !== undefined) {
+        current.totalPrice = (current.totalPrice ?? 0) + item.totalPrice;
+      }
+      // Keep the best price available
+      if (item.price !== undefined && current.price === undefined) {
+        current.price = item.price;
       }
     };
     for (const item of [...amResult.items, ...tableResult.items]) {

@@ -48,3 +48,25 @@ export function dedupeByKey<T>(items: T[], keyFn: (item: T) => string): T[] {
   }
   return result;
 }
+
+export function accumulateByName(
+  items: Array<{ name: string; qty: number; price?: number; totalPrice?: number }>
+): Array<{ name: string; qty: number; price?: number; totalPrice?: number }> {
+  const map = new Map<string, { name: string; qty: number; price?: number; totalPrice?: number }>();
+  for (const item of items) {
+    const key = item.name.toLowerCase();
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, { ...item });
+      continue;
+    }
+    existing.qty += item.qty;
+    if (item.totalPrice !== undefined) {
+      existing.totalPrice = (existing.totalPrice ?? 0) + item.totalPrice;
+    }
+    if (item.price !== undefined && existing.price === undefined) {
+      existing.price = item.price;
+    }
+  }
+  return Array.from(map.values());
+}
