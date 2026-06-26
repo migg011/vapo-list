@@ -60,11 +60,10 @@ export function accumulateByName(
       map.set(key, { ...item });
       continue;
     }
-    // Accumulate qty and sum totalPrice directly from each line
+    // Accumulate qty and sum totalPrice, calculating from qty*price when totalPrice is missing
     existing.qty += item.qty;
-    if (item.totalPrice !== undefined) {
-      existing.totalPrice = (existing.totalPrice ?? 0) + item.totalPrice;
-    }
+    const lineTotal = item.totalPrice ?? (item.price !== undefined ? item.qty * item.price : 0);
+    existing.totalPrice = (existing.totalPrice ?? 0) + lineTotal;
   }
   return Array.from(map.values());
 }
