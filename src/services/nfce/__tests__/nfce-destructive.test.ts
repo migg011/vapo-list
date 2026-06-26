@@ -174,12 +174,12 @@ describe("DESTRUCTIVE: Parser — Edge cases", () => {
     }
   });
 
-  it("handles qty as decimal (falls back to 1 if not integer)", async () => {
+  it("handles qty as decimal (rounds to nearest integer for kg items)", async () => {
     const html = tableHtml(row(["1", "PRODUTO KG", "1,5", "KG", "10,00", "15,00"]));
     const result = parseNFCeItems(html);
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
-    expect(items[0].qty).toBe(1);
+    expect(items[0].qty).toBe(2);
   });
 
   it("handles rows with only 2 cells (skipped)", async () => {

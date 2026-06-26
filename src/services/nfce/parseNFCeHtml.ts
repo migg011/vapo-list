@@ -66,12 +66,21 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
     const num = parseBrazilianNumber(val);
     if (
       num !== null &&
-      Number.isInteger(num) &&
-      num >= 1 &&
+      num >= 0.001 &&
       num <= 9999 &&
       val.trim() === String(Math.round(num))
     ) {
       if (EAN_RE.test(val.trim()) || ITEM_NUM_RE.test(val.trim())) continue;
+      qtyIdx = i;
+      continue;
+    }
+    // Also detect fractional quantities like 0,970 (kg items)
+    if (
+      num !== null &&
+      num > 0 &&
+      num < 100 &&
+      /^\d+[.,]\d{1,4}$/.test(val.trim())
+    ) {
       qtyIdx = i;
       continue;
     }
@@ -82,7 +91,7 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
       if (i === priceIdx || i === totalIdx) continue;
       const val = sampleRow[i].trim();
       const num = parseBrazilianNumber(val);
-      if (num !== null && Number.isInteger(num) && num >= 1 && num <= 9999) {
+      if (num !== null && num >= 0.001 && num <= 9999) {
         qtyIdx = i;
         break;
       }
@@ -197,29 +206,33 @@ const TOTAL_SELECTORS = "span.valor, span.total, span[data-campo='valor-total'],
 function extractFromAltRows(rows: NodeListOf<Element>): ParseResult {
   const products: NFCeProduct[] = [];
   rows.forEach((row) => {
-    const nameEl = row.querySelector(NAME_SELECTORS);
-    const name = stripHtml(nameEl?.textContent ?? "");
-    if (!name || name.length < 2) return;
+    try {
+      const nameEl = row.querySelector(NAME_SELECTORS);
+      const name = stripHtml(nameEl?.textContent ?? "");
+      if (!name || name.length < 2) return;
 
-    let qtyVal = 1;
-    const qtdEl = row.querySelector(QTY_SELECTORS);
-    if (qtdEl) {
-      const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
-      const qty = parseBrazilianNumber(raw);
-      if (qty !== null && qty >= 1) {
-        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+      let qtyVal = 1;
+      const qtdEl = row.querySelector(QTY_SELECTORS);
+      if (qtdEl) {
+        const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
+        const qty = parseBrazilianNumber(raw);
+        if (qty !== null && qty >= 0.001) {
+          qtyVal = Math.min(Math.round(qty), MAX_QTY);
+        }
       }
-    }
 
-    let price: number | undefined;
-    const priceEl = row.querySelector(PRICE_SELECTORS);
-    if (priceEl) {
-      const raw = stripHtml(priceEl.textContent ?? "").trim();
-      const parsed = parseBrazilianNumber(raw);
-      if (parsed !== null) price = parsed;
-    }
+      let price: number | undefined;
+      const priceEl = row.querySelector(PRICE_SELECTORS);
+      if (priceEl) {
+        const raw = stripHtml(priceEl.textContent ?? "").trim();
+        const parsed = parseBrazilianNumber(raw);
+        if (parsed !== null) price = parsed;
+      }
 
-    products.push({ name, qty: qtyVal, price });
+      products.push({ name, qty: qtyVal, price });
+    } catch {
+      // Skip malformed row
+    }
   });
   
   // Try to find parent table for total value
@@ -240,38 +253,42 @@ function extractFromAltRows(rows: NodeListOf<Element>): ParseResult {
 }
 
 function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
-  const nameEl = row.querySelector(NAME_SELECTORS);
-  const name = stripHtml(nameEl?.textContent ?? "");
-  if (!name || name.length < 2) return null;
+  try {
+    const nameEl = row.querySelector(NAME_SELECTORS);
+    const name = stripHtml(nameEl?.textContent ?? "");
+    if (!name || name.length < 2) return null;
 
-  let qtyVal = 1;
-  const qtdEl = row.querySelector(QTY_SELECTORS);
-  if (qtdEl) {
-    const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
-    const qty = parseBrazilianNumber(raw);
-    if (qty !== null && qty >= 1) {
-      qtyVal = Math.min(Math.round(qty), MAX_QTY);
+    let qtyVal = 1;
+    const qtdEl = row.querySelector(QTY_SELECTORS);
+    if (qtdEl) {
+      const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
+      const qty = parseBrazilianNumber(raw);
+      if (qty !== null && qty >= 0.001) {
+        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+      }
     }
-  }
 
-  let price: number | undefined;
-  const valorEl = row.querySelector(TOTAL_SELECTORS);
-  if (valorEl) {
-    const raw = stripHtml(valorEl.textContent ?? "").trim();
-    const parsed = parseBrazilianNumber(raw);
-    if (parsed !== null) price = parsed;
-  }
-
-  if (price === undefined) {
-    const r$Span = [...row.querySelectorAll("span")].find(s => s.className.includes("R$"));
-    if (r$Span) {
-      const raw = stripHtml(r$Span.textContent ?? "").trim();
+    let price: number | undefined;
+    const valorEl = row.querySelector(TOTAL_SELECTORS);
+    if (valorEl) {
+      const raw = stripHtml(valorEl.textContent ?? "").trim();
       const parsed = parseBrazilianNumber(raw);
       if (parsed !== null) price = parsed;
     }
-  }
 
-  return { name, qty: qtyVal, price };
+    if (price === undefined) {
+      const r$Span = [...row.querySelectorAll("span")].find(s => s.className.includes("R$"));
+      if (r$Span) {
+        const raw = stripHtml(r$Span.textContent ?? "").trim();
+        const parsed = parseBrazilianNumber(raw);
+        if (parsed !== null) price = parsed;
+      }
+    }
+
+    return { name, qty: qtyVal, price };
+  } catch {
+    return null;
+  }
 }
 
 function extractFromSefazAmTable(table: Element): ParseResult {
@@ -325,39 +342,44 @@ function extractFromTable(table: Element): ParseResult {
   const products: NFCeProduct[] = [];
 
   for (const { cells } of allData) {
-    const name = stripHtml(cells[guess.nameIdx] ?? "");
-    if (!name || name.length < 2) continue;
+    try {
+      const name = stripHtml(cells[guess.nameIdx] ?? "");
+      if (!name || name.length < 2) continue;
 
-    const qtyRaw =
-      guess.qtyIdx >= 0 && guess.qtyIdx < cells.length
-        ? cells[guess.qtyIdx]
-        : "1";
-    const priceRaw =
-      guess.priceIdx >= 0 && guess.priceIdx < cells.length
-        ? cells[guess.priceIdx]
-        : "";
-    const totalRaw =
-      guess.totalIdx >= 0 && guess.totalIdx < cells.length
-        ? cells[guess.totalIdx]
-        : "";
+      const qtyRaw =
+        guess.qtyIdx >= 0 && guess.qtyIdx < cells.length
+          ? cells[guess.qtyIdx]
+          : "1";
+      const priceRaw =
+        guess.priceIdx >= 0 && guess.priceIdx < cells.length
+          ? cells[guess.priceIdx]
+          : "";
+      const totalRaw =
+        guess.totalIdx >= 0 && guess.totalIdx < cells.length
+          ? cells[guess.totalIdx]
+          : "";
 
-    const qty = parseBrazilianNumber(qtyRaw);
-    let qtyVal: number;
-    if (qty !== null && qty >= 1) {
-      qtyVal = Math.min(Math.round(qty), MAX_QTY);
-    } else {
-      qtyVal = 1;
+      const qty = parseBrazilianNumber(qtyRaw);
+      let qtyVal: number;
+      if (qty !== null && qty >= 0.001) {
+        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+      } else {
+        qtyVal = 1;
+      }
+
+      const price = parseBrazilianNumber(priceRaw);
+      const totalPrice = parseBrazilianNumber(totalRaw);
+
+      products.push({
+        name,
+        qty: qtyVal,
+        price: price ?? undefined,
+        totalPrice: totalPrice ?? undefined,
+      });
+    } catch {
+      // Skip malformed row, continue processing remaining items
+      continue;
     }
-
-    const price = parseBrazilianNumber(priceRaw);
-    const totalPrice = parseBrazilianNumber(totalRaw);
-
-    products.push({
-      name,
-      qty: qtyVal,
-      price: price ?? undefined,
-      totalPrice: totalPrice ?? undefined,
-    });
   }
 
   const totalValue = extractTotalFromText(table.textContent ?? "");
@@ -529,10 +551,25 @@ export function parseNFCeItems(html: string): ParseResult {
     console.warn("[DIAG:parseNFCeItems] Nenhum item extraído do HTML");
   }
 
+  // Cross-validate: sum of item totalPrices vs extracted totalValue
+  if (result.totalValue !== undefined && result.items.length > 0) {
+    const itemsSum = result.items.reduce((acc, item) => {
+      const itemTotal = item.totalPrice ?? (item.price && item.qty ? item.price * item.qty : 0);
+      return acc + itemTotal;
+    }, 0);
+    const diff = Math.abs(itemsSum - result.totalValue);
+    const pctDiff = result.totalValue > 0 ? (diff / result.totalValue) * 100 : 0;
+    console.log(`[DIAG:parseNFCeItems] Cross-validation: itemsSum=${itemsSum.toFixed(2)}, totalValue=${result.totalValue.toFixed(2)}, diff=${diff.toFixed(2)} (${pctDiff.toFixed(1)}%)`);
+    if (pctDiff > 10 && itemsSum > 0) {
+      console.warn(`[DIAG:parseNFCeItems] AVISO: discrepancia de ${pctDiff.toFixed(1)}% entre soma dos itens e total da nota`);
+    }
+  }
+
   return result;
 }
 
-const LINE_PRODUCT_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
+const LINE_PRODUCT_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s*(?:x|X|\*)\s*(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
+const LINE_PRODUCT_SIMPLE_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
 const SIMPLE_PRODUCT_RE = /^(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
 
 function extractFromTextContent(doc: Element): NFCeProduct[] {
@@ -542,36 +579,61 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
   const products: NFCeProduct[] = [];
 
   for (const line of lines) {
-    const m = LINE_PRODUCT_RE.exec(line);
-    if (m) {
-      const name = m[2].trim();
-      const qty = parseBrazilianNumber(m[3]);
-      const price = parseBrazilianNumber(m[4]);
-      if (name.length >= 3 && qty !== null && price !== null) {
-        products.push({
-          name,
-          qty: Math.min(Math.round(qty), MAX_QTY),
-          price,
-        });
+    try {
+      // Try qty x price format first (e.g., "0,970x20,99")
+      const m = LINE_PRODUCT_RE.exec(line);
+      if (m) {
+        const name = m[2].trim();
+        const qty = parseBrazilianNumber(m[3]);
+        const price = parseBrazilianNumber(m[4]);
+        const totalPrice = parseBrazilianNumber(m[5]);
+        if (name.length >= 3 && qty !== null && price !== null) {
+          products.push({
+            name,
+            qty: Math.min(Math.round(qty), MAX_QTY),
+            price,
+            totalPrice: totalPrice ?? undefined,
+          });
+        }
+        continue;
       }
-      continue;
-    }
 
-    const sm = SIMPLE_PRODUCT_RE.exec(line);
-    if (sm) {
-      const name = sm[1].trim();
-      const qty = parseBrazilianNumber(sm[2]);
-      const price = parseBrazilianNumber(sm[3]);
-      if (name.length >= 3 && qty !== null && price !== null) {
-        const hasProductWord = /[a-záàâãéèêíïóôõöúç]{4,}/i.test(name);
-        if (hasProductWord) {
+      // Try simple format (e.g., "1. | Product  2 UN R$ 12,99")
+      const sm = LINE_PRODUCT_SIMPLE_RE.exec(line);
+      if (sm) {
+        const name = sm[2].trim();
+        const qty = parseBrazilianNumber(sm[3]);
+        const price = parseBrazilianNumber(sm[4]);
+        if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
             qty: Math.min(Math.round(qty), MAX_QTY),
             price,
           });
         }
+        continue;
       }
+
+      // Fallback: name + qty + price without unit
+      const fm = SIMPLE_PRODUCT_RE.exec(line);
+      if (fm) {
+        const name = fm[1].trim();
+        const qty = parseBrazilianNumber(fm[2]);
+        const price = parseBrazilianNumber(fm[3]);
+        if (name.length >= 3 && qty !== null && price !== null) {
+          const hasProductWord = /[a-záàâãéèêíïóôõöúç]{4,}/i.test(name);
+          if (hasProductWord) {
+            products.push({
+              name,
+              qty: Math.min(Math.round(qty), MAX_QTY),
+              price,
+            });
+          }
+        }
+      }
+    } catch {
+      // Skip malformed line, continue processing
+      continue;
     }
   }
 
