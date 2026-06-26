@@ -53,12 +53,6 @@ import { onDictionaryUpdate } from "@/services/semantic/dictionary";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
 import { setActiveItems } from "@/services/semantic/activeList";
-import { useRecurringItems } from "@/hooks/useRecurringItems";
-import type { SuggestedItem } from "@/services/analytics/getRecurrentItems";
-import { RecurringItemsModal } from "@/components/RecurringItemsModal";
-import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
-import { ITEM_STATUS } from "@/constants/categories";
-import type { WritePayload } from "@/types";
 
 const NFCeScannerModal = lazy(() => import('@/components/NFCeScanner/NFCeScannerModal').then(m => ({ default: m.NFCeScannerModal })));
 const ImpulseItemsModal = lazy(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
@@ -208,57 +202,12 @@ export default function ShoppingApp() {
   }, [showToast]);
 
   const handlers = useShoppingAppHandlers(list);
-  const recurringItems = useRecurringItems(list.sharedListId, 6);
 
   const hasHistory = list.history.length > 0;
 
   useEffect(() => {
     setActiveItems(list.items);
   }, [list.items]);
-
-  const handleAddRecurringItem = useCallback(async (item: SuggestedItem): Promise<boolean> => {
-    const listId = list.sharedListId;
-    if (!listId) return false;
-    const key = normalizeForDedupSorted(item.name);
-    const existing = list.items.find((it) => normalizeForDedupSorted(it.name) === key);
-    if (existing) return false;
-    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    const payload = createItemPayload(
-      itemId,
-      item.name,
-      item.categoryId,
-      item.qty,
-      ITEM_STATUS.PENDING,
-      item.price,
-    );
-    if (!payload) return false;
-    try {
-      await writeThrough(
-        `salas/${listId}/items/${itemId}`,
-        'setDoc',
-        payload as unknown as WritePayload,
-        () => { if (!db) throw new Error('Firestore not initialized'); return setDoc(doc(db, 'salas', listId, 'items', itemId), payload); },
-        { priority: 'critical', deduplicationKey: `item:${itemId}` },
-      );
-      return true;
-    } catch {
-      return false;
-    }
-  }, [list.sharedListId, list.items]);
-
-  const handleAddAllRecurring = useCallback(async (items: SuggestedItem[]) => {
-    const listId = list.sharedListId;
-    if (!listId) return;
-    let count = 0;
-    for (const item of items) {
-      const added = await handleAddRecurringItem(item);
-      if (added) count++;
-    }
-    touchRoom(listId);
-    if (count > 0) {
-      showToast(`${count} ${count === 1 ? "item adicionado" : "itens adicionados"}`, "success", 3000);
-    }
-  }, [handleAddRecurringItem, showToast, list.sharedListId]);
 
   // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens
   useEffect(() => {
@@ -697,9 +646,9 @@ export default function ShoppingApp() {
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
           onQRScan={handleOpenScanner}
-          hasRecurring={hasHistory}
-          recurringCount={recurringItems.suggestedItems.length}
-          onShowRecurring={() => { recurringItems.activate(); state.modals.recurring.setOpen(true); }}
+          hasRecurring={false}
+          recurringCount={0}
+          onShowRecurring={() => {}}
           nfcTotalValue={nfcTotalValue}
           reconcileVersion={reconcileVersion}
         />
@@ -803,16 +752,6 @@ export default function ShoppingApp() {
           />
         </Suspense>
       </LazyModalBoundary>
-      <RecurringItemsModal
-        open={state.modals.recurring.open}
-        onOpenChange={(open) => state.modals.recurring.setOpen(open)}
-        items={recurringItems.suggestedItems}
-        isLoading={recurringItems.isLoading}
-        listItems={list.items}
-        onAddItem={handleAddRecurringItem}
-        onAddAll={handleAddAllRecurring}
-        sharedListId={list.sharedListId}
-      />
     </div>
   );
 }
