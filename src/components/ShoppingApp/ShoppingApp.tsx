@@ -211,32 +211,6 @@ export default function ShoppingApp() {
   const recurringItems = useRecurringItems(list.sharedListId, 6);
 
   const hasHistory = list.history.length > 0;
-  const recurringShownRef = useRef(false);
-  const recurringShownRoomRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (list.sharedListId && recurringShownRoomRef.current !== list.sharedListId) {
-      recurringShownRef.current = false;
-      recurringShownRoomRef.current = list.sharedListId;
-    }
-    if (
-      !recurringShownRef.current &&
-      list.sharedListId &&
-      !list.isLoading &&
-      list.items.length === 0 &&
-      hasHistory &&
-      !localStorage.getItem(`vapo_list:dismiss_recurrent:${list.sharedListId}`)
-    ) {
-      recurringShownRef.current = true;
-      recurringItems.activate();
-      state.modals.recurring.setOpen(true);
-    }
-  }, [list.sharedListId, list.isLoading, list.items.length, hasHistory, recurringItems, state.modals.recurring]);
-
-  useEffect(() => {
-    if (state.modals.recurring.open) {
-      recurringItems.activate();
-    }
-  }, [state.modals.recurring.open, recurringItems.activate, recurringItems]);
 
   useEffect(() => {
     setActiveItems(list.items);
