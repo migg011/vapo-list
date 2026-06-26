@@ -269,7 +269,7 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
     }
 
     let price: number | undefined;
-    const valorEl = row.querySelector(TOTAL_SELECTORS);
+    const valorEl = row.querySelector(PRICE_SELECTORS);
     if (valorEl) {
       const raw = stripHtml(valorEl.textContent ?? "").trim();
       const parsed = parseBrazilianNumber(raw);
@@ -277,7 +277,7 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
     }
 
     if (price === undefined) {
-      const r$Span = [...row.querySelectorAll("span")].find(s => s.className.includes("R$"));
+      const r$Span = [...row.querySelectorAll("span")].find(s => s.className.includes("R$") && !s.className.includes("RvlTot"));
       if (r$Span) {
         const raw = stripHtml(r$Span.textContent ?? "").trim();
         const parsed = parseBrazilianNumber(raw);
@@ -285,7 +285,16 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
       }
     }
 
-    return { name, qty: qtyVal, price };
+    // Extract totalPrice separately from TOTAL_SELECTORS
+    let totalPrice: number | undefined;
+    const totalEl = row.querySelector(TOTAL_SELECTORS);
+    if (totalEl) {
+      const raw = stripHtml(totalEl.textContent ?? "").trim();
+      const parsed = parseBrazilianNumber(raw);
+      if (parsed !== null) totalPrice = parsed;
+    }
+
+    return { name, qty: qtyVal, price, totalPrice };
   } catch {
     return null;
   }
