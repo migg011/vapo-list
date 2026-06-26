@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, Component, type ReactNode, type ErrorInfo } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
@@ -61,6 +61,15 @@ import type { WritePayload } from "@/types";
 
 const NFCeScannerModal = lazy(() => import('@/components/NFCeScanner/NFCeScannerModal').then(m => ({ default: m.NFCeScannerModal })));
 const ImpulseItemsModal = lazy(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
+
+class LazyModalBoundary extends Component<{ children: ReactNode; name: string }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(`[LazyModalBoundary:${this.props.name}] Chunk load failed:`, error, info);
+  }
+  render() { return this.state.hasError ? null : this.props.children; }
+}
 
 export default function ShoppingApp() {
   const { showToast } = useTopToast();
@@ -751,13 +760,15 @@ export default function ShoppingApp() {
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
       <SessionEndedModal />
-      <Suspense fallback={null}>
-        <NFCeScannerModal
-          open={scannerOpen}
-          onOpenChange={setScannerOpen}
-          onScan={handleQRScan}
-        />
-      </Suspense>
+      <LazyModalBoundary name="NFCeScannerModal">
+        <Suspense fallback={null}>
+          <NFCeScannerModal
+            open={scannerOpen}
+            onOpenChange={setScannerOpen}
+            onScan={handleQRScan}
+          />
+        </Suspense>
+      </LazyModalBoundary>
       <BatchPreviewModal
         open={batchSegments !== null}
         onOpenChange={(open) => { if (!open) handleBatchCancel(); }}
@@ -765,15 +776,17 @@ export default function ShoppingApp() {
         onConfirm={handleBatchConfirm}
         onCancel={handleBatchCancel}
       />
-      <Suspense fallback={null}>
-        <ImpulseItemsModal
-          open={impulseItems !== null}
-          onOpenChange={(open) => { if (!open && !isImportingImpulses) setImpulseItems(null); }}
-          items={impulseItems ?? []}
-          onAddToHistory={handleAddImpulses}
-          onDiscard={handleDiscardImpulses}
-        />
-      </Suspense>
+      <LazyModalBoundary name="ImpulseItemsModal">
+        <Suspense fallback={null}>
+          <ImpulseItemsModal
+            open={impulseItems !== null}
+            onOpenChange={(open) => { if (!open && !isImportingImpulses) setImpulseItems(null); }}
+            items={impulseItems ?? []}
+            onAddToHistory={handleAddImpulses}
+            onDiscard={handleDiscardImpulses}
+          />
+        </Suspense>
+      </LazyModalBoundary>
       <RecurringItemsModal
         open={state.modals.recurring.open}
         onOpenChange={(open) => state.modals.recurring.setOpen(open)}

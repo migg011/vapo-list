@@ -207,7 +207,15 @@ function useStableItems(items: Item[]): Item[] {
   const prev = ref.current;
   if (!prev || items.length !== prev.map.size || items.some((it) => {
     const existing = prev.map.get(it.id);
-    return !existing || existing.authorityVersion !== it.authorityVersion || existing.createdAt !== it.createdAt || existing.status !== it.status;
+    return !existing ||
+      existing.name !== it.name ||
+      existing.categoryId !== it.categoryId ||
+      existing.qty !== it.qty ||
+      existing.status !== it.status ||
+      existing.price !== it.price ||
+      existing.totalPrice !== it.totalPrice ||
+      existing.authorityVersion !== it.authorityVersion ||
+      existing.createdAt !== it.createdAt;
   })) {
     ref.current = { items, map: new Map(items.map((i) => [i.id, i])) };
     return items;
