@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
 import { BatchPreviewModal } from '@/components/BatchPreviewModal';
-import { NFCeScannerModal } from '@/components/NFCeScanner/NFCeScannerModal';
-import { ImpulseItemsModal } from '@/components/NFCeScanner/ImpulseItemsModal';
 import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
 import { registerNFCeDocument, isDuplicateAccessKey, removeNFCeDocument } from '@/services/nfce/registry';
 import { cacheNormalization } from '@/services/nfce/normalizationCache';
@@ -60,6 +58,9 @@ import { RecurringItemsModal } from "@/components/RecurringItemsModal";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import type { WritePayload } from "@/types";
+
+const NFCeScannerModal = lazy(() => import('@/components/NFCeScanner/NFCeScannerModal').then(m => ({ default: m.NFCeScannerModal })));
+const ImpulseItemsModal = lazy(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
 
 export default function ShoppingApp() {
   const { showToast } = useTopToast();
@@ -750,11 +751,13 @@ export default function ShoppingApp() {
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
       <SessionEndedModal />
-      <NFCeScannerModal
-        open={scannerOpen}
-        onOpenChange={setScannerOpen}
-        onScan={handleQRScan}
-      />
+      <Suspense fallback={null}>
+        <NFCeScannerModal
+          open={scannerOpen}
+          onOpenChange={setScannerOpen}
+          onScan={handleQRScan}
+        />
+      </Suspense>
       <BatchPreviewModal
         open={batchSegments !== null}
         onOpenChange={(open) => { if (!open) handleBatchCancel(); }}
@@ -762,13 +765,15 @@ export default function ShoppingApp() {
         onConfirm={handleBatchConfirm}
         onCancel={handleBatchCancel}
       />
-      <ImpulseItemsModal
-        open={impulseItems !== null}
-        onOpenChange={(open) => { if (!open && !isImportingImpulses) setImpulseItems(null); }}
-        items={impulseItems ?? []}
-        onAddToHistory={handleAddImpulses}
-        onDiscard={handleDiscardImpulses}
-      />
+      <Suspense fallback={null}>
+        <ImpulseItemsModal
+          open={impulseItems !== null}
+          onOpenChange={(open) => { if (!open && !isImportingImpulses) setImpulseItems(null); }}
+          items={impulseItems ?? []}
+          onAddToHistory={handleAddImpulses}
+          onDiscard={handleDiscardImpulses}
+        />
+      </Suspense>
       <RecurringItemsModal
         open={state.modals.recurring.open}
         onOpenChange={(open) => state.modals.recurring.setOpen(open)}
