@@ -4,6 +4,7 @@ import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
 import { exportHistoryPDF } from '@/services/ExportService';
+import MonthPickerDialog from '../MonthPickerDialog/MonthPickerDialog';
 import {
   Popover,
   PopoverContent,
@@ -20,7 +21,7 @@ import styles from './FinalizeMonthView.module.css';
 
 interface FinalizeMonthViewProps {
   history: HistoryRecord[];
-  onFinalizeCurrentMonth: () => void;
+  onFinalizeCurrentMonth: (monthKey?: string) => void;
   onRemoveRecord: (id: string) => void;
   onInfoClick?: () => void;
   isFinalizing?: boolean;
@@ -39,6 +40,7 @@ export default function FinalizeMonthView({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [selectedYear, setSelectedYear] = useState<string>('all');
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const sortedHistory = useMemo(() => {
     return [...history].sort((a, b) => b.id.localeCompare(a.id));
@@ -87,8 +89,19 @@ export default function FinalizeMonthView({
     else setIsInfoOpen(true);
   };
 
+  const handlePickerSelect = (monthKey: string) => {
+    setIsPickerOpen(false);
+    onFinalizeCurrentMonth(monthKey);
+  };
+
   return (
     <section className={styles.section}>
+      <MonthPickerDialog
+        history={history}
+        open={isPickerOpen}
+        onSelect={handlePickerSelect}
+        onCancel={() => setIsPickerOpen(false)}
+      />
       <MonthDetailModal
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
@@ -143,7 +156,7 @@ export default function FinalizeMonthView({
 
       <button
         type="button"
-        onClick={onFinalizeCurrentMonth}
+        onClick={() => setIsPickerOpen(true)}
         disabled={isFinalizing}
         className={styles.finalizeBtn}
         style={{ opacity: isFinalizing ? 0.7 : 1, cursor: isFinalizing ? 'wait' : 'pointer' }}

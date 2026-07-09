@@ -66,9 +66,10 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
 
   const handleFinalizeMonth = async (
     onOverwrite: (record: import('@/types').HistoryRecord) => void,
-    onSetClear: (data: { monthName: string }) => void
+    onSetClear: (data: { monthName: string }) => void,
+    monthKey?: string,
   ) => {
-    const r = await list.finalizeCurrentMonth();
+    const r = await list.finalizeCurrentMonth({ monthKey });
     if (r.kind === 'future') {
       showInfo('Não é possível finalizar um mês futuro');
     } else if (r.kind === 'empty') {

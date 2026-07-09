@@ -663,9 +663,10 @@ export default function ShoppingApp() {
           list={list}
           onMenuClick={() => state.sidebar.setOpen(true)}
           onCartClick={() => state.views.set('list')}
-          onFinalizeMonth={() => handlers.handleFinalizeMonth(
+          onFinalizeMonth={(monthKey) => handlers.handleFinalizeMonth(
             (record) => state.modals.overwriteMonth.setRecord(record),
             (data) => state.modals.clearAfterFinalize.setData(data),
+            monthKey,
           )}
           onRemoveRecord={handlers.handleRemoveHistoryRecord}
         />

@@ -17,7 +17,7 @@ interface ShoppingAppFinalizeViewProps {
   list: UseShoppingListResult;
   onMenuClick: () => void;
   onCartClick: () => void;
-  onFinalizeMonth: () => void;
+  onFinalizeMonth: (monthKey?: string) => void;
   onRemoveRecord: (id: string) => void;
 }
 
