@@ -19,8 +19,7 @@ interface HomeDashboardProps {
   onReportClick: () => void;
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
-  onQRScan?: () => void;
-  onBarcodeScan?: () => void;
+  onOpenScanner?: () => void;
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
 }
@@ -31,15 +30,14 @@ export function HomeDashboard({
   onReportClick,
   onFinalizeClick,
   onHistoryClick,
-  onQRScan,
-  onBarcodeScan,
+  onOpenScanner,
   nfcTotalValue,
 }: HomeDashboardProps) {
   const [importOpen, setImportOpen] = useState(false);
 
   const actions: QuickAction[] = [
-    { id: 'import', label: 'Colar Lista', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
-    { id: 'scan', label: 'Nota Fiscal', Icon: ScanLine, onClick: onQRScan },
+    { id: 'import', label: 'Importar Lista', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
+    { id: 'scan', label: 'Escanear', Icon: ScanLine, onClick: onOpenScanner },
     { id: 'report', label: 'Ver Gastos', Icon: BarChart3, onClick: onReportClick },
     { id: 'finalize', label: 'Salvar Mês', Icon: CalendarCheck, onClick: onFinalizeClick },
     { id: 'history', label: 'Historico', Icon: History, onClick: onHistoryClick },
@@ -124,7 +122,6 @@ export function HomeDashboard({
           isOpen={importOpen}
           onOpenChange={setImportOpen}
           onAddItem={onAddItem}
-          onBarcodeScan={onBarcodeScan}
         />
       )}
     </div>

@@ -54,9 +54,8 @@ import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
 import { setActiveItems } from "@/services/semantic/activeList";
 
-const NFCeScannerModal = lazy(() => import('@/components/NFCeScanner/NFCeScannerModal').then(m => ({ default: m.NFCeScannerModal })));
+const ScannerModal = lazy(() => import('@/components/ScannerModal/ScannerModal').then(m => ({ default: m.ScannerModal })));
 const ImpulseItemsModal = lazy(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
-const DiscardScannerModal = lazy(() => import('@/components/DiscardScannerModal/DiscardScannerModal').then(m => ({ default: m.DiscardScannerModal })));
 
 type NFCeProcessingStage = "idle" | "fetch" | "parse" | "render";
 
@@ -84,7 +83,6 @@ export default function ShoppingApp() {
   const [impulseItems, setImpulseItems] = useState<ParsedItem[] | null>(null);
   const [isImportingImpulses, setIsImportingImpulses] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [discardScannerOpen, setDiscardScannerOpen] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
   const [nfcTotalValue, setNfcTotalValue] = useState<number | null>(null);
@@ -107,14 +105,6 @@ export default function ShoppingApp() {
     setNfcTotalValue(null);
     pendingNFCeDataRef.current = null;
     setScannerOpen(true);
-  }, []);
-
-  const handleOpenDiscardScanner = useCallback(() => {
-    setDiscardScannerOpen(true);
-  }, []);
-
-  const handleCloseDiscardScanner = useCallback(() => {
-    setDiscardScannerOpen(false);
   }, []);
 
   const handleQRScan = useCallback(async (data: NFCeData) => {
@@ -655,8 +645,7 @@ export default function ShoppingApp() {
           onReportClick={() => state.views.set('report')}
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
-          onQRScan={handleOpenScanner}
-          onBarcodeScan={handleOpenDiscardScanner}
+          onOpenScanner={handleOpenScanner}
           hasRecurring={false}
           recurringCount={0}
           onShowRecurring={() => {}}
@@ -737,20 +726,12 @@ export default function ShoppingApp() {
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
       <SessionEndedModal />
-      <LazyModalBoundary name="NFCeScannerModal">
+      <LazyModalBoundary name="ScannerModal">
         <Suspense fallback={null}>
-          <NFCeScannerModal
+          <ScannerModal
             open={scannerOpen}
             onOpenChange={setScannerOpen}
-            onScan={handleQRScan}
-          />
-        </Suspense>
-      </LazyModalBoundary>
-      <LazyModalBoundary name="DiscardScannerModal">
-        <Suspense fallback={null}>
-          <DiscardScannerModal
-            open={discardScannerOpen}
-            onClose={handleCloseDiscardScanner}
+            onQRScan={handleQRScan}
             onAddItem={handleBulkImportItem}
           />
         </Suspense>
