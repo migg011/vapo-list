@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, getDocs, collection, query, orderBy, limit as fbLimit } from "firebase/firestore";
+import { doc, getDoc, setDoc, getDocs, collection, query, where, orderBy, limit as fbLimit } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import type { SemanticDictionaryEntry } from "./types";
 import { isFeatureEnabled } from "./featureFlags";
@@ -31,6 +31,19 @@ export async function lookupFirestore(fingerprint: string): Promise<SemanticDict
     return snap.data() as SemanticDictionaryEntry;
   } catch (err) {
     recordSemanticMetric("firestore:lookup:error", { fingerprint, error: String(err) });
+    return null;
+  }
+}
+
+export async function lookupFirestoreByEan(ean: string): Promise<SemanticDictionaryEntry | null> {
+  if (!isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY")) return null;
+  try {
+    const q = query(collection(getDb(), COLLECTION), where("eans", "array-contains", ean), fbLimit(1));
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    return snap.docs[0].data() as SemanticDictionaryEntry;
+  } catch (err) {
+    recordSemanticMetric("firestore:lookup:ean:error", { ean, error: String(err) });
     return null;
   }
 }

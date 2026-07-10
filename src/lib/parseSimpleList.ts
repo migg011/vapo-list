@@ -12,6 +12,8 @@ export interface ParsedItem {
   totalPrice?: number;
   /** String original do SEFAZ (não sanitizada), preservada para contexto do Gemini. */
   rawName?: string;
+  /** Código EAN-13 / GTIN do produto, extraído durante parsing. */
+  ean?: string;
   rawPrices?: number[];
   financialConfidence?: string;
   financialIntegrity?: {

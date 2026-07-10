@@ -12,6 +12,10 @@ import { lookupSemantic, registerFromRaw } from "../semantic/dictionary";
 import { shadowCompare } from "../semantic/shadow";
 import { recordSemanticMetric } from "../semantic/metrics";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import { upsertEntry, lookupByEan } from "../semantic/dictionary";
+import { generateFingerprintString } from "../semantic/fingerprint";
+
+const EAN_RE = /^\d{8,14}$/;
 
 const FALLBACK_CATEGORY = "outros";
 
@@ -57,9 +61,38 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
   const useSemantic = isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE");
 
+  function extractEan(rawName: string): string | undefined {
+    const firstToken = rawName.split(/\s+/)[0];
+    if (firstToken && EAN_RE.test(firstToken)) return firstToken;
+    return undefined;
+  }
+
+  async function registerEanMapping(ean: string, productName: string): Promise<void> {
+    try {
+      const fp = generateFingerprintString(productName);
+      const lookup = await lookupSemantic(productName);
+      if (lookup.hit && lookup.entry) {
+        if (!lookup.entry.eans) lookup.entry.eans = [];
+        if (!lookup.entry.eans.includes(ean)) {
+          lookup.entry.eans = [...lookup.entry.eans, ean];
+          upsertEntry(lookup.entry);
+        }
+      }
+    } catch {
+      // non-critical
+    }
+  }
+
   const result: ParsedItem[] = [];
 
   for (const item of deduped) {
+    const rawName = (item as NFCeProduct & { rawName: string }).rawName;
+    const ean = extractEan(rawName);
+
+    if (ean) {
+      registerEanMapping(ean, item.name);
+    }
+
     // Negative prices (discounts, taxes, service charges): pass through directly
     // without validation, so they contribute correctly to the receipt total.
     if (
@@ -71,7 +104,8 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
       const catId = categorizeBulk(item.name);
       result.push({
         name: item.name,
-        rawName: (item as NFCeProduct & { rawName: string }).rawName,
+        rawName,
+        ean,
         qty: 1,
         price: effectivePrice,
         totalPrice: effectivePrice,
@@ -119,10 +153,22 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
       const lookup = await lookupSemantic(canonicalName).catch(() => ({ hit: false, entry: null, fingerprint: "" }));
 
       if (lookup.hit && lookup.entry) {
+        if (ean && (!lookup.entry.eans || !lookup.entry.eans.includes(ean))) {
+          if (!lookup.entry.eans) lookup.entry.eans = [];
+          lookup.entry.eans = [...lookup.entry.eans, ean];
+          upsertEntry(lookup.entry);
+        }
         recordSemanticMetric("pipeline:hit", { fingerprint: lookup.fingerprint });
       } else {
         const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
-        registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
+        const entry = registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
+        if (ean) {
+          if (!entry.eans) entry.eans = [];
+          if (!entry.eans.includes(ean)) {
+            entry.eans = [...entry.eans, ean];
+            upsertEntry(entry);
+          }
+        }
         recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
       }
 
@@ -138,7 +184,8 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
     result.push({
       name: item.name,
-      rawName: (item as NFCeProduct & { rawName: string }).rawName,
+      rawName,
+      ean,
       qty: inferred.quantity,
       price: inferred.unitPrice ?? validation.price ?? undefined,
       totalPrice: inferred.totalPrice ?? undefined,

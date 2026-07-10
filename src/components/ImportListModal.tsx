@@ -8,7 +8,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Loader2, Edit3, FileText, Mic, Construction } from 'lucide-react';
+import { Loader2, Edit3, FileText, Mic, Construction, Barcode } from 'lucide-react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { parseList, type ParsedItem } from '@/lib/parseSimpleList';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
@@ -19,9 +19,10 @@ interface ImportListModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onAddItem: (item: ParsedItem) => Promise<void>;
+  onBarcodeScan?: () => void;
 }
 
-export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListModalProps) {
+export function ImportListModal({ isOpen, onOpenChange, onAddItem, onBarcodeScan }: ImportListModalProps) {
   const { showToast } = useTopToast();
   const [step, setStep] = useState<ModalStep>('choose');
   const [textInput, setTextInput] = useState('');
@@ -151,6 +152,23 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
                   </p>
                 </div>
               </button>
+              {onBarcodeScan && (
+                <button
+                  type="button"
+                  onClick={onBarcodeScan}
+                  className="flex items-center gap-4 w-full p-4 rounded-xl border border-border bg-card hover:bg-accent hover:border-primary/30 active:scale-[0.98 transition-all text-left"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center shrink-0">
+                    <Barcode className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-foreground">Bipar Descarte</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Escaneie o código de barras da embalagem
+                    </p>
+                  </div>
+                </button>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={handleClose}>

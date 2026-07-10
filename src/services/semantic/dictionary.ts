@@ -2,7 +2,7 @@ import type { SemanticDictionaryEntry, SemanticLookupResult } from "./types";
 import { generateFingerprintString } from "./fingerprint";
 import { recordSemanticMetric } from "./metrics";
 import { isFeatureEnabled } from "./featureFlags";
-import { lookupFirestore, upsertFirestore } from "./repository";
+import { lookupFirestore, lookupFirestoreByEan, upsertFirestore } from "./repository";
 
 type DictionaryObserver = (entry: SemanticDictionaryEntry) => void;
 const observers: DictionaryObserver[] = [];
@@ -151,6 +151,32 @@ export function clearDictionary(): void {
 
 export function clearObservers(): void {
   observers.length = 0;
+}
+
+export async function lookupByEan(ean: string): Promise<SemanticDictionaryEntry | null> {
+  const sanitized = ean.replace(/\D/g, '');
+  if (sanitized.length < 8) return null;
+
+  for (const [, l1] of l1Cache) {
+    if (l1.entry.eans?.some((e) => e.replace(/\D/g, '') === sanitized)) {
+      l1.lastAccessed = Date.now();
+      l1.accessCount++;
+      recordSemanticMetric("lookup:ean:hit:l1", { ean: sanitized });
+      return l1.entry;
+    }
+  }
+
+  if (isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY")) {
+    const l2 = await lookupFirestoreByEan(sanitized);
+    if (l2) {
+      promoteToL1(l2.canonicalFingerprint, l2);
+      recordSemanticMetric("lookup:ean:hit:l2", { ean: sanitized });
+      return l2;
+    }
+  }
+
+  recordSemanticMetric("lookup:ean:miss", { ean: sanitized });
+  return null;
 }
 
 export function getDictionaryStats(): { l1Size: number; maxL1: number } {

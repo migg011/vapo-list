@@ -32,6 +32,7 @@ export interface SemanticDictionaryEntry {
   reviewed: boolean;
   updatedAt: number;
   normalizerVersion: string;
+  eans?: string[];
   revision?: {
     previousSnapshot?: RevisionSnapshot;
     changeReason?: string;

@@ -20,6 +20,7 @@ interface HomeDashboardProps {
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
   onQRScan?: () => void;
+  onBarcodeScan?: () => void;
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
 }
@@ -31,6 +32,7 @@ export function HomeDashboard({
   onFinalizeClick,
   onHistoryClick,
   onQRScan,
+  onBarcodeScan,
   nfcTotalValue,
 }: HomeDashboardProps) {
   const [importOpen, setImportOpen] = useState(false);
@@ -122,6 +124,7 @@ export function HomeDashboard({
           isOpen={importOpen}
           onOpenChange={setImportOpen}
           onAddItem={onAddItem}
+          onBarcodeScan={onBarcodeScan}
         />
       )}
     </div>

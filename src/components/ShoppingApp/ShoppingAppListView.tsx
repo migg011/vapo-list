@@ -26,6 +26,7 @@ interface ShoppingAppListViewProps {
   onHistoryClick: () => void;
   onExportPDF: () => void;
   onQRScan?: () => void;
+  onBarcodeScan?: () => void;
   hasRecurring?: boolean;
   recurringCount?: number;
   onShowRecurring?: () => void;
@@ -46,6 +47,7 @@ export function ShoppingAppListView({
   onHistoryClick,
   onExportPDF,
   onQRScan,
+  onBarcodeScan,
   hasRecurring,
   recurringCount,
   onShowRecurring,
@@ -67,6 +69,7 @@ export function ShoppingAppListView({
         onFinalizeClick={onFinalizeClick}
         onHistoryClick={onHistoryClick}
         onQRScan={onQRScan}
+        onBarcodeScan={onBarcodeScan}
         nfcTotalValue={nfcTotalValue}
         reconcileVersion={reconcileVersion}
       />
