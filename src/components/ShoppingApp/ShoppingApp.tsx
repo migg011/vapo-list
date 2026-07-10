@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, Component, type ReactNode, type ErrorInfo } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, Component, type ReactNode, type ErrorInfo } from 'react';
 import { Copy } from 'lucide-react';
 import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
@@ -53,9 +53,10 @@ import { onDictionaryUpdate } from "@/services/semantic/dictionary";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
 import { setActiveItems } from "@/services/semantic/activeList";
+import { lazyWithRetry } from "@/utils/lazyWithRetry";
 
-const ScannerModal = lazy(() => import('@/components/ScannerModal/ScannerModal').then(m => ({ default: m.ScannerModal })));
-const ImpulseItemsModal = lazy(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
+const ScannerModal = lazyWithRetry(() => import('@/components/ScannerModal/ScannerModal').then(m => ({ default: m.ScannerModal })));
+const ImpulseItemsModal = lazyWithRetry(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
 
 type NFCeProcessingStage = "idle" | "fetch" | "parse" | "render";
 

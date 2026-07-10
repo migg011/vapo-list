@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     VitePWA({
-      registerType: "prompt",
+      registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "favicon.ico"],
       workbox: {
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
