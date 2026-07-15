@@ -110,8 +110,8 @@ export function isEnrichmentStale(
   context: SemanticContext,
   currentItem: Item,
 ): boolean {
-  if (currentItem.semanticVersion !== undefined &&
-      currentItem.semanticVersion > context.semanticVersion) {
+  const currentVersion = currentItem.semanticVersion;
+  if (currentVersion !== undefined && currentVersion > context.semanticVersion) {
     return true;
   }
 
@@ -174,6 +174,11 @@ export function safeApplySemanticToItem(
 
   if (isFinanciallyResolved(existingItem)) {
     recordFinancialMetric("semanticGuardFinancialMonotonicity", 1);
+    const result = {
+      applied: false,
+      reason: "Item is financially resolved (totalPrice === qty * price); semantic mutation not allowed",
+    };
+    return result;
   }
 
   const forbiddenField = enrichmentContainsFinancialFields(

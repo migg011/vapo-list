@@ -1,47 +1,17 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import axios from "axios";
 import * as cheerio from "cheerio";
+import { isPrivateIp, SEFAZ_HOST_RE, jsonError } from "./_utils";
 
 const FETCH_TIMEOUT_MS = 8_000;
 const MAX_RESPONSE_BYTES = 512_000;
 const MIN_HTML_LENGTH = 200;
 
-const SEFAZ_HOST_RE =
-  /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)?(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;
-
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
-interface ErrorBody {
-  error: string;
-  code: string;
-}
-
 interface SuccessBody {
   html: string;
-}
-
-function jsonError(
-  res: ServerResponse,
-  status: number,
-  error: string,
-  code: string
-): void {
-  res.statusCode = status;
-  res.setHeader("content-type", "application/json; charset=utf-8");
-  const body: ErrorBody = { error, code };
-  res.end(JSON.stringify(body));
-}
-
-function isPrivateIp(hostname: string): boolean {
-  if (hostname === "localhost") return true;
-  if (/^127\./.test(hostname)) return true;
-  if (/^10\./.test(hostname)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(hostname)) return true;
-  if (/^192\.168\./.test(hostname)) return true;
-  if (hostname === "0.0.0.0") return true;
-  if (hostname === "::1" || hostname === "::") return true;
-  return false;
 }
 
 export default async function handler(
@@ -205,12 +175,24 @@ export default async function handler(
       return;
     }
 
-    const iframeSrc = $("iframe").attr("src");
+    const iframeSrc = ($("iframe").attr("src") ?? "").trim();
     if (iframeSrc && /^https?:\/\//i.test(iframeSrc)) {
       try {
-        const iframeResp = await axios.get(iframeSrc, {
+        const iframeUrl = iframeSrc.startsWith("http://")
+          ? "https://" + iframeSrc.slice(7)
+          : iframeSrc;
+        const iframeParsed = new URL(iframeUrl);
+        if (isPrivateIp(iframeParsed.hostname)) {
+          jsonError(res, 400, "iframe URL aponta para IP privado", "ssrf-blocked");
+          return;
+        }
+        if (!SEFAZ_HOST_RE.test(iframeParsed.hostname)) {
+          jsonError(res, 400, "iframe URL nao pertence a SEFAZ", "ssrf-blocked");
+          return;
+        }
+        const iframeResp = await axios.get(iframeUrl, {
           timeout: FETCH_TIMEOUT_MS,
-          maxRedirects: 3,
+          maxRedirects: 0,
           validateStatus: (status) => status < 400,
           responseType: "text",
           headers: {

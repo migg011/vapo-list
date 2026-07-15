@@ -1,66 +1,29 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import type { Schema } from "@google/generative-ai";
 import type { GeminiEnrichmentResult } from "./geminiTypes";
-import { createEnrichmentResponseSchema, SYSTEM_INSTRUCTION } from "./geminiTypes";
-import { isFeatureEnabled } from "../featureFlags";
 import { recordSemanticMetric } from "../metrics";
 import { semanticLog } from "../logger";
 import { normalizeProductName } from "../normalizer";
 
-const DEFAULT_MODEL = "gemini-2.0-flash";
-const DEFAULT_TEMPERATURE = 0.1;
-const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
-
-let genAI: GoogleGenerativeAI | null = null;
-let modelInitialized = false;
-
-function getApiKey(): string {
-  if (typeof import.meta !== "undefined" && import.meta.env) {
-    const key = (import.meta.env as Record<string, string | undefined>).VITE_GEMINI_API_KEY;
-    if (key && typeof key === "string" && key.trim().length > 0) {
-      return key.trim();
-    }
-  }
-  if (typeof process !== "undefined" && process.env) {
-    return process.env.GEMINI_API_KEY || "";
-  }
-  return (globalThis as unknown as Record<string, string | undefined>).__GEMINI_API_KEY || "";
-}
+let clientReady = false;
 
 export interface GeminiClientConfig {
-  apiKey?: string;
   model?: string;
   temperature?: number;
 }
 
-export function initializeGeminiClient(config?: GeminiClientConfig): boolean {
-  if (modelInitialized) return true;
+const PROXY_URL = "/api/enrich-item";
 
-  const apiKey = config !== undefined ? (config.apiKey || "") : getApiKey();
-  if (!apiKey || apiKey.length < 5) {
-    semanticLog.warn("[Semantic Engine] API key invalida ou ausente. VITE_GEMINI_API_KEY nao foi encontrada no ambiente.");
-    return false;
-  }
-
-  try {
-    genAI = new GoogleGenerativeAI(apiKey);
-    modelInitialized = true;
-    semanticLog.log("[Semantic Engine] Cliente Gemini inicializado com sucesso.");
-    return true;
-  } catch (err) {
-    console.error("[Semantic Engine] Erro ao inicializar cliente Gemini:", err);
-    recordSemanticMetric("gemini:init:error", { error: String(err) });
-    return false;
-  }
+export function initializeGeminiClient(_config?: GeminiClientConfig): boolean {
+  clientReady = true;
+  semanticLog.log("[Semantic Engine] Proxy Gemini configurado (server-side).");
+  return true;
 }
 
 export function isGeminiClientReady(): boolean {
-  return modelInitialized && genAI !== null;
+  return clientReady;
 }
 
 export function resetGeminiClient(): void {
-  genAI = null;
-  modelInitialized = false;
+  clientReady = false;
 }
 
 export interface GeminiCallOptions {
@@ -109,36 +72,38 @@ export async function callGeminiEnrichment(
     }));
   }
 
-  if (!genAI) {
+  if (!clientReady) {
     throw new Error("Gemini client not initialized");
   }
-
-  const useStructured = isFeatureEnabled("ENABLE_GEMINI_STRUCTURED_OUTPUTS");
-  const model = genAI.getGenerativeModel({
-    model: DEFAULT_MODEL,
-    generationConfig: {
-      responseMimeType: useStructured ? "application/json" : "text/plain",
-      responseSchema: useStructured
-        ? (createEnrichmentResponseSchema() as Schema)
-        : undefined,
-      temperature: DEFAULT_TEMPERATURE,
-      maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
-    },
-    systemInstruction: SYSTEM_INSTRUCTION,
-  });
 
   const startTime = Date.now();
 
   try {
-    const result = await model.generateContent({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: options.prompt }],
-        },
-      ],
+    const res = await fetch(PROXY_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: options.prompt,
+        history: [],
+      }),
     });
-    const text = result.response.text();
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({ error: "proxy error" }));
+      const errMsg = body.error || `HTTP ${res.status}`;
+      const isQuota = res.status === 429;
+
+      recordSemanticMetric("gemini:api:error", {
+        error: errMsg.slice(0, 200),
+        isQuota,
+        durationMs: Date.now() - startTime,
+        itemCount: options.fingerprints.length,
+      });
+
+      throw new Error(errMsg);
+    }
+
+    const { data } = await res.json();
 
     const durationMs = Date.now() - startTime;
     recordSemanticMetric("gemini:api:success", {
@@ -146,24 +111,7 @@ export async function callGeminiEnrichment(
       itemCount: options.fingerprints.length,
     });
 
-    if (!text || text.trim().length === 0) {
-      recordSemanticMetric("gemini:response:empty", {
-        itemCount: options.fingerprints.length,
-      });
-      return [];
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      recordSemanticMetric("gemini:response:parse_error", {
-        itemCount: options.fingerprints.length,
-      });
-      return [];
-    }
-
-    if (!Array.isArray(parsed)) {
+    if (!Array.isArray(data)) {
       recordSemanticMetric("gemini:response:invalid_schema", {
         itemCount: options.fingerprints.length,
       });
@@ -171,7 +119,7 @@ export async function callGeminiEnrichment(
     }
 
     const validated: GeminiEnrichmentResult[] = [];
-    for (const item of parsed) {
+    for (const item of data) {
       if (isValidEnrichmentResult(item)) {
         validated.push(item);
       } else {

@@ -106,7 +106,41 @@ service cloud.firestore {
             request.resource.data.get('price', null), 
             request.resource.data.get('totalPrice', null), 
             request.resource.data.get('qty', null)
-          );
+          ) &&
+          
+          // Validação de campos semânticos
+          (!('displayName' in request.resource.data) || 
+            (isValidName(request.resource.data.displayName) && hasNoHtmlTags(request.resource.data.displayName))) &&
+          
+          (!('categoryId' in request.resource.data) || 
+            (isString(request.resource.data.categoryId) && request.resource.data.categoryId.size() >= 1)) &&
+          
+          (!('categoryLabel' in request.resource.data) || 
+            (isString(request.resource.data.categoryLabel) && request.resource.data.categoryLabel.size() >= 1)) &&
+          
+          (!('normalizerVersion' in request.resource.data) || 
+            request.resource.data.normalizerVersion.matches('^\\d+\\.\\d+\\.\\d+$')) &&
+          
+          (!('semanticVersion' in request.resource.data) || 
+            (isInt(request.resource.data.semanticVersion) && request.resource.data.semanticVersion >= 0)) &&
+          
+          (!('source' in request.resource.data) || 
+            request.resource.data.source in ['heuristic', 'ai', 'fallback', 'manual']) &&
+          
+          (!('reviewed' in request.resource.data) || 
+            request.resource.data.reviewed is bool) &&
+          
+          (!('confidence' in request.resource.data) || 
+            request.resource.data.confidence is number) &&
+          
+          (!('canonicalName' in request.resource.data) || 
+            (isString(request.resource.data.canonicalName) && 
+             request.resource.data.canonicalName.size() >= 1 && 
+             request.resource.data.canonicalName.size() <= 255)) &&
+          
+          (!('canonicalFingerprint' in request.resource.data) || 
+            (isString(request.resource.data.canonicalFingerprint) && 
+             request.resource.data.canonicalFingerprint.matches('^[a-f0-9]{64}$')));
           
         // Exclusão: membros da sala
         allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
