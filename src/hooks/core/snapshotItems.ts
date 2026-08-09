@@ -1,4 +1,5 @@
 import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
+import { toEpochMillis } from "@/utils/date";
 import type { Item, Category, HistoryRecord } from "@/types";
 
 /**
@@ -11,21 +12,17 @@ import type { Item, Category, HistoryRecord } from "@/types";
  * ItemRow) evitem re-renders em cascata.
  */
 
-export function toMillis(timestamp: number | { toMillis(): number } | undefined): number | undefined {
-  if (timestamp === undefined || timestamp === null) return undefined;
-  return typeof timestamp === "number" ? timestamp : timestamp.toMillis();
-}
-
 /**
- * Compara os campos mapeados pelo listener, normalizando Timestamps
- * do Firestore (runtime) e undefined/null.
+ * Compara os campos mapeados pelo listener. Invariante de estado: createdAt
+ * é SEMPRE number (normalizado por mapSnapshotItem na ingestão) — a comparação
+ * é aritmética direta, sem verificação defensiva em tempo de execução.
  */
 export function areItemFieldsEqual(a: Item, b: Item): boolean {
   if (a.name !== b.name) return false;
   if (a.categoryId !== b.categoryId) return false;
   if (a.qty !== b.qty) return false;
   if (a.status !== b.status) return false;
-  if (toMillis(a.createdAt) !== toMillis(b.createdAt)) return false;
+  if (a.createdAt !== b.createdAt) return false;
   if ((a.price ?? undefined) !== (b.price ?? undefined)) return false;
   if ((a.totalPrice ?? undefined) !== (b.totalPrice ?? undefined)) return false;
   if (a.authorityVersion !== b.authorityVersion) return false;
@@ -79,6 +76,10 @@ export function stabilizeIdentical<T extends { id: string }>(
  * Mapeia um documento bruto do Firestore para Item, preservando
  * exatamente o shape atual do listener (fallbacks, LEGACY_CATEGORY_MAP,
  * null -> undefined).
+ *
+ * SANEAMENTO NA INGESTÃO: createdAt é normalizado para number puro aqui —
+ * o Firestore entrega Timestamp, mas o estado interno do React consome
+ * apenas números (comparações, sort e diffs usam aritmética direta).
  */
 export function mapSnapshotItem(id: string, data: Partial<Item> & { price?: number | null }): Item {
   const rawCategoryId = data.categoryId ?? "outros";
@@ -88,7 +89,7 @@ export function mapSnapshotItem(id: string, data: Partial<Item> & { price?: numb
     categoryId: LEGACY_CATEGORY_MAP[rawCategoryId] ?? rawCategoryId,
     qty: data.qty ?? 1,
     status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
-    createdAt: data.createdAt ?? Date.now(),
+    createdAt: toEpochMillis(data.createdAt) ?? Date.now(),
     price: data.price === null ? undefined : data.price,
     totalPrice:
       data.totalPrice === null || data.totalPrice === undefined

@@ -30,8 +30,10 @@ export interface Item {
   /** Identificador único da tab/processo que originou a última mutação.
    *  Usado para debug de concorrência distribuída. */
   originId?: string;
-  /** Timestamp da última atualização (server-side). */
-  updatedAt?: number | { toMillis: () => number };
+  /** Timestamp da última atualização (server-side), em ms epoch.
+   *  Invariante de estado: o React consome APENAS number — Timestamps,
+   *  Date e POJOs do Firestore são normalizados na ingestão (utils/date). */
+  updatedAt?: number;
 
   /** Fingerprint canônico — vincula o item à entrada no dicionário semântico. */
   canonicalFingerprint?: string;

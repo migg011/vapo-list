@@ -1,5 +1,6 @@
 import { doc, getDoc, updateDoc, type DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { toEpochMillis } from '@/utils/date';
 import { recordWriteEvent } from './metrics';
 
 export type SyncState = 'synced' | 'pending' | 'divergent' | 'reconciled';
@@ -78,7 +79,10 @@ export async function detectAndReconcile(
       return { action: 'skip', reason: `authorityVersion_stale:queued=${queuedAuthorityVersion}<=server=${serverAuthorityVersion}`, conflict: { kind: 'no_conflict' } };
     }
 
-    const serverUpdatedAt = serverData.updatedAt?.toMillis?.() ?? serverData.updatedAt ?? 0;
+    // Leitura de DOCUMENTO do servidor: heterogeneidade inerente (Timestamp,
+    // number, Date, POJO {seconds,nanoseconds}) → normalização única via
+    // toEpochMillis, com precisão total e sem exceções.
+    const serverUpdatedAt = toEpochMillis(serverData.updatedAt as unknown) ?? 0;
     const timeDiff = serverUpdatedAt > queuedAt;
 
     if (!timeDiff) {

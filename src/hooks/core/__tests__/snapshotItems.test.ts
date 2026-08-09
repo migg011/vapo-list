@@ -6,7 +6,6 @@ import {
   arePreferencesEqual,
   mapSnapshotItem,
   stabilizeIdentical,
-  toMillis,
 } from "../snapshotItems";
 import type { Item, HistoryRecord } from "@/types";
 
@@ -22,34 +21,19 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-describe("toMillis", () => {
-  it("aceita number diretamente", () => {
-    expect(toMillis(42)).toBe(42);
-  });
-
-  it("normaliza Timestamp-like via toMillis", () => {
-    expect(toMillis({ toMillis: () => 7 })).toBe(7);
-  });
-
-  it("retorna undefined para ausente", () => {
-    expect(toMillis(undefined)).toBeUndefined();
-    expect(toMillis(null as unknown as undefined)).toBeUndefined();
-  });
-});
-
 describe("areItemFieldsEqual", () => {
   it("true quando todos os campos mapeados são iguais", () => {
     expect(areItemFieldsEqual(makeItem(), makeItem())).toBe(true);
   });
 
-  it("compara createdAt normalizando Timestamp (runtime Firestore)", () => {
-    const a = makeItem({ createdAt: { toMillis: () => 5000 } as unknown as number });
+  it("compara createdAt como NUMBER puro (invariante: estado sempre numérico)", () => {
+    const a = makeItem({ createdAt: 5000 });
     const b = makeItem({ createdAt: 5000 });
     expect(areItemFieldsEqual(a, b)).toBe(true);
   });
 
-  it("false quando o Timestamp difere", () => {
-    const a = makeItem({ createdAt: { toMillis: () => 5000 } as unknown as number });
+  it("false quando createdAt difere", () => {
+    const a = makeItem({ createdAt: 5000 });
     const b = makeItem({ createdAt: 6000 });
     expect(areItemFieldsEqual(a, b)).toBe(false);
   });
@@ -144,6 +128,19 @@ describe("mapSnapshotItem", () => {
     const item = mapSnapshotItem("x", { price: null, totalPrice: null });
     expect(item.price).toBeUndefined();
     expect(item.totalPrice).toBeUndefined();
+  });
+
+  it("SANEAMENTO NA INGESTÃO: createdAt heterogêneo vira number puro", () => {
+    const ts = { seconds: 1700000000, nanoseconds: 500000000 };
+    const date = new Date(1700000000500);
+    const viaToMillis = { toMillis: () => 1700000000500 };
+
+    expect(mapSnapshotItem("a", { createdAt: ts as unknown as number }).createdAt).toBe(1700000000500);
+    expect(mapSnapshotItem("b", { createdAt: date as unknown as number }).createdAt).toBe(1700000000500);
+    expect(mapSnapshotItem("c", { createdAt: viaToMillis as unknown as number }).createdAt).toBe(1700000000500);
+    expect(mapSnapshotItem("d", { createdAt: "2024-01-01T00:00:00Z" as unknown as number }).createdAt).toBe(1704067200000);
+    // Ausente → fallback Date.now() (nunca Timestamp/POJO no estado).
+    expect(typeof mapSnapshotItem("e", {}).createdAt).toBe("number");
   });
 
   it("preserva valores presentes", () => {
