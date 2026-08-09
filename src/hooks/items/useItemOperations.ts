@@ -489,10 +489,20 @@ export function useItemOperations(
 
 const resetAll = useCallback(async () => {
     if (!ready) return;
+
+    // Atualização otimista IMUTÁVEL: cada item ganha NOVA referência no estado
+    // ({ ...it, status: pending }) via setPendingPatches → optimisticItems.
+    // Sem isso, a UI dependia do round-trip do snapshot (que é descartado com
+    // hasPendingWrites) e os itens permaneciam visualmente marcados até reload.
+    const touched = itemsRef.current.filter((it) => it.status !== ITEM_STATUS.PENDING);
+    for (const it of touched) {
+      applyPatch(it.id, { status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(it) });
+    }
+
     const batchOps = itemsRef.current.map((it) => ({
       type: 'update' as const,
       path: `salas/${sharedListId}/items/${it.id}`,
-      data: { status: ITEM_STATUS.PENDING },
+      data: { status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(it) },
     }));
     const result = await writeThrough(
       `salas/${sharedListId}/items`,
@@ -506,12 +516,15 @@ const resetAll = useCallback(async () => {
       { priority: 'medium' },
     );
     if (result.kind === 'error') {
+      if (isServerRejection(result.error)) {
+        for (const it of touched) revertPatch(it.id);
+      }
       errorToast("Erro ao zerar lista", new Error(result.error));
       return;
     }
     successToast("Lista resetada");
     touchRoom(sharedListId!);
-  }, [sharedListId, ready, errorToast, successToast, items]);
+  }, [sharedListId, ready, errorToast, successToast, items, applyPatch, revertPatch, nextEditVersion]);
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
