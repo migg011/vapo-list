@@ -8,11 +8,16 @@ let clientReady = false;
 export interface GeminiClientConfig {
   model?: string;
   temperature?: number;
+  apiKey?: string;
 }
 
 const PROXY_URL = "/api/enrich-item";
 
-export function initializeGeminiClient(_config?: GeminiClientConfig): boolean {
+export function initializeGeminiClient(config?: GeminiClientConfig): boolean {
+  if (config && config.apiKey !== undefined && config.apiKey.trim() === "") {
+    clientReady = false;
+    return false;
+  }
   clientReady = true;
   semanticLog.log("[Semantic Engine] Proxy Gemini configurado (server-side).");
   return true;

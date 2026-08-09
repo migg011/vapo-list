@@ -153,7 +153,10 @@ describe('Enrichment flow — local pipeline', () => {
     it('enrichItemFromDictionary chama writeThrough com campos semânticos', async () => {
       mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
 
-      const item = makeItem('arroz', { qty: 3, price: 10.50, totalPrice: 31.50 });
+      // totalPrice divergente de qty x price (item NAO financeiramente resolvido):
+      // a regra de monotonia financeira nao bloqueia, mas campos financeiros
+      // permanecem intactos
+      const item = makeItem('arroz', { qty: 3, price: 10.50, totalPrice: 30.00 });
       const entry = makeEntry('arroz');
 
       const unsub = onDictionaryUpdate((e) => {
@@ -189,7 +192,7 @@ describe('Enrichment flow — local pipeline', () => {
 
       expect(item.qty).toBe(3);
       expect(item.price).toBe(10.50);
-      expect(item.totalPrice).toBe(31.50);
+      expect(item.totalPrice).toBe(30.00);
 
       unsub();
     });
@@ -259,7 +262,9 @@ describe('Enrichment flow — local pipeline', () => {
     it('campos financeiros permanecem idênticos após enrichment do dicionário', async () => {
       mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
 
-      const item = makeItem('detergente', { qty: 2, price: 4.50, totalPrice: 9.00 });
+      // totalPrice divergente de qty x price: enrichment aplica campos
+      // semânticos sem tocar nos financeiros
+      const item = makeItem('detergente', { qty: 2, price: 4.50, totalPrice: 8.50 });
 
       const original = { qty: item.qty, price: item.price, totalPrice: item.totalPrice };
 

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { categoryKey } from "@/utils/data/guessCategory";
@@ -45,11 +45,25 @@ export function useCategoryManagement(
 ): UseCategoryManagementResult {
   const { onError, onSuccess } = options || {};
 
+  // Refs estáveis: handlers mantêm identidade mesmo quando os arrays mudam,
+  // evitando cascata de re-render (itemHandlers → CategorySection → ItemRow).
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
+  const customCategoriesRef = useRef(customCategories);
+  customCategoriesRef.current = customCategories;
+
+  const onPreferencesChange = useCallback(
+    (prefs: UserPreferences) => onSetPreferences?.(prefs),
+    [onSetPreferences],
+  );
+
   const { recordPreference, resetPreferences } = useUserPreferences({
     sharedListId,
     ready,
     userPreferences: categorizationPreferences,
-    onPreferencesChange: (prefs) => onSetPreferences?.(prefs),
+    onPreferencesChange,
   });
 
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
@@ -57,11 +71,11 @@ export function useCategoryManagement(
 
   const setItemCategory = useCallback((id: string, categoryId: string) => {
     if (!ready) return;
-    const item = items.find((it) => it.id === id);
+    const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
 
     const k = categoryKey(item.name);
-    const next = { ...customCategories, [k]: categoryId };
+    const next = { ...customCategoriesRef.current, [k]: categoryId };
     onSetCustomCategories?.(next);
 
     writeThrough(
@@ -88,14 +102,14 @@ export function useCategoryManagement(
     }).catch((err) => {
       if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria");
     });
-  }, [items, customCategories, sharedListId, ready, successToast, errorToast, onSetCustomCategories, recordPreference]);
+  }, [sharedListId, ready, successToast, errorToast, onSetCustomCategories, recordPreference]);
 
   const addCategory = useCallback((name: string) => {
     const trimmed = (name ?? "").trim();
     if (!trimmed || !ready) return null;
     const id = trimmed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
-    if (categories.some((c) => c.id === id)) return id;
-    const next = [...categories, { id, name: trimmed, color: "#8A867C" }];
+    if (categoriesRef.current.some((c) => c.id === id)) return id;
+    const next = [...categoriesRef.current, { id, name: trimmed, color: "#8A867C" }];
     writeThrough(
       `salas/${sharedListId}`,
       'setDoc',
@@ -105,13 +119,13 @@ export function useCategoryManagement(
     ).catch((err) => console.error("Erro ao criar categoria", err));
     touchRoom(sharedListId!);
     return id;
-  }, [categories, sharedListId, ready]);
+  }, [sharedListId, ready]);
 
   const removeCategory = useCallback((categoryId: string) => {
     if (!ready) return;
     const isDefault = DEFAULT_CATEGORIES.some((c) => c.id === categoryId);
     if (isDefault) return;
-    const next = categories.filter((c) => c.id !== categoryId);
+    const next = categoriesRef.current.filter((c) => c.id !== categoryId);
     writeThrough(
       `salas/${sharedListId}`,
       'setDoc',
@@ -120,7 +134,7 @@ export function useCategoryManagement(
       { priority: 'low' },
     ).catch((err) => console.error("Erro ao remover categoria", err));
     touchRoom(sharedListId!);
-  }, [categories, sharedListId, ready]);
+  }, [sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
     if (!ready) return;

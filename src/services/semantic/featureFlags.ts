@@ -1,5 +1,9 @@
 function hasGeminiApiKey(): boolean {
-  return true;
+  if (typeof import.meta !== "undefined") {
+    const enabled = (import.meta.env as Record<string, string | undefined>)?.VITE_GEMINI_ENABLED;
+    return enabled?.trim() === "true";
+  }
+  return false;
 }
 
 const AUTO_GEMINI = hasGeminiApiKey();

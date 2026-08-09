@@ -66,7 +66,7 @@ const categoriesEqual = (
   if (prev.category.id !== next.category.id) return false;
   if (prev.items.length !== next.items.length) return false;
   for (let i = 0; i < prev.items.length; i++) {
-    if (prev.items[i].id !== next.items[i].id) return false;
+    if (prev.items[i] !== next.items[i]) return false;
   }
   if (prev.highlightedId !== next.highlightedId) return false;
   return prev.handlers === next.handlers;

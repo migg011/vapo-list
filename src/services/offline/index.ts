@@ -17,6 +17,7 @@ export {
   getWriteMetrics,
   getRecentWriteEvents,
   clearWriteMetrics,
+  flushWriteMetrics,
 } from './metrics';
 
 export {

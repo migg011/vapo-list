@@ -220,14 +220,16 @@ describe("semantic-runtime-e2e", () => {
     // Evita write coalescing (updateDoc removeria o item write da fila)
     setOfflineFeatureFlag("ENABLE_WRITE_COALESCING", false);
 
-    const item = makeItem({ qty: 3, price: 5.5, totalPrice: 16.5 });
+    // totalPrice divergente de qty x price (NAO financeiramente resolvido):
+    // a regra de monotonia financeira nao bloqueia o enrichment semântico
+    const item = makeItem({ qty: 3, price: 5.5, totalPrice: 15.5 });
 
     // -- (1) Criar item local + (2) Enfileirar write offline --
     const itemPayload = {
       name: "LEITE INTEGRAL 1L",
       qty: 3,
       price: 5.5,
-      totalPrice: 16.5,
+      totalPrice: 15.5,
       categoryId: "default",
       status: "pending",
       authorityVersion: 1,
@@ -269,7 +271,7 @@ describe("semantic-runtime-e2e", () => {
     // qty/price/totalPrice NÃO mudaram (authority guard + enrichment só toca campos semânticos)
     expect(doc!.qty).toBe(3);
     expect(doc!.price).toBe(5.5);
-    expect(doc!.totalPrice).toBe(16.5);
+    expect(doc!.totalPrice).toBe(15.5);
 
     // Enrichment foi aplicado nos campos semânticos
     expect(doc!.canonicalName).toBe("LEITE INTEGRAL 1L");
@@ -369,7 +371,9 @@ describe("semantic-runtime-e2e", () => {
   // 6 — safeApplySemanticToItem bloqueia campos financeiros
   // ================================================================
   it("6: safeApplySemanticToItem rejeita enrichment que contém qty/price", () => {
-    const item = makeItem();
+    // Item financeiramente NAO resolvido: o bloqueio ocorre na checagem
+    // de campos financeiros (não na regra de monotonia)
+    const item = makeItem({ totalPrice: 15.5 });
     const context = createSemanticContext(item);
     const enrichment: Record<string, unknown> = {
       canonicalFingerprint: "fp",
@@ -392,7 +396,8 @@ describe("semantic-runtime-e2e", () => {
   // 7 — registerFromRaw → observer → enrichItemFromDictionary em cadeia
   // ================================================================
   it("7: registerFromRaw → onDictionaryUpdate → enrichItemFromDictionary → safeApplySemanticToItem", async () => {
-    const item = makeItem({ qty: 2, price: 10, totalPrice: 20 });
+    // totalPrice divergente de qty x price: enrichment semântico pode aplicar
+    const item = makeItem({ qty: 2, price: 10, totalPrice: 19 });
     let enrichmentResult: { applied: boolean; reason?: string } | null = null;
 
     onDictionaryUpdate((entry) => {

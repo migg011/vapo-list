@@ -68,6 +68,8 @@ export interface WriteMetricsSnapshot {
   latencySamples: number;
   pendingWrites: number;
   oldestPendingAge: number | null;
+  /** Eventos de telemetria do ciclo do snapshot (prefixo `snapshot-`). */
+  snapshotEventsLogged: number;
 }
 
 export interface OfflineHealthDiagnostic {

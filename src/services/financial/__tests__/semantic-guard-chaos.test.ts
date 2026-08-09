@@ -101,7 +101,10 @@ describe('Cenário real: qty increment + delayed semantic enrichment', () => {
   it('enrichment nao-stale: fingerprint semantico aplicado sem regressao financeira', () => {
     resetFinancialMetrics();
 
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    // Item financeiramente NAO resolvido (totalPrice divergente de qty x price):
+    // a regra de monotonia financeira nao bloqueia, mas nenhum campo financeiro
+    // pode ser alterado pelo enrichment
+    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
     const ctx = createSemanticContext(item);
 
     // Enrichment retorna fingerprint (sem alteração financeira)
@@ -117,7 +120,7 @@ describe('Cenário real: qty increment + delayed semantic enrichment', () => {
     expect(result.item).toBeDefined();
     expect(result.item!.qty).toBe(11);
     expect(result.item!.price).toBe(3);
-    expect(result.item!.totalPrice).toBe(33);
+    expect(result.item!.totalPrice).toBe(30);
     // Campos semânticos aplicados
     expect(result.item!).toHaveProperty('canonicalFingerprint', 'v1__arroz__branco__1kg');
   });
@@ -126,7 +129,9 @@ describe('Cenário real: qty increment + delayed semantic enrichment', () => {
 describe('Authority separation', () => {
   it('enrichment com totalPrice no payload é bloqueado', () => {
     resetFinancialMetrics();
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    // Item financeiramente NAO resolvido: o bloqueio deve ocorrer na checagem
+    // de campos financeiros, nao na regra de monotonia
+    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
     const ctx = createSemanticContext(item);
 
     // Enrichment tenta sobrescrever totalPrice (payload corrompido)
@@ -143,7 +148,7 @@ describe('Authority separation', () => {
   });
 
   it('enrichment com qty no payload é bloqueado', () => {
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
     const ctx = createSemanticContext(item);
 
     const badEnrichment = {
@@ -157,7 +162,7 @@ describe('Authority separation', () => {
   });
 
   it('enrichment com price no payload é bloqueado', () => {
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
     const ctx = createSemanticContext(item);
 
     const badEnrichment = {
@@ -172,7 +177,7 @@ describe('Authority separation', () => {
 
   it('enrichment puramente semantico passa pelo guard', () => {
     resetFinancialMetrics();
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
     const ctx = createSemanticContext(item);
 
     const result = safeApplySemanticToItem(item, makeEnrichment(), ctx);
@@ -201,6 +206,20 @@ describe('Financial monotonicity', () => {
 
     const resolved = isFinanciallyResolved(item);
     expect(resolved).toBe(false);
+  });
+
+  it('safeApplySemanticToItem bloqueia enrichment em item financeiramente resolvido', () => {
+    resetFinancialMetrics();
+    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    const ctx = createSemanticContext(item);
+
+    // Item financeiramente resolvido (totalPrice === qty x price): NENHUMA
+    // mutação semântica pode alterá-lo — nem mesmo com payload limpo
+    const result = safeApplySemanticToItem(item, makeEnrichment(), ctx);
+
+    expect(result.applied).toBe(false);
+    expect(result.reason).toContain('financially resolved');
+    expect(getFinancialMetrics().semanticGuardFinancialMonotonicity).toBe(1);
   });
 });
 

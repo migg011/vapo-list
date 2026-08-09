@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react';
 import type { Item, Category } from '@/types';
 import type { UseShoppingListResult } from './types';
 import { exportShoppingListPDF } from '@/services/ExportService';
@@ -117,16 +118,27 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     showSuccess('Categoria removida');
   };
 
-  const itemHandlers = {
+  const onRequestRemove = useCallback(() => {}, []);
+
+  const itemHandlers = useMemo(() => ({
     onToggleBought: list.toggleBought,
     onToggleSkip: list.toggleSkip,
     onUpdateQty: list.updateQty,
     onRemove: list.removeItem,
-    onRequestRemove: () => {},
+    onRequestRemove,
     onChangeCategory: list.setItemCategory,
     onUpdatePrice: list.updatePrice,
     onUpdateName: list.updateItemName,
-  };
+  }), [
+    list.toggleBought,
+    list.toggleSkip,
+    list.updateQty,
+    list.removeItem,
+    list.setItemCategory,
+    list.updatePrice,
+    list.updateItemName,
+    onRequestRemove,
+  ]);
 
   return {
     handleAdd,

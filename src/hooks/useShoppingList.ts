@@ -263,6 +263,9 @@ function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): b
 function useStableArray<T extends { id: string }>(input: T[]): T[] {
   const ref = useRef<{ items: T[]; map: Map<string, T> } | null>(null);
   const prev = ref.current;
+  if (prev && input === prev.items) {
+    return input;
+  }
   if (!prev || input.length !== prev.map.size || input.some((it) => {
     const existing = prev.map.get(it.id);
     return !existing || !shallowEqual(existing as Record<string, unknown>, it as Record<string, unknown>);

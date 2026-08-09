@@ -1,9 +1,17 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { startTransition, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { recordWriteEvent } from "@/services/offline";
-import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
 import { isSnapshotStaleByVersion } from "@/services/financial/causalPatch";
+import {
+  areCategoriesEqual,
+  areHistoryRecordsEqual,
+  areItemFieldsEqual,
+  arePreferencesEqual,
+  areRecordsEqual,
+  mapSnapshotItem,
+  stabilizeIdentical,
+} from "@/hooks/core/snapshotItems";
 import type { Item, Category, HistoryRecord } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -38,6 +46,24 @@ export function useFirebaseSync(
   // Stable refs — avoids re-subscribing onSnapshot when items changes
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const categoriesRef = useRef<Category[]>(categories);
+  categoriesRef.current = categories;
+  const customCategoriesRef = useRef<Record<string, string>>(customCategories);
+  customCategoriesRef.current = customCategories;
+  const preferencesRef = useRef<UserPreferences | null>(categorizationPreferences);
+  preferencesRef.current = categorizationPreferences;
+  const historyRef = useRef<HistoryRecord[]>(history);
+  historyRef.current = history;
+  const roomOwnerIdRef = useRef(roomOwnerId);
+  roomOwnerIdRef.current = roomOwnerId;
+  const roomOwnerNameRef = useRef(roomOwnerName);
+  roomOwnerNameRef.current = roomOwnerName;
+  const roomStatusRef = useRef(roomStatus);
+  roomStatusRef.current = roomStatus;
+  const isReadyRef = useRef(isReady);
+  isReadyRef.current = isReady;
+  const isLoadingRef = useRef(isLoading);
+  isLoadingRef.current = isLoading;
   const onSessionEndRef = useRef(onSessionEnd);
   onSessionEndRef.current = onSessionEnd;
   const sharedListIdRef = useRef(sharedListId);
@@ -118,19 +144,35 @@ export function useFirebaseSync(
       bootstrapConfirmed = true;
 
       if (Array.isArray(data.categories) && data.categories.length > 0) {
-        setCategories(data.categories as Category[]);
+        const candidates = data.categories as Category[];
+        const stabilized = stabilizeIdentical(categoriesRef.current, candidates, areCategoriesEqual);
+        if (stabilized.changed) {
+          startTransition(() => setCategories(stabilized.items));
+        }
       }
       if (data.customCategories && typeof data.customCategories === "object") {
-        setCustomCategories(data.customCategories as Record<string, string>);
+        const candidates = data.customCategories as Record<string, string>;
+        if (!areRecordsEqual(customCategoriesRef.current, candidates)) {
+          startTransition(() => setCustomCategories(candidates));
+        }
       }
       if (data.categorizationPreferences && typeof data.categorizationPreferences === "object") {
-        setCategorizationPreferences(data.categorizationPreferences as UserPreferences);
+        const candidates = data.categorizationPreferences as UserPreferences;
+        if (!arePreferencesEqual(preferencesRef.current, candidates)) {
+          startTransition(() => setCategorizationPreferences(candidates));
+        }
       }
-      setRoomOwnerId(data.ownerId ?? null);
-      setRoomOwnerName(data.ownerName ?? null);
-      setRoomStatus(data.status ?? null);
-      setIsReady(true);
-      setIsLoading(false);
+      // NUNCA chamar setState com valor idêntico: o React 18 re-renderiza o
+      // componente na primeira chamada idêntica após uma mudança real
+      // (fast-bailout só vale quando fiber.lanes === NoLanes).
+      const nextOwnerId = data.ownerId ?? null;
+      const nextOwnerName = data.ownerName ?? null;
+      const nextStatus = data.status ?? null;
+      if (roomOwnerIdRef.current !== nextOwnerId) setRoomOwnerId(nextOwnerId);
+      if (roomOwnerNameRef.current !== nextOwnerName) setRoomOwnerName(nextOwnerName);
+      if (roomStatusRef.current !== nextStatus) setRoomStatus(nextStatus);
+      if (isReadyRef.current !== true) setIsReady(true);
+      if (isLoadingRef.current !== false) setIsLoading(false);
     }, (err) => {
       console.error("[FirebaseSync] Sala listener error:", err);
       if (isMounted) { setIsLoading(false); }
@@ -173,25 +215,14 @@ export function useFirebaseSync(
           continue;
         }
 
-        const rawCategoryId = data.categoryId ?? "outros";
-        remote.push({
-          id: d.id,
-          name: data.name ?? "",
-          categoryId: LEGACY_CATEGORY_MAP[rawCategoryId] ?? rawCategoryId,
-          qty: data.qty ?? 1,
-          status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
-          createdAt: data.createdAt ?? Date.now(),
-          price: data.price === null ? undefined : data.price,
-          totalPrice:
-            data.totalPrice === null || data.totalPrice === undefined
-              ? undefined
-              : data.totalPrice,
-          authorityVersion: data.authorityVersion ?? undefined,
-          originId: data.originId ?? undefined,
-        });
+        remote.push(mapSnapshotItem(d.id, data));
       }
       remote.sort((a, b) => a.createdAt - b.createdAt);
-      setItems(remote);
+
+      const stabilized = stabilizeIdentical(itemsRef.current, remote, areItemFieldsEqual);
+      if (stabilized.changed) {
+        startTransition(() => setItems(stabilized.items));
+      }
     }, (err) => {
       console.error("[FirebaseSync] Items listener error:", err);
     });
@@ -213,8 +244,12 @@ export function useFirebaseSync(
         return;
       }
 
-      const remote: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
-      setHistory(remote);
+      const candidates: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
+      candidates.sort((a, b) => a.id.localeCompare(b.id));
+      const stabilized = stabilizeIdentical(historyRef.current, candidates, areHistoryRecordsEqual);
+      if (stabilized.changed) {
+        startTransition(() => setHistory(stabilized.items));
+      }
     }, (err) => {
       console.error("[FirebaseSync] Historico listener error:", err);
     });
