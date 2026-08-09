@@ -21,6 +21,14 @@ const generateListId = () => {
   return `${id.slice(0, 4)}-${id.slice(4, 8)}`;
 };
 
+/**
+ * Validação de formato no CLIENTE antes de qualquer leitura do Firestore.
+ * Rejeita caracteres que corromperiam o caminho do documento (espaços,
+ * barras, pontos) ou formariam IDs inválidos — a falha é silenciosa nas
+ * Security Rules, então o erro deve acontecer aqui, com mensagem clara.
+ */
+const LIST_ID_PATTERN = /^[A-Z0-9-]{4,16}$/;
+
 export function useRoomManagement(
   uid: string | null,
   displayName: string | null,
@@ -100,6 +108,9 @@ export function useRoomManagement(
   const joinRoom = useCallback(async (listId: string): Promise<string> => {
     const trimmed = listId.trim().toUpperCase();
     if (!trimmed) throw new Error("Código inválido");
+    if (!LIST_ID_PATTERN.test(trimmed)) {
+      throw new Error("Código inválido — use apenas letras, números e hífens");
+    }
     if (!db) throw new Error("Firebase não disponível");
     const snap = await getDoc(doc(db, "salas", trimmed));
     if (!snap.exists()) throw new Error("Lista não encontrada");

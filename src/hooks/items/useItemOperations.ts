@@ -72,6 +72,10 @@ export function useItemOperations(
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
+  // Trava de época: toda mutação manual incrementa editVersion, invalidando
+  // respostas assíncronas da IA agendadas antes da edição.
+  const nextEditVersion = useCallback((item: Item): number => (item.editVersion ?? 0) + 1, []);
+
   const applyPatch = useCallback((id: string, patch: Partial<Item>) => {
     setPendingPatches((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }, []);
@@ -195,15 +199,20 @@ export function useItemOperations(
         const nextQty = reconciled.writePayload.qty ?? (existing.qty + mergeQty);
 
         // Otimista: soma instantânea na UI.
-        applyPatch(existing.id, { qty: nextQty, status: ITEM_STATUS.PENDING });
+        applyPatch(existing.id, { qty: nextQty, status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(existing) });
+
+        const mergedPayload = {
+          ...reconciled.writePayload,
+          editVersion: nextEditVersion(existing),
+        };
 
         writeThrough(
           `salas/${sharedListId}/items/${existing.id}`,
           'updateDoc',
-          reconciled.writePayload,
+          mergedPayload,
           () => {
             const payload: WritePayload = {
-              ...reconciled.writePayload,
+              ...mergedPayload,
               qty: increment(mergeQty) as unknown as number,
             };
             delete payload.authorityVersion;
@@ -257,13 +266,14 @@ export function useItemOperations(
         createdAt: Date.now(),
         price: undefined,
         totalPrice: undefined,
+        editVersion: 0,
       } as Partial<Item>);
 
       writeThrough(
         `salas/${sharedListId}/items/${itemId}`,
         'setDoc',
-        payload!,
-        () => setDoc(newItemRef, payload!),
+        { ...payload!, editVersion: 0 },
+        () => setDoc(newItemRef, { ...payload!, editVersion: 0 }),
         { priority: 'critical', deduplicationKey: `item:${itemId}` },
       ).then((result) => {
         if (result.kind === 'error') {
@@ -287,7 +297,7 @@ export function useItemOperations(
         fromUserPref: Boolean(userPref),
       };
     },
-    [customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast, applyPatch, revertPatch],
+    [customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion],
   );
 
   const removeItem = useCallback((id: string): Promise<void> => {
@@ -322,7 +332,7 @@ export function useItemOperations(
     const causal = createCausalPatch(item, 'qty_change', { qty: item.qty + delta });
     const reconciled = reconcileCausalPatch(item, causal);
     if ('discarded' in reconciled) return;
-    const patch: Partial<Item> = { qty: item.qty + delta };
+    const patch: Partial<Item> = { qty: item.qty + delta, editVersion: nextEditVersion(item) };
     if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
       patch.totalPrice = reconciled.writePayload.totalPrice as number;
     }
@@ -330,13 +340,14 @@ export function useItemOperations(
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      reconciled.writePayload,
+      { ...reconciled.writePayload, editVersion: patch.editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), {
         qty: increment(delta),
         totalPrice: reconciled.writePayload.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
         originId: causal.originId,
         updatedAt: serverTimestamp(),
+        editVersion: patch.editVersion as number,
       }),
       { priority: 'high', deduplicationKey: `qty:${id}` },
     ).then((result) => {
@@ -350,7 +361,7 @@ export function useItemOperations(
       }
       successToast("Quantidade atualizada"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const updateName = useCallback((id: string, newName: string) => {
     if (!ready) return;
@@ -358,12 +369,13 @@ export function useItemOperations(
     if (!item || !newName.trim() || newName.trim() === item.name) return;
     const oldName = item.name;
     const trimmedName = newName.trim();
-    applyPatch(id, { name: trimmedName });
+    const editVersion = nextEditVersion(item);
+    applyPatch(id, { name: trimmedName, editVersion });
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      { name: trimmedName, updatedAt: markTimestamp() },
-      () => updateDoc(itemDoc(sharedListId!, id), { name: trimmedName, updatedAt: serverTimestamp() }),
+      { name: trimmedName, updatedAt: markTimestamp(), editVersion },
+      () => updateDoc(itemDoc(sharedListId!, id), { name: trimmedName, updatedAt: serverTimestamp(), editVersion }),
       { priority: 'high', deduplicationKey: `rename:${id}` },
     ).then(async (result) => {
       if (result.kind === 'error') {
@@ -382,7 +394,7 @@ export function useItemOperations(
       }
       touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
@@ -392,7 +404,7 @@ export function useItemOperations(
     const causal = createCausalPatch(item, 'price_change', { price: safe });
     const reconciled = reconcileCausalPatch(item, causal);
     if ('discarded' in reconciled) return;
-    const patch: Partial<Item> = { price: safe };
+    const patch: Partial<Item> = { price: safe, editVersion: nextEditVersion(item) };
     if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
       patch.totalPrice = reconciled.writePayload.totalPrice as number;
     }
@@ -400,13 +412,14 @@ export function useItemOperations(
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      reconciled.writePayload,
+      { ...reconciled.writePayload, editVersion: patch.editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), {
         price: reconciled.writePayload.price as number | null,
         totalPrice: reconciled.writePayload.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
         originId: causal.originId,
         updatedAt: serverTimestamp(),
+        editVersion: patch.editVersion as number,
       }),
       { priority: 'high', deduplicationKey: `price:${id}` },
     ).then((result) => {
@@ -420,19 +433,20 @@ export function useItemOperations(
       }
       if (reconciled.writePayload.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
     });
-  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const toggleBought = useCallback((id: string) => {
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item || item.status === ITEM_STATUS.SKIP) return;
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
-    applyPatch(id, { status: newStatus });
+    const editVersion = nextEditVersion(item);
+    applyPatch(id, { status: newStatus, editVersion });
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      { status: newStatus, updatedAt: markTimestamp() },
-      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() }),
+      { status: newStatus, updatedAt: markTimestamp(), editVersion },
+      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
       { priority: 'medium', deduplicationKey: `bought:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
     ).then((result) => {
       if (result.kind === 'error') {
@@ -445,19 +459,20 @@ export function useItemOperations(
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const toggleSkip = useCallback((id: string) => {
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
-    applyPatch(id, { status: newStatus });
+    const editVersion = nextEditVersion(item);
+    applyPatch(id, { status: newStatus, editVersion });
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      { status: newStatus, updatedAt: markTimestamp() },
-      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp() }),
+      { status: newStatus, updatedAt: markTimestamp(), editVersion },
+      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
       { priority: 'medium', deduplicationKey: `skip:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
     ).then((result) => {
       if (result.kind === 'error') {
@@ -470,7 +485,7 @@ export function useItemOperations(
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
 const resetAll = useCallback(async () => {
     if (!ready) return;

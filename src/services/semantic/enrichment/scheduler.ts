@@ -1,4 +1,5 @@
 import { dequeueEnrichment, completeEnrichment } from "./queue";
+import { captureEnrichmentEpoch } from "./epoch";
 import { isFeatureEnabled } from "../featureFlags";
 import { isGeminiClientReady, initializeGeminiClient, callGeminiEnrichment } from "./geminiClient";
 import {
@@ -117,6 +118,9 @@ export async function processGeminiBatch(): Promise<void> {
         const safeName = item.name || "Item Indefinido";
         const fp = generateFingerprintString(safeName);
         if (pendingItems.some((p) => p.fingerprint === fp)) continue;
+        // Trava de época: congela o estado do item no AGENDAMENTO. Se o usuário
+        // editar o item antes da resposta chegar, o writeback descarta a previsão.
+        captureEnrichmentEpoch(fp, item);
         pendingItems.push({
           fingerprint: fp,
           rawName: safeName,

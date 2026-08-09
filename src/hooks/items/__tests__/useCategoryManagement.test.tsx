@@ -1,0 +1,199 @@
+/**
+ * Fluxo 3 — useCategoryManagement: reassign atômico no removeCategory,
+ * addCategory case-insensitive e setItemCategory com updater funcional.
+ *
+ * Mocks na fronteira (firebase/firestore, writeThrough, toasts, prefs);
+ * lógica de derivação (categoryKey, DEFAULT_CATEGORIES) é REAL.
+ */
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { renderHook, act } from "@testing-library/react";
+import type { Item, Category } from "@/types";
+
+const writeThroughSpy = vi.hoisted(() => vi.fn());
+const touchRoomSpy = vi.hoisted(() => vi.fn());
+const batchOps = vi.hoisted(() => ({ committed: [] as unknown[] }));
+const recordPreferenceSpy = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/firebase", () => ({ db: "db-mock" }));
+
+vi.mock("firebase/firestore", () => ({
+  doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),
+  setDoc: vi.fn(async () => {}),
+  updateDoc: vi.fn(async () => {}),
+  serverTimestamp: () => "SERVER_TS",
+}));
+
+vi.mock("@/services/offline/writeThrough", () => ({
+  writeThrough: (...args: unknown[]) => {
+    writeThroughSpy(...args);
+    const directWrite = args[3] as (() => Promise<void>) | undefined;
+    if (typeof directWrite === "function") {
+      return directWrite().then(() => ({ kind: "direct" }));
+    }
+    return Promise.resolve({ kind: "direct" });
+  },
+}));
+
+vi.mock("@/lib/firebaseUtils", () => ({ touchRoom: touchRoomSpy }));
+
+vi.mock("@/lib/batchUtils", () => ({
+  executeChunkedBatch: vi.fn(async (_db: unknown, batch: unknown[]) => {
+    batchOps.committed.push(...batch);
+  }),
+}));
+
+vi.mock("@/hooks/firebase/useUserPreferences", () => ({
+  useUserPreferences: () => ({
+    recordPreference: recordPreferenceSpy,
+    resetPreferences: vi.fn(),
+  }),
+}));
+
+import { useCategoryManagement } from "../useCategoryManagement";
+import { categoryKey } from "@/utils/data/guessCategory";
+
+const SALA = "LISTA-1";
+
+// "padaria" é uma categoria CUSTOM (não está em DEFAULT_CATEGORIES);
+// "hortifruti" é uma categoria DEFAULT de verdade.
+const CATEGORIES: Category[] = [
+  { id: "mercado", name: "Mercado", color: "#f00" },
+  { id: "padaria", name: "Padaria", color: "#0f0" },
+];
+
+function makeItem(id: string, categoryId: string, overrides: Partial<Item> = {}): Item {
+  return {
+    id,
+    name: `Item ${id}`,
+    categoryId,
+    qty: 1,
+    status: "pending",
+    createdAt: 1000,
+    authorityVersion: 1,
+    ...overrides,
+  };
+}
+
+const setup = (items: Item[], categories: Category[], customCategories: Record<string, string> = {}) => {
+  const onSetCustomCategories = vi.fn((updater) => {
+    if (typeof updater === "function") {
+      customCategories = updater(customCategories);
+    } else {
+      customCategories = { ...updater };
+    }
+  });
+  const { result } = renderHook(() =>
+    useCategoryManagement(items, categories, customCategories, null, SALA, true, onSetCustomCategories, vi.fn()),
+  );
+  return { result, onSetCustomCategories, getCustomCategories: () => customCategories };
+};
+
+beforeEach(() => {
+  writeThroughSpy.mockClear();
+  touchRoomSpy.mockClear();
+  batchOps.committed.length = 0;
+  recordPreferenceSpy.mockClear();
+});
+
+describe("Fluxo 3 — useCategoryManagement", () => {
+  it("removeCategory reatribui TODOS os órfãos a 'outros' no mesmo lote (writeBatch)", async () => {
+    const items = [
+      makeItem("itA", "padaria", { editVersion: 2 }),
+      makeItem("itB", "padaria", { editVersion: 0 }),
+      makeItem("itC", "mercado"),
+    ];
+    const { result } = setup(items, CATEGORIES);
+
+    await act(async () => {
+      result.current.removeCategory("padaria");
+      await Promise.resolve();
+    });
+
+    expect(writeThroughSpy).toHaveBeenCalledTimes(1);
+    const [path, operation, data] = writeThroughSpy.mock.calls[0] as [string, string, Array<Record<string, unknown>>];
+    expect(path).toBe(`salas/${SALA}`);
+    expect(operation).toBe("writeBatch");
+
+    // Primeiro op: remoção da categoria do doc da sala.
+    expect(data[0]).toEqual({
+      type: "update",
+      path: `salas/${SALA}`,
+      data: { categories: CATEGORIES.filter((c) => c.id !== "padaria") },
+    });
+
+    // Reassign: TODOS os itens órfãos apontam para 'outros' com editVersion + 1.
+    const orphanOps = data.slice(1);
+    expect(orphanOps).toHaveLength(2);
+    const byPath = Object.fromEntries(orphanOps.map((op) => [op.path, op.data]));
+    expect(byPath[`salas/${SALA}/items/itA`].categoryId).toBe("outros");
+    expect(byPath[`salas/${SALA}/items/itA`].editVersion).toBe(3);
+    expect(byPath[`salas/${SALA}/items/itB`].categoryId).toBe("outros");
+    expect(byPath[`salas/${SALA}/items/itB`].editVersion).toBe(1);
+    // Item de outra categoria: intocado.
+    expect(orphanOps.some((op) => op.path.includes("itC"))).toBe(false);
+
+    // O batch direto (online) reflete as MESMAS operações atômicas.
+    expect(batchOps.committed.length).toBeGreaterThan(0);
+  });
+
+  it("removeCategory em categoria DEFAULT: no-op (nunca enfileira)", () => {
+    const items = [makeItem("itA", "hortifruti")];
+    const { result } = setup(items, CATEGORIES);
+
+    act(() => {
+      result.current.removeCategory("hortifruti");
+    });
+
+    expect(writeThroughSpy).not.toHaveBeenCalled();
+  });
+
+  it("addCategory case-insensitive: 'Padaria' com 'padaria' já existente → mesmo id, sem write", () => {
+    const { result } = setup([], CATEGORIES);
+
+    const id = result.current.addCategory("Padaria");
+
+    expect(id).toBe("padaria");
+    expect(writeThroughSpy).not.toHaveBeenCalled();
+  });
+
+  it("addCategory nova categoria: id slug-normalizado + writeThrough setDoc", () => {
+    const { result } = setup([], CATEGORIES);
+
+    const id = result.current.addCategory("Adega de Bebidas");
+
+    expect(id).toBe("adega-de-bebidas");
+    expect(writeThroughSpy).toHaveBeenCalledTimes(1);
+    const [path, operation, data] = writeThroughSpy.mock.calls[0] as [string, string, { categories: Category[] }];
+    expect(path).toBe(`salas/${SALA}`);
+    expect(operation).toBe("setDoc");
+    expect(data.categories).toHaveLength(CATEGORIES.length + 1);
+    expect(data.categories.some((c) => c.id === "adega-de-bebidas")).toBe(true);
+  });
+
+  it("setItemCategory usa UPDATER FUNCIONAL (nunca lê estado stale do closure)", () => {
+    const items = [makeItem("itA", "mercado", { editVersion: 4 })];
+    const { result, onSetCustomCategories, getCustomCategories } = setup(items, CATEGORIES);
+
+    act(() => {
+      result.current.setItemCategory("itA", "padaria");
+    });
+
+    // O callback recebe uma FUNÇÃO; aplicada sobre qualquer estado anterior,
+    // ela preserva as demais chaves e sobrescreve APENAS a do item.
+    expect(onSetCustomCategories).toHaveBeenCalledTimes(1);
+    const updater = onSetCustomCategories.mock.calls[0][0] as (prev: Record<string, string>) => Record<string, string>;
+    const key = categoryKey("Item itA"); // "item ita" — chave real de derivação
+    const next = updater({ [key]: "mercado", "outro": "bebidas" });
+    expect(next[key]).toBe("padaria");
+    expect(next["outro"]).toBe("bebidas");
+    expect(getCustomCategories()[key]).toBe("padaria");
+
+    // writeThrough carrega categoryId + editVersion incrementado.
+    const [, operation, data] = writeThroughSpy.mock.calls[0] as [string, string, Array<{ data: Record<string, unknown> }>];
+    expect(operation).toBe("writeBatch");
+    const itemOp = data.find((op) => op.data?.categoryId !== undefined)!;
+    expect(itemOp.data.categoryId).toBe("padaria");
+    expect(itemOp.data.editVersion).toBe(5);
+  });
+});

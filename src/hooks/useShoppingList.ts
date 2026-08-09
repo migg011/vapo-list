@@ -13,6 +13,11 @@ import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./ui/useFeedback";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 import { startReplayScheduler, stopReplayScheduler } from "@/services/offline/replay";
+import {
+  areCategoriesEqual,
+  areHistoryRecordsEqual,
+  areItemFieldsEqual,
+} from "./core/snapshotItems";
 import type { Category, HistoryRecord, Item } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -43,6 +48,20 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const [localPreferences, setLocalPreferences] =
     useState<UserPreferences | null>(null);
   const syncedFromFirestore = useRef(false);
+
+  // Isolamento de sala: ao trocar de sala, o estado local (preferências de
+  // categorização e categorias customizadas) é ZERADO e re-sincronizado a
+  // partir da sala nova — nada vaza entre sessões dentro da mesma SPA.
+  const previousRoomRef = useRef<string | null>(null);
+  useEffect(() => {
+    const roomId = roomMgmt.sharedListId;
+    if (previousRoomRef.current !== roomId) {
+      previousRoomRef.current = roomId;
+      syncedFromFirestore.current = false;
+      setLocalCustomCategories({});
+      setLocalPreferences(null);
+    }
+  }, [roomMgmt.sharedListId]);
 
   // Sync Firestore custom categories and preferences into local state on initial load
   useEffect(() => {
@@ -205,62 +224,15 @@ export function useShoppingList(options?: UseShoppingListOptions) {
 // produces a new array reference but content is identical.
 
 /**
- * Compara dois valores individuais de forma inteligente:
- * - Primitivos: igualdade estrita (===)
- * - Objetos com .isEqual() (Firebase Timestamp, GeoPoint): usa o método nativo
- * - Objetos simples: comparação rasa das chaves
+ * Camada única e canônica de estabilização: delega a comparação de igualdade
+ * aos comparadores de campo de snapshotItems.ts (fonte única da verdade).
+ * A cadeia anterior de 4 comparadores manuais paralelos foi consolidada aqui —
+ * qualquer campo novo é decidido UMA vez, na ingestão.
  */
-function areValuesEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (a == null || b == null) return a === b;
-  if (typeof a !== typeof b) return false;
-  if (typeof a !== "object") return false;
-
-  // Firebase Timestamp, GeoPoint, DocumentReference — método nativo de igualdade
-  const aObj = a as Record<string, unknown>;
-  const bObj = b as Record<string, unknown>;
-  if (typeof aObj.isEqual === "function" && typeof bObj.isEqual === "function") {
-    return (aObj.isEqual as (other: unknown) => boolean)(bObj);
-  }
-
-  // Arrays: comparação element-wise
-  if (Array.isArray(a) && Array.isArray(b)) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) {
-      if (!areValuesEqual(a[i], b[i])) return false;
-    }
-    return true;
-  }
-
-  // Objetos simples: comparação rasa recursiva
-  const keysA = Object.keys(aObj);
-  const keysB = Object.keys(bObj);
-  if (keysA.length !== keysB.length) return false;
-  for (let i = 0; i < keysA.length; i++) {
-    const k = keysA[i];
-    if (!areValuesEqual(aObj[k], bObj[k])) return false;
-  }
-  return true;
-}
-
-/**
- * Comparação rasa dinâmica: itera sobre todas as chaves existentes no objeto
- * anterior. Se um novo campo for adicionado ao modelo de dados, será detectado
- * automaticamente. Seguro contra novos campos — sem manutenção manual.
- * Suporta Firebase Timestamp via .isEqual().
- */
-function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const keysA = Object.keys(a);
-  const keysB = Object.keys(b);
-  if (keysA.length !== keysB.length) return false;
-  for (let i = 0; i < keysA.length; i++) {
-    const k = keysA[i];
-    if (!areValuesEqual(a[k], b[k])) return false;
-  }
-  return true;
-}
-
-function useStableArray<T extends { id: string }>(input: T[]): T[] {
+function useStableArray<T extends { id: string }>(
+  input: T[],
+  areEqual: (a: T, b: T) => boolean,
+): T[] {
   const ref = useRef<{ items: T[]; map: Map<string, T> } | null>(null);
   const prev = ref.current;
   if (prev && input === prev.items) {
@@ -268,7 +240,7 @@ function useStableArray<T extends { id: string }>(input: T[]): T[] {
   }
   if (!prev || input.length !== prev.map.size || input.some((it) => {
     const existing = prev.map.get(it.id);
-    return !existing || !shallowEqual(existing as Record<string, unknown>, it as Record<string, unknown>);
+    return !existing || !areEqual(existing, it);
   })) {
     ref.current = { items: input, map: new Map(input.map((i) => [i.id, i])) };
     return input;
@@ -277,13 +249,13 @@ function useStableArray<T extends { id: string }>(input: T[]): T[] {
 }
 
 function useStableItems(items: Item[]): Item[] {
-  return useStableArray(items);
+  return useStableArray(items, areItemFieldsEqual);
 }
 
 function useStableCategories(cats: Category[]): Category[] {
-  return useStableArray(cats);
+  return useStableArray(cats, areCategoriesEqual);
 }
 
 function useStableHistory(hist: HistoryRecord[]): HistoryRecord[] {
-  return useStableArray(hist);
+  return useStableArray(hist, areHistoryRecordsEqual);
 }

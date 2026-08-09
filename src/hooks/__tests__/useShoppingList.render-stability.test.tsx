@@ -83,6 +83,7 @@ beforeEach(() => {
   syncState.customCategories = {};
   syncState.categorizationPreferences = null;
   syncState.history = [];
+  roomMgmt.sharedListId = "ROOM";
   vi.clearAllMocks();
 });
 
@@ -147,6 +148,55 @@ describe("useShoppingList render stability", () => {
     expect(result.current.stats.pending).toBe(0);
     expect(result.current.stats.bought).toBe(1);
     expect(result.current.stats.spent).toBe(5);
+    expect(result.current.addItem).toBe(first.addItem);
+  });
+
+  it("troca de sala: customCategories e preferências locais são ZERADOS (sem vazamento entre sessões)", () => {
+    // Sala ROOM com categorias customizadas sincronizadas do Firestore.
+    syncState.customCategories = { "arroz": "mercado" };
+    syncState.categories = [CATEGORY];
+    syncState.items = [makeItem("a")];
+
+    const { result, rerender } = renderHook(() => useShoppingList());
+    expect(result.current.customCategories).toEqual({ "arroz": "mercado" });
+
+    // Usuário entra na sala ROOM-2: o Firestore da sala nova NÃO tem nada custom.
+    roomMgmt.sharedListId = "ROOM-2";
+    syncState.customCategories = {};
+    syncState.categories = [CATEGORY];
+    syncState.items = [];
+    rerender();
+
+    // Sem o efeito de reset, o estado local da sala anterior persistiria — regressão.
+    expect(result.current.customCategories).toEqual({});
+    expect(result.current.categorizationPreferences).toBeNull();
+    expect(result.current.items).toEqual([]);
+
+    // Troca para ROOM-3 (que TEM categorias custom): re-sincroniza do Firestore
+    // da sala nova — o estado local não fica travado na sala anterior.
+    roomMgmt.sharedListId = "ROOM-3";
+    syncState.customCategories = { "leite": "laticinios" };
+    rerender();
+    expect(result.current.customCategories).toEqual({ "leite": "laticinios" });
+  });
+
+  it("metadados mudam (roomOwnerName): identidade do hook muda, MAS refs de dados permanecem", () => {
+    syncState.categories = [CATEGORY];
+    syncState.items = [makeItem("a", { price: 5, totalPrice: 5 })];
+    syncState.history = [makeHistory("2026-08")];
+
+    const { result, rerender } = renderHook(() => useShoppingList());
+    const first = result.current;
+
+    syncState.roomOwnerName = "Outro Usuário";
+    rerender();
+
+    expect(result.current).not.toBe(first);
+    expect(result.current.items).toBe(first.items);
+    expect(result.current.categories).toBe(first.categories);
+    expect(result.current.history).toBe(first.history);
+    expect(result.current.stats).toBe(first.stats);
+    expect(result.current.itemsByCategory).toBe(first.itemsByCategory);
     expect(result.current.addItem).toBe(first.addItem);
   });
 });

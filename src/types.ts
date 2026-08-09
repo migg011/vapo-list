@@ -16,6 +16,12 @@ export interface Item {
    *  Usada pelo runtime semântico para detectar respostas async obsoletas:
    *  se semanticVersion do item atual > semanticContext.semanticVersion, descartar enrichment. */
   semanticVersion?: number;
+  /** Época de edição manual (trava de época contra respostas assíncronas da IA).
+   *  Incrementada em TODA mutação manual (nome, preço, quantidade, status,
+   *  categoria). O writeback do Gemini descarta respostas cuja época capturada
+   *  no agendamento seja menor que a época atual do item — edições manuais
+   *  síncronas SEMPRE prevalecem sobre previsões assíncronas tardias. */
+  editVersion?: number;
   /** Versão de autoridade monotônica. Incrementada em TODA mutação persistente.
    *  Usada para detectar regressão temporal: snapshots fromCache, replays offline,
    *  mutations concorrentes entre tabs e hydration async com versão defasada.

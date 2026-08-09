@@ -17,6 +17,10 @@ export interface WriteOperation {
   deduplicationKey?: string;
   orderingGroup?: string;
   dataIntegrityHash?: string;
+  /** Sala de origem da escrita, extraída do path (`salas/{roomId}/...`).
+   *  Permite isolamento por sala: uma troca de sala nunca reencaminha
+   *  mutações pendentes para o listener/documentos de outra sala. */
+  roomId?: string;
 }
 
 export interface WriteEvent {

@@ -23,6 +23,11 @@ interface UseCategoryManagementResult {
   resetPreferences: () => void;
 }
 
+/** Atualizador funcional (setState do React) ou valor direto. */
+type CustomCategoriesUpdater =
+  | Record<string, string>
+  | ((prev: Record<string, string>) => Record<string, string>);
+
 const salaDoc = (id: string) => {
   if (!db) throw new Error('Firestore not initialized');
   return doc(db, "salas", id);
@@ -39,7 +44,7 @@ export function useCategoryManagement(
   categorizationPreferences: UserPreferences | null,
   sharedListId: string | null,
   ready: boolean,
-  onSetCustomCategories?: (newCustom: Record<string, string>) => void,
+  onSetCustomCategories?: (updater: CustomCategoriesUpdater) => void,
   onSetPreferences?: (prefs: UserPreferences) => void,
   options?: UseCategoryManagementOptions,
 ): UseCategoryManagementResult {
@@ -75,15 +80,16 @@ export function useCategoryManagement(
     if (!item) return;
 
     const k = categoryKey(item.name);
-    const next = { ...customCategoriesRef.current, [k]: categoryId };
-    onSetCustomCategories?.(next);
+    // Atualização otimista FUNCIONAL: nunca lê estado stale do closure —
+    // o setState aplica sobre a versão mais recente do React.
+    onSetCustomCategories?.((prev) => ({ ...(prev ?? {}), [k]: categoryId }));
 
     writeThrough(
       `salas/${sharedListId}`,
       'writeBatch',
       [
         { type: 'update' as const, path: `salas/${sharedListId}`, data: { [`customCategories.${k}`]: categoryId } },
-        { type: 'update' as const, path: `salas/${sharedListId}/items/${id}`, data: { categoryId, updatedAt: markTimestamp() } },
+        { type: 'update' as const, path: `salas/${sharedListId}/items/${id}`, data: { categoryId, updatedAt: markTimestamp(), editVersion: (item.editVersion ?? 0) + 1 } },
       ],
       async () => {
         const batch = [
@@ -126,11 +132,41 @@ export function useCategoryManagement(
     const isDefault = DEFAULT_CATEGORIES.some((c) => c.id === categoryId);
     if (isDefault) return;
     const next = categoriesRef.current.filter((c) => c.id !== categoryId);
+
+    // Reatribuição ATÔMICA: remover a categoria e reatribuir TODOS os itens
+    // órfãos para "outros" no MESMO lote. Sem isso, itens da categoria
+    // deletada ficariam órfãos (categoryId inexistente) e sumiriam da UI.
+    const orphans = itemsRef.current.filter((it) => it.categoryId === categoryId);
+    const orphanOps = orphans.map((it) => ({
+      type: 'update' as const,
+      path: `salas/${sharedListId}/items/${it.id}`,
+      data: {
+        categoryId: 'outros',
+        updatedAt: markTimestamp(),
+        editVersion: (it.editVersion ?? 0) + 1,
+      },
+    }));
+
     writeThrough(
       `salas/${sharedListId}`,
-      'setDoc',
-      { categories: next },
-      () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
+      'writeBatch',
+      [
+        { type: 'update' as const, path: `salas/${sharedListId}`, data: { categories: next } },
+        ...orphanOps,
+      ],
+      async () => {
+        const batch = [
+          { type: 'update' as const, ref: salaDoc(sharedListId!), data: { categories: next } as Record<string, unknown> },
+          ...orphans.map((it) => ({
+            type: 'update' as const,
+            ref: itemDoc(sharedListId!, it.id),
+            data: { categoryId: 'outros', updatedAt: serverTimestamp() } as Record<string, unknown>,
+          })),
+        ];
+        const { executeChunkedBatch } = await import('@/lib/batchUtils');
+        if (!db) throw new Error('Firestore not initialized');
+        await executeChunkedBatch(db, batch);
+      },
       { priority: 'low' },
     ).catch((err) => console.error("Erro ao remover categoria", err));
     touchRoom(sharedListId!);

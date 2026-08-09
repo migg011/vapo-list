@@ -1,6 +1,7 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
+import { getEnrichmentEpoch } from "./epoch";
 import type { Item, WritePayload } from "@/types";
 import type { SemanticDictionaryEntry } from "../types";
 import {
@@ -8,7 +9,7 @@ import {
   safeApplySemanticToItem,
   ALLOWED_SEMANTIC_FIELDS,
 } from "@/services/financial/semanticGuard";
-import type { EnrichmentPayload } from "@/services/financial/semanticGuard";
+import type { EnrichmentPayload, SemanticContext } from "@/services/financial/semanticGuard";
 
 export interface EnrichWriteBackResult {
   applied: boolean;
@@ -20,7 +21,27 @@ export async function enrichItemFromDictionary(
   entry: SemanticDictionaryEntry,
   listId: string,
 ): Promise<EnrichWriteBackResult> {
-  const context = createSemanticContext(item);
+  // Trava de época: se o agendador capturou o estado do item antes da chamada
+  // à IA, o contexto é construído a partir DESTE snapshot — e não do item
+  // atual. Isso ativa estruturalmente o guard de stale (semanticGuard) e a
+  // comparação de editVersion no caminho de produção.
+  const epoch = getEnrichmentEpoch(entry.canonicalFingerprint);
+  let context: SemanticContext;
+  if (epoch) {
+    if (item.editVersion !== undefined && item.editVersion > epoch.editVersion) {
+      // Edição manual ocorreu depois do agendamento → previsão tardia descartada.
+      return { applied: false, reason: "stale_manual_edit" };
+    }
+    context = {
+      contextId: `epoch-${epoch.fingerprint}-${epoch.capturedAt}`,
+      semanticVersion: epoch.semanticVersion,
+      capturedAt: epoch.capturedAt,
+      financialSnapshot: epoch.financialSnapshot,
+      capturedUpdatedAt: epoch.capturedUpdatedAt,
+    };
+  } else {
+    context = createSemanticContext(item);
+  }
 
   const enrichment: EnrichmentPayload = {
     canonicalFingerprint: entry.canonicalFingerprint,

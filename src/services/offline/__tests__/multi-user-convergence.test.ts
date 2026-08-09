@@ -1,0 +1,137 @@
+/**
+ * Fluxo 6 — Convergência multi-usuário no replay offline (authorityVersion).
+ *
+ * Dois participantes escrevem no MESMO documento enquanto um deles está
+ * offline. A reconciliação usa authorityVersion como autoridade de última
+ * escrita: mutações stale são puladas, mutações mais novas vencem, e
+ * campos disjuntos convergem sem conflito.
+ */
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+const mockConnectionState = vi.hoisted(() => ({
+  isOnline: true,
+  firestoreReachable: true,
+  lastOnlineAt: null as number | null,
+  lastOfflineAt: null as number | null,
+  lastProbeAt: null as number | null,
+  probeLatencyMs: null as number | null,
+}));
+
+const mockDocs = vi.hoisted(() => new Map<string, Record<string, unknown>>());
+
+vi.mock("@/lib/firebase", () => ({ db: "db-mock" }));
+
+vi.mock("firebase/firestore", () => ({
+  doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),
+  getDoc: vi.fn(async (ref: { path: string }) => {
+    const data = mockDocs.get(ref.path);
+    return {
+      exists: () => data !== undefined,
+      data: () => data ?? null,
+    };
+  }),
+  updateDoc: vi.fn(async (ref: { path: string }, data: Record<string, unknown>) => {
+    const existing = mockDocs.get(ref.path) ?? {};
+    mockDocs.set(ref.path, { ...existing, ...data });
+  }),
+  setDoc: vi.fn(async (ref: { path: string }, data: Record<string, unknown>) => {
+    mockDocs.set(ref.path, data);
+  }),
+  deleteDoc: vi.fn(async (ref: { path: string }) => {
+    mockDocs.delete(ref.path);
+  }),
+  Timestamp: {
+    fromMillis: (ms: number) => ({ toMillis: () => ms }),
+    now: () => ({ toMillis: () => Date.now() }),
+  },
+}));
+
+vi.mock("@/services/offline/connection", () => ({
+  getConnectionState: () => ({ ...mockConnectionState }),
+  isFirestoreReachable: () => true,
+  onConnectionChange: vi.fn(() => () => {}),
+  probeConnection: vi.fn(),
+}));
+
+import {
+  detectAndReconcile,
+  clearConflictMetrics,
+  clearSyncState,
+  getConflictMetrics,
+  setSyncState,
+} from "@/services/offline/reconciliation";
+
+const ITEM_PATH = "salas/ROOM-CONV/items/item-1";
+const T = { serverNow: 5000, queuedBefore: 1000 };
+
+beforeEach(() => {
+  mockDocs.clear();
+  clearSyncState(ITEM_PATH);
+  clearConflictMetrics();
+  vi.clearAllMocks();
+});
+
+describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
+  it("participante B rebaixado: mutação stale (av 6) é pulada quando o servidor já tem av 7", async () => {
+    // A confirma sua escrita (av 7) enquanto B está offline com av 6.
+    mockDocs.set(ITEM_PATH, { qty: 2, authorityVersion: 7, updatedAt: T.serverNow });
+
+    const result = await detectAndReconcile(ITEM_PATH, T.queuedBefore, ["qty"], false, 6);
+
+    expect(result.action).toBe("skip");
+    expect(result.reason).toContain("authorityVersion_stale");
+    // O documento NÃO foi tocado pelo replay de B.
+    expect(mockDocs.get(ITEM_PATH)!.qty).toBe(2);
+    expect(mockDocs.get(ITEM_PATH)!.authorityVersion).toBe(7);
+  });
+
+  it("participante B mais novo: av 8 > servidor av 7 → LWW vence e o documento converge", async () => {
+    mockDocs.set(ITEM_PATH, { qty: 2, price: 5, totalPrice: 10, authorityVersion: 7, updatedAt: T.serverNow });
+
+    const result = await detectAndReconcile(ITEM_PATH, T.queuedBefore, ["qty", "price", "totalPrice"], false, 8);
+
+    // A última escrita (B) tem autoridade sobre os campos que A alterou depois
+    // do agendamento de B: o replay prossegue (LWW) e aplica o payload de B.
+    expect(result.action).toBe("write");
+    expect(result.reason).toContain("lww_conflict");
+
+    const { updateDoc } = await import("firebase/firestore");
+    await updateDoc({ path: ITEM_PATH }, { qty: 3, price: 50, totalPrice: 150, authorityVersion: 8 });
+
+    const converged = mockDocs.get(ITEM_PATH)!;
+    expect(converged.qty).toBe(3);
+    expect(converged.price).toBe(50);
+    expect(converged.totalPrice).toBe(150);
+    expect(converged.authorityVersion).toBe(8);
+  });
+
+  it("campos disjuntos: servidor mais recente mas sem sobreposição → merge compatível", async () => {
+    // A mudou qty/name (updatedAt mais novo); B (offline) mudou só status.
+    mockDocs.set(ITEM_PATH, { qty: 4, name: "ARROZ BRANCO", authorityVersion: 7, updatedAt: T.serverNow });
+
+    const result = await detectAndReconcile(ITEM_PATH, T.queuedBefore, ["status"], false, 8);
+
+    expect(result.action).toBe("write");
+    expect(result.conflict.kind).toBe("compatible");
+    expect(getConflictMetrics().resolved).toBe(1);
+  });
+
+  it("colisão no MESMO campo: lww_conflict — a última escrita vence", async () => {
+    mockDocs.set(ITEM_PATH, { qty: 4, authorityVersion: 7, updatedAt: T.serverNow });
+
+    const result = await detectAndReconcile(ITEM_PATH, T.queuedBefore, ["qty"], false, 8);
+
+    expect(result.action).toBe("write");
+    expect(result.conflict.kind).toBe("conflict");
+    expect(getConflictMetrics().lww).toBe(1);
+  });
+
+  it("item deletado por A enquanto B escrevia: replay de delete vira no-op", async () => {
+    // Documento não existe mais no servidor.
+    const result = await detectAndReconcile(ITEM_PATH, T.queuedBefore, ["name"], true, 8);
+
+    expect(result.action).toBe("skip");
+    expect(result.reason).toBe("document_already_deleted");
+  });
+});

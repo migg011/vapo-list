@@ -237,4 +237,54 @@ describe("useFirebaseSync render stability", () => {
     expect(lastItems![0]).toBe(refs[0]);
     expect(screen.getByTestId("item-a").textContent).toBe("Arroz:1");
   });
+
+  it("stress 50 snapshots reais em rajada: coalesce em 1 commit e estado final correto", () => {
+    renderHarness();
+    emitSala();
+    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    const baseline = commitCount;
+
+    // Rajada de 50 emissões com valores divergentes (pior caso de reconexão):
+    // o diff canônico + startTransition coalescem tudo em UM commit.
+    act(() => {
+      for (let i = 0; i < 50; i += 1) {
+        const docs = [ITEM_A, ITEM_B, ITEM_C].map((it) => ({
+          ...it,
+          qty: it.qty + i + 1,
+          price: (it.price ?? 0) + i * 0.1,
+          totalPrice: Math.round(((it.totalPrice ?? 0) + i * 0.5) * 100) / 100,
+          authorityVersion: it.authorityVersion + i + 1,
+        }));
+        listeners.get("salas/room-1/items")!(snapshot(wrapDocs(docs), { fromCache: false, hasPendingWrites: false }));
+      }
+    });
+
+    expect(commitCount).toBe(baseline + 1);
+    expect(screen.getByTestId("item-a").textContent).toBe("Arroz:51");
+    expect(screen.getByTestId("item-b").textContent).toBe("Feijão:52");
+    expect(screen.getByTestId("item-c").textContent).toBe("Café:51");
+  });
+
+  it("sem inversão de estado: burst hasPendingWrites (dados velhos) seguido de confirmação", () => {
+    renderHarness();
+    emitSala();
+    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    const baseline = commitCount;
+
+    // Reconexão offline: o servidor re-emite dados ANTIGOS enquanto a fila local
+    // ainda não confirmou. hasPendingWrites=true → descartado, NENHUM flicker.
+    act(() => {
+      for (let i = 0; i < 10; i += 1) {
+        listeners.get("salas/room-1/items")!(snapshot(wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: true }));
+      }
+    });
+    expect(commitCount).toBe(baseline);
+    expect(screen.getByTestId("item-a").textContent).toBe("Arroz:1");
+
+    // Confirmação do servidor (sem pending): estado definitivo aplicado UMA vez.
+    emit("salas/room-1/items", wrapDocs([{ ...ITEM_A, qty: 7 }, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
+
+    expect(commitCount).toBe(baseline + 1);
+    expect(screen.getByTestId("item-a").textContent).toBe("Arroz:7");
+  });
 });
