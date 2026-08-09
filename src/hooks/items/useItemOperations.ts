@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   doc,
   updateDoc,
@@ -6,23 +6,25 @@ import {
   deleteDoc,
   serverTimestamp,
   increment,
+  collection,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
-import { markIncrement, markTimestamp } from "@/services/offline/serializer";
+import { markTimestamp } from "@/services/offline/serializer";
 import { categorize } from "@/services/categorization/categorizer";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { validateItemName, sanitizePrice } from "@/utils/validation/validateItemName";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
-import { normalizeProductName } from "@/services/semantic/normalizer";
+import { normalizeProductNameSync } from "@/services/semantic/normalizer";
 import { saveProductMapping } from "@/services/semantic/productMappings";
-import { reconcile, snapshotFromItem, reconcileCausalPatch } from "@/services/financial/reconciliator";
+import { reconcileCausalPatch } from "@/services/financial/reconciliator";
 import { createCausalPatch } from "@/services/financial/causalPatch";
 import type { Item, AddItemResult, WritePayload } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
+import { normalizeForDedupSorted } from "@/lib/textUtils";
 
 interface UseItemOperationsOptions {
   onError?: (error: string) => void;
@@ -31,6 +33,7 @@ interface UseItemOperationsOptions {
 
 interface UseItemOperationsResult {
   highlightedId: string | null;
+  optimisticItems: Item[];
   addItem: (name: string, fallbackCategoryId: string) => Promise<AddItemResult>;
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
@@ -43,17 +46,16 @@ interface UseItemOperationsResult {
   markAllBought: () => Promise<void>;
 }
 
-const uid = () =>
-  typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-
-import { normalizeForDedup, normalizeForDedupSorted } from "@/lib/textUtils";
-
 const itemDoc = (listId: string, itemId: string) => {
   if (!db) throw new Error('Firestore not initialized');
   return doc(db, "salas", listId, "items", itemId);
 };
+
+// Rollback apenas para rejeições explícitas do servidor (regras de segurança).
+// Falhas de rede/offline enfileiram na fila IndexedDB e NÃO revertem a UI.
+function isServerRejection(error: string): boolean {
+  return /permission|denied|PERMISSION_DENIED/i.test(error);
+}
 
 export function useItemOperations(
   items: Item[],
@@ -65,8 +67,88 @@ export function useItemOperations(
 ): UseItemOperationsResult {
   const { onError, onSuccess } = options || {};
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [pendingPatches, setPendingPatches] = useState<Record<string, Partial<Item>>>({});
+  const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
   const itemsRef = useRef(items);
   itemsRef.current = items;
+
+  const applyPatch = useCallback((id: string, patch: Partial<Item>) => {
+    setPendingPatches((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  }, []);
+
+  const revertPatch = useCallback((id: string) => {
+    setPendingPatches((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
+  const removeOptimistically = useCallback((id: string) => {
+    setPendingRemovals((prev) => new Set(prev).add(id));
+  }, []);
+
+  const restoreItem = useCallback((id: string) => {
+    setPendingRemovals((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  // Convergência: quando o snapshot do servidor reflete a ação pendente,
+  // o patch é removido sem flicker — o estado exibido vira o estado do servidor.
+  useEffect(() => {
+    setPendingPatches((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, patch] of Object.entries(next)) {
+        const serverItem = items.find((it) => it.id === id);
+        if (!serverItem) continue;
+        const reflects =
+          (patch.status !== undefined && serverItem.status === patch.status) ||
+          (patch.qty !== undefined && serverItem.qty === patch.qty) ||
+          (patch.price !== undefined && serverItem.price === patch.price) ||
+          (patch.totalPrice !== undefined && serverItem.totalPrice === patch.totalPrice) ||
+          (patch.name !== undefined && serverItem.name === patch.name);
+        if (reflects) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+
+    setPendingRemovals((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set(prev);
+      for (const id of Array.from(next)) {
+        if (!items.some((it) => it.id === id)) {
+          next.delete(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [items]);
+
+  // Estado exibido: snapshot estável + fila de ações pendentes locais.
+  const optimisticItems = useMemo(() => {
+    if (pendingRemovals.size === 0 && Object.keys(pendingPatches).length === 0) return items;
+    const filtered = items.filter((it) => !pendingRemovals.has(it.id));
+    const patched = filtered.map((it) => {
+      const patch = pendingPatches[it.id];
+      return patch ? { ...it, ...patch } : it;
+    });
+    // Novos itens ainda não confirmados pelo snapshot do servidor.
+    const itemIds = new Set(items.map((it) => it.id));
+    const orphans = Object.entries(pendingPatches)
+      .filter(([id]) => !itemIds.has(id) && !pendingRemovals.has(id))
+      .map(([, patch]) => patch as unknown as Item);
+    return orphans.length === 0 ? patched : [...patched, ...orphans];
+  }, [items, pendingPatches, pendingRemovals]);
 
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
   const errorToast = useCallback((msg: string, err?: unknown) => {
@@ -74,8 +156,6 @@ export function useItemOperations(
     console.error(message, err);
     onError?.(message);
   }, [onError]);
-
-  const isNotFound = (err: unknown) => err instanceof Error && err.message.includes("not found");
 
   const addItem = useCallback(
     async (name: string, fallbackCategoryId: string, suggestedQty?: number): Promise<AddItemResult> => {
@@ -85,7 +165,8 @@ export function useItemOperations(
 
       const cleanName = validation.value ?? name;
       const titleCase = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-      const normalized = await normalizeProductName(cleanName);
+      // Normalização 100% síncrona — zero IO no caminho crítico.
+      const normalized = normalizeProductNameSync(cleanName);
       const displayName = normalized.canonicalName
         ? normalized.canonicalName.split(" ").map(titleCase).join(" ")
         : cleanName;
@@ -94,30 +175,8 @@ export function useItemOperations(
       const guessed = userPref ?? categorize(displayName, categorizationPreferences).categoryId;
       const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const categoryId = rawCategoryId.toLowerCase();
-
       const canonicalName = normalized.canonicalName || displayName;
       const canonicalKey = normalizeForDedupSorted(canonicalName);
-
-      // --- DEBUG DE DEDUPLICAÇÃO ---
-      if (import.meta.env.DEV) {
-        console.log("=== INICIANDO DEBUG DE DEDUPLICAÇÃO ===");
-        console.log("Input bruto:", cleanName);
-        console.log("CanonicalName calculado:", canonicalName);
-        console.log("Categoria calculada:", categoryId);
-        itemsRef.current.forEach((item) => {
-          const itemCanonical = item.canonicalName || item.name;
-          const normalizedNew = normalizeForDedup(canonicalName);
-          const normalizedExisting = normalizeForDedup(itemCanonical);
-          console.log(`Verificando item: ${item.name}`);
-          console.log(`  -> Cat ID (Novo/Existente): ${categoryId} === ${item.categoryId}`);
-          console.log(`  -> Norm ID (Novo/Existente): ${normalizedNew} === ${normalizedExisting}`);
-          if (normalizedNew === normalizedExisting && categoryId === item.categoryId) {
-            console.log("  -> [MATCH ENCONTRADO]");
-          } else {
-            console.log("  -> [SEM MATCH]");
-          }
-        });
-      }
 
       const existing = itemsRef.current.find((it) => {
         const itCanonical = it.canonicalName || it.name;
@@ -133,7 +192,12 @@ export function useItemOperations(
         if ('discarded' in reconciled) {
           return { kind: 'error', error: 'Mutação stale — estado avançou' };
         }
-        const mergeResult = await writeThrough(
+        const nextQty = reconciled.writePayload.qty ?? (existing.qty + mergeQty);
+
+        // Otimista: soma instantânea na UI.
+        applyPatch(existing.id, { qty: nextQty, status: ITEM_STATUS.PENDING });
+
+        writeThrough(
           `salas/${sharedListId}/items/${existing.id}`,
           'updateDoc',
           reconciled.writePayload,
@@ -149,49 +213,72 @@ export function useItemOperations(
             return updateDoc(itemDoc(sharedListId!, existing.id), payload as Record<string, import('firebase/firestore').FieldValue>);
           },
           { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-        );
-        if (mergeResult.kind === 'error') {
-          if (mergeResult.error.includes('not found')) return { kind: 'error', error: 'Falha ao persistir alteração' };
-          errorToast(`Erro ao atualizar "${displayName}"`, new Error(mergeResult.error));
-          return { kind: 'error', error: 'Falha ao persistir alteração' };
-        }
-        touchRoom(sharedListId!);
-        setHighlightedId(existing.id);
-        setTimeout(() => setHighlightedId(null), 1200);
-        successToast(`+1 ${displayName}`);
+        ).then((result) => {
+          if (result.kind === 'error') {
+            if (isServerRejection(result.error)) {
+              revertPatch(existing.id);
+              errorToast(`Erro ao atualizar "${displayName}"`, new Error(result.error));
+            }
+            return;
+          }
+          touchRoom(sharedListId!);
+          setHighlightedId(existing.id);
+          setTimeout(() => setHighlightedId(null), 1200);
+          successToast(`+1 ${displayName}`);
+        });
+
         return {
           kind: "merged",
-          item: { ...existing, qty: reconciled.writePayload.qty ?? (existing.qty + mergeQty), price: reconciled.writePayload.price ?? existing.price, totalPrice: reconciled.writePayload.totalPrice ?? undefined, status: ITEM_STATUS.PENDING },
+          item: { ...existing, qty: nextQty, status: ITEM_STATUS.PENDING },
           categoryId: existing.categoryId,
         };
       }
 
-      const itemId = uid();
+      // ID determinístico gerado no cliente, antes da rede.
+      if (!db) return { kind: "error", error: "Firebase não disponível" };
+      const itemsCol = collection(db, "salas", sharedListId!, "items");
+      const newItemRef = doc(itemsCol);
+      const itemId = newItemRef.id;
 
       const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
       const payload = createItemPayload(itemId, displayName, categoryId ?? "outros", finalQty, ITEM_STATUS.PENDING, undefined);
-
       if (!payload) {
         errorToast("Falha ao normalizar item");
         return { kind: "error", error: "Falha ao normalizar dados" };
       }
 
-      try {
-        const addResult = await writeThrough(
-          `salas/${sharedListId}/items/${itemId}`,
-          'setDoc',
-          payload!,
-          () => setDoc(itemDoc(sharedListId!, itemId), payload!),
-          { priority: 'critical', deduplicationKey: `item:${itemId}` },
-        );
-        if (addResult.kind === 'error') {
-          if (!String(addResult.error).includes('not found')) errorToast(`Erro ao adicionar "${displayName}"`, new Error(addResult.error));
-          return { kind: "error", error: "Falha ao persistir item" };
+      // Otimista: item aparece na tela imediatamente; persistência em background.
+      applyPatch(itemId, {
+        id: itemId,
+        name: displayName,
+        categoryId: categoryId ?? "outros",
+        qty: finalQty,
+        status: ITEM_STATUS.PENDING,
+        createdAt: Date.now(),
+        price: undefined,
+        totalPrice: undefined,
+      } as Partial<Item>);
+
+      writeThrough(
+        `salas/${sharedListId}/items/${itemId}`,
+        'setDoc',
+        payload!,
+        () => setDoc(newItemRef, payload!),
+        { priority: 'critical', deduplicationKey: `item:${itemId}` },
+      ).then((result) => {
+        if (result.kind === 'error') {
+          if (isServerRejection(result.error)) {
+            revertPatch(itemId);
+            errorToast(`Erro ao adicionar "${displayName}"`, new Error(result.error));
+          }
+          return;
         }
         touchRoom(sharedListId!);
         setHighlightedId(itemId);
         setTimeout(() => setHighlightedId(null), 1200);
-      successToast(`${displayName} adicionado`);
+        successToast(`${displayName} adicionado`);
+      });
+
       return {
         kind: "added",
         item: { id: itemId, name: displayName, categoryId: categoryId ?? "outros", qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
@@ -199,33 +286,34 @@ export function useItemOperations(
         autoDetected: Boolean(guessed),
         fromUserPref: Boolean(userPref),
       };
-      } catch (err) {
-        if (!isNotFound(err)) errorToast(`Erro ao adicionar "${displayName}"`, err);
-        return { kind: "error", error: "Falha ao persistir item" };
-      }
     },
-    [customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast],
+    [customCategories, categorizationPreferences, sharedListId, ready, errorToast, successToast, applyPatch, revertPatch],
   );
 
-  const removeItem = useCallback(async (id: string) => {
-    if (!ready) return;
+  const removeItem = useCallback((id: string): Promise<void> => {
+    if (!ready) return Promise.resolve();
     const item = itemsRef.current.find((it) => it.id === id);
-    if (!item) return;
-    const result = await writeThrough(
+    if (!item) return Promise.resolve();
+    removeOptimistically(id);
+    return writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'deleteDoc',
       null,
       () => deleteDoc(itemDoc(sharedListId!, id)),
       { priority: 'high', deduplicationKey: `delete:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-    );
-    if (result.kind === 'error') {
-      if (result.error.includes('not found')) return;
-      errorToast("Erro ao remover item", new Error(result.error));
-      return;
-    }
-    touchRoom(sharedListId!);
-    successToast(`${item.name} removido`);
-  }, [sharedListId, ready, errorToast, successToast]);
+    ).then((result) => {
+      if (result.kind === 'error') {
+        if (result.error.includes('not found')) return;
+        if (isServerRejection(result.error)) {
+          restoreItem(id);
+          errorToast("Erro ao remover item", new Error(result.error));
+        }
+        return;
+      }
+      touchRoom(sharedListId!);
+      successToast(`${item.name} removido`);
+    });
+  }, [sharedListId, ready, errorToast, successToast, removeOptimistically, restoreItem]);
 
   const updateQty = useCallback((id: string, delta: number) => {
     if (!ready) return;
@@ -234,6 +322,11 @@ export function useItemOperations(
     const causal = createCausalPatch(item, 'qty_change', { qty: item.qty + delta });
     const reconciled = reconcileCausalPatch(item, causal);
     if ('discarded' in reconciled) return;
+    const patch: Partial<Item> = { qty: item.qty + delta };
+    if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
+      patch.totalPrice = reconciled.writePayload.totalPrice as number;
+    }
+    applyPatch(id, patch);
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
@@ -249,39 +342,47 @@ export function useItemOperations(
     ).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
-        errorToast("Erro ao atualizar quantidade", new Error(result.error));
+        if (isServerRejection(result.error)) {
+          revertPatch(id);
+          errorToast("Erro ao atualizar quantidade", new Error(result.error));
+        }
         return;
       }
       successToast("Quantidade atualizada"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
 
   const updateName = useCallback((id: string, newName: string) => {
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item || !newName.trim() || newName.trim() === item.name) return;
     const oldName = item.name;
+    const trimmedName = newName.trim();
+    applyPatch(id, { name: trimmedName });
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
-      { name: newName.trim(), updatedAt: markTimestamp() },
-      () => updateDoc(itemDoc(sharedListId!, id), { name: newName.trim(), updatedAt: serverTimestamp() }),
+      { name: trimmedName, updatedAt: markTimestamp() },
+      () => updateDoc(itemDoc(sharedListId!, id), { name: trimmedName, updatedAt: serverTimestamp() }),
       { priority: 'high', deduplicationKey: `rename:${id}` },
     ).then(async (result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
-        errorToast("Erro ao renomear item", new Error(result.error));
+        if (isServerRejection(result.error)) {
+          revertPatch(id);
+          errorToast("Erro ao renomear item", new Error(result.error));
+        }
         return;
       }
       try {
-        await saveProductMapping(oldName, newName.trim());
-        successToast(`Sistema aprendeu o novo nome: ${newName.trim()}`);
+        await saveProductMapping(oldName, trimmedName);
+        successToast(`Sistema aprendeu o novo nome: ${trimmedName}`);
       } catch {
         successToast("Nome atualizado");
       }
       touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
@@ -291,6 +392,11 @@ export function useItemOperations(
     const causal = createCausalPatch(item, 'price_change', { price: safe });
     const reconciled = reconcileCausalPatch(item, causal);
     if ('discarded' in reconciled) return;
+    const patch: Partial<Item> = { price: safe };
+    if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
+      patch.totalPrice = reconciled.writePayload.totalPrice as number;
+    }
+    applyPatch(id, patch);
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
@@ -306,18 +412,22 @@ export function useItemOperations(
     ).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
-        errorToast("Erro ao atualizar preço", new Error(result.error));
+        if (isServerRejection(result.error)) {
+          revertPatch(id);
+          errorToast("Erro ao atualizar preço", new Error(result.error));
+        }
         return;
       }
       if (reconciled.writePayload.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
     });
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
 
   const toggleBought = useCallback((id: string) => {
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item || item.status === ITEM_STATUS.SKIP) return;
     const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
+    applyPatch(id, { status: newStatus });
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
@@ -327,18 +437,22 @@ export function useItemOperations(
     ).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
-        errorToast("Erro ao marcar como comprado", new Error(result.error));
+        if (isServerRejection(result.error)) {
+          revertPatch(id);
+          errorToast("Erro ao marcar como comprado", new Error(result.error));
+        }
         return;
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
 
   const toggleSkip = useCallback((id: string) => {
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
+    applyPatch(id, { status: newStatus });
     writeThrough(
       `salas/${sharedListId}/items/${id}`,
       'updateDoc',
@@ -348,12 +462,15 @@ export function useItemOperations(
     ).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
-        errorToast("Erro ao pausar item", new Error(result.error));
+        if (isServerRejection(result.error)) {
+          revertPatch(id);
+          errorToast("Erro ao pausar item", new Error(result.error));
+        }
         return;
       }
       successToast("Item atualizado"); touchRoom(sharedListId!);
     });
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch]);
 
 const resetAll = useCallback(async () => {
     if (!ready) return;
@@ -434,5 +551,5 @@ const resetAll = useCallback(async () => {
     touchRoom(sharedListId!);
   }, [sharedListId, ready, errorToast, successToast]);
 
-  return { highlightedId, addItem, removeItem, updateQty, updatePrice, updateName, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
+  return { highlightedId, optimisticItems, addItem, removeItem, updateQty, updatePrice, updateName, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
 }

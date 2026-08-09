@@ -116,7 +116,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     { onError, onSuccess },
   );
 
-  const stats = useShoppingListStats(stableItems, stableCategories);
+  const stats = useShoppingListStats(itemOps.optimisticItems, stableCategories);
 
   const isLoading = firebaseSync.isLoading || roomMgmt.isInitializing;
 
@@ -141,7 +141,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     roomOwnerName: firebaseSync.roomOwnerName,
     deleteRoom: ownership.deleteRoom,
 
-    items: stableItems,
+    items: itemOps.optimisticItems,
     categories: stableCategories,
     customCategories: localCustomCategories,
     categorizationPreferences,
@@ -184,7 +184,8 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     generateInviteLink, displayName, setDisplayName,
     ownership.isOwner, ownership.isDeleting, ownership.deleteRoom,
     firebaseSync.roomOwnerName,
-    stableItems, stableCategories, localCustomCategories, categorizationPreferences,
+    stableCategories, localCustomCategories, categorizationPreferences,
+    itemOps.optimisticItems,
     stats.stats, stats.itemsByCategory, stats.categoryReports,
     stableHistory,
     historyMgmt.getYearSummary, historyMgmt.finalizeCurrentMonth, historyMgmt.isFinalizing,
