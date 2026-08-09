@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { doc, setDoc, getDoc, serverTimestamp, collection } from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 
 interface UseRoomManagementOptions {
@@ -65,7 +65,16 @@ export function useRoomManagement(
     const listId = generateListId();
     const ownerName = displayName || "Sem nome";
 
-    await setDoc(doc(db, "salas", listId), {
+    // Gravação ATÔMICA: sala + participante no MESMO writeBatch.
+    // Regras de segurança (firestore.rules) aceitam o lote porque cada escrita
+    // é avaliada independentemente e nenhuma regra lê o outro documento:
+    //   - /salas/{salaId}            create: ownerId == auth.uid && status == 'active'
+    //   - /salas/{salaId}/participantes/{participantId}
+    //                                create: participantId == auth.uid
+    // O commit() só resolve quando TODAS as escritas passam; qualquer falha
+    // rejeita o lote inteiro no servidor — nenhuma sala órfã, nenhum rollback.
+    const batch = writeBatch(db);
+    batch.set(doc(db, "salas", listId), {
       ownerId,
       ownerName,
       createdAt: serverTimestamp(),
@@ -73,13 +82,14 @@ export function useRoomManagement(
       status: "active",
       customCategories: {},
     });
-
-    // Add creator as first participant
-    await setDoc(doc(db, "salas", listId, "participantes", ownerId), {
+    batch.set(doc(db, "salas", listId, "participantes", ownerId), {
       uid: ownerId,
       name: ownerName,
       joinedAt: serverTimestamp(),
     });
+
+    // Sessão local SOMENTE após a confirmação do lote pelo servidor.
+    await batch.commit();
 
     localStorage.setItem("sharedListId", listId);
     setSharedListId(listId);
@@ -96,24 +106,31 @@ export function useRoomManagement(
     const data = snap.data();
     if (data.status === "deleted") throw new Error("Lista não encontrada");
 
-    // Add joining user as participant
-    const userId = auth?.currentUser?.uid;
+    // Registra o participante. Erros (rede/permissão) são PROPAGADOS:
+    // sem confirmação da gravação não há sessão local — nada de estado fantasma.
+    const userId = uid ?? auth?.currentUser?.uid;
     const userName = displayName || "Sem nome";
     if (userId) {
       await setDoc(doc(db, "salas", trimmed, "participantes", userId), {
         uid: userId,
         name: userName,
         joinedAt: serverTimestamp(),
-      }).catch((err) => {
-        console.error("[RoomManagement] Failed to add participant:", err);
       });
+    }
+
+    // Re-validação determinística (promessa real, sem temporizadores):
+    // a sala pode ter sido deletada enquanto o participante era gravado.
+    // A navegação só ocorre se a sala ainda existir e estiver ativa.
+    const afterSnap = await getDoc(doc(db, "salas", trimmed));
+    if (!afterSnap.exists() || afterSnap.data()?.status === "deleted") {
+      throw new Error("Lista não encontrada");
     }
 
     localStorage.setItem("sharedListId", trimmed);
     setSharedListId(trimmed);
     onRoomJoined?.(trimmed);
     return trimmed;
-  }, [onRoomJoined, displayName]);
+  }, [uid, displayName, onRoomJoined]);
 
   const leaveRoom = useCallback(() => {
     localStorage.removeItem("sharedListId");

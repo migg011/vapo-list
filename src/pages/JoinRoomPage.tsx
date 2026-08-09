@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AlertCircle, Loader2, CheckCircle2, Home } from "lucide-react";
 import { useShoppingList } from "@/hooks/useShoppingList";
+import { useAuth } from "@/lib/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,38 +26,36 @@ interface JoinError {
 /**
  * Página JoinRoomPage
  *
- * Processa convites de link (ex: /join/ABCD-EFGH):
- * 1. Aguarda Firebase estar pronto (firebaseReady = true, isInitializing = false)
- * 2. Extrai ID da URL
- * 3. Valida formato do ID
- * 4. Verifica se sala existe no Firestore
- * 5. Conecta usuário à sala
- * 6. Redireciona para home
+ * Processa convites de link (ex: /join/ABCD-EFGH) SEM latência artificial:
  *
- * Gerencia:
- * - Loading states elegantes (Firebase + Sala)
- * - Mensagens de erro específicas
- * - Previne race conditions (AbortController)
- * - Cleanup ao desmontar
- * - Acessibilidade total
+ * 1. Portões determinísticos (promessas reais, sem setTimeout/setInterval):
+ *    - Firebase Auth resolvido (authLoading === false)
+ *    - Sessão hidratada do localStorage (isInitializing === false)
+ *    O efeito re-executa quando esses sinais mudam — o join dispara no
+ *    instante exato em que ambos ficam prontos.
+ * 2. Extrai ID da URL, valida formato
+ * 3. joinRoom() só resolve após o Firestore confirmar o participante
+ * 4. Navegação imediata após a confirmação — sem espera de 1.5s
  *
- * Uso automático via React Router:
- * ```tsx
- * <Route path="/join/:id" element={<JoinRoomPage />} />
- * ```
+ * Race conditions são tratadas por condições determinísticas:
+ * - AbortController cancela o fluxo ao desmontar / ao reiniciar
+ * - Re-validação da sala pós-escrita do participante (no hook)
  */
 export function JoinRoomPage() {
   const { id: roomIdParam } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
   const list = useShoppingList();
+  const { loading: authLoading } = useAuth();
 
   const [state, setState] = useState<JoinState>("firebase_loading");
   const [error, setError] = useState<JoinError | null>(null);
 
   // Ref para cancelar operações ao desmontar
   const abortControllerRef = useRef<AbortController | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  // Ref estável para o objeto list — evita recriar runJoin a cada render
+  const listRef = useRef(list);
+  listRef.current = list;
 
   /**
    * Valida o formato do ID
@@ -68,19 +67,32 @@ export function JoinRoomPage() {
   };
 
   /**
-   * Processa a entrada na sala
-   * ⚠️ Deve ser chamado APENAS quando Firebase está pronto (isInitializing = false)
+   * Detecta erros de rede/offline do SDK Firestore (código "unavailable"
+   * ou mensagens de offline/network).
    */
-  const processJoinRoom = useCallback(async () => {
-    // Cria abort controller para cancelar se componente desmontar
-    abortControllerRef.current = new AbortController();
+  const isNetworkError = (err: Error): boolean => {
+    const code = (err as { code?: string }).code;
+    return (
+      code === "unavailable" ||
+      /offline|network|unavailable|failed to fetch/i.test(err.message)
+    );
+  };
+
+  /**
+   * Executa a entrada na sala. Retorna apenas quando o Firestore confirmar
+   * o participante (promessa real) — a navegação acontece aqui, sem timers.
+   */
+  const runJoin = useCallback(async (id: string) => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     try {
       setState("loading");
       setError(null);
 
       // Valida parâmetro da URL
-      if (!roomIdParam) {
+      if (!id) {
         throw {
           code: "invalid_id",
           message: "ID de sala não fornecido",
@@ -88,52 +100,46 @@ export function JoinRoomPage() {
         } as JoinError;
       }
 
-      const trimmedId = roomIdParam.trim().toUpperCase();
+      const trimmedId = id.trim().toUpperCase();
 
       // Valida formato
       if (!validateRoomId(trimmedId)) {
         throw {
           code: "invalid_id",
           message: "Formato de ID inválido",
-          details: `"${roomIdParam}" não é um ID válido. Use o formato: ABCD-EFGH`,
+          details: `"${id}" não é um ID válido. Use o formato: ABCD-EFGH`,
         } as JoinError;
       }
 
-      // Se já estava conectado a essa sala, apenas redireciona
-      if (list.sharedListId === trimmedId) {
+      // Já conectado a essa sala (ex.: recarga após a confirmação)
+      // → navega imediatamente, sem re-escrever o participante.
+      if (listRef.current.sharedListId === trimmedId) {
         setState("success");
-        timeoutRef.current = setTimeout(() => {
-          navigate("/");
-        }, 1000);
+        navigate("/", { replace: true });
         return;
       }
 
-      // Tenta entrar na sala
-      // O hook useShoppingList já faz a validação no Firestore
-      await list.joinRoom(trimmedId);
+      // Confirmação do participante: joinRoom só resolve após a gravação
+      // ser confirmada pelo servidor (e a sala re-validada).
+      await listRef.current.joinRoom(trimmedId);
+      if (controller.signal.aborted) return;
 
-      // Sucesso
+      // Sucesso → navega imediatamente (zero latência artificial)
       setState("success");
       toast({
         title: "✓ Sala Encontrada",
         description: "Conectando à sala...",
         duration: 2000,
       });
-
-      // Redireciona após um delay curto (permite feedback visual)
-      timeoutRef.current = setTimeout(() => {
-        navigate("/");
-      }, 1500);
+      navigate("/", { replace: true });
     } catch (err) {
       // Ignora se foi cancelado (desmonte)
-      if (abortControllerRef.current?.signal.aborted) {
-        return;
-      }
+      if (controller.signal.aborted) return;
 
       // Processa erro
       if (err instanceof Error) {
         // Erro de rede
-        if (err.message.includes("network") || err.message.includes("Failed to fetch")) {
+        if (isNetworkError(err)) {
           setError({
             code: "network_error",
             message: "Erro de conexão",
@@ -148,8 +154,8 @@ export function JoinRoomPage() {
           });
           return;
         }
-        // Sala não encontrada
-        else if (err.message.includes("not found")) {
+        // Sala não encontrada (inglês do SDK ou português do hook)
+        else if (err.message.includes("not found") || err.message.includes("não encontrada") || err.message.includes("não existe")) {
           setError({
             code: "room_not_found",
             message: "Sala não encontrada",
@@ -185,7 +191,7 @@ export function JoinRoomPage() {
         const errorData = err as JoinError;
         setError(errorData);
         setState("error");
-        
+
         // Handle known error codes from our own throws
         if (errorData.code === "invalid_id") {
           toast({
@@ -220,67 +226,31 @@ export function JoinRoomPage() {
         return;
       }
     }
-  }, [roomIdParam, navigate, list, toast]);
+  }, [navigate, toast]);
 
   /**
-   * NOVO: Aguarda Firebase estar pronto ANTES de tentar entrar na sala
+   * Portões determinísticos — SEM polling e SEM setTimeout:
+   * o efeito re-executa quando authLoading/isInitializing mudam, então o
+   * join dispara no instante exato em que ambos os sinais ficam prontos.
    */
   useEffect(() => {
-    let isMounted = true;
-
-    const waitForFirebaseAndJoin = async () => {
-      // Se Firebase ainda está inicializando, aguarde
-      if (list.isInitializing) {
-        // Aguarde um pouco e verifique novamente
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        if (isMounted) {
-          // Renderizar novamente para verificar o novo estado
-          setState("firebase_loading");
-        }
-        return;
-      }
-
-      // Firebase está pronto, pode prosseguir com o join
-      if (isMounted) {
-        await processJoinRoom();
-      }
-    };
-
-    // Se Firebase não está inicializando, já pode processar
-    if (!list.isInitializing) {
-      processJoinRoom();
-    } else {
-      // Caso contrário, aguarde Firebase ficar pronto
-      const interval = setInterval(() => {
-        if (!list.isInitializing && isMounted) {
-          clearInterval(interval);
-          processJoinRoom();
-        }
-      }, 100);
-
-      return () => {
-        clearInterval(interval);
-      };
+    if (authLoading || list.isInitializing) {
+      setState("firebase_loading");
+      return;
     }
+    runJoin(roomIdParam ?? "");
 
-    // Cleanup ao desmontar
     return () => {
-      isMounted = false;
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      abortControllerRef.current?.abort();
     };
-  }, [roomIdParam, list.isInitializing, processJoinRoom]);
+  }, [authLoading, list.isInitializing, roomIdParam, runJoin]);
 
   /**
    * Tenta novamente
    */
   const handleRetry = () => {
     setError(null);
-    processJoinRoom();
+    runJoin(roomIdParam ?? "");
   };
 
   /**
