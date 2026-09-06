@@ -25,7 +25,7 @@ export interface ParseResult {
 }
 
 export type NFCeLookupResult =
-  | { kind: "success"; items: ParsedItem[]; totalValue?: number }
+  | { kind: "success"; items: ParsedItem[]; totalValue?: number; accessKey: string }
   | { kind: "error"; error: string }
   | { kind: "unavailable"; error?: string };
 

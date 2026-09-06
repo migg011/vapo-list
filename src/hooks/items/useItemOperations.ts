@@ -14,7 +14,7 @@ import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
 import { categorize } from "@/services/categorization/categorizer";
 import { categoryKey } from "@/utils/data/guessCategory";
-import { validateItemName, sanitizePrice } from "@/utils/validation/validateItemName";
+import { validateItemName, sanitizePrice, MAX_PRICE, MAX_QTY } from "@/utils/validation/validateItemName";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
@@ -25,6 +25,7 @@ import { createCausalPatch } from "@/services/financial/causalPatch";
 import type { Item, AddItemResult, WritePayload } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
+import type { NFCeLookupResult } from "@/services/nfce/types";
 
 interface UseItemOperationsOptions {
   onError?: (error: string) => void;
@@ -38,12 +39,13 @@ interface UseItemOperationsResult {
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;
-  updateName: (id: string, newName: string) => void;
+  updateItemName: (id: string, newName: string) => void;
   toggleBought: (id: string) => void;
   toggleSkip: (id: string) => void;
   resetAll: () => Promise<void>;
   clearAll: () => Promise<void>;
   markAllBought: () => Promise<void>;
+  ingestNFCe: (result: NFCeLookupResult, accessKey: string) => Promise<{ merged: number; added: number }>;
 }
 
 const itemDoc = (listId: string, itemId: string) => {
@@ -528,6 +530,13 @@ const resetAll = useCallback(async () => {
 
   const clearAll = useCallback(async () => {
     if (!ready) return;
+
+    // Remoção otimista imutável: cada item ganha NOVA referência em pendingRemovals
+    // (Set novo) → optimisticItems filtra antes de qualquer round-trip de rede.
+    for (const it of itemsRef.current) {
+      removeOptimistically(it.id);
+    }
+
     const batchOps = itemsRef.current.map((it) => ({
       type: 'delete' as const,
       path: `salas/${sharedListId}/items/${it.id}`,
@@ -549,16 +558,23 @@ const resetAll = useCallback(async () => {
     }
     successToast("Lista limpa");
     touchRoom(sharedListId!);
-  }, [sharedListId, ready, errorToast, successToast, items]);
+  }, [sharedListId, ready, errorToast, successToast, items, removeOptimistically]);
 
   const markAllBought = useCallback(async () => {
     if (!ready) return;
     const pendingItems = itemsRef.current.filter((it) => it.status === ITEM_STATUS.PENDING);
     if (pendingItems.length === 0) return;
+
+    // Patch otimista imutável: cada item ganha NOVO objeto { ...it, status: BOUGHT }
+    // via applyPatch → setPendingPatches → optimisticItems re-renderiza同步 no clique.
+    for (const it of pendingItems) {
+      applyPatch(it.id, { status: ITEM_STATUS.BOUGHT, editVersion: nextEditVersion(it) });
+    }
+
     const batchOps = pendingItems.map((it) => ({
       type: 'update' as const,
       path: `salas/${sharedListId}/items/${it.id}`,
-      data: { status: ITEM_STATUS.BOUGHT, updatedAt: markTimestamp() },
+      data: { status: ITEM_STATUS.BOUGHT, editVersion: nextEditVersion(it) },
     }));
     const result = await writeThrough(
       `salas/${sharedListId}/items`,
@@ -572,12 +588,157 @@ const resetAll = useCallback(async () => {
       { priority: 'medium' },
     );
     if (result.kind === 'error') {
+      if (isServerRejection(result.error)) {
+        for (const it of pendingItems) revertPatch(it.id);
+      }
       errorToast("Erro ao marcar todos como comprados", new Error(result.error));
       return;
     }
     successToast(`${pendingItems.length} ${pendingItems.length === 1 ? 'item marcado' : 'itens marcados'} como comprados`);
     touchRoom(sharedListId!);
-  }, [sharedListId, ready, errorToast, successToast]);
+  }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
-  return { highlightedId, optimisticItems, addItem, removeItem, updateQty, updatePrice, updateName, toggleBought, toggleSkip, resetAll, clearAll, markAllBought };
+  const ingestNFCe = useCallback(
+    async (result: NFCeLookupResult, accessKey: string): Promise<{ merged: number; added: number }> => {
+      if (result.kind !== "success") {
+        return { merged: 0, added: 0 };
+      }
+
+      const nfceItems = result.items;
+      if (!nfceItems || nfceItems.length === 0) {
+        return { merged: 0, added: 0 };
+      }
+
+      const safeKey = (accessKey && accessKey.length === 44) ? accessKey : `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
+      const patches: Record<string, Partial<Item>> = {};
+      const existingIdList: string[] = [];
+      const newIdList: string[] = [];
+      let merged = 0;
+      let added = 0;
+
+      for (let itemIdx = 0; itemIdx < nfceItems.length; itemIdx++) {
+        const nfceItem = nfceItems[itemIdx];
+        if (!nfceItem || !nfceItem.name || nfceItem.name.trim().length < 1) continue;
+
+        const safePrice = sanitizePrice(nfceItem.price);
+        if (safePrice !== null && (safePrice < 0 || safePrice > MAX_PRICE)) continue;
+
+        const cleanQty = Math.max(1, Math.min(Math.round(nfceItem.qty ?? 1), MAX_QTY));
+        const cleanName = nfceItem.name.trim();
+        const canonicalKey = normalizeForDedupSorted(cleanName);
+
+        const existing = itemsRef.current.find((it) => {
+          const itCanonical = it.canonicalName || it.name;
+          const itKey = normalizeForDedupSorted(itCanonical);
+          return itKey === canonicalKey && it.categoryId.toLowerCase() === (nfceItem.categoryId ?? "outros").toLowerCase();
+        });
+
+        if (existing) {
+          const newQty = Math.min((existing.qty ?? 0) + cleanQty, MAX_QTY);
+          const newPrice = safePrice ?? existing.price;
+          const newTotalPrice = newPrice !== undefined && newPrice !== null
+            ? Math.round(newPrice * newQty * 100) / 100
+            : undefined;
+          patches[existing.id] = {
+            qty: newQty,
+            price: newPrice,
+            totalPrice: newTotalPrice,
+            status: ITEM_STATUS.PENDING,
+            editVersion: nextEditVersion(existing),
+          };
+          existingIdList.push(existing.id);
+          merged++;
+        } else {
+          const newId = `${safeKey}_${itemIdx}`;
+          const guessed = categorize(cleanName, categorizationPreferences).categoryId;
+          const catId = (guessed && guessed !== "outros") ? guessed : (nfceItem.categoryId ?? "outros");
+          patches[newId] = {
+            id: newId,
+            name: cleanName,
+            categoryId: catId.toLowerCase(),
+            qty: cleanQty,
+            price: safePrice ?? undefined,
+            totalPrice: safePrice !== null && safePrice !== undefined
+              ? Math.round(safePrice * cleanQty * 100) / 100
+              : undefined,
+            status: ITEM_STATUS.PENDING,
+            createdAt: Date.now(),
+            editVersion: 0,
+          } as Partial<Item>;
+          newIdList.push(newId);
+          added++;
+        }
+      }
+
+      if (Object.keys(patches).length === 0) {
+        return { merged: 0, added: 0 };
+      }
+
+      setPendingPatches((prev) => ({ ...prev, ...patches }));
+
+      const updateOps = existingIdList.map((id) => ({
+        type: "update" as const,
+        path: `salas/${sharedListId}/items/${id}`,
+        data: patches[id],
+      }));
+
+      const newOps = newIdList.map((id) => ({
+        type: "set" as const,
+        path: `salas/${sharedListId}/items/${id}`,
+        data: patches[id],
+      }));
+
+      const allOps = [...updateOps, ...newOps];
+
+      const CHUNK_SIZE = 400;
+
+      async function dispatchChunkedBatch(ops: typeof allOps): Promise<boolean> {
+        for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+          const chunk = ops.slice(i, i + CHUNK_SIZE);
+          try {
+            const dbOps = chunk.map((op) => {
+              const ref = doc(db!, op.path);
+              if (op.type === "set") {
+                return { type: "set" as const, ref, data: { ...op.data, createdAt: serverTimestamp() } };
+              }
+              return { type: "update" as const, ref, data: op.data };
+            });
+            await executeChunkedBatch(db!, dbOps);
+          } catch (err) {
+            console.error(`[ingestNFCe] Chunk ${Math.floor(i / CHUNK_SIZE)} failed:`, err);
+            const failedChunkIds = chunk
+              .map((op) => op.path.split("/").pop()!)
+              .filter((id) => id.includes("_"));
+            revertPatch(failedChunkIds);
+            return false;
+          }
+        }
+        return true;
+      }
+
+      const success = await dispatchChunkedBatch(allOps);
+
+      if (!success) {
+        errorToast("Erro ao importar NFC-e — parte do lote falhou");
+        return { merged: 0, added: 0 };
+      }
+
+      touchRoom(sharedListId!);
+      const total = merged + added;
+      if (total > 0) {
+        successToast(`${added > 0 ? `${added} novo${added > 1 ? "s" : ""}` : ""}${added > 0 && merged > 0 ? ", " : ""}${merged > 0 ? `${merged} atualizado${merged > 1 ? "s" : ""}` : ""} com sucesso`);
+      }
+
+      if (existingIdList.length > 0) {
+        setHighlightedId(existingIdList[0]);
+        setTimeout(() => setHighlightedId(null), 1500);
+      }
+
+      return { merged, added };
+    },
+    [sharedListId, ready, categorizationPreferences, errorToast, successToast, applyPatch, revertPatch, nextEditVersion],
+  );
+
+  return { highlightedId, optimisticItems, addItem, removeItem, updateQty, updatePrice, updateName, toggleBought, toggleSkip, resetAll, clearAll, markAllBought, ingestNFCe };
 }
