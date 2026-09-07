@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState, useRef } from "react";
-import { X, Camera, CameraOff, AlertCircle } from "lucide-react";
+import { X, Camera, CameraOff, AlertCircle, Flashlight, FlashlightOff } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -41,7 +41,7 @@ export function NFCeScannerModal({
   onOpenChange,
   onScan,
 }: NFCeScannerModalProps) {
-  const { state, videoRef, errorMessage, start, stop } = useNFCeScanner();
+  const { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop } = useNFCeScanner();
   const videoContainerRef = useRef<HTMLDivElement>(null);
   const [manualUrl, setManualUrl] = useState("");
   const [showManual, setShowManual] = useState(false);
@@ -140,9 +140,20 @@ export function NFCeScannerModal({
           )}
 
           {(state === "scanning" || state === "decoding") && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="w-56 h-56 border-2 border-white/60 rounded-lg shadow-lg" />
-            </div>
+            <>
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="w-56 h-56 border-2 border-white/60 rounded-lg shadow-lg" />
+              </div>
+              {hasTorch && (
+                <button
+                  type="button"
+                  className="absolute top-3 right-3 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+                  onClick={toggleTorch}
+                >
+                  {torchOn ? <FlashlightOff className="h-5 w-5" /> : <Flashlight className="h-5 w-5" />}
+                </button>
+              )}
+            </>
           )}
         </div>
 

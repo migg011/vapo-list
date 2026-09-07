@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import jsQR from "jsqr";
 import { validateNFCeQRCode } from "@/services/nfce/validateNFCe";
 import type { NFCeData } from "@/services/nfce/types";
 
@@ -8,11 +9,14 @@ export interface UseNFCeScannerResult {
   state: ScannerState;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   errorMessage: string | null;
+  hasTorch: boolean;
+  torchOn: boolean;
+  toggleTorch: () => Promise<void>;
   start: () => Promise<void>;
   stop: () => void;
 }
 
-const FRAME_INTERVAL_MS = 150;
+const FRAME_INTERVAL_MS = 120;
 const ACCESS_KEY_RE = /\b(\d{44})\b/;
 
 function extractAccessKeyFromText(text: string): string | null {
@@ -37,72 +41,20 @@ function extractAccessKeyFromUrl(url: string): string | null {
   return null;
 }
 
-function getRearCameraStream(): Promise<MediaStream> {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    return Promise.reject(new Error("getUserMedia não suportado neste navegador"));
-  }
-
-  return navigator.mediaDevices.getUserMedia({
-    video: {
-      facingMode: { exact: "environment" },
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
-    },
-    audio: false,
-  });
-}
-
-function createOffscreenCanvas(
-  video: HTMLVideoElement,
-): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext("2d", { willReadFrequently: false });
-  if (!ctx) throw new Error("Falha ao criar canvas offscreen");
-  return { canvas, ctx };
-}
-
-function drawVideoFrame(
-  video: HTMLVideoElement,
-  ctx: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement,
-): void {
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-}
-
-async function detectWithBarcodeDetector(
-  canvas: HTMLCanvasElement,
-): Promise<string | null> {
-  try {
-    const bitmap = await createImageBitmap(canvas);
-    const detector = new BarcodeDetector({ formats: ["qr_code"] });
-    const barcodes = await detector.detect(bitmap);
-    bitmap.close();
-    for (const barcode of barcodes) {
-      if (barcode.format === "qr_code" && barcode.rawValue) {
-        return barcode.rawValue;
-      }
-    }
-  } catch {
-    // BarcodeDetector not supported or detect failed — fall through
-  }
-  return null;
-}
-
 export function useNFCeScanner(): UseNFCeScannerResult {
   const [state, setState] = useState<ScannerState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hasTorch, setHasTorch] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animFrameRef = useRef<number>(0);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const activeRef = useRef(false);
   const decodedRef = useRef(false);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
 
   const cleanup = useCallback(() => {
     activeRef.current = false;
@@ -127,44 +79,97 @@ export function useNFCeScanner(): UseNFCeScannerResult {
     }
   }, []);
 
+  const toggleTorch = useCallback(async () => {
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    if (!track || !hasTorch) return;
+    const nextState = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: nextState } as unknown as MediaTrackConstraintSet],
+      });
+      setTorchOn(nextState);
+    } catch {
+      // Torch not supported on this track
+    }
+  }, [hasTorch, torchOn]);
+
   const decodeLoop = useCallback(
     async (video: HTMLVideoElement): Promise<void> => {
       if (!activeRef.current || decodedRef.current) return;
 
-      if (video.readyState < video.HAVE_CURRENT_DATA) {
+      // BLINDAGEM 3: readyState + dimensões — impede frames pretos
+      if (
+        video.readyState < 2 ||
+        video.videoWidth === 0 ||
+        video.videoHeight === 0
+      ) {
         animFrameRef.current = requestAnimationFrame(() => decodeLoop(video));
         return;
       }
 
       try {
         if (!canvasRef.current || !ctxRef.current) {
-          const { canvas, ctx } = createOffscreenCanvas(video);
+          const canvas = document.createElement("canvas");
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (!ctx) return;
           canvasRef.current = canvas;
           ctxRef.current = ctx;
         }
 
-        drawVideoFrame(video, ctxRef.current, canvasRef.current);
+        const canvas = canvasRef.current;
+        const ctx = ctxRef.current;
+
+        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
         let rawData: string | null = null;
 
-        // Try BarcodeDetector API first (hardware-accelerated on mobile)
-        rawData = await detectWithBarcodeDetector(canvasRef.current);
-
-        // If BarcodeDetector failed, try canvas-based detection
-        // jsQR would go here if BarcodeDetector is unavailable
-        if (!rawData) {
-          // Fallback: try BarcodeDetector one more time with different detection
-          rawData = await detectWithBarcodeDetector(canvasRef.current);
+        // ENGINE 1: BarcodeDetector nativo (GPU-accelerado)
+        if ("BarcodeDetector" in window) {
+          try {
+            const detector = new BarcodeDetector({ formats: ["qr_code"] });
+            const barcodes = await detector.detect(canvas);
+            for (const barcode of barcodes) {
+              if (barcode.format === "qr_code" && barcode.rawValue) {
+                rawData = barcode.rawValue;
+                break;
+              }
+            }
+          } catch {
+            // Nativo falhou — cai no fallback JS puro
+          }
         }
 
-        if (rawData) {
+        // ENGINE 2: jsQR fallback (JS puro — 100% compatibilidade)
+        if (!rawData) {
+          try {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: "dontInvert",
+            });
+            if (code?.data) {
+              rawData = code.data;
+            }
+          } catch {
+            // Canvas read error — continue scanning
+          }
+        }
+
+        if (rawData && isScanning()) {
           const accessKey = extractAccessKeyFromUrl(rawData) ?? extractAccessKeyFromText(rawData);
           if (accessKey && accessKey.length === 44) {
             const validation = validateNFCeQRCode(rawData);
             if (validation.valid) {
               decodedRef.current = true;
               setState("decoding");
-              // Dispatch custom event with validated data
+              if (navigator.vibrate) navigator.vibrate(150);
               window.dispatchEvent(
                 new CustomEvent<NFCeData>("nfce-scanned", {
                   detail: validation.data,
@@ -179,23 +184,43 @@ export function useNFCeScanner(): UseNFCeScannerResult {
       }
 
       if (activeRef.current && !decodedRef.current) {
-        setTimeout(() => {
-          if (activeRef.current && !decodedRef.current) {
-            animFrameRef.current = requestAnimationFrame(() => decodeLoop(video));
-          }
-        }, FRAME_INTERVAL_MS);
+        animFrameRef.current = requestAnimationFrame(() => {
+          setTimeout(() => {
+            if (activeRef.current && !decodedRef.current) {
+              decodeLoop(video);
+            }
+          }, FRAME_INTERVAL_MS);
+        });
       }
     },
     [],
   );
 
+  function isScanning(): boolean {
+    return activeRef.current && !decodedRef.current;
+  }
+
   const start = useCallback(async () => {
     cleanup();
     setState("requesting");
     setErrorMessage(null);
+    setHasTorch(false);
+    setTorchOn(false);
 
     try {
-      const stream = await getRearCameraStream();
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("getUserMedia não suportado");
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { exact: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+
       streamRef.current = stream;
 
       const video = document.createElement("video");
@@ -206,23 +231,40 @@ export function useNFCeScanner(): UseNFCeScannerResult {
 
       await video.play();
 
+      // BLINDAGEM 1: Foco contínuo pós-stream (macro em papel térmico)
+      const track = stream.getVideoTracks()[0];
+      if (track) {
+        try {
+          const capabilities = track.getCapabilities() as Record<string, unknown>;
+          if ("focusMode" in capabilities) {
+            await track.applyConstraints({
+              advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet],
+            });
+          }
+          if ("torch" in capabilities) {
+            setHasTorch(true);
+          }
+        } catch {
+          // Focus/torch constraints not supported — use defaults
+        }
+      }
+
       setState("scanning");
       activeRef.current = true;
 
       decodeLoop(video);
     } catch (err: unknown) {
       cleanup();
-      if (err instanceof DOMException && err.name === "NotAllowedError") {
+      const errorName = err instanceof Error ? err.name : "";
+      if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError") {
         setState("denied");
-        setErrorMessage("Acesso à câmera negado. Habilite nas configurações do navegador.");
-      } else if (err instanceof DOMException && err.name === "NotFoundError") {
+        setErrorMessage("Permissão de câmera negada. Verifique as configurações do navegador.");
+      } else if (errorName === "NotFoundError" || errorName === "OverconstrainedError") {
         setState("error");
-        setErrorMessage("Nenhuma câmera encontrada no dispositivo.");
+        setErrorMessage("Nenhuma câmera traseira compatível foi encontrada.");
       } else {
         setState("error");
-        setErrorMessage(
-          err instanceof Error ? err.message : "Erro ao acessar a câmera",
-        );
+        setErrorMessage(err instanceof Error ? err.message : "Erro ao acessar a câmera");
       }
     }
   }, [cleanup, decodeLoop]);
@@ -230,11 +272,13 @@ export function useNFCeScanner(): UseNFCeScannerResult {
   const stop = useCallback(() => {
     cleanup();
     setState("idle");
+    setHasTorch(false);
+    setTorchOn(false);
   }, [cleanup]);
 
   useEffect(() => {
     return cleanup;
   }, [cleanup]);
 
-  return { state, videoRef, errorMessage, start, stop };
+  return { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop };
 }
