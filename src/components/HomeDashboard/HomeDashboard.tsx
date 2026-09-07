@@ -1,4 +1,4 @@
-import { Upload, BarChart3, CalendarCheck, History, ScanLine } from 'lucide-react';
+import { Upload, BarChart3, CalendarCheck, History } from 'lucide-react';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { ShoppingStats } from '@/types';
 import type { ParsedItem } from '@/lib/parseSimpleList';
@@ -19,7 +19,6 @@ interface HomeDashboardProps {
   onReportClick: () => void;
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
-  onOpenScanner?: () => void;
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
 }
@@ -30,14 +29,12 @@ export function HomeDashboard({
   onReportClick,
   onFinalizeClick,
   onHistoryClick,
-  onOpenScanner,
   nfcTotalValue,
 }: HomeDashboardProps) {
   const [importOpen, setImportOpen] = useState(false);
 
   const actions: QuickAction[] = [
     { id: 'import', label: 'Importar Lista', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
-    { id: 'scan', label: 'Escanear', Icon: ScanLine, onClick: onOpenScanner },
     { id: 'report', label: 'Ver Gastos', Icon: BarChart3, onClick: onReportClick },
     { id: 'finalize', label: 'Salvar Mês', Icon: CalendarCheck, onClick: onFinalizeClick },
     { id: 'history', label: 'Historico', Icon: History, onClick: onHistoryClick },

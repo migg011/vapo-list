@@ -55,7 +55,6 @@ import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeba
 import { setActiveItems } from "@/services/semantic/activeList";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 
-const ScannerModal = lazyWithRetry(() => import('@/components/ScannerModal/ScannerModal').then(m => ({ default: m.ScannerModal })));
 const ImpulseItemsModal = lazyWithRetry(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
 
 type NFCeProcessingStage = "idle" | "fetch" | "parse" | "render";
@@ -83,7 +82,6 @@ export default function ShoppingApp() {
   const [batchSegments, setBatchSegments] = useState<ItemSegment[] | null>(null);
   const [impulseItems, setImpulseItems] = useState<ParsedItem[] | null>(null);
   const [isImportingImpulses, setIsImportingImpulses] = useState(false);
-  const [scannerOpen, setScannerOpen] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
   const [nfcTotalValue, setNfcTotalValue] = useState<number | null>(null);
@@ -98,23 +96,10 @@ export default function ShoppingApp() {
   const itemsRef = useRef(list.items);
   itemsRef.current = list.items;
 
-  const handleOpenScanner = useCallback(() => {
-    if (nfcProcessingRef.current) return;
-    setImpulseItems(null);
-    setDuplicateDialogOpen(false);
-    setDuplicateInfo(null);
-    setNfcTotalValue(null);
-    pendingNFCeDataRef.current = null;
-    setScannerOpen(true);
-  }, []);
-
   const handleQRScan = useCallback(async (data: NFCeData) => {
     if (nfcProcessingRef.current) return;
     nfcProcessingRef.current = true;
-    console.log("[DIAG:handleQRScan] INÍCIO - accessKey:", data.accessKey, "listId:", sharedListIdRef.current);
-    console.log("[DIAG:handleQRScan] Estado da lista no momento:", { itemsCount: itemsRef.current?.length, listId: sharedListIdRef.current });
 
-    setScannerOpen(false);
     setNfcProcessing("fetch");
     try {
       const result = await fetchNFCeHtml(data);
@@ -646,7 +631,6 @@ export default function ShoppingApp() {
           onReportClick={() => state.views.set('report')}
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
-          onOpenScanner={handleOpenScanner}
           hasRecurring={false}
           recurringCount={0}
           onShowRecurring={() => {}}
@@ -727,16 +711,6 @@ export default function ShoppingApp() {
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
       <SessionEndedModal />
-      <LazyModalBoundary name="ScannerModal">
-        <Suspense fallback={null}>
-          <ScannerModal
-            open={scannerOpen}
-            onOpenChange={setScannerOpen}
-            onQRScan={handleQRScan}
-            onAddItem={handleBulkImportItem}
-          />
-        </Suspense>
-      </LazyModalBoundary>
       <BatchPreviewModal
         open={batchSegments !== null}
         onOpenChange={(open) => { if (!open) handleBatchCancel(); }}
