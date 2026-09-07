@@ -12,8 +12,9 @@ import { lookupSemantic, registerFromRaw } from "../semantic/dictionary";
 import { shadowCompare } from "../semantic/shadow";
 import { recordSemanticMetric } from "../semantic/metrics";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
-import { upsertEntry, lookupByEan } from "../semantic/dictionary";
+import { upsertEntry } from "../semantic/dictionary";
 import { generateFingerprintString } from "../semantic/fingerprint";
+import { saveProductMapping } from "../semantic/productMappings";
 
 const EAN_RE = /^\d{8,14}$/;
 
@@ -170,6 +171,12 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
           }
         }
         recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
+      }
+
+      // Persistir mapeamento rawName → displayName no product_mappings
+      // para que normalizedName() encontre cache no próximo processamento
+      if (displayName && displayName !== item.name) {
+        saveProductMapping(item.name, displayName).catch(() => {});
       }
 
       semantic = {
