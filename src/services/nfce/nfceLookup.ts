@@ -94,7 +94,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     }
 
     logNfceLookupTiming(data.url, Date.now() - startTime, "success");
-    return { kind: "success", items, totalValue: parseResult.totalValue };
+    return { kind: "success", items, totalValue: parseResult.totalValue, accessKey: data.accessKey };
   } catch (err: unknown) {
     logNfceLookupTiming(data.url, Date.now() - startTime, "error");
     console.error("[nfceLookup] Fetch error:", {

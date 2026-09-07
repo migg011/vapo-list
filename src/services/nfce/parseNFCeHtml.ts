@@ -131,8 +131,6 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
 }
 
 function extractTotalFromText(text: string): number | undefined {
-  console.log("[DIAG:extractTotalFromText] Texto para busca:", text.slice(0, 1000));
-
   // Busca por "VALOR TOTAL" ou "VALOR A PAGAR" seguido de valor numérico
   const totalPatterns = [
     /valor\s+total[^\d]*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i,
@@ -143,15 +141,12 @@ function extractTotalFromText(text: string): number | undefined {
 
   for (const pattern of totalPatterns) {
     const match = text.match(pattern);
-    console.log("[DIAG:extractTotalFromText] Pattern", pattern, "->", match?.[0] ?? "sem match");
     if (match && match[1]) {
       const parsed = parseBrazilianNumber(match[1]);
-      console.log("[DIAG:extractTotalFromText] Total extraído:", parsed);
       return parsed;
     }
   }
 
-  console.warn("[DIAG:extractTotalFromText] Nenhum padrão de total encontrado no texto");
   return undefined;
 }
 
@@ -455,11 +450,7 @@ function findProductTable(doc: Element): Element | null {
 }
 
 export function parseNFCeItems(html: string): ParseResult {
-  console.log("[DIAG:parseNFCeItems] Recebendo HTML, length:", html?.length);
-  console.log("[DIAG:parseNFCeItems] HTML (primeiros 2000 chars):", html?.slice(0, 2000));
-
   if (!html || html.length < 50) {
-    console.warn("[DIAG:parseNFCeItems] HTML muito curto ou vazio, abortando");
     return { items: [] };
   }
 
@@ -469,16 +460,11 @@ export function parseNFCeItems(html: string): ParseResult {
   let result: ParseResult = { items: [] };
 
   const table = findProductTable(doc as unknown as Element);
-  console.log("[DIAG:parseNFCeItems] Tabela encontrada:", table?.tagName ?? "nenhuma");
 
   if (table) {
     const amResult = extractFromSefazAmTable(table);
-    console.log("[DIAG:parseNFCeItems] extractFromSefazAmTable retornou", amResult.items.length, "itens, totalValue:", amResult.totalValue);
-    amResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] SEFAZ-AM Item ${i}:`, JSON.stringify(item)));
 
     const tableResult = extractFromTable(table);
-    console.log("[DIAG:parseNFCeItems] extractFromTable retornou", tableResult.items.length, "itens, totalValue:", tableResult.totalValue);
-    tableResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] TABLE Item ${i}:`, JSON.stringify(item)));
 
     const merged: NFCeProduct[] = [];
     const seen = new Map<string, number>();
@@ -515,22 +501,17 @@ export function parseNFCeItems(html: string): ParseResult {
   // Se não encontrou itens na primeira tabela, tenta as demais
   if (result.items.length === 0) {
     const allTables = doc.querySelectorAll("table");
-    console.log("[DIAG:parseNFCeItems] Total de tabelas no documento:", allTables.length);
     for (const t of allTables) {
       if (t === table) continue;
 
       const amResult = extractFromSefazAmTable(t);
-      console.log("[DIAG:parseNFCeItems] Tentativa tabela alternativa extractFromSefazAmTable:", amResult.items.length, "itens");
       if (amResult.items.length > 0) {
-        amResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] Item ${i}:`, JSON.stringify(item)));
         result = amResult;
         break;
       }
 
       const tableResult = extractFromTable(t);
-      console.log("[DIAG:parseNFCeItems] Tentativa tabela alternativa extractFromTable:", tableResult.items.length, "itens");
       if (tableResult.items.length > 0) {
-        tableResult.items.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] Item ${i}:`, JSON.stringify(item)));
         result = tableResult;
         break;
       }
@@ -540,38 +521,16 @@ export function parseNFCeItems(html: string): ParseResult {
   // Se ainda não achou itens, tenta fallback textual
   if (result.items.length === 0) {
     const textFallback = extractFromTextContent(doc as unknown as Element);
-    console.log("[DIAG:parseNFCeItems] Text fallback retornou", textFallback.length, "itens");
     if (textFallback.length > 0) {
-      textFallback.forEach((item, i) => console.log(`[DIAG:parseNFCeItems] Item ${i}:`, JSON.stringify(item)));
       result = { items: textFallback };
     }
   }
 
   // Fallback: se não encontrou o total na tabela, busca no HTML completo
   if (result.totalValue === undefined) {
-    console.log("[DIAG:parseNFCeItems] totalValue não encontrado na tabela, buscando no HTML completo...");
     const htmlTotal = extractTotalFromText(html);
     if (htmlTotal !== undefined) {
-      console.log("[DIAG:parseNFCeItems] Total encontrado no HTML completo:", htmlTotal);
       result.totalValue = htmlTotal;
-    }
-  }
-
-  if (result.items.length === 0) {
-    console.warn("[DIAG:parseNFCeItems] Nenhum item extraído do HTML");
-  }
-
-  // Cross-validate: sum of item totalPrices vs extracted totalValue
-  if (result.totalValue !== undefined && result.items.length > 0) {
-    const itemsSum = result.items.reduce((acc, item) => {
-      const itemTotal = item.totalPrice ?? (item.price && item.qty ? item.price * item.qty : 0);
-      return acc + itemTotal;
-    }, 0);
-    const diff = Math.abs(itemsSum - result.totalValue);
-    const pctDiff = result.totalValue > 0 ? (diff / result.totalValue) * 100 : 0;
-    console.log(`[DIAG:parseNFCeItems] Cross-validation: itemsSum=${itemsSum.toFixed(2)}, totalValue=${result.totalValue.toFixed(2)}, diff=${diff.toFixed(2)} (${pctDiff.toFixed(1)}%)`);
-    if (pctDiff > 10 && itemsSum > 0) {
-      console.warn(`[DIAG:parseNFCeItems] AVISO: discrepancia de ${pctDiff.toFixed(1)}% entre soma dos itens e total da nota`);
     }
   }
 

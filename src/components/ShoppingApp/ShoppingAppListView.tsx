@@ -25,6 +25,7 @@ interface ShoppingAppListViewProps {
   onReportClick: () => void;
   onHistoryClick: () => void;
   onExportPDF: () => void;
+  onOpenScanner: () => void;
   hasRecurring?: boolean;
   recurringCount?: number;
   onShowRecurring?: () => void;
@@ -44,6 +45,7 @@ export function ShoppingAppListView({
   onReportClick,
   onHistoryClick,
   onExportPDF,
+  onOpenScanner,
   hasRecurring,
   recurringCount,
   onShowRecurring,
@@ -64,6 +66,7 @@ export function ShoppingAppListView({
         onReportClick={onReportClick}
         onFinalizeClick={onFinalizeClick}
         onHistoryClick={onHistoryClick}
+        onOpenScanner={onOpenScanner}
         nfcTotalValue={nfcTotalValue}
         reconcileVersion={reconcileVersion}
       />

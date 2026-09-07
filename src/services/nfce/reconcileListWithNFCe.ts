@@ -193,52 +193,22 @@ export async function addImpulseItems(
   items: ParsedItem[],
   listId: string,
 ): Promise<void> {
-  console.log("[DIAG:addImpulseItems] INÍCIO - listId:", listId, "qtd itens:", items.length);
-  console.log("[DIAG:addImpulseItems] Itens recebidos:", items.map(i => ({ name: i.name, qty: i.qty, price: i.price, rawName: i.rawName })));
-
-  // Ensure product mappings in parallel (fire-and-forget, don't block)
   await Promise.allSettled(
     items.map((item) => ensureProductMapping(item.rawName).catch(() => {}))
   );
 
-  // Use writeBatch for atomic, single-request write of all items
-  const batch = writeBatch(db);
   const now = Date.now();
+  const CHUNK_SIZE = 400;
 
-  for (const item of items) {
-    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+    const chunk = items.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
 
-    const payload = {
-      id: itemId,
-      name: item.name,
-      categoryId: item.categoryId,
-      qty: item.qty,
-      price: item.price,
-      totalPrice: item.totalPrice,
-      rawName: item.rawName,
-      status: "bought",
-      createdAt: serverTimestamp(),
-      originId,
-      authorityVersion: 1,
-    };
-
-    const docRef = doc(db, "salas", listId, "items", itemId);
-    batch.set(docRef, payload);
-  }
-
-  console.log("[DIAG:addImpulseItems] writeBatch preparado com", items.length, "itens, executando commit...");
-  try {
-    await batch.commit();
-    console.log("[DIAG:addImpulseItems] writeBatch.commit() SUCESSO");
-  } catch (error) {
-    console.error("[DIAG:addImpulseItems] writeBatch FALHOU, caindo para writeThrough individual:", error);
-    // Fallback to individual writes via writeThrough
-    const itemWrites = items.map(async (item) => {
+    for (const item of chunk) {
       const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-      const markerPayload: WritePayload = {
+      const payload = {
         id: itemId,
         name: item.name,
         categoryId: item.categoryId,
@@ -247,27 +217,55 @@ export async function addImpulseItems(
         totalPrice: item.totalPrice,
         rawName: item.rawName,
         status: "bought",
-        createdAt: now,
+        createdAt: serverTimestamp(),
         originId,
         authorityVersion: 1,
       };
 
-      return writeThrough(
-        `salas/${listId}/items/${itemId}`,
-        "setDoc",
-        markerPayload,
-        () => {
-          const directPayload: WritePayload = {
-            ...markerPayload,
-            createdAt: serverTimestamp(),
-          };
-          if (!db) throw new Error('Firestore not initialized');
-          return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
-        },
-        { priority: "critical", deduplicationKey: `impulse:${itemId}` },
-      );
-    });
-    await Promise.allSettled(itemWrites);
+      const docRef = doc(db, "salas", listId, "items", itemId);
+      batch.set(docRef, payload);
+    }
+
+    try {
+      await batch.commit();
+    } catch (error) {
+      console.error(`[addImpulseItems] Chunk ${Math.floor(i / CHUNK_SIZE)} failed:`, error);
+      const failedItems = chunk;
+      const fallbackWrites = failedItems.map(async (item) => {
+        const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+        const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+        const markerPayload: WritePayload = {
+          id: itemId,
+          name: item.name,
+          categoryId: item.categoryId,
+          qty: item.qty,
+          price: item.price,
+          totalPrice: item.totalPrice,
+          rawName: item.rawName,
+          status: "bought",
+          createdAt: now,
+          originId,
+          authorityVersion: 1,
+        };
+
+        return writeThrough(
+          `salas/${listId}/items/${itemId}`,
+          "setDoc",
+          markerPayload,
+          () => {
+            const directPayload: WritePayload = {
+              ...markerPayload,
+              createdAt: serverTimestamp(),
+            };
+            if (!db) throw new Error('Firestore not initialized');
+            return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
+          },
+          { priority: "critical", deduplicationKey: `impulse:${itemId}` },
+        );
+      });
+      await Promise.allSettled(fallbackWrites);
+    }
   }
 
   touchRoom(listId);
