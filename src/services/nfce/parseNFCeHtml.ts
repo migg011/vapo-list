@@ -474,18 +474,23 @@ export function parseNFCeItems(html: string): ParseResult {
       if (existingIdx === undefined) {
         seen.set(key, merged.length);
         const entry = { ...item };
-        // Initialize totalPrice from qty*price on first insert
+        // Blindagem: usar totalPrice da SEFAZ quando disponível,
+        // só recalcular como último recurso
         if (entry.totalPrice === undefined && entry.price !== undefined) {
           entry.totalPrice = Math.round(entry.qty * entry.price * 100) / 100;
         }
         merged.push(entry);
         return;
       }
-      // Accumulate: qty increment + sum of line totals
+      // Acumular: soma de qty + soma de line totals
       const current = merged[existingIdx];
-      const lineTotal = item.qty * item.price;
+      const lineTotal = item.totalPrice ?? (item.price !== undefined ? item.qty * item.price : 0);
       current.qty += item.qty;
       current.totalPrice = (current.totalPrice ?? 0) + lineTotal;
+      // Se tinha price unitário, recalculá-lo como média ponderada
+      if (current.price !== undefined && item.price !== undefined) {
+        current.price = Math.round((current.totalPrice ?? 0) / current.qty * 100) / 100;
+      }
     };
     for (const item of [...amResult.items, ...tableResult.items]) {
       preferItem(item);
@@ -531,6 +536,33 @@ export function parseNFCeItems(html: string): ParseResult {
     const htmlTotal = extractTotalFromText(html);
     if (htmlTotal !== undefined) {
       result.totalValue = htmlTotal;
+    }
+  }
+
+  // Blindagem: validação cruzada — soma dos itens vs total da nota
+  if (result.totalValue !== undefined && result.items.length > 0) {
+    const itemsSum = result.items.reduce((acc, item) => {
+      const itemTotal = item.totalPrice ?? (item.price !== undefined && item.qty ? item.price * item.qty : 0);
+      return acc + itemTotal;
+    }, 0);
+
+    if (itemsSum > 0 && result.totalValue > 0) {
+      const diff = Math.abs(itemsSum - result.totalValue);
+      const pctDiff = (diff / result.totalValue) * 100;
+
+      // Se a divergência é pequena (<= 5 centavos ou <= 0.5%), aceitar sem correção
+      if (diff > 0.05 && pctDiff > 0.5) {
+        // Aplicar fator de correção proporcional para alinhar com o total da nota
+        const correctionFactor = result.totalValue / itemsSum;
+        for (const item of result.items) {
+          if (item.totalPrice !== undefined) {
+            item.totalPrice = Math.round(item.totalPrice * correctionFactor * 100) / 100;
+          } else if (item.price !== undefined) {
+            item.price = Math.round(item.price * correctionFactor * 100) / 100;
+            item.totalPrice = Math.round(item.qty * item.price * 100) / 100;
+          }
+        }
+      }
     }
   }
 
