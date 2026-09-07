@@ -66,6 +66,8 @@ export interface NormalizedProduct {
   volume: string;
   canonicalName: string;
   fingerprint: string;
+  categoryId?: string;
+  categoryLabel?: string;
 }
 
 export function normalizeProductNameSync(rawName: string): NormalizedProduct {
@@ -162,11 +164,13 @@ export async function normalizeProductName(rawName: string): Promise<NormalizedP
   if (mapped) {
     return {
       brand: "",
-      product: mapped,
+      product: mapped.displayName,
       variant: "",
       volume: "",
-      canonicalName: mapped,
-      fingerprint: fingerprintFromComponents({ brand: "", product: mapped, variant: "", volume: "" }),
+      canonicalName: mapped.displayName,
+      fingerprint: fingerprintFromComponents({ brand: "", product: mapped.displayName, variant: "", volume: "" }),
+      categoryId: mapped.categoryId,
+      categoryLabel: mapped.categoryLabel,
     };
   }
 

@@ -136,6 +136,8 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
     let canonicalName = item.name;
     let displayName = item.name;
+    let resolvedCategoryId = categoryId;
+    let resolvedCategoryLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
     let semantic: ParsedItem["semantic"] | undefined = undefined;
 
     if (useSemantic) {
@@ -146,6 +148,10 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
           displayName = canonicalName.split(" ").map(
             (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s
           ).join(" ");
+          if (normalized.categoryId) {
+            resolvedCategoryId = normalized.categoryId;
+            resolvedCategoryLabel = normalized.categoryLabel ?? resolvedCategoryLabel;
+          }
         }
       } catch {
         recordSemanticMetric("pipeline:normalize:error");
@@ -173,17 +179,17 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
         recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
       }
 
-      // Persistir mapeamento rawName → displayName no product_mappings
-      // para que normalizedName() encontre cache no próximo processamento
+      // Persistir mapeamento rawName → displayName + category no product_mappings
+      // para que normalizedName() encontre cache completo no próximo processamento
       if (displayName && displayName !== item.name) {
-        saveProductMapping(item.name, displayName).catch(() => {});
+        saveProductMapping(item.name, displayName, resolvedCategoryId, resolvedCategoryLabel).catch(() => {});
       }
 
       semantic = {
         canonicalFingerprint: "",
         canonicalName,
         displayName,
-        categoryLabel: DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY,
+        categoryLabel: resolvedCategoryLabel,
         source: "heuristic",
         normalizerVersion: "1.0.0",
       };
@@ -207,7 +213,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
             invariantApplied: inferred.invariantApplied,
           }
         : undefined,
-      categoryId,
+      categoryId: resolvedCategoryId,
       semantic,
     });
   }

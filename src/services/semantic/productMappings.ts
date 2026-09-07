@@ -28,22 +28,38 @@ function mappingRef(key: string) {
   return doc(collection(db, COLLECTION), key);
 }
 
+export interface ProductMapping {
+  displayName: string;
+  categoryId?: string;
+  categoryLabel?: string;
+}
+
 export async function getProductMapping(
   rawName: string
-): Promise<string | null> {
+): Promise<ProductMapping | null> {
   const key = generateKey(rawName);
   const ref = mappingRef(key);
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      return snap.data().displayName as string;
+      const data = snap.data();
+      return {
+        displayName: data.displayName as string,
+        categoryId: data.categoryId as string | undefined,
+        categoryLabel: data.categoryLabel as string | undefined,
+      };
     }
     const sortedKey = generateSortedKey(rawName);
     if (sortedKey !== key) {
       const ref2 = mappingRef(sortedKey);
       const snap2 = await getDoc(ref2);
       if (snap2.exists()) {
-        return snap2.data().displayName as string;
+        const data = snap2.data();
+        return {
+          displayName: data.displayName as string,
+          categoryId: data.categoryId as string | undefined,
+          categoryLabel: data.categoryLabel as string | undefined,
+        };
       }
     }
     return null;
@@ -55,15 +71,19 @@ export async function getProductMapping(
 
 export async function saveProductMapping(
   rawName: string,
-  displayName: string
+  displayName: string,
+  categoryId?: string,
+  categoryLabel?: string,
 ): Promise<void> {
   if (!rawName || !displayName) return;
   const key = generateKey(rawName);
   if (key === generateKey(displayName)) return;
   const ref = mappingRef(key);
-  console.log("[productMappings] Salvando mapping:", ref.path, { displayName });
   try {
-    await setDoc(ref, { displayName, updatedAt: Date.now() });
+    const payload: Record<string, unknown> = { displayName, updatedAt: Date.now() };
+    if (categoryId) payload.categoryId = categoryId;
+    if (categoryLabel) payload.categoryLabel = categoryLabel;
+    await setDoc(ref, payload);
   } catch (error) {
     console.error("[productMappings] Falha ao salvar product mapping:", ref.path, error);
     if (error instanceof Error && error.message.includes("permission-denied")) {
