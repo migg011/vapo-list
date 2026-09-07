@@ -13,12 +13,29 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
       body: JSON.stringify({ url: data.url }),
     });
 
-    const result: { html?: string; error?: string; code?: string } =
-      await response.json();
+    const rawText = await response.text();
 
     if (!response.ok) {
-      const code = result.code ?? "unknown";
-      const msg = result.error ?? "Erro desconhecido ao consultar NFC-e";
+      let parsed: { error?: string; code?: string } = {};
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        // Server returned non-JSON error (e.g. Vercel 500/504 HTML page)
+        if (rawText.startsWith("<!DOCTYPE") || rawText.startsWith("<html")) {
+          const statusText = response.status === 504
+            ? "Servidor não respondeu a tempo (timeout)."
+            : response.status >= 500
+              ? "Erro interno no servidor."
+              : `Erro HTTP ${response.status}.`;
+          logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+          return { kind: "error", error: statusText };
+        }
+        logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+        return { kind: "error", error: `Erro HTTP ${response.status}: ${rawText.slice(0, 200)}` };
+      }
+
+      const code = parsed.code ?? "unknown";
+      const msg = parsed.error ?? "Erro desconhecido ao consultar NFC-e";
       logNfceLookupTiming(data.url, Date.now() - startTime, "error");
 
       switch (code) {
@@ -50,6 +67,17 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
         default:
           return { kind: "error", error: msg };
       }
+    }
+
+    let result: { html?: string } = {};
+    try {
+      result = JSON.parse(rawText);
+    } catch {
+      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      return {
+        kind: "error",
+        error: "Servidor retornou resposta inválida. Tente novamente.",
+      };
     }
 
     const html = result.html ?? "";
