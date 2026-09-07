@@ -190,7 +190,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
     }
 
     result.push({
-      name: item.name,
+      name: displayName !== item.name ? displayName : item.name,
       rawName,
       ean,
       qty: inferred.quantity,
