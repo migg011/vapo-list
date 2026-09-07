@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import axios from "axios";
 import * as cheerio from "cheerio";
-import { isPrivateIp, SEFAZ_HOST_RE, jsonError } from "./_utils";
+import { isPrivateIp, SEFAZ_HOST_RE, jsonError } from "./_utils.js";
 
 const FETCH_TIMEOUT_MS = 30_000;
 const MAX_RESPONSE_BYTES = 512_000;
@@ -76,9 +76,6 @@ const SEFAZ_UF_URLS: Record<string, string[]> = {
   ],
   AC: [
     "https://www.sefaz.ac.gov.br/nfce/qrcode?p=",
-  ],
-  AM: [
-    "https://sistemas.sefaz.am.gov.br/nfceweb/consultanfce?p=",
   ],
   RR: [
     "https://www.sefaz.rr.gov.br/nfce/qrcode?p=",
