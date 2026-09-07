@@ -26,7 +26,7 @@ O VapoList não é uma lista de compras — é uma plataforma de sincronização
 
 ## Stack Técnico
 
-| Tecnologia                     | Propósito                                                                                                        |
+| Tecnologia                     |  Propósito                                                                                                        |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | **React 18 + TypeScript 5.8**  | Runtime UI com tipagem estática (strict mode desligado intencionalmente para integração com bibliotecas legadas) |
 | **Vite 5 + SWC**               | Build tool com fast refresh e bundling otimizado via esbuild + SWC                                               |
