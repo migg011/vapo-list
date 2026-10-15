@@ -56,8 +56,14 @@ import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeba
 import { setActiveItems } from "@/services/semantic/activeList";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 
-const ImpulseItemsModal = lazyWithRetry(() => import('@/components/NFCeScanner/ImpulseItemsModal').then(m => ({ default: m.ImpulseItemsModal })));
-const NFCeScannerModal = lazyWithRetry(() => import('@/components/NFCeScanner/NFCeScannerModal').then(m => ({ default: m.NFCeScannerModal })));
+const ImpulseItemsModal = lazyWithRetry(async () => {
+  const modulo = await import('@/components/NFCeScanner/ImpulseItemsModal');
+  return { default: modulo.ImpulseItemsModal };
+});
+const NFCeScannerModal = lazyWithRetry(async () => {
+  const modulo = await import('@/components/NFCeScanner/NFCeScannerModal');
+  return { default: modulo.NFCeScannerModal };
+});
 
 type NFCeProcessingStage = "idle" | "fetch" | "parse" | "render";
 

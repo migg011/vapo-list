@@ -25,7 +25,7 @@ export interface UseShoppingListResult {
   itemsByCategory: Array<{ category: Category; items: Item[] }>;
   categoryReports: CategoryReport[];
   history: HistoryRecord[];
-  getYearSummary: (year: number) => YearSummary;
+  getYearSummary: (year?: number) => YearSummary;
   finalizeCurrentMonth: (options?: { force?: boolean; monthKey?: string }) => Promise<
     | { kind: 'future' }
     | { kind: 'empty' }
@@ -42,7 +42,7 @@ export interface UseShoppingListResult {
   highlightedId: string | null;
   acknowledgeMonthChange: (clear: boolean) => void;
 
-  addItem: (name: string, fallbackCategory?: string, qty?: number) => Promise<AddItemResult>;
+  addItem: (name: string, fallbackCategoryId: string, qty?: number) => Promise<AddItemResult>;
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;

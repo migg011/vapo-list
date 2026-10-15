@@ -35,7 +35,7 @@ interface UseItemOperationsOptions {
 interface UseItemOperationsResult {
   highlightedId: string | null;
   optimisticItems: Item[];
-  addItem: (name: string, fallbackCategoryId: string) => Promise<AddItemResult>;
+  addItem: (name: string, fallbackCategoryId: string, suggestedQty?: number) => Promise<AddItemResult>;
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;

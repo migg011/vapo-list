@@ -58,7 +58,7 @@ vi.mock("firebase/firestore", () => ({
     set(ref: { path: string }, data: Record<string, unknown>) { this._ops.push({ type: "set", ref, data }); },
     update(ref: { path: string }, data: Record<string, unknown>) { this._ops.push({ type: "update", ref, data }); },
     delete(ref: { path: string }) { this._ops.push({ type: "delete", ref }); },
-    commit: vi.fn(async function () {
+    commit: vi.fn(async function (this: { _ops: Array<{ type: string; ref: { path: string }; data?: Record<string, unknown> }> }) {
       for (const op of this._ops) {
         if (op.type === "set") mockDocs.set(op.ref.path, op.data!);
         else if (op.type === "update") {

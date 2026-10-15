@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 import CategorySection from "@/components/CategorySection/CategorySection";
 import type { Item, Category } from "@/types";
+import type { ItemRowProps } from "@/components/ItemRow/categoriesEqual";
 
 const { rowRenderCalls } = vi.hoisted(() => ({ rowRenderCalls: [] as string[] }));
 
@@ -9,7 +10,7 @@ vi.mock("@/components/ItemRow/ItemRow", async (importOriginal) => {
   const ReactModule = await import("react");
   const { categoriesEqual } = await import("@/components/ItemRow/categoriesEqual");
   await importOriginal<typeof import("@/components/ItemRow/ItemRow")>();
-  const RowSpy = ({ item }: { item: { id: string; name: string } }) => {
+  const RowSpy = ({ item }: ItemRowProps) => {
     rowRenderCalls.push(item.id);
     return ReactModule.createElement("div", null, item.name);
   };
