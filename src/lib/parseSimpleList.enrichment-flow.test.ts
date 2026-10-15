@@ -157,7 +157,7 @@ describe('Enrichment flow — local pipeline', () => {
       // a regra de monotonia financeira nao bloqueia, mas campos financeiros
       // permanecem intactos
       const item = makeItem('arroz', { qty: 3, price: 10.50, totalPrice: 30.00 });
-      const entry = makeEntry('arroz');
+      makeEntry('arroz'); // efeito colateral: cadastra no dicionário para o listener acima
 
       const unsub = onDictionaryUpdate((e) => {
         const fp = generateFingerprintString(item.name);

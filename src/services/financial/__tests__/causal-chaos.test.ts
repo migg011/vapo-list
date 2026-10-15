@@ -296,7 +296,7 @@ describe('Cenários distribuídos', () => {
       fields: { qty: 5 },
     });
 
-    const result = reconcileCausalPatch({ ...item, authorityVersion: 7 }, replay);
+    reconcileCausalPatch({ ...item, authorityVersion: 7 }, replay);
     // Se item atual tem version 7 e replay espera base 7 e produz 8
     item = { ...item, authorityVersion: 7 };
     const result2 = reconcileCausalPatch(item, replay);

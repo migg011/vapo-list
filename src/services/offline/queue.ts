@@ -104,7 +104,7 @@ export async function enqueueWrite(
     deduplicationKey: options?.deduplicationKey,
     orderingGroup: options?.orderingGroup,
     dataIntegrityHash: integrityHash,
-    roomId: extractRoomIdFromPath(path),
+    roomId: extractRoomIdFromPath(path) ?? undefined,
   };
 
   if (isOfflineFeatureEnabled('ENABLE_WRITE_COALESCING') && op.deduplicationKey) {

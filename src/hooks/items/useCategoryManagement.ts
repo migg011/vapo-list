@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";

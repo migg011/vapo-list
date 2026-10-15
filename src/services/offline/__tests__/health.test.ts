@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { runOfflineHealthDiagnostics, getOfflineHealthSummary } from '../health';
-import { clearWriteMetrics, recordWriteEvent } from '../metrics';
+import { clearWriteMetrics } from '../metrics';
 
 describe('health', () => {
   beforeEach(() => {

@@ -8,7 +8,6 @@ interface FeedbackOptions {
   description?: string;
 }
 
-const DEFAULT_DURATION = 3000;
 
 const MESSAGES = {
   room: {

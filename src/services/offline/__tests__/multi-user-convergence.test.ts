@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { DocumentReference } from "firebase/firestore";
 
 const mockConnectionState = vi.hoisted(() => ({
   isOnline: true,
@@ -54,13 +55,7 @@ vi.mock("@/services/offline/connection", () => ({
   probeConnection: vi.fn(),
 }));
 
-import {
-  detectAndReconcile,
-  clearConflictMetrics,
-  clearSyncState,
-  getConflictMetrics,
-  setSyncState,
-} from "@/services/offline/reconciliation";
+import { detectAndReconcile, clearConflictMetrics, clearSyncState, getConflictMetrics } from "@/services/offline/reconciliation";
 
 const ITEM_PATH = "salas/ROOM-CONV/items/item-1";
 const T = { serverNow: 5000, queuedBefore: 1000 };
@@ -97,7 +92,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     expect(result.reason).toContain("lww_conflict");
 
     const { updateDoc } = await import("firebase/firestore");
-    await updateDoc({ path: ITEM_PATH }, { qty: 3, price: 50, totalPrice: 150, authorityVersion: 8 });
+    await updateDoc({ path: ITEM_PATH } as unknown as DocumentReference, { qty: 3, price: 50, totalPrice: 150, authorityVersion: 8 });
 
     const converged = mockDocs.get(ITEM_PATH)!;
     expect(converged.qty).toBe(3);

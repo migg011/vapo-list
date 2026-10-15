@@ -5,7 +5,7 @@ import { ITEM_STATUS } from '@/constants/categories';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import { MAX_PRICE } from '@/utils/validation/validateItemName';
 import { categoriesEqual, type ItemRowProps } from './categoriesEqual';
-import type { Item } from '@/types';
+
 
 interface ItemRowComponentProps extends ItemRowProps {
   forwardedRef?: React.Ref<HTMLDivElement>;

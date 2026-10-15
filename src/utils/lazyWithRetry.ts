@@ -11,7 +11,7 @@ function chunkError(msg: string): boolean {
   );
 }
 
-export function lazyWithRetry<T extends React.ComponentType<any>>(
+export function lazyWithRetry<T extends React.ComponentType<never>>(
   importFn: () => Promise<{ default: T }>,
 ): React.LazyExoticComponent<T> {
   return lazy(async () => {

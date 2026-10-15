@@ -5,7 +5,6 @@ import { isFeatureEnabled } from '../featureFlags';
 import { lookupSemantic, registerFromRaw } from '../dictionary';
 import { enqueueEnrichment } from '../enrichment/queue';
 import { recordOccurrence, computeEscalatedConfidence } from '../confidenceEscalation';
-import { normalizeProductName } from '../normalizer';
 import { shadowCompare } from '../shadow';
 import { recordSemanticMetric } from '../metrics';
 import { DEFAULT_CATEGORIES } from '@/constants/categories';
@@ -118,7 +117,6 @@ async function processSingleJob(job: HydrationJob): Promise<void> {
       return;
     }
 
-    const normalized = await normalizeProductName(rawName);
     const catLabel = getCategoryLabel(categoryId);
 
     const confidence = computeEscalatedConfidence(

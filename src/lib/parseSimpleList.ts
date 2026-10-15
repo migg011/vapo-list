@@ -24,10 +24,16 @@ export interface ParsedItem {
     invariantApplied: boolean;
   };
   semantic?: {
-    status: SemanticStatus;
-    fingerprint: string;
-    rawName: string;
-    source: 'manual_parse';
+    status?: SemanticStatus;
+    fingerprint?: string;
+    rawName?: string;
+    source: 'manual_parse' | 'heuristic';
+    /** Resumo do dicionário atribuído pelo pipeline NFC-e (caminho manual_parse). */
+    canonicalFingerprint?: string;
+    canonicalName?: string;
+    displayName?: string;
+    categoryLabel?: string;
+    normalizerVersion?: string;
   };
 }
 

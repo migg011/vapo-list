@@ -10,12 +10,7 @@ import {
   getDivergenceRate,
   clearShadowLog,
 } from "../shadow";
-import {
-  lookupSemantic,
-  registerFromRaw,
-  clearDictionary,
-  getL1Size,
-} from "../dictionary";
+import { lookupSemantic, registerFromRaw, clearDictionary } from "../dictionary";
 import { normalizeProductName } from "../normalizer";
 import { convertNFCeItems } from "../../nfce/convertNFCeItems";
 import type { NFCeProduct } from "../../nfce/types";

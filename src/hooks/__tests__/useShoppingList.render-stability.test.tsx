@@ -69,11 +69,12 @@ function makeHistory(id: string): HistoryRecord {
   return {
     id,
     monthName: `Mês ${id}`,
-    createdAt: FIXED_CREATED_AT,
+    finalizedAt: FIXED_CREATED_AT,
+    itemsCount: 0,
     totalSpent: 0,
     totalProjected: 0,
     items: [],
-    categoryTotals: [],
+    categoryTotals: {},
   };
 }
 

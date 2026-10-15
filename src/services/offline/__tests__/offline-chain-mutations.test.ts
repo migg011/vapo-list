@@ -10,6 +10,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { DocumentReference } from "firebase/firestore";
 
 const mockConnectionState = vi.hoisted(() => ({
   isOnline: false,
@@ -108,11 +109,11 @@ async function flushReplay(): Promise<void> {
     }
     const data = rawData ?? {};
     if (op.operation === "updateDoc") {
-      (await import("firebase/firestore")).updateDoc({ path: op.path }, data as Record<string, unknown>);
+      (await import("firebase/firestore")).updateDoc({ path: op.path } as unknown as DocumentReference, data as Record<string, unknown>);
     } else if (op.operation === "setDoc") {
-      (await import("firebase/firestore")).setDoc({ path: op.path }, data as Record<string, unknown>, { merge: true });
+      (await import("firebase/firestore")).setDoc({ path: op.path } as unknown as DocumentReference, data as Record<string, unknown>, { merge: true });
     } else if (op.operation === "deleteDoc") {
-      (await import("firebase/firestore")).deleteDoc({ path: op.path });
+      (await import("firebase/firestore")).deleteDoc({ path: op.path } as unknown as DocumentReference);
     }
     await completeWrite(op.id);
   }

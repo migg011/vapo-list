@@ -511,7 +511,7 @@ describe("geminiReconcileFallback — mapa semântico de referência", () => {
   ];
 
   it.skip("valida mapa semântico completo (golden set)", async () => {
-    for (const { nfceName, listName, shouldMatch, reason } of SEMANTIC_MAP) {
+    for (const { nfceName, listName, shouldMatch } of SEMANTIC_MAP) {
       const nfceItems = [makeParsedItem({ name: nfceName })];
       const listItems = [makeListItem({ name: listName })];
 

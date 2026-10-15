@@ -58,10 +58,11 @@ function makeEntry(): SemanticDictionaryEntry {
     displayName: "Leite Integral 1L",
     categoryId: "laticinios",
     categoryLabel: "Laticínios",
-    confidence: { score: 0.95 },
+    confidence: { level: "high" as const, score: 0.95 },
     source: "heuristic",
     reviewed: true,
     normalizerVersion: "1.0",
+    updatedAt: Date.now(),
   };
 }
 

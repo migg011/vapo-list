@@ -7,12 +7,6 @@ import type { UseShoppingListResult } from './types';
 import styles from './ShoppingApp.module.css';
 import { ITEM_STATUS } from '@/constants/categories';
 
-interface SecondaryViewProps {
-  list: UseShoppingListResult;
-  onMenuClick: () => void;
-  onCartClick: () => void;
-}
-
 interface ShoppingAppFinalizeViewProps {
   list: UseShoppingListResult;
   onMenuClick: () => void;

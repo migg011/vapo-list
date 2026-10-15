@@ -193,8 +193,9 @@ export async function addImpulseItems(
   items: ParsedItem[],
   listId: string,
 ): Promise<void> {
+  if (!db) throw new Error('Firestore não inicializado');
   await Promise.allSettled(
-    items.map((item) => ensureProductMapping(item.rawName).catch(() => {}))
+    items.map((item) => (item.rawName ? ensureProductMapping(item.rawName).catch(() => {}) : undefined))
   );
 
   const now = Date.now();

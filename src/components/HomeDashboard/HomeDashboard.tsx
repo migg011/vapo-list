@@ -31,7 +31,6 @@ export function HomeDashboard({
   onFinalizeClick,
   onHistoryClick,
   onOpenScanner,
-  nfcTotalValue,
 }: HomeDashboardProps) {
   const [importOpen, setImportOpen] = useState(false);
 

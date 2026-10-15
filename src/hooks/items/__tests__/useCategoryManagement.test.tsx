@@ -111,7 +111,11 @@ describe("Fluxo 3 — useCategoryManagement", () => {
     });
 
     expect(writeThroughSpy).toHaveBeenCalledTimes(1);
-    const [path, operation, data] = writeThroughSpy.mock.calls[0] as [string, string, Array<Record<string, unknown>>];
+    const [path, operation, data] = writeThroughSpy.mock.calls[0] as [
+      string,
+      string,
+      Array<{ type: string; path: string; data: Record<string, unknown> }>,
+    ];
     expect(path).toBe(`salas/${SALA}`);
     expect(operation).toBe("writeBatch");
 

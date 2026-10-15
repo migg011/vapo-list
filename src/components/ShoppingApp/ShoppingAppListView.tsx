@@ -44,7 +44,6 @@ export function ShoppingAppListView({
   onFinalizeClick,
   onReportClick,
   onHistoryClick,
-  onExportPDF,
   onOpenScanner,
   hasRecurring,
   recurringCount,

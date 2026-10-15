@@ -172,7 +172,7 @@ describe("areHistoryRecordsEqual", () => {
       totalSpent: 10,
       totalProjected: 20,
       itemsCount: 1,
-      items: [{ id: "i1", name: "Arroz", qty: 1, price: 10, status: "bought" }],
+      items: [{ id: "i1", name: "Arroz", qty: 1, price: 10, status: "bought", categoryId: "mercado" }],
       categoryTotals: {},
       ...overrides,
     };
@@ -193,7 +193,7 @@ describe("areHistoryRecordsEqual", () => {
   it("false quando itens congelados diferem", () => {
     const a = makeRecord();
     const b = makeRecord();
-    b.items = [{ id: "i1", name: "Arroz", qty: 2, price: 10, status: "bought" }];
+    b.items = [{ id: "i1", name: "Arroz", qty: 2, price: 10, status: "bought", categoryId: "mercado" }];
     expect(areHistoryRecordsEqual(a, b)).toBe(false);
   });
 

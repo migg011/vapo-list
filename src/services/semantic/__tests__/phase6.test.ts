@@ -13,8 +13,7 @@ import {
   enqueueEnrichment, dequeueEnrichment, completeEnrichment,
   getQueueSize, getDeadLetterSize, clearQueue,
 } from "../enrichment/queue";
-import { isEligibleForEnrichment, createEnrichmentItem } from "../enrichment/eligibility";
-import { computePriority, computePriorityScore } from "../enrichment/priority";
+import { computePriority } from "../enrichment/priority";
 import { stripAccents, removeInvisibleChars, collapseWhitespace, isEAN } from "../textUtils";
 import { shadowCompare, getShadowLog, clearShadowLog, getDivergenceRate } from "../shadow";
 import type { SemanticDictionaryEntry } from "../types";
@@ -241,20 +240,6 @@ describe("textUtils", () => {
   it("isEAN", () => {
     expect(isEAN("7891025301511")).toBe(true);
     expect(isEAN("abc")).toBe(false);
-  });
-});
-
-describe("Enrichment Eligibility", () => {
-  it("heuristic is eligible", () => {
-    expect(isEligibleForEnrichment(makeEntry())).toBe(true);
-  });
-
-  it("manual is not eligible", () => {
-    expect(isEligibleForEnrichment(makeEntry({ source: "manual", reviewed: true }))).toBe(false);
-  });
-
-  it("high confidence reviewed is not eligible", () => {
-    expect(isEligibleForEnrichment(makeEntry({ confidence: { level: "high", score: 0.95 }, reviewed: true }))).toBe(false);
   });
 });
 

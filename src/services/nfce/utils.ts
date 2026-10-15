@@ -66,7 +66,7 @@ export function accumulateByName(
       continue;
     }
     // Accumulate: qty increment + sum of line totals
-    const lineTotal = item.qty * item.price;
+    const lineTotal = item.qty * (item.price ?? 0);
     existing.qty += item.qty;
     existing.totalPrice = (existing.totalPrice ?? 0) + lineTotal;
   }

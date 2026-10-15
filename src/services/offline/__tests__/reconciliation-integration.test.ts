@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi, type Mock } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const mockDoc = vi.hoisted(() => vi.fn((...args: unknown[]) => ({ _path: args })));
 const mockGetDoc = vi.hoisted(() => vi.fn());

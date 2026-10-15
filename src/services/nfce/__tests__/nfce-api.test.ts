@@ -1,9 +1,8 @@
-import { describe, it, expect, vi, beforeAll } from "vitest";
-import { validateNFCeQRCode } from "@/services/nfce/validateNFCe";
+import { describe, it, expect, beforeAll } from "vitest";
+
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const CHAVE_44 = "35200627089397000106550010000012341876543210";
-const AM_CHAVE = "13240112345678000100650010000001234000000019";
 
 function mockRequest(method = "POST", contentType = "application/json", body: unknown = {}) {
   const chunks: Buffer[] = [];
@@ -20,7 +19,7 @@ function mockRequest(method = "POST", contentType = "application/json", body: un
   } as unknown as IncomingMessage;
 }
 
-function mockResponse() {
+function mockResponse(): ServerResponse & { body: string; headers: Record<string, string> } {
   let statusCode = 200;
   let body = "";
   const headers: Record<string, string> = {};
@@ -31,7 +30,7 @@ function mockResponse() {
     end(b: string) { body = b; },
     get body() { return body; },
     get headers() { return headers; },
-  } as unknown as ServerResponse;
+  } as unknown as ServerResponse & { body: string; headers: Record<string, string> };
 }
 
 let handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>;

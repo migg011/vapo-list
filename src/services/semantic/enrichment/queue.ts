@@ -1,4 +1,4 @@
-import type { EnrichmentItem, EnrichmentJob, EnrichmentPriority } from "./types";
+import type { EnrichmentItem, EnrichmentJob } from "./types";
 import { computePriority, computePriorityScore } from "./priority";
 
 const MAX_QUEUE_SIZE = 100;

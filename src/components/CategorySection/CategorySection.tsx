@@ -27,10 +27,6 @@ const CategorySectionComponent = ({
   handlers,
   highlightedId,
 }: CategorySectionProps) => {
-  const categoryMap = useMemo(
-    () => new Map(categories.map((c) => [c.id, c])),
-    [categories]
-  );
 
   const stableCategories = useMemo(
     () => categories,

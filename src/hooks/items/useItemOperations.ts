@@ -39,7 +39,7 @@ interface UseItemOperationsResult {
   removeItem: (id: string) => Promise<void>;
   updateQty: (id: string, delta: number) => void;
   updatePrice: (id: string, price: number | undefined) => void;
-  updateItemName: (id: string, newName: string) => void;
+  updateName: (id: string, newName: string) => void;
   toggleBought: (id: string) => void;
   toggleSkip: (id: string) => void;
   resetAll: () => Promise<void>;
@@ -406,7 +406,7 @@ export function useItemOperations(
     const causal = createCausalPatch(item, 'price_change', { price: safe });
     const reconciled = reconcileCausalPatch(item, causal);
     if ('discarded' in reconciled) return;
-    const patch: Partial<Item> = { price: safe, editVersion: nextEditVersion(item) };
+    const patch: Partial<Item> = { price: safe ?? undefined, editVersion: nextEditVersion(item) };
     if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
       patch.totalPrice = reconciled.writePayload.totalPrice as number;
     }
@@ -710,7 +710,7 @@ const resetAll = useCallback(async () => {
             const failedChunkIds = chunk
               .map((op) => op.path.split("/").pop()!)
               .filter((id) => id.includes("_"));
-            revertPatch(failedChunkIds);
+            failedChunkIds.forEach((id) => revertPatch(id));
             return false;
           }
         }

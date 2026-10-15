@@ -11,7 +11,7 @@ export interface ShadowComparison {
   diverges: boolean;
 }
 
-let shadowLog: ShadowComparison[] = [];
+const shadowLog: ShadowComparison[] = [];
 const MAX_SHADOW_LOG = 200;
 
 export function shadowCompare(rawName: string, oldResult: string): ShadowComparison | null {

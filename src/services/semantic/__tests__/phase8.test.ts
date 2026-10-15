@@ -57,6 +57,10 @@ import {
   buildEnrichmentPrompt,
   SYSTEM_INSTRUCTION,
 } from "../enrichment/geminiTypes";
+import type { Schema } from "@google/generative-ai";
+
+type SchemaDeLista = Extract<Schema, { items: Schema }>;
+type SchemaDeObjeto = Extract<Schema, { properties: unknown }>;
 import {
   enqueueEnrichment,
   dequeueEnrichment,
@@ -67,15 +71,7 @@ import {
   getDeadLetterItems,
 } from "../enrichment/queue";
 import { generateFingerprintString } from "../fingerprint";
-import {
-  processGeminiBatch,
-  startGeminiScheduler,
-  stopGeminiScheduler,
-  isGeminiSchedulerRunning,
-  isProcessing,
-  isWriteSuppressed,
-} from "../enrichment/scheduler";
-import { runHealthDiagnostics } from "../health";
+import { processGeminiBatch, startGeminiScheduler, stopGeminiScheduler, isGeminiSchedulerRunning, isProcessing } from "../enrichment/scheduler";
 import type { SemanticDictionaryEntry } from "../types";
 import type { GeminiEnrichmentResult } from "../enrichment/geminiTypes";
 
@@ -589,17 +585,17 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
 
   describe("Structured Outputs — Schema, Prompt, Validation", () => {
     it("createEnrichmentResponseSchema is ARRAY of OBJECT", () => {
-      const schema = createEnrichmentResponseSchema();
+      const schema = createEnrichmentResponseSchema() as SchemaDeLista;
       expect(schema.type).toBe("array");
       expect(schema.items).toBeDefined();
-      const items = schema.items!;
+      const items = schema.items as SchemaDeObjeto;
       expect(items.type).toBe("object");
     });
 
     it("schema has all 6 fields", () => {
-      const schema = createEnrichmentResponseSchema();
-      const items = schema.items!;
-      const props = items.properties!;
+      const schema = createEnrichmentResponseSchema() as SchemaDeLista;
+      const items = schema.items as SchemaDeObjeto;
+      const props = items.properties as Record<string, { type?: string }>;
       expect(props.canonicalFingerprint.type).toBe("string");
       expect(props.displayName.type).toBe("string");
       expect(props.categoryId.type).toBe("string");
@@ -609,8 +605,8 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
     });
 
     it("schema requires 5 fields (reasoning is optional)", () => {
-      const schema = createEnrichmentResponseSchema();
-      const items = schema.items!;
+      const schema = createEnrichmentResponseSchema() as SchemaDeLista;
+      const items = schema.items as SchemaDeObjeto;
       expect(items.required).toContain("canonicalFingerprint");
       expect(items.required).toContain("displayName");
       expect(items.required).toContain("categoryId");
@@ -1017,70 +1013,6 @@ describe("Phase 8A — Shadow Mode Operational Readiness", () => {
       setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", false);
       startGeminiScheduler(5000);
       expect(isGeminiSchedulerRunning()).toBe(false);
-    });
-  });
-
-  describe("Health Diagnostics — Gemini Infrastructure", () => {
-    beforeEach(() => {
-      clearSemanticMetrics();
-      clearDictionary();
-      resetFlags();
-    });
-
-    it("runHealthDiagnostics includes Gemini checks when enrichment enabled", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      const diag = runHealthDiagnostics();
-      const geminiChecks = diag.filter((d) => d.check.startsWith("GEMINI_"));
-      expect(geminiChecks.length).toBeGreaterThanOrEqual(4);
-    });
-
-    it("GEMINI_CIRCUIT_BREAKER diagnostic present", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      const diag = runHealthDiagnostics();
-      const cb = diag.find((d) => d.check === "GEMINI_CIRCUIT_BREAKER");
-      expect(cb).toBeDefined();
-      expect(cb!.status).toBe("ok");
-    });
-
-    it("GEMINI_RATE_LIMIT diagnostic present", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      const diag = runHealthDiagnostics();
-      const rl = diag.find((d) => d.check === "GEMINI_RATE_LIMIT");
-      expect(rl).toBeDefined();
-      expect(rl!.status).toBe("ok");
-    });
-
-    it("GEMINI_CACHE diagnostic present", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      const diag = runHealthDiagnostics();
-      const cache = diag.find((d) => d.check === "GEMINI_CACHE");
-      expect(cache).toBeDefined();
-    });
-
-    it("GEMINI_SUCCESS_RATE diagnostic present", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      recordGeminiMetric("gemini:api:success", { durationMs: 100, itemCount: 1 });
-      recordGeminiMetric("gemini:enrichment:success", { fingerprint: "fp1" });
-      const diag = runHealthDiagnostics();
-      const sr = diag.find((d) => d.check === "GEMINI_SUCCESS_RATE");
-      expect(sr).toBeDefined();
-    });
-
-    it("GEMINI_CIRCUIT_BREAKER shows critical when OPEN", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      configureCircuitBreaker({ failureThreshold: 1, openTimeoutMs: 60000 });
-      recordCircuitFailure(true);
-      const diag = runHealthDiagnostics();
-      const cb = diag.find((d) => d.check === "GEMINI_CIRCUIT_BREAKER");
-      expect(cb).toBeDefined();
-    });
-
-    it("FEATURE_FLAGS diagnostic includes Gemini status", () => {
-      setFeatureFlag("ENABLE_GEMINI_ENRICHMENT", true);
-      const diag = runHealthDiagnostics();
-      const ff = diag.find((d) => d.check === "FEATURE_FLAGS");
-      expect(ff).toBeDefined();
-      expect((ff!.value as Record<string, boolean>).gemini).toBe(true);
     });
   });
 

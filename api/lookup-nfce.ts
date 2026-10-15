@@ -18,90 +18,6 @@ const UF_IBGE: Record<string, string> = {
   "52": "GO", "53": "DF",
 };
 
-const SEFAZ_UF_URLS: Record<string, string[]> = {
-  SP: [
-    "https://www.nfce.fazenda.sp.gov.br/qrcode?p=",
-    "https://www.nfce.sefaz.sp.gov.br/qrcode?p=",
-  ],
-  AM: [
-    "https://sistemas.sefaz.am.gov.br/nfceweb/consultanfce?p=",
-  ],
-  RS: [
-    "https://www.sefaz.rs.gov.br/Site/MontaFrame.aspx?token=&url=https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=",
-  ],
-  MG: [
-    "https://www.fazenda.mg.gov.br/nfce/qrcode?p=",
-  ],
-  PR: [
-    "https://www.sefa.pr.gov.br/nfce/qrcode?p=",
-  ],
-  SC: [
-    "https://www.sef.sc.gov.br/nfce/qrcode?p=",
-  ],
-  BA: [
-    "https://www.sefaz.ba.gov.br/nfce/qrcode?p=",
-  ],
-  CE: [
-    "https://sistemas.sefaz.ce.gov.br/nfce/consulta?p=",
-  ],
-  GO: [
-    "https://www.sefaz.go.gov.br/nfes/nfceP?chave=",
-  ],
-  PE: [
-    "https://www.sefaz.pe.gov.br/nfce/qrcode?p=",
-  ],
-  RJ: [
-    "https://www.fazenda.rj.gov.br/nfce/qrcode?p=",
-  ],
-  ES: [
-    "https://www.sefaz.es.gov.br/nfce/qrcode?p=",
-  ],
-  PA: [
-    "https://www.sefaz.pa.gov.br/nfce/qrcode?p=",
-  ],
-  MT: [
-    "https://www.sefaz.mt.gov.br/nfce/consulta?p=",
-  ],
-  MS: [
-    "https://www.sefaz.ms.gov.br/nfce/qrcode?p=",
-  ],
-  DF: [
-    "https://www.fazenda.df.gov.br/nfce/qrcode?p=",
-  ],
-  TO: [
-    "https://www.sefaz.to.gov.br/nfce/qrcode?p=",
-  ],
-  RO: [
-    "https://www.sefin.ro.gov.br/nfce/qrcode?p=",
-  ],
-  AC: [
-    "https://www.sefaz.ac.gov.br/nfce/qrcode?p=",
-  ],
-  RR: [
-    "https://www.sefaz.rr.gov.br/nfce/qrcode?p=",
-  ],
-  AP: [
-    "https://www.sefaz.ap.gov.br/nfce/qrcode?p=",
-  ],
-  MA: [
-    "https://www.sefaz.ma.gov.br/nfce/qrcode?p=",
-  ],
-  PI: [
-    "https://www.sefaz.pi.gov.br/nfce/qrcode?p=",
-  ],
-  RN: [
-    "https://www.sefaz.rn.gov.br/nfce/qrcode?p=",
-  ],
-  PB: [
-    "https://www.sefaz.pb.gov.br/nfce/qrcode?p=",
-  ],
-  AL: [
-    "https://www.sefaz.al.gov.br/nfce/qrcode?p=",
-  ],
-  SE: [
-    "https://www.sefaz.se.gov.br/nfce/qrcode?p=",
-  ],
-};
 
 function extractUfFromAccessKey(accessKey: string): string | null {
   if (accessKey.length < 2) return null;
@@ -239,7 +155,6 @@ export default async function handler(
     return;
   }
 
-  const resolvedUf = ufFromKey ?? ufFromDomain;
   const headers = buildBrowserHeaders(parsed.origin + parsed.pathname);
 
   let lastError: unknown = null;

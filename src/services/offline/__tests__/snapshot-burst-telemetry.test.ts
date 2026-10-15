@@ -130,7 +130,7 @@ describe('telemetria desacoplada do ciclo do onSnapshot', () => {
   });
 
   it('convergência preservada: rajada de telemetria de snapshot intercalada com mutações reais não afeta a fila (IndexedDB)', async () => {
-    const burst: Promise<unknown>[] = [];
+    const burst: Promise<string>[] = [];
     for (let i = 0; i < 50; i++) {
       burst.push(enqueueWrite(`salas/room-test/items/item-burst-${i}`, 'updateDoc', { qty: 1, authorityVersion: i + 1 }, { deduplicationKey: `burst-${i}` }));
       recordWriteEvent(snapshotEvent(`snapshot-items-burst-${i}`));

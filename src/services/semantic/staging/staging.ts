@@ -3,7 +3,7 @@ import { isFeatureEnabled } from '../featureFlags';
 import { deduplicateCandidates } from './dedup';
 import { scheduleSemanticHydration, isPendingHydration, markPendingHydration } from './hydration';
 import { getL1Entry } from '../dictionary';
-import type { SemanticCandidate, StagingResult, ParsedItemWithStatus } from './types';
+import type { SemanticCandidate, ParsedItemWithStatus } from './types';
 
 const MIN_NAME_LENGTH = 2;
 

@@ -7,7 +7,7 @@ import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
 import { registerNFCeDocument, isDuplicateAccessKey, removeNFCeDocument } from '@/services/nfce/registry';
 import { cacheNormalization } from '@/services/nfce/normalizationCache';
-import { categorizeBulk } from '@/services/categorization/categorizer';
+
 import { DEFAULT_CATEGORIES } from '@/constants/categories';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
@@ -37,6 +37,7 @@ import type { ParsedItem } from '@/lib/parseSimpleList';
 import type { ItemSegment } from '@/lib/detectItemSegments';
 import { fetchNFCeHtml } from '@/services/nfce/nfceLookup';
 import type { NFCeData } from '@/services/nfce/types';
+import type { WritePayload } from '@/types';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
 import { writeThrough } from '@/services/offline/writeThrough';
@@ -45,7 +46,7 @@ import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
 import { inferFinancialValues } from '@/services/financial/invariant';
-import { reconcile, snapshotFromItem, reconcileCausalPatch } from '@/services/financial/reconciliator';
+import { reconcile, reconcileCausalPatch } from '@/services/financial/reconciliator';
 import { createCausalPatch } from '@/services/financial/causalPatch';
 
 import { normalizeForDedupSorted } from "@/lib/textUtils";
@@ -152,7 +153,7 @@ export default function ShoppingApp() {
           }
         }
 
-        setNfcTotalValue(result.totalValue);
+        setNfcTotalValue(result.totalValue ?? null);
 
         if (!listId) {
           setBatchSegments(result.items.map(item => ({ raw: item.name, parsed: item })));
@@ -188,7 +189,6 @@ export default function ShoppingApp() {
 
   const handlers = useShoppingAppHandlers(list);
 
-  const hasHistory = list.history.length > 0;
 
   useEffect(() => {
     setActiveItems(list.items);

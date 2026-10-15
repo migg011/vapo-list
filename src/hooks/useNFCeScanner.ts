@@ -5,6 +5,12 @@ import type { NFCeData } from "@/services/nfce/types";
 
 export type ScannerState = "idle" | "requesting" | "scanning" | "decoding" | "denied" | "error";
 
+/** Shape mínimo da API experimental BarcodeDetector (não existe nas libs DOM padrão). */
+interface DetectorDeBarcode {
+  detect(alvo: HTMLCanvasElement): Promise<Array<{ format: string; rawValue: string }>>;
+}
+type ConstrutorDeDetector = new (opcoes: { formats: string[] }) => DetectorDeBarcode;
+
 export interface UseNFCeScannerResult {
   state: ScannerState;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -132,9 +138,10 @@ export function useNFCeScanner(): UseNFCeScannerResult {
         let rawData: string | null = null;
 
         // ENGINE 1: BarcodeDetector nativo (GPU-accelerado)
-        if ("BarcodeDetector" in window) {
+        const DetectorDeBarcode = (window as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
+        if (DetectorDeBarcode) {
           try {
-            const detector = new BarcodeDetector({ formats: ["qr_code"] });
+            const detector = new DetectorDeBarcode({ formats: ["qr_code"] });
             const barcodes = await detector.detect(canvas);
             for (const barcode of barcodes) {
               if (barcode.format === "qr_code" && barcode.rawValue) {

@@ -1,4 +1,3 @@
-import { useParams } from 'react-router-dom';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useFeedbackToast } from '@/hooks/ui/useFeedbackToast';
@@ -17,7 +16,6 @@ import HistoryView from '@/components/HistoryView/HistoryView';
  * Rota: /room/:roomId/finalize (ou acessível via navegação)
  */
 export default function FinalizePage() {
-  const { roomId } = useParams<{ roomId: string }>();
   const { showToast } = useFeedbackToast();
   
   // Hook usado diretamente (não dentro de useEffect)

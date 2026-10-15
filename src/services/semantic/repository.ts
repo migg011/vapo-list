@@ -14,7 +14,7 @@ function entryDoc(fingerprint: string) {
   return doc(getDb(), COLLECTION, fingerprint);
 }
 
-function canWrite(fingerprint: string, newConfidence: { level: string; score: number }): boolean {
+function canWrite(fingerprint: string, _newConfidence: { level: string; score: number }): boolean {
   const lastTime = lastWriteTime.get(fingerprint) ?? 0;
   if (Date.now() - lastTime < WRITE_COOLDOWN_MS) {
     recordSemanticMetric("firestore:block:throttle", { fingerprint });

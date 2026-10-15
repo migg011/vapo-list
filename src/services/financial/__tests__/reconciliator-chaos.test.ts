@@ -210,7 +210,7 @@ describe('Sem patch → mesmo estado', () => {
 
 describe('reconcileFinancialState: log', () => {
   it('log reflete mudança quando qty altera', () => {
-    const { state, log } = reconcileFinancialState(snap(1, 3, 3), { qty: 5 });
+    const { log } = reconcileFinancialState(snap(1, 3, 3), { qty: 5 });
     expect(log.changed).toBe(true);
     expect(log.derived).toBe(true);
     expect(log.prevQty).toBe(1);

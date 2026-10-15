@@ -81,7 +81,10 @@ export function stabilizeIdentical<T extends { id: string }>(
  * o Firestore entrega Timestamp, mas o estado interno do React consome
  * apenas números (comparações, sort e diffs usam aritmética direta).
  */
-export function mapSnapshotItem(id: string, data: Partial<Item> & { price?: number | null }): Item {
+export function mapSnapshotItem(
+  id: string,
+  data: Omit<Partial<Item>, "price" | "totalPrice"> & { price?: number | null; totalPrice?: number | null },
+): Item {
   const rawCategoryId = data.categoryId ?? "outros";
   return {
     id,

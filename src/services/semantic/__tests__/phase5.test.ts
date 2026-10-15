@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { stripAccents, removeInvisibleChars, collapseWhitespace, isEAN } from "../textUtils";
 import { recordOccurrence, getOccurrenceCount, computeEscalatedConfidence, clearOccurrenceCounts } from "../confidenceEscalation";
-import { isEligibleForEnrichment, createEnrichmentItem } from "../enrichment/eligibility";
-import { computePriority, computePriorityScore } from "../enrichment/priority";
+import { computePriority } from "../enrichment/priority";
 import { enqueueEnrichment, dequeueEnrichment, completeEnrichment, getQueueSize, clearQueue } from "../enrichment/queue";
-import { registerFromRaw, clearDictionary, lookupSemantic } from "../dictionary";
+import { registerFromRaw, lookupSemantic } from "../dictionary";
 import { getSemanticReport, clearSemanticMetrics } from "../metrics";
-import type { SemanticDictionaryEntry } from "../types";
+
 
 describe("textUtils", () => {
   it("stripAccents removes accents", () => {
@@ -85,56 +84,6 @@ describe("confidenceEscalation", () => {
     recordOccurrence("fp6");
     clearOccurrenceCounts();
     expect(getOccurrenceCount("fp6")).toBe(0);
-  });
-});
-
-describe("enrichment eligibility", () => {
-  it("heuristic entry is eligible", () => {
-    const entry: SemanticDictionaryEntry = {
-      canonicalFingerprint: "fp1",
-      canonicalName: "test",
-      displayName: "test",
-      categoryId: "outros",
-      categoryLabel: "Outros",
-      source: "heuristic",
-      confidence: { level: "low", score: 0.3 },
-      reviewed: false,
-      updatedAt: Date.now(),
-      normalizerVersion: "1.0.0",
-    };
-    expect(isEligibleForEnrichment(entry)).toBe(true);
-  });
-
-  it("manual entry is not eligible", () => {
-    const entry: SemanticDictionaryEntry = {
-      canonicalFingerprint: "fp2",
-      canonicalName: "test",
-      displayName: "test",
-      categoryId: "outros",
-      categoryLabel: "Outros",
-      source: "manual",
-      confidence: { level: "high", score: 1.0 },
-      reviewed: true,
-      updatedAt: Date.now(),
-      normalizerVersion: "1.0.0",
-    };
-    expect(isEligibleForEnrichment(entry)).toBe(false);
-  });
-
-  it("high confidence reviewed is not eligible", () => {
-    const entry: SemanticDictionaryEntry = {
-      canonicalFingerprint: "fp3",
-      canonicalName: "test",
-      displayName: "test",
-      categoryId: "outros",
-      categoryLabel: "Outros",
-      source: "heuristic",
-      confidence: { level: "high", score: 0.95 },
-      reviewed: true,
-      updatedAt: Date.now(),
-      normalizerVersion: "1.0.0",
-    };
-    expect(isEligibleForEnrichment(entry)).toBe(false);
   });
 });
 

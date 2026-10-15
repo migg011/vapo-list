@@ -77,9 +77,7 @@ export function categorize(
     .sort((a, b) => b.score - a.score);
 
   const winner = sorted[0];
-  const runnerUp = sorted[1];
 
-  const margin = runnerUp ? winner.score - runnerUp.score : winner.score;
 
   let confidence: CategorizationResult['confidence'];
   if (winner.score >= 150) confidence = 'high';

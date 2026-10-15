@@ -2,7 +2,7 @@ import { startTransition, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { recordWriteEvent } from "@/services/offline";
-import { isSnapshotStaleByVersion } from "@/services/financial/causalPatch";
+
 import {
   areCategoriesEqual,
   areHistoryRecordsEqual,

@@ -9,11 +9,10 @@ import { sanitizeProductName } from "@/utils/sanitizeProductName";
 import { isFeatureEnabled } from "../semantic/featureFlags";
 import { normalizeProductName } from "../semantic/normalizer";
 import { lookupSemantic, registerFromRaw } from "../semantic/dictionary";
-import { shadowCompare } from "../semantic/shadow";
+
 import { recordSemanticMetric } from "../semantic/metrics";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 import { upsertEntry } from "../semantic/dictionary";
-import { generateFingerprintString } from "../semantic/fingerprint";
 import { saveProductMapping } from "../semantic/productMappings";
 
 const EAN_RE = /^\d{8,14}$/;
@@ -70,7 +69,6 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
   async function registerEanMapping(ean: string, productName: string): Promise<void> {
     try {
-      const fp = generateFingerprintString(productName);
       const lookup = await lookupSemantic(productName);
       if (lookup.hit && lookup.entry) {
         if (!lookup.entry.eans) lookup.entry.eans = [];
@@ -145,9 +143,9 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
         const normalized = await normalizeProductName(item.name);
         if (normalized && normalized.canonicalName) {
           canonicalName = normalized.canonicalName;
-          displayName = canonicalName.split(" ").map(
-            (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s
-          ).join(" ");
+          // Exibição separa número da unidade e a minúscula ("5 kg");
+          // o canonical permanece compacto ("5kg") para o fingerprint estável.
+          displayName = sanitizeProductName(canonicalName);
           if (normalized.categoryId) {
             resolvedCategoryId = normalized.categoryId;
             resolvedCategoryLabel = normalized.categoryLabel ?? resolvedCategoryLabel;

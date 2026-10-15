@@ -25,7 +25,7 @@ import {
   enrichmentContainsFinancialFields,
 } from '../semanticGuard';
 import type { Item } from '@/types';
-import type { EnrichmentPayload, SemanticContext } from '../semanticGuard';
+import type { EnrichmentPayload } from '../semanticGuard';
 import { resetFinancialMetrics, getFinancialMetrics } from '../metrics';
 
 function makeItem(overrides: Partial<Item> = {}): Item {
@@ -319,15 +319,18 @@ describe('isEnrichmentStale', () => {
 
 describe('enrichmentContainsFinancialFields', () => {
   it('detecta totalPrice', () => {
-    expect(enrichmentContainsFinancialFields({ totalPrice: 50, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBe('totalPrice');
+    const payloadHostil = { totalPrice: 50, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' } as unknown as EnrichmentPayload;
+    expect(enrichmentContainsFinancialFields(payloadHostil)).toBe('totalPrice');
   });
 
   it('detecta qty', () => {
-    expect(enrichmentContainsFinancialFields({ qty: 5, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBe('qty');
+    const payloadHostil = { qty: 5, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' } as unknown as EnrichmentPayload;
+    expect(enrichmentContainsFinancialFields(payloadHostil)).toBe('qty');
   });
 
   it('detecta price', () => {
-    expect(enrichmentContainsFinancialFields({ price: 10, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' })).toBe('price');
+    const payloadHostil = { price: 10, canonicalFingerprint: '', canonicalName: '', displayName: '', categoryId: '', categoryLabel: '', confidence: 0, source: 'manual' } as unknown as EnrichmentPayload;
+    expect(enrichmentContainsFinancialFields(payloadHostil)).toBe('price');
   });
 
   it('retorna null para payload limpo', () => {

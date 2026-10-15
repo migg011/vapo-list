@@ -21,15 +21,13 @@ for (const [alias, canonical] of Object.entries(VARIANT_ALIASES)) {
 }
 NORM_VARIANT.sort((a, b) => b.tokens.length - a.tokens.length || b.tokens.join("").length - a.tokens.join("").length);
 
-function isVolumeToken(token: string): boolean {
-  for (const vp of VOLUME_PATTERNS) {
-    const anchored = new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags);
-    if (anchored.test(token)) return true;
-  }
-  return false;
-}
-
 function resolveVolumeTokens(tokens: string[]): { volume: string; cleaned: string[] } {
+  const ehVolumeCompleto = (token: string): boolean =>
+    !!token &&
+    VOLUME_PATTERNS.some((vp) =>
+      new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags).test(token),
+    );
+
   for (let i = 0; i < tokens.length; i++) {
     for (const vp of VOLUME_PATTERNS) {
       const anchored = new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags);
@@ -41,8 +39,10 @@ function resolveVolumeTokens(tokens: string[]): { volume: string; cleaned: strin
         };
       }
     }
+    // Par "5" + "kg": só quando o próximo token ainda NÃO é um volume
+    // completo; sem isso, "1" + "5kg" casaria como "15kg".
     const next = tokens[i + 1] ?? "";
-    if (next && !/^\d+$/.test(tokens[i])) {
+    if (next && !ehVolumeCompleto(next)) {
       const pair = `${tokens[i]}${next}`;
       for (const vp of VOLUME_PATTERNS) {
         const anchored = new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags);

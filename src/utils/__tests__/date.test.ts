@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import type { TimestampLike } from "../date";
 import { toEpochMillis } from "../date";
 
 describe("toEpochMillis — normalização total de datas", () => {
@@ -37,13 +38,13 @@ describe("toEpochMillis — normalização total de datas", () => {
   });
 
   it("sentinela serverTimestamp: NUNCA vira 0 (é instrução de escrita, não data)", () => {
-    expect(toEpochMillis({ __type: "__serverTimestamp__" })).toBeNull();
+    expect(toEpochMillis({ __type: "__serverTimestamp__" } as unknown as TimestampLike)).toBeNull();
   });
 
   it("null/undefined/objetos vazios: null", () => {
     expect(toEpochMillis(null)).toBeNull();
     expect(toEpochMillis(undefined)).toBeNull();
-    expect(toEpochMillis({})).toBeNull();
+    expect(toEpochMillis({} as TimestampLike)).toBeNull();
     expect(toEpochMillis(true as unknown as number)).toBeNull();
   });
 

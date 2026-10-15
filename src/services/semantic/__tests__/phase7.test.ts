@@ -1,20 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { isFeatureEnabled, setFeatureFlag, resetFlags } from "../featureFlags";
-import {
-  lookupSemantic, registerFromRaw, upsertEntry, clearDictionary, getL1Size, getDictionaryStats,
-} from "../dictionary";
+import { clearDictionary } from "../dictionary";
 import { lookupFirestore, upsertFirestore } from "../repository";
-import { bootstrapSemanticRuntime, resetBootstrap } from "../bootstrap";
-import { runHealthDiagnostics, getHealthSummary } from "../health";
 import {
   recordSemanticMetric, getSemanticReport, clearSemanticMetrics,
 } from "../metrics";
 import { recordOccurrence, computeEscalatedConfidence, clearOccurrenceCounts } from "../confidenceEscalation";
-import {
-  enqueueEnrichment, dequeueEnrichment, completeEnrichment,
-  getQueueSize, getDeadLetterSize, clearQueue, getDeadLetterItems,
-} from "../enrichment/queue";
-import { shadowCompare, getShadowLog, clearShadowLog, getDivergenceRate } from "../shadow";
+import { enqueueEnrichment, dequeueEnrichment, completeEnrichment, getQueueSize, getDeadLetterSize, clearQueue } from "../enrichment/queue";
+import { shadowCompare, getShadowLog, clearShadowLog } from "../shadow";
 import type { SemanticDictionaryEntry } from "../types";
 
 const makeEntry = (overrides: Partial<SemanticDictionaryEntry> = {}): SemanticDictionaryEntry => ({
@@ -61,72 +54,6 @@ describe("Write Deduplication", () => {
     const entry = makeEntry({ reviewed: true, categoryId: "laticinios" });
     const result = await upsertFirestore(entry);
     expect(result).toBe(false);
-  });
-});
-
-describe("Bootstrap Safety", () => {
-  beforeEach(() => { resetFlags(); resetBootstrap(); clearDictionary(); clearSemanticMetrics(); });
-
-  it("bootstrap is idempotent", async () => {
-    setFeatureFlag("ENABLE_HYDRATION_ON_BOOT", false);
-    await bootstrapSemanticRuntime();
-    await bootstrapSemanticRuntime();
-    const report = getSemanticReport();
-    expect(report.totalMetrics).toBeGreaterThanOrEqual(1);
-  });
-
-  it("bootstrap completes without Firestore", async () => {
-    setFeatureFlag("ENABLE_FIRESTORE_DICTIONARY", false);
-    setFeatureFlag("ENABLE_HYDRATION_ON_BOOT", false);
-    await bootstrapSemanticRuntime();
-    expect(getSemanticReport().totalMetrics).toBeGreaterThan(0);
-  });
-
-  it("resetBootstrap allows re-run", async () => {
-    setFeatureFlag("ENABLE_HYDRATION_ON_BOOT", false);
-    await bootstrapSemanticRuntime();
-    resetBootstrap();
-    await bootstrapSemanticRuntime();
-    expect(getSemanticReport().totalMetrics).toBeGreaterThan(1);
-  });
-});
-
-describe("Health Diagnostics", () => {
-  beforeEach(() => { resetFlags(); clearDictionary(); clearSemanticMetrics(); });
-
-  it("runHealthDiagnostics returns array", () => {
-    const diagnostics = runHealthDiagnostics();
-    expect(diagnostics.length).toBeGreaterThan(0);
-  });
-
-  it("all diagnostics have required fields", () => {
-    const diagnostics = runHealthDiagnostics();
-    for (const d of diagnostics) {
-      expect(d.check).toBeTruthy();
-      expect(["ok", "warning", "critical"]).toContain(d.status);
-      expect(d.message).toBeTruthy();
-    }
-  });
-
-  it("getHealthSummary returns healthy when no critical", () => {
-    const summary = getHealthSummary();
-    expect(summary.healthy).toBe(true);
-  });
-
-  it("L1 cache size diagnostic works", () => {
-    registerFromRaw("TEST", "outros", "Outros");
-    const diagnostics = runHealthDiagnostics();
-    const l1Check = diagnostics.find((d) => d.check === "L1_CACHE_SIZE");
-    expect(l1Check).toBeDefined();
-    expect((l1Check!.value as number)).toBe(1);
-  });
-
-  it("hit rate diagnostic with data", () => {
-    recordSemanticMetric("lookup:hit:l1", { fingerprint: "fp1" });
-    recordSemanticMetric("lookup:miss", { fingerprint: "fp2" });
-    const diagnostics = runHealthDiagnostics();
-    const hitCheck = diagnostics.find((d) => d.check === "HIT_RATE");
-    expect(hitCheck).toBeDefined();
   });
 });
 

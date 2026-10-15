@@ -26,7 +26,7 @@ export interface UseShoppingListResult {
   categoryReports: CategoryReport[];
   history: HistoryRecord[];
   getYearSummary: (year: number) => YearSummary;
-  finalizeCurrentMonth: (options?: { force?: boolean }) => Promise<
+  finalizeCurrentMonth: (options?: { force?: boolean; monthKey?: string }) => Promise<
     | { kind: 'future' }
     | { kind: 'empty' }
     | { kind: 'pending_items'; pendingCount: number }

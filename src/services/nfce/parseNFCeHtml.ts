@@ -1,6 +1,6 @@
-import type { NFCeProduct, ParserWarning } from "./types";
 import { parseBrazilianNumber, stripHtml, dedupeByKey, accumulateByName } from "./utils";
 import { MAX_QTY } from "./constants";
+import type { NFCeProduct } from "./types";
 
 const EAN_RE = /^\d{8,14}$/;
 const ITEM_NUM_RE = /^\d{1,3}$/;
@@ -143,7 +143,7 @@ function extractTotalFromText(text: string): number | undefined {
     const match = text.match(pattern);
     if (match && match[1]) {
       const parsed = parseBrazilianNumber(match[1]);
-      return parsed;
+      return parsed ?? undefined;
     }
   }
 
@@ -197,55 +197,6 @@ const NAME_SELECTORS = "span.txtTit, span.nome-produto, span.descricao, span[dat
 const QTY_SELECTORS = "span.Rqtd, span.quantidade, span[data-campo='quantidade'], span.qtd, td.quantidade, td.qtd";
 const PRICE_SELECTORS = "span.valor, span.preco, span[data-campo='valor'], span.vlUnit, td.valor, td.preco";
 const TOTAL_SELECTORS = "span.valor, span.total, span[data-campo='valor-total'], span.vlTotal, td.total";
-
-function extractFromAltRows(rows: NodeListOf<Element>): ParseResult {
-  const products: NFCeProduct[] = [];
-  rows.forEach((row) => {
-    try {
-      const nameEl = row.querySelector(NAME_SELECTORS);
-      const name = stripHtml(nameEl?.textContent ?? "");
-      if (!name || name.length < 2) return;
-
-      let qtyVal = 1;
-      const qtdEl = row.querySelector(QTY_SELECTORS);
-      if (qtdEl) {
-        const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
-        const qty = parseBrazilianNumber(raw);
-        if (qty !== null && qty >= 0.001) {
-          qtyVal = Math.min(Math.round(qty), MAX_QTY);
-        }
-      }
-
-      let price: number | undefined;
-      const priceEl = row.querySelector(PRICE_SELECTORS);
-      if (priceEl) {
-        const raw = stripHtml(priceEl.textContent ?? "").trim();
-        const parsed = parseBrazilianNumber(raw);
-        if (parsed !== null) price = parsed;
-      }
-
-      products.push({ name, qty: qtyVal, price });
-    } catch {
-      // Skip malformed row
-    }
-  });
-  
-  // Try to find parent table for total value
-  const firstRow = rows[0];
-  let table: Element | null = null;
-  if (firstRow) {
-    let parent = firstRow.parentElement;
-    while (parent && parent.tagName !== "TABLE") {
-      parent = parent.parentElement;
-    }
-    table = parent;
-  }
-  
-  return {
-    items: accumulateByName(products),
-    totalValue: table ? extractTotalFromText(table.textContent ?? "") : undefined,
-  };
-}
 
 function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
   try {
@@ -342,7 +293,6 @@ function extractFromTable(table: Element): ParseResult {
   const guess = guessColumns(sampleRow);
   if (!guess) return { items: [] };
 
-  const warnings: ParserWarning[] = [];
   const products: NFCeProduct[] = [];
 
   for (const { cells } of allData) {

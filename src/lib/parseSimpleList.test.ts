@@ -9,10 +9,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import {
-  parseList,
-  type ParsedItem,
-} from "./parseSimpleList";
+import { parseList } from "./parseSimpleList";
 
 // ============================================================================
 // TESTES BÁSICOS

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
-import { Profiler, type ReactNode } from "react";
+import { Profiler } from "react";
 import { useFirebaseSync } from "../useFirebaseSync";
 import type { Item } from "@/types";
 

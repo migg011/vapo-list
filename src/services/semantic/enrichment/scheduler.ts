@@ -53,10 +53,6 @@ function isShadowMode(): boolean {
   return !isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY");
 }
 
-function isEnrichmentWritesAllowed(): boolean {
-  return isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY");
-}
-
 export async function processGeminiBatch(): Promise<void> {
   if (isProcessingBatch) return;
   semanticLog.log("[Semantic Scheduler] Tick de 6s iniciado. Verificando fila...");

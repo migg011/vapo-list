@@ -93,13 +93,7 @@ vi.mock("@/services/offline/connection", () => ({
 
 import { writeThrough } from "@/services/offline/writeThrough";
 import { enqueueWrite, dequeueNext, completeWrite, getPendingCount } from "@/services/offline/queue";
-import {
-  detectAndReconcile,
-  clearConflictMetrics,
-  clearSyncState,
-  setSyncState,
-  getConflictMetrics,
-} from "@/services/offline/reconciliation";
+import { detectAndReconcile, clearConflictMetrics, clearSyncState, setSyncState } from "@/services/offline/reconciliation";
 import { startReplayScheduler, stopReplayScheduler, isReplayRunning } from "@/services/offline/replay";
 import { resetOfflineFlags, setOfflineFeatureFlag } from "@/services/offline/featureFlags";
 import {

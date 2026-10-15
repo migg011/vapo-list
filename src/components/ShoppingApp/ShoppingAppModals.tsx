@@ -75,7 +75,6 @@ export function ShoppingAppModals({
   onOverwriteConfirm,
 
   clearAfterFinalizeOpen,
-  clearAfterFinalizeMonth,
   onClearAfterFinalizeClose,
   onClearAfterFinalizeConfirm,
 

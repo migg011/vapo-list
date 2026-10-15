@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { cn } from "@/lib/utils";
+
 
 /**
  * Props do componente ShareRoomDialog
@@ -97,7 +97,7 @@ export function ShareRoomDialog({
         description: "Link de convite copiado para a área de transferência",
         duration: 2000,
       });
-    } catch (err) {
+    } catch {
       toast({
         title: "Erro",
         description: "Não foi possível copiar o link",
