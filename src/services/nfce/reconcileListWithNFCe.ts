@@ -1,5 +1,10 @@
 import { doc, setDoc, getDoc, updateDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import {
+  COLECAO_MAPEAMENTOS_DE_PRODUTO,
+  caminhoDoItem,
+  segmentosDoItem,
+} from "@/services/persistencia/caminhos";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { generateFingerprintString } from "@/services/semantic/fingerprint";
@@ -71,7 +76,7 @@ async function applySilentUpdate(
   };
 
   const result = await writeThrough(
-    `salas/${listId}/items/${listItem.id}`,
+    caminhoDoItem(listId, listItem.id),
     "updateDoc",
     markerPayload,
     () => {
@@ -80,7 +85,7 @@ async function applySilentUpdate(
         updatedAt: serverTimestamp(),
       };
       if (!db) throw new Error('Firestore not initialized');
-      return updateDoc(doc(db, "salas", listId, "items", listItem.id), directPayload as Record<string, import('firebase/firestore').FieldValue>);
+      return updateDoc(doc(db, ...segmentosDoItem(listId, listItem.id)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
     },
     { priority: "critical", deduplicationKey: `reconcile:${listItem.id}` },
   );
@@ -174,7 +179,7 @@ async function ensureProductMapping(rawName: string): Promise<void> {
   try {
     const db = getDb();
     const key = generateKey(rawName);
-    const docRef = doc(db, "product_mappings", key);
+    const docRef = doc(db, COLECAO_MAPEAMENTOS_DE_PRODUTO, key);
     const docSnap = await getDoc(docRef);
     
     if (!docSnap.exists()) {
@@ -223,7 +228,7 @@ export async function addImpulseItems(
         authorityVersion: 1,
       };
 
-      const docRef = doc(db, "salas", listId, "items", itemId);
+      const docRef = doc(db, ...segmentosDoItem(listId, itemId));
       batch.set(docRef, payload);
     }
 
@@ -251,7 +256,7 @@ export async function addImpulseItems(
         };
 
         return writeThrough(
-          `salas/${listId}/items/${itemId}`,
+          caminhoDoItem(listId, itemId),
           "setDoc",
           markerPayload,
           () => {
@@ -260,7 +265,7 @@ export async function addImpulseItems(
               createdAt: serverTimestamp(),
             };
             if (!db) throw new Error('Firestore not initialized');
-            return setDoc(doc(db, "salas", listId, "items", itemId), directPayload as Record<string, import('firebase/firestore').FieldValue>);
+            return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
           },
           { priority: "critical", deduplicationKey: `impulse:${itemId}` },
         );

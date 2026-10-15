@@ -7,6 +7,7 @@ import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
 import { registerNFCeDocument, isDuplicateAccessKey, removeNFCeDocument } from '@/services/nfce/registry';
 import { cacheNormalization } from '@/services/nfce/normalizationCache';
+import { caminhoDoItem, segmentosDoItem } from '@/services/persistencia/caminhos';
 
 import { DEFAULT_CATEGORIES } from '@/constants/categories';
 import AppSidebar from '../AppSidebar/AppSidebar';
@@ -286,7 +287,7 @@ export default function ShoppingApp() {
         markerData.originId = causal.originId;
 
         const result = await writeThrough(
-          `salas/${listId}/items/${existing.id}`,
+          caminhoDoItem(listId, existing.id),
           'updateDoc',
           markerData,
           () => {
@@ -300,7 +301,7 @@ export default function ShoppingApp() {
               updatedAt: serverTimestamp(),
             };
             if (!db) throw new Error('Firestore not initialized');
-            return updateDoc(doc(db, 'salas', listId, 'items', existing.id), directUpdate as DocumentData);
+            return updateDoc(doc(db, ...segmentosDoItem(listId, existing.id)), directUpdate as DocumentData);
           },
           { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
         );
@@ -322,7 +323,7 @@ export default function ShoppingApp() {
         if (item.rawName) markerPayload.rawName = item.rawName;
 
         const result = await writeThrough(
-          `salas/${listId}/items/${itemId}`,
+          caminhoDoItem(listId, itemId),
           'setDoc',
           markerPayload,
           () => {
@@ -334,7 +335,7 @@ export default function ShoppingApp() {
             if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
             if (item.rawName) directPayload.rawName = item.rawName;
             if (!db) throw new Error('Firestore not initialized');
-            return setDoc(doc(db, 'salas', listId, 'items', itemId), directPayload as DocumentData);
+            return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as DocumentData);
           },
           { priority: 'critical', deduplicationKey: `item:${itemId}` },
         );

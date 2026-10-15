@@ -1,7 +1,8 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO } from "@/services/persistencia/caminhos";
 
-const SUBCOLLECTIONS = ["items", "historico"] as const;
+const SUBCOLLECTIONS = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO] as const;
 
 const BATCH_LIMIT = 500;
 
@@ -12,7 +13,7 @@ async function deleteSubcollectionInBatches(
   if (!db) throw new Error('Firestore not initialized');
   while (true) {
     const snap = await getDocs(
-      collection(db, "salas", listId, subCol),
+      collection(db, ...segmentosDaSubcolecao(listId, subCol)),
     );
     if (snap.empty) return;
 
@@ -44,7 +45,7 @@ export function cascadeDeleteRoom(listId: string): Promise<CascadeDeleteResult> 
         await deleteSubcollectionInBatches(listId, subCol);
       }
 
-      await deleteDoc(doc(db, "salas", listId));
+      await deleteDoc(doc(db, COLECAO_SALAS, listId));
       return { success: true };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro desconhecido ao excluir sala";

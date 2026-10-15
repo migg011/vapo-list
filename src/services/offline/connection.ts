@@ -1,5 +1,6 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { COLECAO_SALAS } from '@/services/persistencia/caminhos';
 import type { ConnectionState } from './types';
 
 const state: ConnectionState = {
@@ -40,7 +41,7 @@ async function probeFirestore(): Promise<void> {
   if (!db) return;
   try {
     const start = performance.now();
-    await getDoc(doc(db, 'salas', '__probe__'));
+    await getDoc(doc(db, COLECAO_SALAS, '__probe__'));
     state.probeLatencyMs = performance.now() - start;
     state.firestoreReachable = true;
     state.lastProbeAt = Date.now();

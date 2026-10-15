@@ -2,8 +2,7 @@ import { collection, doc, getDoc, setDoc } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { stripAccents } from "./textUtils";
 import { STOPWORDS, NOISE_TOKENS, UNIT_ALIASES } from "./constants";
-
-const COLLECTION = "product_mappings";
+import { COLECAO_MAPEAMENTOS_DE_PRODUTO } from "@/services/persistencia/caminhos";
 
 function cleanTokens(rawName: string): string[] {
   if (!rawName) return [];
@@ -25,7 +24,7 @@ export function generateSortedKey(rawName: string): string {
 
 function mappingRef(key: string) {
   const db = getDb();
-  return doc(collection(db, COLLECTION), key);
+  return doc(collection(db, COLECAO_MAPEAMENTOS_DE_PRODUTO), key);
 }
 
 export interface ProductMapping {

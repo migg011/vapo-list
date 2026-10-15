@@ -4,6 +4,7 @@ import { writeThrough } from "@/services/offline/writeThrough";
 import { getEnrichmentEpoch } from "./epoch";
 import type { Item, WritePayload } from "@/types";
 import type { SemanticDictionaryEntry } from "../types";
+import { caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import {
   createSemanticContext,
   safeApplySemanticToItem,
@@ -78,10 +79,10 @@ export async function enrichItemFromDictionary(
 
   try {
     const wResult = await writeThrough(
-      `salas/${listId}/items/${item.id}`,
+      caminhoDoItem(listId, item.id),
       "updateDoc",
       writePayload,
-      () => updateDoc(doc(getDb(), "salas", listId, "items", item.id), writePayload as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
+      () => updateDoc(doc(getDb(), ...segmentosDoItem(listId, item.id)), writePayload as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
       { priority: "low", deduplicationKey: `enrich:${item.id}` },
     );
     return { applied: wResult.kind !== "error" };

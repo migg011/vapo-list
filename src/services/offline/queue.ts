@@ -5,6 +5,7 @@ import { INCREMENT_MARKER } from './serializer';
 import { saveWrite, getPendingWrites, getWriteById, updateWriteStatus, removeWrite, getWritesByDeduplicationKey } from './storage';
 import { onBroadcast } from './broadcast';
 import { computeIntegrityHash } from './integrity';
+import { COLECAO_SALAS } from '@/services/persistencia/caminhos';
 import type { OfflineBroadcastMessage } from './broadcast';
 
 let sequence = 0;
@@ -20,7 +21,7 @@ function generateId(): string {
  */
 export function extractRoomIdFromPath(path: string): string | null {
   const segments = path.split("/").filter(Boolean);
-  if (segments.length < 2 || segments[0] !== "salas") return null;
+  if (segments.length < 2 || segments[0] !== COLECAO_SALAS) return null;
   return segments[1];
 }
 

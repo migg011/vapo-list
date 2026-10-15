@@ -3,15 +3,15 @@ import { getDb } from "@/lib/firebase";
 import type { SemanticDictionaryEntry } from "./types";
 import { isFeatureEnabled } from "./featureFlags";
 import { recordSemanticMetric } from "./metrics";
+import { COLECAO_DICIONARIO_SEMANTICO } from "@/services/persistencia/caminhos";
 
-const COLLECTION = "semanticDictionary";
 const HYDRATION_LIMIT = 100;
 const WRITE_COOLDOWN_MS = 300_000;
 
 const lastWriteTime = new Map<string, number>();
 
 function entryDoc(fingerprint: string) {
-  return doc(getDb(), COLLECTION, fingerprint);
+  return doc(getDb(), COLECAO_DICIONARIO_SEMANTICO, fingerprint);
 }
 
 function canWrite(fingerprint: string, _newConfidence: { level: string; score: number }): boolean {
@@ -38,7 +38,7 @@ export async function lookupFirestore(fingerprint: string): Promise<SemanticDict
 export async function lookupFirestoreByEan(ean: string): Promise<SemanticDictionaryEntry | null> {
   if (!isFeatureEnabled("ENABLE_FIRESTORE_DICTIONARY")) return null;
   try {
-    const q = query(collection(getDb(), COLLECTION), where("eans", "array-contains", ean), fbLimit(1));
+    const q = query(collection(getDb(), COLECAO_DICIONARIO_SEMANTICO), where("eans", "array-contains", ean), fbLimit(1));
     const snap = await getDocs(q);
     if (snap.empty) return null;
     return snap.docs[0].data() as SemanticDictionaryEntry;
@@ -100,7 +100,7 @@ export async function hydrateTopEntries(count: number = HYDRATION_LIMIT): Promis
   if (!isFeatureEnabled("ENABLE_HYDRATION_ON_BOOT")) return [];
   try {
     const q = query(
-      collection(getDb(), COLLECTION),
+      collection(getDb(), COLECAO_DICIONARIO_SEMANTICO),
       orderBy("updatedAt", "desc"),
       fbLimit(count)
     );
