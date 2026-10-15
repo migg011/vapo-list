@@ -5,7 +5,7 @@
  * DECISÃO ARQUITETURAL (ingestão vs. leitura defensiva):
  *
  * O estado interno do React consome APENAS números nativos e imutáveis.
- * A conversão é aplicada nas FRONTEIRAS DE INGESTÃO (mapSnapshotItem e
+ * A conversão é aplicada nas FRONTEIRAS DE INGESTÃO (itemDoDocumento e
  * patches otimistas), NUNCA em loops de ordenação/comparação — nesses
  * pontos os campos já são números puros e a comparação é aritmética direta.
  *

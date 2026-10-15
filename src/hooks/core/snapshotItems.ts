@@ -1,5 +1,3 @@
-import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
-import { toEpochMillis } from "@/utils/date";
 import type { Item, Category, HistoryRecord } from "@/types";
 
 /**
@@ -14,7 +12,7 @@ import type { Item, Category, HistoryRecord } from "@/types";
 
 /**
  * Compara os campos mapeados pelo listener. Invariante de estado: createdAt
- * é SEMPRE number (normalizado por mapSnapshotItem na ingestão) — a comparação
+ * é SEMPRE number (normalizado por itemDoDocumento na ingestão) — a comparação
  * é aritmética direta, sem verificação defensiva em tempo de execução.
  */
 export function areItemFieldsEqual(a: Item, b: Item): boolean {
@@ -70,37 +68,6 @@ export function stabilizeIdentical<T extends { id: string }>(
     return { items: previous, changed: false };
   }
   return { items, changed: true };
-}
-
-/**
- * Mapeia um documento bruto do Firestore para Item, preservando
- * exatamente o shape atual do listener (fallbacks, LEGACY_CATEGORY_MAP,
- * null -> undefined).
- *
- * SANEAMENTO NA INGESTÃO: createdAt é normalizado para number puro aqui —
- * o Firestore entrega Timestamp, mas o estado interno do React consome
- * apenas números (comparações, sort e diffs usam aritmética direta).
- */
-export function mapSnapshotItem(
-  id: string,
-  data: Omit<Partial<Item>, "price" | "totalPrice"> & { price?: number | null; totalPrice?: number | null },
-): Item {
-  const rawCategoryId = data.categoryId ?? "outros";
-  return {
-    id,
-    name: data.name ?? "",
-    categoryId: LEGACY_CATEGORY_MAP[rawCategoryId] ?? rawCategoryId,
-    qty: data.qty ?? 1,
-    status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
-    createdAt: toEpochMillis(data.createdAt) ?? Date.now(),
-    price: data.price === null ? undefined : data.price,
-    totalPrice:
-      data.totalPrice === null || data.totalPrice === undefined
-        ? undefined
-        : data.totalPrice,
-    authorityVersion: data.authorityVersion ?? undefined,
-    originId: data.originId ?? undefined,
-  };
 }
 
 export function areHistoryRecordsEqual(a: HistoryRecord, b: HistoryRecord): boolean {

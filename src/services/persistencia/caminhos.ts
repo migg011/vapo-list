@@ -1,0 +1,140 @@
+import { ErroDeValidacao } from "@/services/erros/erros";
+
+/**
+ * Único ponto que conhece os caminhos persistidos do Firestore (AGENTS §3.4).
+ * Os VALORES permanecem em inglês até a migração de dados da fase 14 (janela
+ * de 2 semanas nas rules aceitando os dois esquemas); identificadores novos
+ * já nascem em PT-BR.
+ */
+
+export const COLECAO_SALAS = "salas";
+export const SUBCOLECAO_ITENS = "items";
+export const SUBCOLECAO_HISTORICO = "historico";
+export const SUBCOLECAO_PARTICIPANTES = "participantes";
+export const COLECAO_MAPEAMENTOS_DE_PRODUTO = "product_mappings";
+export const COLECAO_DICIONARIO_SEMANTICO = "semanticDictionary";
+
+function montarSegmento(valor: string | null | undefined, origem: string): string {
+  // String(valor) reproduz os template literals atuais (null -> "null"):
+  // quem chama sem sala pronta continua escrevendo o mesmo caminho de antes.
+  const texto = String(valor);
+  if (texto.length === 0) {
+    throw new ErroDeValidacao(`Segmento de caminho vazio ao montar ${origem}.`);
+  }
+  if (texto.includes("/")) {
+    throw new ErroDeValidacao(
+      `Segmento de caminho com barra ao montar ${origem}: "${texto}".`,
+    );
+  }
+  return texto;
+}
+
+function montarSegmentos(
+  origem: string,
+  ...partes: (string | null | undefined)[]
+): string[] {
+  return partes.map((parte) => montarSegmento(parte, origem));
+}
+
+function montarCaminho(
+  origem: string,
+  ...partes: (string | null | undefined)[]
+): string {
+  return montarSegmentos(origem, ...partes).join("/");
+}
+
+/* ---------- segmentos (para doc()/collection() variádicos) ---------- */
+
+export const segmentosDoItem = (
+  salaId: string | null | undefined,
+  itemId: string | null | undefined,
+): string[] =>
+  montarSegmentos("segmentosDoItem", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS, itemId);
+
+export const segmentosDoHistorico = (
+  salaId: string | null | undefined,
+  mesId: string | null | undefined,
+): string[] =>
+  montarSegmentos(
+    "segmentosDoHistorico",
+    COLECAO_SALAS,
+    salaId,
+    SUBCOLECAO_HISTORICO,
+    mesId,
+  );
+
+export const segmentosDoParticipante = (
+  salaId: string | null | undefined,
+  usuarioId: string | null | undefined,
+): string[] =>
+  montarSegmentos(
+    "segmentosDoParticipante",
+    COLECAO_SALAS,
+    salaId,
+    SUBCOLECAO_PARTICIPANTES,
+    usuarioId,
+  );
+
+export const segmentosDaSubcolecao = (
+  salaId: string | null | undefined,
+  subcolecao: string | null | undefined,
+): string[] =>
+  montarSegmentos("segmentosDaSubcolecao", COLECAO_SALAS, salaId, subcolecao);
+
+export const segmentosDaColecaoDeItens = (
+  salaId: string | null | undefined,
+): string[] =>
+  montarSegmentos("segmentosDaColecaoDeItens", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS);
+
+export const segmentosDaColecaoDeHistorico = (
+  salaId: string | null | undefined,
+): string[] =>
+  montarSegmentos(
+    "segmentosDaColecaoDeHistorico",
+    COLECAO_SALAS,
+    salaId,
+    SUBCOLECAO_HISTORICO,
+  );
+
+/* ---------- caminhos em string (fila offline, métricas, batches) ---------- */
+
+export const caminhoDaSala = (salaId: string | null | undefined): string =>
+  montarCaminho("caminhoDaSala", COLECAO_SALAS, salaId);
+
+export const caminhoDoItem = (
+  salaId: string | null | undefined,
+  itemId: string | null | undefined,
+): string =>
+  montarCaminho("caminhoDoItem", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS, itemId);
+
+export const caminhoDaColecaoDeItens = (salaId: string | null | undefined): string =>
+  montarCaminho("caminhoDaColecaoDeItens", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS);
+
+export const caminhoDoHistorico = (
+  salaId: string | null | undefined,
+  mesId: string | null | undefined,
+): string =>
+  montarCaminho("caminhoDoHistorico", COLECAO_SALAS, salaId, SUBCOLECAO_HISTORICO, mesId);
+
+export const caminhoDaColecaoDeHistorico = (
+  salaId: string | null | undefined,
+): string =>
+  montarCaminho(
+    "caminhoDaColecaoDeHistorico",
+    COLECAO_SALAS,
+    salaId,
+    SUBCOLECAO_HISTORICO,
+  );
+
+export const caminhoDoMapeamentoDeProduto = (
+  chave: string | null | undefined,
+): string => montarCaminho("caminhoDoMapeamentoDeProduto", COLECAO_MAPEAMENTOS_DE_PRODUTO, chave);
+
+export const caminhoDoDicionarioSemantico = (
+  impressaoDigital: string | null | undefined,
+): string =>
+  montarCaminho(
+    "caminhoDoDicionarioSemantico",
+    COLECAO_DICIONARIO_SEMANTICO,
+    impressaoDigital,
+  );

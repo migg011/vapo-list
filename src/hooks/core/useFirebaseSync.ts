@@ -9,9 +9,9 @@ import {
   areItemFieldsEqual,
   arePreferencesEqual,
   areRecordsEqual,
-  mapSnapshotItem,
   stabilizeIdentical,
 } from "@/hooks/core/snapshotItems";
+import { itemDoDocumento } from "@/services/persistencia/documentosItem";
 import type { Item, Category, HistoryRecord } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 
@@ -215,7 +215,7 @@ export function useFirebaseSync(
           continue;
         }
 
-        remote.push(mapSnapshotItem(d.id, data));
+        remote.push(itemDoDocumento(d.id, data));
       }
       remote.sort((a, b) => a.createdAt - b.createdAt);
 
