@@ -1,4 +1,4 @@
-export const DEFAULT_CATEGORIES = [
+export const CATEGORIAS_PADRAO = [
   { id: 'hortifruti',  name: 'Hortifrúti',  color: '#7CB342' },
   { id: 'laticinios',  name: 'Frios',       color: '#42A5F5' },
   { id: 'mercearia',   name: 'Básicos',     color: '#D4A574' },
@@ -8,7 +8,7 @@ export const DEFAULT_CATEGORIES = [
   { id: 'outros',      name: 'Extras',      color: '#8A867C' },
 ];
 
-export const LEGACY_CATEGORY_MAP: Record<string, string> = {
+export const MAPEAMENTO_DE_CATEGORIAS_LEGADO: Record<string, string> = {
   frutas: 'hortifruti',
   verduras: 'hortifruti',
   raizes: 'hortifruti',
@@ -20,8 +20,10 @@ export const LEGACY_CATEGORY_MAP: Record<string, string> = {
   doces: 'mercearia',
 };
 
-export const ITEM_STATUS = {
-  PENDING: 'pending',
-  BOUGHT:  'bought',
-  SKIP:    'skip',
+// Os VALORES ('pending', 'bought', 'skip') são persistidos no Firestore e
+// mudam na fase 14; as chaves são identificadores internos em PT-BR.
+export const STATUS_DO_ITEM = {
+  PENDENTE: 'pending',
+  COMPRADO: 'bought',
+  IGNORADO: 'skip',
 } as const;

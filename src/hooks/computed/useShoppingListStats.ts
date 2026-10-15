@@ -13,13 +13,13 @@
  */
 
 import { useMemo } from "react";
-import { ITEM_STATUS } from "@/constants/categories";
+import { STATUS_DO_ITEM } from "@/constants/categories";
 import type { Item, Category, CategoryReport } from "@/types";
 
 const STATUS_PRIORITY: Record<string, number> = {
-  [ITEM_STATUS.PENDING]: 0,
-  [ITEM_STATUS.BOUGHT]: 1,
-  [ITEM_STATUS.SKIP]: 2,
+  [STATUS_DO_ITEM.PENDENTE]: 0,
+  [STATUS_DO_ITEM.COMPRADO]: 1,
+  [STATUS_DO_ITEM.IGNORADO]: 2,
 };
 
 function sortItems(a: Item, b: Item): number {
@@ -52,16 +52,16 @@ export function useShoppingListStats(
   // ── Stats: contadores e totais ────
   const stats = useMemo<Stats>(() => {
     const pending = items.filter(
-      (i) => i.status === ITEM_STATUS.PENDING,
+      (i) => i.status === STATUS_DO_ITEM.PENDENTE,
     ).length;
-    const bought = items.filter((i) => i.status === ITEM_STATUS.BOUGHT).length;
-    const skip = items.filter((i) => i.status === ITEM_STATUS.SKIP).length;
+    const bought = items.filter((i) => i.status === STATUS_DO_ITEM.COMPRADO).length;
+    const skip = items.filter((i) => i.status === STATUS_DO_ITEM.IGNORADO).length;
     const total = pending + bought;
 
     let spent = 0;
     let projected = 0;
     items.forEach((it) => {
-      if (it.status === ITEM_STATUS.SKIP) return;
+      if (it.status === STATUS_DO_ITEM.IGNORADO) return;
       const subtotal =
         typeof it.totalPrice === "number" &&
         Number.isFinite(it.totalPrice)
@@ -98,7 +98,7 @@ export function useShoppingListStats(
         }
       }
       projected += subtotal;
-      if (it.status === ITEM_STATUS.BOUGHT) spent += subtotal;
+      if (it.status === STATUS_DO_ITEM.COMPRADO) spent += subtotal;
     });
 
     // Clamp to prevent overflow
@@ -161,7 +161,7 @@ export function useShoppingListStats(
     };
 
     items.forEach((it) => {
-      if (it.status === ITEM_STATUS.SKIP) return;
+      if (it.status === STATUS_DO_ITEM.IGNORADO) return;
       const r = ensure(it.categoryId);
       r.itemCount += 1;
       const sub =
@@ -184,7 +184,7 @@ export function useShoppingListStats(
             })();
       if (!Number.isFinite(sub)) return;
       r.projected += sub;
-      if (it.status === ITEM_STATUS.BOUGHT) r.spent += sub;
+      if (it.status === STATUS_DO_ITEM.COMPRADO) r.spent += sub;
     });
 
     return Array.from(map.values()).sort((a, b) => b.projected - a.projected);

@@ -9,7 +9,7 @@ import { registerNFCeDocument, isDuplicateAccessKey, removeNFCeDocument } from '
 import { cacheNormalization } from '@/services/nfce/normalizationCache';
 import { caminhoDoItem, segmentosDoItem } from '@/services/persistencia/caminhos';
 
-import { DEFAULT_CATEGORIES } from '@/constants/categories';
+import { CATEGORIAS_PADRAO } from '@/constants/categories';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
@@ -154,7 +154,7 @@ export default function ShoppingApp() {
           for (const item of result.items) {
             if (item.rawName) {
               const fp = generateFingerprintString(item.name);
-              const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === item.categoryId)?.name ?? "outros";
+              const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === item.categoryId)?.name ?? "outros";
               cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
             }
           }

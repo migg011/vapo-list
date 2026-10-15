@@ -1,4 +1,4 @@
-import { categorizeBulk } from "../categorization/categorizer";
+import { categorizarParaId } from "../categorization/categorizer";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
 import type { NFCeProduct } from "./types";
@@ -11,7 +11,7 @@ import { normalizeProductName } from "../semantic/normalizer";
 import { lookupSemantic, registerFromRaw } from "../semantic/dictionary";
 
 import { recordSemanticMetric } from "../semantic/metrics";
-import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { upsertEntry } from "../semantic/dictionary";
 import { saveProductMapping } from "../semantic/productMappings";
 
@@ -100,7 +100,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
        (item.price === undefined || item.price === null))
     ) {
       const effectivePrice = item.price ?? item.totalPrice!;
-      const catId = categorizeBulk(item.name);
+      const catId = categorizarParaId(item.name);
       result.push({
         name: item.name,
         rawName,
@@ -130,12 +130,12 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
       preferirInferenciaDeTotal: true,
     });
 
-    const categoryId = categorizeBulk(item.name);
+    const categoryId = categorizarParaId(item.name);
 
     let canonicalName = item.name;
     let displayName = item.name;
     let resolvedCategoryId = categoryId;
-    let resolvedCategoryLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
+    let resolvedCategoryLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
     let semantic: ParsedItem["semantic"] | undefined = undefined;
 
     if (useSemantic) {
@@ -165,7 +165,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
         }
         recordSemanticMetric("pipeline:hit", { fingerprint: lookup.fingerprint });
       } else {
-        const catLabel = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
+        const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
         const entry = registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
         if (ean) {
           if (!entry.eans) entry.eans = [];

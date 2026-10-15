@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { itemDoDocumento } from "../documentosItem";
 
 describe("itemDoDocumento", () => {
-  it("aplica fallbacks e LEGACY_CATEGORY_MAP", () => {
+  it("aplica fallbacks e MAPEAMENTO_DE_CATEGORIAS_LEGADO", () => {
     const item = itemDoDocumento("x", { categoryId: "hortifruti" });
     expect(item.id).toBe("x");
     expect(item.name).toBe("");

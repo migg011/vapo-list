@@ -1,4 +1,4 @@
-import { ITEM_STATUS, LEGACY_CATEGORY_MAP } from "@/constants/categories";
+import { STATUS_DO_ITEM, MAPEAMENTO_DE_CATEGORIAS_LEGADO } from "@/constants/categories";
 import { toEpochMillis } from "@/utils/date";
 import type { Item } from "@/types";
 
@@ -21,9 +21,9 @@ export function itemDoDocumento(
   return {
     id,
     name: data.name ?? "",
-    categoryId: LEGACY_CATEGORY_MAP[rawCategoryId] ?? rawCategoryId,
+    categoryId: MAPEAMENTO_DE_CATEGORIAS_LEGADO[rawCategoryId] ?? rawCategoryId,
     qty: data.qty ?? 1,
-    status: (data.status as Item["status"]) ?? ITEM_STATUS.PENDING,
+    status: (data.status as Item["status"]) ?? STATUS_DO_ITEM.PENDENTE,
     createdAt: toEpochMillis(data.createdAt) ?? Date.now(),
     price: data.price === null ? undefined : data.price,
     totalPrice:

@@ -7,7 +7,7 @@ import { enqueueEnrichment } from '../enrichment/queue';
 import { recordOccurrence, computeEscalatedConfidence } from '../confidenceEscalation';
 import { shadowCompare } from '../shadow';
 import { recordSemanticMetric } from '../metrics';
-import { DEFAULT_CATEGORIES } from '@/constants/categories';
+import { CATEGORIAS_PADRAO } from '@/constants/categories';
 
 const FALLBACK_CATEGORY = 'outros';
 const MIN_OCCURRENCES_FOR_DICTIONARY = 1;
@@ -33,7 +33,7 @@ export function resetPendingHydration(): void {
 }
 
 function getCategoryLabel(categoryId: string): string {
-  return DEFAULT_CATEGORIES.find(c => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
+  return CATEGORIAS_PADRAO.find(c => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
 }
 
 export async function scheduleSemanticHydration(jobs: HydrationJob[]): Promise<void> {

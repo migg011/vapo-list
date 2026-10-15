@@ -18,18 +18,18 @@ import {
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
-import { categorize } from "@/services/categorization/categorizer";
+import { categorizar } from "@/services/categorization/categorizer";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { validateItemName, sanitizePrice, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utils/validation/validateItemName";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
-import { ITEM_STATUS } from "@/constants/categories";
+import { STATUS_DO_ITEM } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { normalizeProductNameSync } from "@/services/semantic/normalizer";
 import { saveProductMapping } from "@/services/semantic/productMappings";
 import { reconciliarPatchCausal } from "@/services/financeiro/reconciliador";
 import { criarPatchCausal } from "@/services/financeiro/patchCausal";
 import type { Item, AddItemResult, WritePayload } from "@/types";
-import type { UserPreferences } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorization/types";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
 import type { NFCeLookupResult } from "@/services/nfce/types";
 
@@ -68,7 +68,7 @@ function isServerRejection(error: string): boolean {
 export function useItemOperations(
   items: Item[],
   customCategories: Record<string, string>,
-  categorizationPreferences: UserPreferences | null,
+  categorizationPreferences: PreferenciasDoUsuario | null,
   sharedListId: string | null,
   ready: boolean,
   options?: UseItemOperationsOptions,
@@ -184,7 +184,7 @@ export function useItemOperations(
         : cleanName;
 
       const userPref = customCategories[categoryKey(displayName) ?? ''];
-      const guessed = userPref ?? categorize(displayName, categorizationPreferences).categoryId;
+      const guessed = userPref ?? categorizar(displayName, categorizationPreferences).categoryId;
       const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const categoryId = rawCategoryId.toLowerCase();
       const canonicalName = normalized.canonicalName || displayName;
@@ -207,7 +207,7 @@ export function useItemOperations(
         const nextQty = reconciled.payloadDeEscrita.qty ?? (existing.qty + mergeQty);
 
         // Otimista: soma instantânea na UI.
-        applyPatch(existing.id, { qty: nextQty, status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(existing) });
+        applyPatch(existing.id, { qty: nextQty, status: STATUS_DO_ITEM.PENDENTE, editVersion: nextEditVersion(existing) });
 
         const mergedPayload = {
           ...reconciled.payloadDeEscrita,
@@ -246,7 +246,7 @@ export function useItemOperations(
 
         return {
           kind: "merged",
-          item: { ...existing, qty: nextQty, status: ITEM_STATUS.PENDING },
+          item: { ...existing, qty: nextQty, status: STATUS_DO_ITEM.PENDENTE },
           categoryId: existing.categoryId,
         };
       }
@@ -258,7 +258,7 @@ export function useItemOperations(
       const itemId = newItemRef.id;
 
       const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
-      const payload = createItemPayload(itemId, displayName, categoryId ?? "outros", finalQty, ITEM_STATUS.PENDING, undefined);
+      const payload = createItemPayload(itemId, displayName, categoryId ?? "outros", finalQty, STATUS_DO_ITEM.PENDENTE, undefined);
       if (!payload) {
         errorToast("Falha ao normalizar item");
         return { kind: "error", error: "Falha ao normalizar dados" };
@@ -270,7 +270,7 @@ export function useItemOperations(
         name: displayName,
         categoryId: categoryId ?? "outros",
         qty: finalQty,
-        status: ITEM_STATUS.PENDING,
+        status: STATUS_DO_ITEM.PENDENTE,
         createdAt: Date.now(),
         price: undefined,
         totalPrice: undefined,
@@ -299,7 +299,7 @@ export function useItemOperations(
 
       return {
         kind: "added",
-        item: { id: itemId, name: displayName, categoryId: categoryId ?? "outros", qty: finalQty, status: ITEM_STATUS.PENDING, createdAt: Date.now(), price: undefined, totalPrice: undefined },
+        item: { id: itemId, name: displayName, categoryId: categoryId ?? "outros", qty: finalQty, status: STATUS_DO_ITEM.PENDENTE, createdAt: Date.now(), price: undefined, totalPrice: undefined },
         categoryId: categoryId ?? "outros",
         autoDetected: Boolean(guessed),
         fromUserPref: Boolean(userPref),
@@ -446,8 +446,8 @@ export function useItemOperations(
   const toggleBought = useCallback((id: string) => {
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
-    if (!item || item.status === ITEM_STATUS.SKIP) return;
-    const newStatus = item.status === ITEM_STATUS.BOUGHT ? ITEM_STATUS.PENDING : ITEM_STATUS.BOUGHT;
+    if (!item || item.status === STATUS_DO_ITEM.IGNORADO) return;
+    const newStatus = item.status === STATUS_DO_ITEM.COMPRADO ? STATUS_DO_ITEM.PENDENTE : STATUS_DO_ITEM.COMPRADO;
     const editVersion = nextEditVersion(item);
     applyPatch(id, { status: newStatus, editVersion });
     writeThrough(
@@ -473,7 +473,7 @@ export function useItemOperations(
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
-    const newStatus = item.status === ITEM_STATUS.SKIP ? ITEM_STATUS.PENDING : ITEM_STATUS.SKIP;
+    const newStatus = item.status === STATUS_DO_ITEM.IGNORADO ? STATUS_DO_ITEM.PENDENTE : STATUS_DO_ITEM.IGNORADO;
     const editVersion = nextEditVersion(item);
     applyPatch(id, { status: newStatus, editVersion });
     writeThrough(
@@ -502,22 +502,22 @@ const resetAll = useCallback(async () => {
     // ({ ...it, status: pending }) via setPendingPatches → optimisticItems.
     // Sem isso, a UI dependia do round-trip do snapshot (que é descartado com
     // hasPendingWrites) e os itens permaneciam visualmente marcados até reload.
-    const touched = itemsRef.current.filter((it) => it.status !== ITEM_STATUS.PENDING);
+    const touched = itemsRef.current.filter((it) => it.status !== STATUS_DO_ITEM.PENDENTE);
     for (const it of touched) {
-      applyPatch(it.id, { status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(it) });
+      applyPatch(it.id, { status: STATUS_DO_ITEM.PENDENTE, editVersion: nextEditVersion(it) });
     }
 
     const batchOps = itemsRef.current.map((it) => ({
       type: 'update' as const,
       path: caminhoDoItem(sharedListId, it.id),
-      data: { status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(it) },
+      data: { status: STATUS_DO_ITEM.PENDENTE, editVersion: nextEditVersion(it) },
     }));
     const result = await writeThrough(
       caminhoDaColecaoDeItens(sharedListId),
       'writeBatch',
       batchOps,
       () => {
-        const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.PENDING } }));
+        const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: STATUS_DO_ITEM.PENDENTE } }));
         if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
@@ -568,26 +568,26 @@ const resetAll = useCallback(async () => {
 
   const markAllBought = useCallback(async () => {
     if (!ready) return;
-    const pendingItems = itemsRef.current.filter((it) => it.status === ITEM_STATUS.PENDING);
+    const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
     if (pendingItems.length === 0) return;
 
     // Patch otimista imutável: cada item ganha NOVO objeto { ...it, status: BOUGHT }
     // via applyPatch → setPendingPatches → optimisticItems re-renderiza同步 no clique.
     for (const it of pendingItems) {
-      applyPatch(it.id, { status: ITEM_STATUS.BOUGHT, editVersion: nextEditVersion(it) });
+      applyPatch(it.id, { status: STATUS_DO_ITEM.COMPRADO, editVersion: nextEditVersion(it) });
     }
 
     const batchOps = pendingItems.map((it) => ({
       type: 'update' as const,
       path: caminhoDoItem(sharedListId, it.id),
-      data: { status: ITEM_STATUS.BOUGHT, editVersion: nextEditVersion(it) },
+      data: { status: STATUS_DO_ITEM.COMPRADO, editVersion: nextEditVersion(it) },
     }));
     const result = await writeThrough(
       caminhoDaColecaoDeItens(sharedListId),
       'writeBatch',
       batchOps,
       () => {
-        const dbOps = pendingItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: ITEM_STATUS.BOUGHT, updatedAt: serverTimestamp() } }));
+        const dbOps = pendingItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: STATUS_DO_ITEM.COMPRADO, updatedAt: serverTimestamp() } }));
         if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
@@ -650,14 +650,14 @@ const resetAll = useCallback(async () => {
             qty: newQty,
             price: newPrice,
             totalPrice: newTotalPrice,
-            status: ITEM_STATUS.PENDING,
+            status: STATUS_DO_ITEM.PENDENTE,
             editVersion: nextEditVersion(existing),
           };
           existingIdList.push(existing.id);
           merged++;
         } else {
           const newId = `${safeKey}_${itemIdx}`;
-          const guessed = categorize(cleanName, categorizationPreferences).categoryId;
+          const guessed = categorizar(cleanName, categorizationPreferences).categoryId;
           const catId = (guessed && guessed !== "outros") ? guessed : (nfceItem.categoryId ?? "outros");
           patches[newId] = {
             id: newId,
@@ -668,7 +668,7 @@ const resetAll = useCallback(async () => {
             totalPrice: safePrice !== null && safePrice !== undefined
               ? Math.round(safePrice * cleanQty * 100) / 100
               : undefined,
-            status: ITEM_STATUS.PENDING,
+            status: STATUS_DO_ITEM.PENDENTE,
             createdAt: Date.now(),
             editVersion: 0,
           } as Partial<Item>;

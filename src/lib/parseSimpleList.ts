@@ -1,4 +1,4 @@
-import { categorizeBulk } from "@/services/categorization/categorizer";
+import { categorizarParaId } from "@/services/categorization/categorizer";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
 import { collectSemanticCandidates, attachSemanticStatus, hydrateAllCandidates } from "@/services/semantic/staging";
 import type { SemanticCandidate } from "@/services/semantic/staging";
@@ -310,7 +310,7 @@ export function parseList(textoBruto: string): ParseResult {
 
     if (cleanedName.length === 0 || /^\d+$/.test(cleanedName)) continue;
 
-    const categoryId = categorizeBulk(cleanedName);
+    const categoryId = categorizarParaId(cleanedName);
     const finalName = cleanedName.toLowerCase();
 
     const financial = inferirValoresFinanceiros({ qty, rawPrices, price, preferirInferenciaDeTotal: false });

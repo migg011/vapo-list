@@ -1,13 +1,13 @@
-import { normalizeKey } from './normalizer';
-import type { UserPreferences, UserPrefEntry } from './types';
+import { normalizarChave } from './normalizer';
+import type { PreferenciasDoUsuario, EntradaDePreferenciaDoUsuario } from './types';
 
-const PREFERENCE_BOOST = 150;
+const BONUS_DE_PREFERENCIA = 150;
 
-export function buildPreferenceKey(name: string): string {
-  return normalizeKey(name);
+export function montarChaveDePreferencia(nome: string): string {
+  return normalizarChave(nome);
 }
 
-export function createPreference(categoryId: string): UserPrefEntry {
+export function criarPreferencia(categoryId: string): EntradaDePreferenciaDoUsuario {
   return {
     categoryId,
     count: 1,
@@ -15,27 +15,27 @@ export function createPreference(categoryId: string): UserPrefEntry {
   };
 }
 
-export function incrementPreference(
-  existing: UserPrefEntry,
+export function incrementarPreferencia(
+  existente: EntradaDePreferenciaDoUsuario,
   categoryId: string,
-): UserPrefEntry {
-  if (existing.categoryId === categoryId) {
-    return { ...existing, count: existing.count + 1, lastUsed: Date.now() };
+): EntradaDePreferenciaDoUsuario {
+  if (existente.categoryId === categoryId) {
+    return { ...existente, count: existente.count + 1, lastUsed: Date.now() };
   }
-  // User changed their mind — reset count for new category
+  // O usuário mudou de ideia — a contagem recomeça para a nova categoria
   return { categoryId, count: 1, lastUsed: Date.now() };
 }
 
-export function mergePreferences(
-  existing: UserPreferences | null | undefined,
-  key: string,
-  entry: UserPrefEntry,
-): UserPreferences {
-  return { ...(existing ?? {}), [key]: entry };
+export function mesclarPreferencias(
+  existentes: PreferenciasDoUsuario | null | undefined,
+  chave: string,
+  entrada: EntradaDePreferenciaDoUsuario,
+): PreferenciasDoUsuario {
+  return { ...(existentes ?? {}), [chave]: entrada };
 }
 
-export function clearPreferences(): UserPreferences {
+export function limparPreferencias(): PreferenciasDoUsuario {
   return {};
 }
 
-export { PREFERENCE_BOOST };
+export { BONUS_DE_PREFERENCIA };

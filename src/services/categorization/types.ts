@@ -1,21 +1,26 @@
-export interface CategoryScore {
+export interface PontuacaoDaCategoria {
   categoryId: string;
-  score: number;
-  reason: string;
+  pontuacao: number;
+  motivo: string;
 }
 
-export interface CategorizationResult {
+export interface ResultadoDaCategorizacao {
   categoryId: string;
-  confidence: 'high' | 'medium' | 'low';
-  autoDetected: boolean;
-  fromUserPref: boolean;
-  scores: CategoryScore[];
+  confianca: 'alta' | 'media' | 'baixa';
+  detectadoAutomaticamente: boolean;
+  daPreferenciaDoUsuario: boolean;
+  pontuacoes: PontuacaoDaCategoria[];
 }
 
-export interface UserPrefEntry {
+/**
+ * Entrada de preferência do usuário por nome de item.
+ * `categoryId`, `count` e `lastUsed` são campos PERSISTIDOS no doc da sala
+ * (`categorizationPreferences`) — mudam na fase 14, junto com a migração.
+ */
+export interface EntradaDePreferenciaDoUsuario {
   categoryId: string;
   count: number;
   lastUsed: number;
 }
 
-export type UserPreferences = Record<string, UserPrefEntry>;
+export type PreferenciasDoUsuario = Record<string, EntradaDePreferenciaDoUsuario>;

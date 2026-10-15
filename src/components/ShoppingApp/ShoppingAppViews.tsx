@@ -5,7 +5,7 @@ import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import SecondaryHeader from '../Header/SecondaryHeader';
 import type { UseShoppingListResult } from './types';
 import styles from './ShoppingApp.module.css';
-import { ITEM_STATUS } from '@/constants/categories';
+import { STATUS_DO_ITEM } from '@/constants/categories';
 
 interface ShoppingAppFinalizeViewProps {
   list: UseShoppingListResult;
@@ -22,7 +22,7 @@ export function ShoppingAppFinalizeView({
   onFinalizeMonth,
   onRemoveRecord,
 }: ShoppingAppFinalizeViewProps) {
-  const pendingCount = list.items.filter((it) => it.status === ITEM_STATUS.PENDING).length;
+  const pendingCount = list.items.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE).length;
 
   return (
     <div className={styles.secondaryContainer}>

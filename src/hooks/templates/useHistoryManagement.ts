@@ -12,7 +12,7 @@ import {
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatting/dateUtils";
 import { storage } from "@/utils/storage";
-import { ITEM_STATUS } from "@/constants/categories";
+import { STATUS_DO_ITEM } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
 import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "@/types";
@@ -73,7 +73,7 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
     };
     frozenItems.push(frozen);
 
-    if (it.status === ITEM_STATUS.SKIP) return;
+    if (it.status === STATUS_DO_ITEM.IGNORADO) return;
     const sub = typeof it.totalPrice === "number" && Number.isFinite(it.totalPrice) && it.totalPrice >= 0
       ? it.totalPrice
       : (() => {
@@ -100,12 +100,12 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
       }
     }
     totalProjected += sub;
-    if (it.status === ITEM_STATUS.BOUGHT) totalSpent += sub;
+    if (it.status === STATUS_DO_ITEM.COMPRADO) totalSpent += sub;
 
     const cat = categories.find((c) => c.id === it.categoryId);
     const bucket = categoryTotals[it.categoryId] ?? (categoryTotals[it.categoryId] = { name: cat?.name ?? it.categoryId, color: cat?.color ?? "#8A867C", spent: 0, projected: 0 });
     bucket.projected += sub;
-    if (it.status === ITEM_STATUS.BOUGHT) bucket.spent += sub;
+    if (it.status === STATUS_DO_ITEM.COMPRADO) bucket.spent += sub;
   });
 
   let topCategoryId: string | undefined, topCategoryName: string | undefined, topSpent = -1;
@@ -113,7 +113,7 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
     if (b.spent > topSpent) { topSpent = b.spent; topCategoryId = id; topCategoryName = b.name; }
   });
 
-  return { id: monthKey, monthName: formatMonth(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== ITEM_STATUS.SKIP).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
+  return { id: monthKey, monthName: formatMonth(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== STATUS_DO_ITEM.IGNORADO).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
 }
 
 export function useHistoryManagement(
@@ -150,14 +150,14 @@ export function useHistoryManagement(
       const batchOps = currentItems.map((it) => ({
         type: 'update' as const,
         path: caminhoDoItem(sharedListId, it.id),
-        data: { status: ITEM_STATUS.PENDING },
+        data: { status: STATUS_DO_ITEM.PENDENTE },
       }));
       writeThrough(
         caminhoDaColecaoDeItens(sharedListId),
         'writeBatch',
         batchOps,
         () => {
-          const dbOps = currentItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: ITEM_STATUS.PENDING } }));
+          const dbOps = currentItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: STATUS_DO_ITEM.PENDENTE } }));
           if (!db) throw new Error('Firestore not initialized');
           return executeChunkedBatch(db, dbOps);
         },
@@ -177,7 +177,7 @@ export function useHistoryManagement(
 
     if (isFutureMonth(monthKey)) return { kind: "future" };
 
-    const pendingItems = itemsRef.current.filter((it) => it.status === ITEM_STATUS.PENDING);
+    const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
     if (pendingItems.length > 0) return { kind: "pending_items", pendingCount: pendingItems.length };
 
     const snapshot = buildMonthSnapshot(monthKey, itemsRef.current, categoriesRef.current);

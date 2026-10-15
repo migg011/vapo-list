@@ -3,7 +3,7 @@
  * addCategory case-insensitive e setItemCategory com updater funcional.
  *
  * Mocks na fronteira (firebase/firestore, writeThrough, toasts, prefs);
- * lógica de derivação (categoryKey, DEFAULT_CATEGORIES) é REAL.
+ * lógica de derivação (categoryKey, CATEGORIAS_PADRAO) é REAL.
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -55,7 +55,7 @@ import { categoryKey } from "@/utils/data/guessCategory";
 
 const SALA = "LISTA-1";
 
-// "padaria" é uma categoria CUSTOM (não está em DEFAULT_CATEGORIES);
+// "padaria" é uma categoria CUSTOM (não está em CATEGORIAS_PADRAO);
 // "hortifruti" é uma categoria DEFAULT de verdade.
 const CATEGORIES: Category[] = [
   { id: "mercado", name: "Mercado", color: "#f00" },

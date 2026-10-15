@@ -22,7 +22,7 @@ import {
 } from "@/hooks/core/snapshotItems";
 import { itemDoDocumento } from "@/services/persistencia/documentosItem";
 import type { Item, Category, HistoryRecord } from "@/types";
-import type { UserPreferences } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorization/types";
 
 export type SessionEndReason = "owner_deleted" | "not_found";
 
@@ -33,7 +33,7 @@ export function useFirebaseSync(
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
-  categorizationPreferences: UserPreferences | null;
+  categorizationPreferences: PreferenciasDoUsuario | null;
   history: HistoryRecord[];
   isLoading: boolean;
   isReady: boolean;
@@ -44,7 +44,7 @@ export function useFirebaseSync(
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [customCategories, setCustomCategories] = useState<Record<string, string>>({});
-  const [categorizationPreferences, setCategorizationPreferences] = useState<UserPreferences | null>(null);
+  const [categorizationPreferences, setCategorizationPreferences] = useState<PreferenciasDoUsuario | null>(null);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -59,7 +59,7 @@ export function useFirebaseSync(
   categoriesRef.current = categories;
   const customCategoriesRef = useRef<Record<string, string>>(customCategories);
   customCategoriesRef.current = customCategories;
-  const preferencesRef = useRef<UserPreferences | null>(categorizationPreferences);
+  const preferencesRef = useRef<PreferenciasDoUsuario | null>(categorizationPreferences);
   preferencesRef.current = categorizationPreferences;
   const historyRef = useRef<HistoryRecord[]>(history);
   historyRef.current = history;
@@ -166,7 +166,7 @@ export function useFirebaseSync(
         }
       }
       if (data.categorizationPreferences && typeof data.categorizationPreferences === "object") {
-        const candidates = data.categorizationPreferences as UserPreferences;
+        const candidates = data.categorizationPreferences as PreferenciasDoUsuario;
         if (!arePreferencesEqual(preferencesRef.current, candidates)) {
           startTransition(() => setCategorizationPreferences(candidates));
         }

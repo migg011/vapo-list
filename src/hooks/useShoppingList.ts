@@ -11,7 +11,7 @@ import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./ui/useFeedback";
-import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { startReplayScheduler, stopReplayScheduler } from "@/services/offline/replay";
 import {
   areCategoriesEqual,
@@ -19,7 +19,7 @@ import {
   areItemFieldsEqual,
 } from "./core/snapshotItems";
 import type { Category, HistoryRecord, Item } from "@/types";
-import type { UserPreferences } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorization/types";
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
@@ -46,7 +46,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
     Record<string, string>
   >({});
   const [localPreferences, setLocalPreferences] =
-    useState<UserPreferences | null>(null);
+    useState<PreferenciasDoUsuario | null>(null);
   const syncedFromFirestore = useRef(false);
 
   // Isolamento de sala: ao trocar de sala, o estado local (preferências de
@@ -92,7 +92,7 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const categories: Category[] =
     firebaseSync.categories.length > 0
       ? firebaseSync.categories
-      : (DEFAULT_CATEGORIES as Category[]);
+      : (CATEGORIAS_PADRAO as Category[]);
 
   const ready = Boolean(roomMgmt.sharedListId) && firebaseSync.isReady;
 

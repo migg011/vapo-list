@@ -1,5 +1,5 @@
 import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary } from '@/types';
-import type { UserPreferences } from '@/services/categorization/types';
+import type { PreferenciasDoUsuario } from '@/services/categorization/types';
 
 export interface UseShoppingListResult {
   sharedListId: string | null;
@@ -20,7 +20,7 @@ export interface UseShoppingListResult {
   items: Item[];
   categories: Category[];
   customCategories: Record<string, string>;
-  categorizationPreferences: UserPreferences | null;
+  categorizationPreferences: PreferenciasDoUsuario | null;
   stats: ShoppingStats;
   itemsByCategory: Array<{ category: Category; items: Item[] }>;
   categoryReports: CategoryReport[];

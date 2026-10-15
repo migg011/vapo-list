@@ -3,13 +3,13 @@ import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import { categoryKey } from "@/utils/data/guessCategory";
-import { DEFAULT_CATEGORIES } from "@/constants/categories";
+import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { useUserPreferences } from "../firebase/useUserPreferences";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
 import type { Category, Item } from "@/types";
-import type { UserPreferences } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorization/types";
 
 interface UseCategoryManagementOptions {
   onError?: (error: string) => void;
@@ -42,11 +42,11 @@ export function useCategoryManagement(
   items: Item[],
   categories: Category[],
   customCategories: Record<string, string>,
-  categorizationPreferences: UserPreferences | null,
+  categorizationPreferences: PreferenciasDoUsuario | null,
   sharedListId: string | null,
   ready: boolean,
   onSetCustomCategories?: (updater: CustomCategoriesUpdater) => void,
-  onSetPreferences?: (prefs: UserPreferences) => void,
+  onSetPreferences?: (prefs: PreferenciasDoUsuario) => void,
   options?: UseCategoryManagementOptions,
 ): UseCategoryManagementResult {
   const { onError, onSuccess } = options || {};
@@ -61,7 +61,7 @@ export function useCategoryManagement(
   customCategoriesRef.current = customCategories;
 
   const onPreferencesChange = useCallback(
-    (prefs: UserPreferences) => onSetPreferences?.(prefs),
+    (prefs: PreferenciasDoUsuario) => onSetPreferences?.(prefs),
     [onSetPreferences],
   );
 
@@ -130,7 +130,7 @@ export function useCategoryManagement(
 
   const removeCategory = useCallback((categoryId: string) => {
     if (!ready) return;
-    const isDefault = DEFAULT_CATEGORIES.some((c) => c.id === categoryId);
+    const isDefault = CATEGORIAS_PADRAO.some((c) => c.id === categoryId);
     if (isDefault) return;
     const next = categoriesRef.current.filter((c) => c.id !== categoryId);
 

@@ -2,15 +2,15 @@ import { useCallback } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { COLECAO_SALAS, caminhoDaSala } from "@/services/persistencia/caminhos";
-import { normalizeKey } from '@/services/categorization/normalizer';
+import { normalizarChave } from '@/services/categorization/normalizer';
 import { recordWriteEvent } from '@/services/offline';
 import { writeThrough } from '@/services/offline/writeThrough';
 import {
-  createPreference,
-  incrementPreference,
-  mergePreferences,
+  criarPreferencia,
+  incrementarPreferencia,
+  mesclarPreferencias,
 } from '@/services/categorization/userPreferences';
-import type { UserPreferences, UserPrefEntry } from '@/services/categorization/types';
+import type { PreferenciasDoUsuario, EntradaDePreferenciaDoUsuario } from '@/services/categorization/types';
 
 const ROOM_DOC = (roomId: string) => {
   if (!db) throw new Error('Firestore not initialized');
@@ -20,8 +20,8 @@ const ROOM_DOC = (roomId: string) => {
 interface UseUserPreferencesOptions {
   sharedListId: string | null;
   ready: boolean;
-  userPreferences: UserPreferences | null;
-  onPreferencesChange: (prefs: UserPreferences) => void;
+  userPreferences: PreferenciasDoUsuario | null;
+  onPreferencesChange: (prefs: PreferenciasDoUsuario) => void;
 }
 
 export function useUserPreferences({
@@ -33,13 +33,13 @@ export function useUserPreferences({
   const recordPreference = useCallback(
     (itemName: string, categoryId: string) => {
       if (!ready || !sharedListId) return;
-      const key = normalizeKey(itemName);
+      const key = normalizarChave(itemName);
       const existing = userPreferences?.[key];
-      const entry: UserPrefEntry = existing
-        ? incrementPreference(existing, categoryId)
-        : createPreference(categoryId);
+      const entry: EntradaDePreferenciaDoUsuario = existing
+        ? incrementarPreferencia(existing, categoryId)
+        : criarPreferencia(categoryId);
 
-      const next = mergePreferences(userPreferences, key, entry);
+      const next = mesclarPreferencias(userPreferences, key, entry);
       onPreferencesChange(next);
 
       writeThrough(
@@ -50,7 +50,7 @@ export function useUserPreferences({
         { priority: 'low' },
       ).catch((err) => {
         recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
-        if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao salvar preferência:", err);
+        if (import.meta.env.DEV) console.warn("[PreferenciasDoUsuario] Falha ao salvar preferência:", err);
       });
     },
     [sharedListId, ready, userPreferences, onPreferencesChange],
@@ -67,7 +67,7 @@ export function useUserPreferences({
       { priority: 'low' },
     ).catch((err) => {
       recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
-      if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao resetar preferências:", err);
+      if (import.meta.env.DEV) console.warn("[PreferenciasDoUsuario] Falha ao resetar preferências:", err);
     });
   }, [sharedListId, ready, onPreferencesChange]);
 

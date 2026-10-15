@@ -1,13 +1,13 @@
 import { normalizeForDedup } from "@/lib/textUtils";
 
-export function normalizeName(name: string): string {
-  return normalizeForDedup(name);
+export function normalizarNome(nome: string): string {
+  return normalizeForDedup(nome);
 }
 
-export function tokenize(name: string): string[] {
-  return normalizeName(name).split(/\s+/).filter(Boolean);
+export function tokenizar(nome: string): string[] {
+  return normalizarNome(nome).split(/\s+/).filter(Boolean);
 }
 
-export function normalizeKey(name: string): string {
-  return normalizeName(name).replace(/\s+/g, " ");
+export function normalizarChave(nome: string): string {
+  return normalizarNome(nome).replace(/\s+/g, " ");
 }

@@ -1,104 +1,100 @@
-import { TOKEN_SCORES, STOP_WORDS } from './tokenDictionary';
-import { PATTERNS } from './patternDictionary';
-import { tokenize, normalizeKey } from './normalizer';
-import type { CategorizationResult, CategoryScore, UserPreferences } from './types';
+import { PONTUACOES_POR_TOKEN, PALAVRAS_DE_PARADA } from './tokenDictionary';
+import { PADROES } from './patternDictionary';
+import { tokenizar, normalizarChave } from './normalizer';
+import type { ResultadoDaCategorizacao, PontuacaoDaCategoria, PreferenciasDoUsuario } from './types';
 
-const FALLBACK_CATEGORY = 'outros';
+const CATEGORIA_DE_RESERVA = 'outros';
 
-export function categorize(
-  name: string,
-  userPreferences?: UserPreferences | null,
-): CategorizationResult {
-  const normalized = normalizeKey(name);
-  if (!normalized) {
+function resultadoSemCategoria(): ResultadoDaCategorizacao {
+  return {
+    categoryId: CATEGORIA_DE_RESERVA,
+    confianca: 'baixa',
+    detectadoAutomaticamente: false,
+    daPreferenciaDoUsuario: false,
+    pontuacoes: [],
+  };
+}
+
+export function categorizar(
+  nome: string,
+  preferenciasDoUsuario?: PreferenciasDoUsuario | null,
+): ResultadoDaCategorizacao {
+  const nomeNormalizado = normalizarChave(nome);
+  if (!nomeNormalizado) {
+    return resultadoSemCategoria();
+  }
+
+  const tokens = tokenizar(nomeNormalizado);
+
+  // Etapa 1: preferência do usuário prevalece (sinal mais forte)
+  const preferencia = preferenciasDoUsuario?.[nomeNormalizado];
+  if (preferencia) {
     return {
-      categoryId: FALLBACK_CATEGORY,
-      confidence: 'low',
-      autoDetected: false,
-      fromUserPref: false,
-      scores: [],
+      categoryId: preferencia.categoryId,
+      confianca: 'alta',
+      detectadoAutomaticamente: true,
+      daPreferenciaDoUsuario: true,
+      pontuacoes: [{ categoryId: preferencia.categoryId, pontuacao: 200, motivo: 'preferência do usuário' }],
     };
   }
 
-  const tokens = tokenize(normalized);
-
-  // Stage 1: User preference override (strongest signal)
-  const pref = userPreferences?.[normalized];
-  if (pref) {
-    return {
-      categoryId: pref.categoryId,
-      confidence: 'high',
-      autoDetected: true,
-      fromUserPref: true,
-      scores: [{ categoryId: pref.categoryId, score: 200, reason: 'preferência do usuário' }],
-    };
-  }
-
-  // Stage 2: Pattern matching (multi-word, high precision)
-  const patternTotals: Record<string, number> = {};
-  for (const entry of PATTERNS) {
-    if (entry.pattern.test(normalized)) {
-      for (const [catId, score] of Object.entries(entry.scores)) {
-        patternTotals[catId] = (patternTotals[catId] ?? 0) + score;
+  // Etapa 2: correspondência de padrões (multi-palavra, alta precisão)
+  const totaisPorPadrao: Record<string, number> = {};
+  for (const entrada of PADROES) {
+    if (entrada.padrao.test(nomeNormalizado)) {
+      for (const [catId, pontuacao] of Object.entries(entrada.pontuacoes)) {
+        totaisPorPadrao[catId] = (totaisPorPadrao[catId] ?? 0) + pontuacao;
       }
     }
   }
 
-  // Stage 3: Token scoring
-  const tokenTotals: Record<string, number> = {};
+  // Etapa 3: pontuação por token
+  const totaisPorToken: Record<string, number> = {};
   for (const token of tokens) {
-    if (STOP_WORDS.has(token)) continue;
-    const scores = TOKEN_SCORES[token];
-    if (!scores || scores.length === 0) continue;
-    for (const entry of scores) {
-      tokenTotals[entry.categoryId] = (tokenTotals[entry.categoryId] ?? 0) + entry.score;
+    if (PALAVRAS_DE_PARADA.has(token)) continue;
+    const pontuacoesDoToken = PONTUACOES_POR_TOKEN[token];
+    if (!pontuacoesDoToken || pontuacoesDoToken.length === 0) continue;
+    for (const entrada of pontuacoesDoToken) {
+      totaisPorToken[entrada.categoryId] = (totaisPorToken[entrada.categoryId] ?? 0) + entrada.pontuacao;
     }
   }
 
-  // Stage 4: Combine — patterns weighted higher
-  const combined: Record<string, number> = { ...tokenTotals };
-  for (const [catId, score] of Object.entries(patternTotals)) {
-    combined[catId] = (combined[catId] ?? 0) + score * 2;
+  // Etapa 4: combinação — padrões valem o dobro dos tokens
+  const pontuacoesCombinadas: Record<string, number> = { ...totaisPorToken };
+  for (const [catId, pontuacao] of Object.entries(totaisPorPadrao)) {
+    pontuacoesCombinadas[catId] = (pontuacoesCombinadas[catId] ?? 0) + pontuacao * 2;
   }
 
-  if (Object.keys(combined).length === 0) {
-    return {
-      categoryId: FALLBACK_CATEGORY,
-      confidence: 'low',
-      autoDetected: false,
-      fromUserPref: false,
-      scores: [],
-    };
+  if (Object.keys(pontuacoesCombinadas).length === 0) {
+    return resultadoSemCategoria();
   }
 
-  // Stage 5: Pick winner
-  const sorted: CategoryScore[] = Object.entries(combined)
-    .map(([categoryId, score]) => ({ categoryId, score, reason: '' }))
-    .sort((a, b) => b.score - a.score);
+  // Etapa 5: escolhe a vencedora
+  const pontuacoes: PontuacaoDaCategoria[] = Object.entries(pontuacoesCombinadas)
+    .map(([categoryId, pontuacao]) => ({ categoryId, pontuacao, motivo: '' }))
+    .sort((a, b) => b.pontuacao - a.pontuacao);
 
-  const winner = sorted[0];
+  const vencedora = pontuacoes[0];
 
-
-  let confidence: CategorizationResult['confidence'];
-  if (winner.score >= 150) confidence = 'high';
-  else if (winner.score >= 70) confidence = 'medium';
-  else confidence = 'low';
+  let confianca: ResultadoDaCategorizacao['confianca'];
+  if (vencedora.pontuacao >= 150) confianca = 'alta';
+  else if (vencedora.pontuacao >= 70) confianca = 'media';
+  else confianca = 'baixa';
 
   return {
-    categoryId: winner.categoryId,
-    confidence,
-    autoDetected: !pref,
-    fromUserPref: false,
-    scores: sorted.slice(0, 5),
+    categoryId: vencedora.categoryId,
+    confianca,
+    detectadoAutomaticamente: !preferencia,
+    daPreferenciaDoUsuario: false,
+    pontuacoes: pontuacoes.slice(0, 5),
   };
 }
 
-export function categorizeBulk(
-  name: string,
-  existingPreferences?: UserPreferences | null,
+export function categorizarParaId(
+  nome: string,
+  preferenciasExistentes?: PreferenciasDoUsuario | null,
 ): string {
-  const result = categorize(name, existingPreferences);
-  return result.categoryId;
+  return categorizar(nome, preferenciasExistentes).categoryId;
 }
 
-export { FALLBACK_CATEGORY };
+export { CATEGORIA_DE_RESERVA };

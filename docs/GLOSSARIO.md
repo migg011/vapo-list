@@ -123,6 +123,36 @@ regra contínua para as fases 3–11, §1.8).
   `'stale'`) — são valores de diagnóstico; convertem para PT-BR na fase 12 junto com as
   exceções estruturadas.
 
+### Fase 3 — categorização (✅ 15/10/2026)
+
+- **Pasta/arquivos:** `services/categorization/` renomeado por dentro (`types`,
+  `normalizer`, `categorizer`, `userPreferences`, `patternDictionary`, `tokenDictionary`);
+  teste movido `categorization-audit.test.ts` → `auditoriaDaCategorizacao.test.ts`;
+  `constants/categories.ts` limpo.
+- **Funções:** `categorize` → `categorizar`, `categorizeBulk` → `categorizarParaId`,
+  `normalizeName`/`normalizeKey`/`tokenize` → `normalizarNome`/`normalizarChave`/`tokenizar`,
+  `createPreference` → `criarPreferencia`, `incrementPreference` → `incrementarPreferencia`,
+  `mergePreferences` → `mesclarPreferencias`, `buildPreferenceKey` → `montarChaveDePreferencia`,
+  `clearPreferences` → `limparPreferencias`, `getMatchingPatterns` → `buscarPadroesCorrespondentes`.
+- **Tipos:** `CategoryScore` → `PontuacaoDaCategoria`, `CategorizationResult` → `ResultadoDaCategorizacao`,
+  `UserPrefEntry` → `EntradaDePreferenciaDoUsuario`, `UserPreferences` → `PreferenciasDoUsuario`,
+  `PatternEntry` → `EntradaDePadrao`.
+- **Constantes:** `TOKEN_SCORES` → `PONTUACOES_POR_TOKEN`, `STOP_WORDS` → `PALAVRAS_DE_PARADA`,
+  `PATTERNS` → `PADROES`, `PREFERENCE_BOOST` → `BONUS_DE_PREFERENCIA`,
+  `FALLBACK_CATEGORY` → `CATEGORIA_DE_RESERVA`, `DEFAULT_CATEGORIES` → `CATEGORIAS_PADRAO`,
+  `LEGACY_CATEGORY_MAP` → `MAPEAMENTO_DE_CATEGORIAS_LEGADO`, `ITEM_STATUS` → `STATUS_DO_ITEM`
+  (chaves `PENDENTE`/`COMPRADO`/`IGNORADO`).
+- **Propriedades internas:** `score` → `pontuacao`, `reason` → `motivo`, `scores` → `pontuacoes`,
+  `pattern` → `padrao`; `confidence` → `confianca` com **valores traduzidos**
+  (`'alta' | 'media' | 'baixa'` — não persistidos).
+- **Persistidos mantidos (fase 14):** `categoryId`, `count`, `lastUsed`
+  (mapa `categorizationPreferences` no doc da sala), valores `'pending' | 'bought' | 'skip'`,
+  `name`/`color` dos objetos de categoria (tipo global `Category`), `autoDetected`/`fromUserPref`
+  do `AddItemResult`.
+- **Lição:** a varredura de consumidores precisa cobrir aspas duplas e caminhos relativos
+  (`"../categorization/categorizer"`) — o grep com aspas simples perdeu `convertNFCeItems`;
+  o `tsc` pegou.
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.

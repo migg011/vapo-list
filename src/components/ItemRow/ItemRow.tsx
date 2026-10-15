@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { CircleCheckBig, Circle, Trash2, Pause, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from './ItemRow.module.css';
-import { ITEM_STATUS } from '@/constants/categories';
+import { STATUS_DO_ITEM } from '@/constants/categories';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import { PRECO_MAXIMO } from '@/utils/validation/validateItemName';
 import { categoriesEqual, type ItemRowProps } from './categoriesEqual';
@@ -24,8 +24,8 @@ function ItemRowComponent({
   onUpdateName,
   forwardedRef,
 }: ItemRowComponentProps) {
-  const isBought = item.status === ITEM_STATUS.BOUGHT;
-  const isSkip = item.status === ITEM_STATUS.SKIP;
+  const isBought = item.status === STATUS_DO_ITEM.COMPRADO;
+  const isSkip = item.status === STATUS_DO_ITEM.IGNORADO;
   const stateClass = isBought ? styles.bought : isSkip ? styles.skip : '';
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
