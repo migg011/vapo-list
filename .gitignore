@@ -30,3 +30,6 @@ dist-ssr
 # Generated during build
 src/generated/
 public/version.json
+
+# Regras locais para agentes de IA — nunca versionar
+AGENTS.md

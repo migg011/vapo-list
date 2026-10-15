@@ -1,0 +1,57 @@
+name: Firestore Rules
+
+# As regras mudam pouco e devem ser validadas SEMPRE que alteradas.
+# O filtro de arquivos vive em `on.paths` (não existe contexto github.changed_files).
+on:
+  push:
+    branches: [main]
+    paths: ['firestore.rules']
+  pull_request:
+    branches: [main]
+    paths: ['firestore.rules']
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  validar:
+    name: Validar regras (emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install Firebase CLI
+        run: npm i -g firebase-tools
+
+      - name: Load rules in emulator
+        # O emulator falha na inicialização se a sintaxe das regras estiver inválida.
+        run: firebase emulators:exec --only firestore --project demo-test "echo 'regras carregadas'"
+
+  publicar:
+    name: Deploy Firestore Rules
+    runs-on: ubuntu-latest
+    needs: [validar]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install Firebase CLI
+        run: npm i -g firebase-tools
+
+      - name: Deploy rules
+        run: firebase deploy --only firestore:rules --project=${{ secrets.FIREBASE_PROJECT_ID }} --token=${{ secrets.FIREBASE_TOKEN }}
