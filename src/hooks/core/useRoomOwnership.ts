@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { COLECAO_SALAS } from "@/services/persistencia/caminhos";
 import { cascadeDeleteRoom } from "@/services/roomCleanup.service";
 
 export function useRoomOwnership(
@@ -21,7 +22,7 @@ export function useRoomOwnership(
     if (!sharedListId || !currentUserId) return false;
     try {
       if (!db) return false;
-      const snap = await getDoc(doc(db, "salas", sharedListId));
+      const snap = await getDoc(doc(db, COLECAO_SALAS, sharedListId));
       if (!snap.exists()) return false;
       return snap.data().ownerId === currentUserId;
     } catch {

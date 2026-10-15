@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { COLECAO_SALAS, caminhoDaSala } from "@/services/persistencia/caminhos";
 import { normalizeKey } from '@/services/categorization/normalizer';
 import { recordWriteEvent } from '@/services/offline';
 import { writeThrough } from '@/services/offline/writeThrough';
@@ -13,7 +14,7 @@ import type { UserPreferences, UserPrefEntry } from '@/services/categorization/t
 
 const ROOM_DOC = (roomId: string) => {
   if (!db) throw new Error('Firestore not initialized');
-  return doc(db, 'salas', roomId);
+  return doc(db, COLECAO_SALAS, roomId);
 };
 
 interface UseUserPreferencesOptions {
@@ -42,13 +43,13 @@ export function useUserPreferences({
       onPreferencesChange(next);
 
       writeThrough(
-        `salas/${sharedListId}`,
+        caminhoDaSala(sharedListId),
         'setDoc',
         { categorizationPreferences: next },
         () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true }),
         { priority: 'low' },
       ).catch((err) => {
-        recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+        recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
         if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao salvar preferência:", err);
       });
     },
@@ -59,13 +60,13 @@ export function useUserPreferences({
     if (!ready || !sharedListId) return;
     onPreferencesChange({});
     writeThrough(
-      `salas/${sharedListId}`,
+      caminhoDaSala(sharedListId),
       'setDoc',
       { categorizationPreferences: {} },
       () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true }),
       { priority: 'low' },
     ).catch((err) => {
-      recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+      recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
       if (import.meta.env.DEV) console.warn("[UserPreferences] Falha ao resetar preferências:", err);
     });
   }, [sharedListId, ready, onPreferencesChange]);

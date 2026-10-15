@@ -2,6 +2,15 @@ import { startTransition, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { recordWriteEvent } from "@/services/offline";
+import {
+  COLECAO_SALAS,
+  caminhoDaSala,
+  caminhoDoItem,
+  caminhoDaColecaoDeItens,
+  caminhoDaColecaoDeHistorico,
+  segmentosDaColecaoDeItens,
+  segmentosDaColecaoDeHistorico,
+} from "@/services/persistencia/caminhos";
 
 import {
   areCategoriesEqual,
@@ -99,7 +108,7 @@ export function useFirebaseSync(
     };
 
     // Probe room existence instead of fixed grace timer
-    getDoc(doc(db, "salas", sharedListId)).then((snap) => {
+    getDoc(doc(db, COLECAO_SALAS, sharedListId)).then((snap) => {
       if (!isMounted || cancelled || sessionEnded || bootstrapConfirmed) return;
       if (!snap.exists() || snap.data()?.status === "deleted") {
         triggerSessionEnd("not_found");
@@ -108,9 +117,9 @@ export function useFirebaseSync(
       console.warn("[FirebaseSync] Room probe failed (non-critical):", err);
     });
 
-    const salaDoc = doc(db, "salas", sharedListId);
-    const itemsCol = collection(db, "salas", sharedListId, "items");
-    const historicoCol = collection(db, "salas", sharedListId, "historico");
+    const salaDoc = doc(db, COLECAO_SALAS, sharedListId);
+    const itemsCol = collection(db, ...segmentosDaColecaoDeItens(sharedListId));
+    const historicoCol = collection(db, ...segmentosDaColecaoDeHistorico(sharedListId));
 
     let salaConfirmedFromServer = false;
 
@@ -137,7 +146,7 @@ export function useFirebaseSync(
       }
 
       if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && salaConfirmedFromServer) {
-        recordWriteEvent({ operationId: `snapshot-sala-stale-discard-${Date.now()}`, path: `salas/${sharedListId}`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        recordWriteEvent({ operationId: `snapshot-sala-stale-discard-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
         return;
       }
 
@@ -187,7 +196,7 @@ export function useFirebaseSync(
       // Ignore snapshots while local writes are pending — avoids UI flicker
       // from the race between optimistic local state and server confirmation
       if (snap.metadata.hasPendingWrites) {
-        recordWriteEvent({ operationId: `snapshot-items-pending-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+        recordWriteEvent({ operationId: `snapshot-items-pending-${Date.now()}`, path: caminhoDaColecaoDeItens(sharedListId), operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
         return;
       }
 
@@ -196,7 +205,7 @@ export function useFirebaseSync(
       }
 
       if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && hasConfirmedFromServer) {
-        recordWriteEvent({ operationId: `snapshot-items-stale-discard-${Date.now()}`, path: `salas/${sharedListId}/items`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        recordWriteEvent({ operationId: `snapshot-items-stale-discard-${Date.now()}`, path: caminhoDaColecaoDeItens(sharedListId), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
         return;
       }
 
@@ -210,7 +219,7 @@ export function useFirebaseSync(
         const currentVersion = existing?.authorityVersion ?? 0;
 
         if (incomingVersion < currentVersion) {
-          recordWriteEvent({ operationId: `snapshot-items-version-stale-${Date.now()}`, path: `salas/${sharedListId}/items/${d.id}`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: `version_regression:local=${currentVersion}>snapshot=${incomingVersion}` });
+          recordWriteEvent({ operationId: `snapshot-items-version-stale-${Date.now()}`, path: caminhoDoItem(sharedListId, d.id), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: `version_regression:local=${currentVersion}>snapshot=${incomingVersion}` });
           remote.push(existing!);
           continue;
         }
@@ -232,7 +241,7 @@ export function useFirebaseSync(
     const unsubHistorico = onSnapshot(historicoCol, (snap) => {
       if (!isMounted || sessionEnded) return;
       if (snap.metadata.hasPendingWrites) {
-        recordWriteEvent({ operationId: `snapshot-historico-pending-${Date.now()}`, path: `salas/${sharedListId}/historico`, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+        recordWriteEvent({ operationId: `snapshot-historico-pending-${Date.now()}`, path: caminhoDaColecaoDeHistorico(sharedListId), operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
       }
 
       if (!snap.metadata.fromCache) {
@@ -240,7 +249,7 @@ export function useFirebaseSync(
       }
 
       if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && histConfirmedFromServer) {
-        recordWriteEvent({ operationId: `snapshot-historico-stale-discard-${Date.now()}`, path: `salas/${sharedListId}/historico`, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        recordWriteEvent({ operationId: `snapshot-historico-stale-discard-${Date.now()}`, path: caminhoDaColecaoDeHistorico(sharedListId), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
         return;
       }
 

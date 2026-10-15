@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { DEFAULT_CATEGORIES } from "@/constants/categories";
 import { useUserPreferences } from "../firebase/useUserPreferences";
@@ -30,11 +31,11 @@ type CustomCategoriesUpdater =
 
 const salaDoc = (id: string) => {
   if (!db) throw new Error('Firestore not initialized');
-  return doc(db, "salas", id);
+  return doc(db, COLECAO_SALAS, id);
 };
 const itemDoc = (listId: string, itemId: string) => {
   if (!db) throw new Error('Firestore not initialized');
-  return doc(db, "salas", listId, "items", itemId);
+  return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
 export function useCategoryManagement(
@@ -85,11 +86,11 @@ export function useCategoryManagement(
     onSetCustomCategories?.((prev) => ({ ...(prev ?? {}), [k]: categoryId }));
 
     writeThrough(
-      `salas/${sharedListId}`,
+      caminhoDaSala(sharedListId),
       'writeBatch',
       [
-        { type: 'update' as const, path: `salas/${sharedListId}`, data: { [`customCategories.${k}`]: categoryId } },
-        { type: 'update' as const, path: `salas/${sharedListId}/items/${id}`, data: { categoryId, updatedAt: markTimestamp(), editVersion: (item.editVersion ?? 0) + 1 } },
+        { type: 'update' as const, path: caminhoDaSala(sharedListId), data: { [`customCategories.${k}`]: categoryId } },
+        { type: 'update' as const, path: caminhoDoItem(sharedListId, id), data: { categoryId, updatedAt: markTimestamp(), editVersion: (item.editVersion ?? 0) + 1 } },
       ],
       async () => {
         const batch = [
@@ -117,7 +118,7 @@ export function useCategoryManagement(
     if (categoriesRef.current.some((c) => c.id === id)) return id;
     const next = [...categoriesRef.current, { id, name: trimmed, color: "#8A867C" }];
     writeThrough(
-      `salas/${sharedListId}`,
+      caminhoDaSala(sharedListId),
       'setDoc',
       { categories: next },
       () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
@@ -139,7 +140,7 @@ export function useCategoryManagement(
     const orphans = itemsRef.current.filter((it) => it.categoryId === categoryId);
     const orphanOps = orphans.map((it) => ({
       type: 'update' as const,
-      path: `salas/${sharedListId}/items/${it.id}`,
+      path: caminhoDoItem(sharedListId, it.id),
       data: {
         categoryId: 'outros',
         updatedAt: markTimestamp(),
@@ -148,10 +149,10 @@ export function useCategoryManagement(
     }));
 
     writeThrough(
-      `salas/${sharedListId}`,
+      caminhoDaSala(sharedListId),
       'writeBatch',
       [
-        { type: 'update' as const, path: `salas/${sharedListId}`, data: { categories: next } },
+        { type: 'update' as const, path: caminhoDaSala(sharedListId), data: { categories: next } },
         ...orphanOps,
       ],
       async () => {
@@ -176,7 +177,7 @@ export function useCategoryManagement(
     if (!ready) return;
     onSetCustomCategories?.({});
     writeThrough(
-      `salas/${sharedListId}`,
+      caminhoDaSala(sharedListId),
       'setDoc',
       { customCategories: {} },
       () => setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true }),

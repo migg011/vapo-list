@@ -9,6 +9,12 @@ import {
   collection,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import {
+  caminhoDoItem,
+  caminhoDaColecaoDeItens,
+  segmentosDoItem,
+  segmentosDaColecaoDeItens,
+} from "@/services/persistencia/caminhos";
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
@@ -50,7 +56,7 @@ interface UseItemOperationsResult {
 
 const itemDoc = (listId: string, itemId: string) => {
   if (!db) throw new Error('Firestore not initialized');
-  return doc(db, "salas", listId, "items", itemId);
+  return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
 // Rollback apenas para rejeições explícitas do servidor (regras de segurança).
@@ -209,7 +215,7 @@ export function useItemOperations(
         };
 
         writeThrough(
-          `salas/${sharedListId}/items/${existing.id}`,
+          caminhoDoItem(sharedListId, existing.id),
           'updateDoc',
           mergedPayload,
           () => {
@@ -247,7 +253,7 @@ export function useItemOperations(
 
       // ID determinístico gerado no cliente, antes da rede.
       if (!db) return { kind: "error", error: "Firebase não disponível" };
-      const itemsCol = collection(db, "salas", sharedListId!, "items");
+      const itemsCol = collection(db, ...segmentosDaColecaoDeItens(sharedListId!));
       const newItemRef = doc(itemsCol);
       const itemId = newItemRef.id;
 
@@ -272,7 +278,7 @@ export function useItemOperations(
       } as Partial<Item>);
 
       writeThrough(
-        `salas/${sharedListId}/items/${itemId}`,
+        caminhoDoItem(sharedListId, itemId),
         'setDoc',
         { ...payload!, editVersion: 0 },
         () => setDoc(newItemRef, { ...payload!, editVersion: 0 }),
@@ -308,7 +314,7 @@ export function useItemOperations(
     if (!item) return Promise.resolve();
     removeOptimistically(id);
     return writeThrough(
-      `salas/${sharedListId}/items/${id}`,
+      caminhoDoItem(sharedListId, id),
       'deleteDoc',
       null,
       () => deleteDoc(itemDoc(sharedListId!, id)),
@@ -340,7 +346,7 @@ export function useItemOperations(
     }
     applyPatch(id, patch);
     writeThrough(
-      `salas/${sharedListId}/items/${id}`,
+      caminhoDoItem(sharedListId, id),
       'updateDoc',
       { ...reconciled.writePayload, editVersion: patch.editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), {
@@ -374,7 +380,7 @@ export function useItemOperations(
     const editVersion = nextEditVersion(item);
     applyPatch(id, { name: trimmedName, editVersion });
     writeThrough(
-      `salas/${sharedListId}/items/${id}`,
+      caminhoDoItem(sharedListId, id),
       'updateDoc',
       { name: trimmedName, updatedAt: markTimestamp(), editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), { name: trimmedName, updatedAt: serverTimestamp(), editVersion }),
@@ -412,7 +418,7 @@ export function useItemOperations(
     }
     applyPatch(id, patch);
     writeThrough(
-      `salas/${sharedListId}/items/${id}`,
+      caminhoDoItem(sharedListId, id),
       'updateDoc',
       { ...reconciled.writePayload, editVersion: patch.editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), {
@@ -445,7 +451,7 @@ export function useItemOperations(
     const editVersion = nextEditVersion(item);
     applyPatch(id, { status: newStatus, editVersion });
     writeThrough(
-      `salas/${sharedListId}/items/${id}`,
+      caminhoDoItem(sharedListId, id),
       'updateDoc',
       { status: newStatus, updatedAt: markTimestamp(), editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
@@ -471,7 +477,7 @@ export function useItemOperations(
     const editVersion = nextEditVersion(item);
     applyPatch(id, { status: newStatus, editVersion });
     writeThrough(
-      `salas/${sharedListId}/items/${id}`,
+      caminhoDoItem(sharedListId, id),
       'updateDoc',
       { status: newStatus, updatedAt: markTimestamp(), editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
@@ -503,11 +509,11 @@ const resetAll = useCallback(async () => {
 
     const batchOps = itemsRef.current.map((it) => ({
       type: 'update' as const,
-      path: `salas/${sharedListId}/items/${it.id}`,
+      path: caminhoDoItem(sharedListId, it.id),
       data: { status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(it) },
     }));
     const result = await writeThrough(
-      `salas/${sharedListId}/items`,
+      caminhoDaColecaoDeItens(sharedListId),
       'writeBatch',
       batchOps,
       () => {
@@ -539,10 +545,10 @@ const resetAll = useCallback(async () => {
 
     const batchOps = itemsRef.current.map((it) => ({
       type: 'delete' as const,
-      path: `salas/${sharedListId}/items/${it.id}`,
+      path: caminhoDoItem(sharedListId, it.id),
     }));
     const result = await writeThrough(
-      `salas/${sharedListId}/items`,
+      caminhoDaColecaoDeItens(sharedListId),
       'writeBatch',
       batchOps,
       () => {
@@ -573,11 +579,11 @@ const resetAll = useCallback(async () => {
 
     const batchOps = pendingItems.map((it) => ({
       type: 'update' as const,
-      path: `salas/${sharedListId}/items/${it.id}`,
+      path: caminhoDoItem(sharedListId, it.id),
       data: { status: ITEM_STATUS.BOUGHT, editVersion: nextEditVersion(it) },
     }));
     const result = await writeThrough(
-      `salas/${sharedListId}/items`,
+      caminhoDaColecaoDeItens(sharedListId),
       'writeBatch',
       batchOps,
       () => {
@@ -679,13 +685,13 @@ const resetAll = useCallback(async () => {
 
       const updateOps = existingIdList.map((id) => ({
         type: "update" as const,
-        path: `salas/${sharedListId}/items/${id}`,
+        path: caminhoDoItem(sharedListId, id),
         data: patches[id],
       }));
 
       const newOps = newIdList.map((id) => ({
         type: "set" as const,
-        path: `salas/${sharedListId}/items/${id}`,
+        path: caminhoDoItem(sharedListId, id),
         data: patches[id],
       }));
 

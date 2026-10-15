@@ -43,58 +43,66 @@ function montarCaminho(
   return montarSegmentos(origem, ...partes).join("/");
 }
 
-/* ---------- segmentos (para doc()/collection() variádicos) ---------- */
+/*
+ * Segmentos para doc()/collection() variádicos. O retorno é TUPLA (e não
+ * string[]): o TS exige tupla para spread ocupar o parâmetro fixo `path`,
+ * senão a resolução cai no overload errado e exige CollectionReference.
+ */
 
 export const segmentosDoItem = (
   salaId: string | null | undefined,
   itemId: string | null | undefined,
-): string[] =>
-  montarSegmentos("segmentosDoItem", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS, itemId);
+): [string, string, string, string] => [
+  COLECAO_SALAS,
+  montarSegmento(salaId, "segmentosDoItem"),
+  SUBCOLECAO_ITENS,
+  montarSegmento(itemId, "segmentosDoItem"),
+];
 
 export const segmentosDoHistorico = (
   salaId: string | null | undefined,
   mesId: string | null | undefined,
-): string[] =>
-  montarSegmentos(
-    "segmentosDoHistorico",
-    COLECAO_SALAS,
-    salaId,
-    SUBCOLECAO_HISTORICO,
-    mesId,
-  );
+): [string, string, string, string] => [
+  COLECAO_SALAS,
+  montarSegmento(salaId, "segmentosDoHistorico"),
+  SUBCOLECAO_HISTORICO,
+  montarSegmento(mesId, "segmentosDoHistorico"),
+];
 
 export const segmentosDoParticipante = (
   salaId: string | null | undefined,
   usuarioId: string | null | undefined,
-): string[] =>
-  montarSegmentos(
-    "segmentosDoParticipante",
-    COLECAO_SALAS,
-    salaId,
-    SUBCOLECAO_PARTICIPANTES,
-    usuarioId,
-  );
+): [string, string, string, string] => [
+  COLECAO_SALAS,
+  montarSegmento(salaId, "segmentosDoParticipante"),
+  SUBCOLECAO_PARTICIPANTES,
+  montarSegmento(usuarioId, "segmentosDoParticipante"),
+];
 
 export const segmentosDaSubcolecao = (
   salaId: string | null | undefined,
   subcolecao: string | null | undefined,
-): string[] =>
-  montarSegmentos("segmentosDaSubcolecao", COLECAO_SALAS, salaId, subcolecao);
+): [string, string, string] => [
+  COLECAO_SALAS,
+  montarSegmento(salaId, "segmentosDaSubcolecao"),
+  montarSegmento(subcolecao, "segmentosDaSubcolecao"),
+];
 
 export const segmentosDaColecaoDeItens = (
   salaId: string | null | undefined,
-): string[] =>
-  montarSegmentos("segmentosDaColecaoDeItens", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS);
+): [string, string, string] => [
+  COLECAO_SALAS,
+  montarSegmento(salaId, "segmentosDaColecaoDeItens"),
+  SUBCOLECAO_ITENS,
+];
 
 export const segmentosDaColecaoDeHistorico = (
   salaId: string | null | undefined,
-): string[] =>
-  montarSegmentos(
-    "segmentosDaColecaoDeHistorico",
-    COLECAO_SALAS,
-    salaId,
-    SUBCOLECAO_HISTORICO,
-  );
+): [string, string, string] => [
+  COLECAO_SALAS,
+  montarSegmento(salaId, "segmentosDaColecaoDeHistorico"),
+  SUBCOLECAO_HISTORICO,
+];
 
 /* ---------- caminhos em string (fila offline, métricas, batches) ---------- */
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
+import { COLECAO_SALAS, segmentosDoParticipante } from "@/services/persistencia/caminhos";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
@@ -82,7 +83,7 @@ export function useRoomManagement(
     // O commit() só resolve quando TODAS as escritas passam; qualquer falha
     // rejeita o lote inteiro no servidor — nenhuma sala órfã, nenhum rollback.
     const batch = writeBatch(db);
-    batch.set(doc(db, "salas", listId), {
+    batch.set(doc(db, COLECAO_SALAS, listId), {
       ownerId,
       ownerName,
       createdAt: serverTimestamp(),
@@ -90,7 +91,7 @@ export function useRoomManagement(
       status: "active",
       customCategories: {},
     });
-    batch.set(doc(db, "salas", listId, "participantes", ownerId), {
+    batch.set(doc(db, ...segmentosDoParticipante(listId, ownerId)), {
       uid: ownerId,
       name: ownerName,
       joinedAt: serverTimestamp(),
@@ -112,7 +113,7 @@ export function useRoomManagement(
       throw new Error("Código inválido — use apenas letras, números e hífens");
     }
     if (!db) throw new Error("Firebase não disponível");
-    const snap = await getDoc(doc(db, "salas", trimmed));
+    const snap = await getDoc(doc(db, COLECAO_SALAS, trimmed));
     if (!snap.exists()) throw new Error("Lista não encontrada");
     const data = snap.data();
     if (data.status === "deleted") throw new Error("Lista não encontrada");
@@ -122,7 +123,7 @@ export function useRoomManagement(
     const userId = uid ?? auth?.currentUser?.uid;
     const userName = displayName || "Sem nome";
     if (userId) {
-      await setDoc(doc(db, "salas", trimmed, "participantes", userId), {
+      await setDoc(doc(db, ...segmentosDoParticipante(trimmed, userId)), {
         uid: userId,
         name: userName,
         joinedAt: serverTimestamp(),
@@ -132,7 +133,7 @@ export function useRoomManagement(
     // Re-validação determinística (promessa real, sem temporizadores):
     // a sala pode ter sido deletada enquanto o participante era gravado.
     // A navegação só ocorre se a sala ainda existir e estiver ativa.
-    const afterSnap = await getDoc(doc(db, "salas", trimmed));
+    const afterSnap = await getDoc(doc(db, COLECAO_SALAS, trimmed));
     if (!afterSnap.exists() || afterSnap.data()?.status === "deleted") {
       throw new Error("Lista não encontrada");
     }

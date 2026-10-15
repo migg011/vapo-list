@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { doc, deleteDoc, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import {
+  caminhoDoItem,
+  caminhoDaColecaoDeItens,
+  caminhoDoHistorico,
+  caminhoDaColecaoDeHistorico,
+  segmentosDoItem,
+  segmentosDoHistorico,
+} from "@/services/persistencia/caminhos";
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatting/dateUtils";
 import { storage } from "@/utils/storage";
@@ -45,11 +53,11 @@ class ExistingRecordError extends Error {
 
 const historicoDoc = (id: string, hid: string) => {
   if (!db) throw new Error('Firestore not initialized');
-  return doc(db, "salas", id, "historico", hid);
+  return doc(db, ...segmentosDoHistorico(id, hid));
 };
 const itemDoc = (listId: string, itemId: string) => {
   if (!db) throw new Error('Firestore not initialized');
-  return doc(db, "salas", listId, "items", itemId);
+  return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
 function buildMonthSnapshot(monthKey: string, items: Item[], categories: Category[]): HistoryRecord {
@@ -141,11 +149,11 @@ export function useHistoryManagement(
       const currentItems = itemsRef.current;
       const batchOps = currentItems.map((it) => ({
         type: 'update' as const,
-        path: `salas/${sharedListId}/items/${it.id}`,
+        path: caminhoDoItem(sharedListId, it.id),
         data: { status: ITEM_STATUS.PENDING },
       }));
       writeThrough(
-        `salas/${sharedListId}/items`,
+        caminhoDaColecaoDeItens(sharedListId),
         'writeBatch',
         batchOps,
         () => {
@@ -207,7 +215,7 @@ export function useHistoryManagement(
   const removeHistoryRecord = useCallback((id: string) => {
     if (!ready || !sharedListId) return;
     writeThrough(
-      `salas/${sharedListId}/historico/${id}`,
+      caminhoDoHistorico(sharedListId, id),
       'deleteDoc',
       null,
       () => deleteDoc(historicoDoc(sharedListId, id)),
@@ -221,10 +229,10 @@ export function useHistoryManagement(
     const currentHistory = historyRef.current;
     const historyOps = currentHistory.map((h) => ({
       type: 'delete' as const,
-      path: `salas/${sharedListId}/historico/${h.id}`,
+      path: caminhoDoHistorico(sharedListId, h.id),
     }));
     writeThrough(
-      `salas/${sharedListId}/historico`,
+      caminhoDaColecaoDeHistorico(sharedListId),
       'writeBatch',
       historyOps,
       () => {
