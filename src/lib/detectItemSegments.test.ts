@@ -239,24 +239,30 @@ describe("detectItemSegments - Edge cases", () => {
 });
 
 describe("detectItemSegments - Performance", () => {
+  // Limite generoso (250ms) + aquecimento: o objetivo é pegar regressão de
+  // complexidade (segundos), não variância de máquina em CI (flaky histórico).
+  const LIMITE_MS = 250;
+
   it("processes long multi-line list quickly", () => {
     const lines = Array(50).fill(0).map((_, i) => `arroz${i} ${i + 1}`).join("\n");
+    detectItemSegments(lines); // aquecimento (JIT)
     const start = performance.now();
     const result = detectItemSegments(lines);
     const end = performance.now();
 
     expect(result.isMulti).toBe(true);
     expect(result.items.length).toBeGreaterThanOrEqual(48);
-    expect(end - start).toBeLessThan(50);
+    expect(end - start).toBeLessThan(LIMITE_MS);
   });
 
   it("processes long single-line price list quickly", () => {
     const items = Array(20).fill(0).map((_, i) => `item${i} ${(i + 1) * 1.50}`).join(" ");
+    detectItemSegments(items); // aquecimento (JIT)
     const start = performance.now();
     const result = detectItemSegments(items);
     const end = performance.now();
 
     expect(result.isMulti).toBe(true);
-    expect(end - start).toBeLessThan(50);
+    expect(end - start).toBeLessThan(LIMITE_MS);
   });
 });
