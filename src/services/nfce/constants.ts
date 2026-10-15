@@ -1,6 +1,6 @@
-import { MAX_PRICE, MAX_QTY } from "@/constants/financial";
+import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constants/financeiro";
 
-export { MAX_PRICE, MAX_QTY };
+export { PRECO_MAXIMO, QUANTIDADE_MAXIMA };
 export const ACCESS_KEY_LENGTH = 44;
 export const API_ENDPOINT = "/api/lookup-nfce";
 export const QR_MULTI_ATTEMPT_COUNT = 5;

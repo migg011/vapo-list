@@ -1,5 +1,5 @@
 import { categorizeBulk } from "@/services/categorization/categorizer";
-import { inferFinancialValues } from "@/services/financial/invariant";
+import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
 import { collectSemanticCandidates, attachSemanticStatus, hydrateAllCandidates } from "@/services/semantic/staging";
 import type { SemanticCandidate } from "@/services/semantic/staging";
 import type { SemanticStatus } from "@/services/semantic/staging";
@@ -313,7 +313,7 @@ export function parseList(textoBruto: string): ParseResult {
     const categoryId = categorizeBulk(cleanedName);
     const finalName = cleanedName.toLowerCase();
 
-    const financial = inferFinancialValues({ qty, rawPrices, price, preferTotalInference: false });
+    const financial = inferirValoresFinanceiros({ qty, rawPrices, price, preferirInferenciaDeTotal: false });
 
     const semantic = attachSemanticStatus(finalName, categoryId);
 
@@ -323,19 +323,19 @@ export function parseList(textoBruto: string): ParseResult {
 
     items.push({
       name: finalName,
-      qty: financial.quantity,
+      qty: financial.quantidade,
       categoryId,
-      price: financial.unitPrice ?? price,
+      price: financial.precoUnitario ?? price,
       totalPrice: financial.totalPrice ?? undefined,
       rawPrices,
-      financialConfidence: financial.confidence ?? undefined,
-      financialIntegrity: financial.corrected
+      financialConfidence: financial.confianca ?? undefined,
+      financialIntegrity: financial.corrigido
         ? {
             corrected: true,
-            reason: financial.reason ?? "OK",
+            reason: financial.motivo ?? "OK",
             originalUnitPrice: price,
-            originalTotalPrice: financial.originalValues.totalPrice ?? undefined,
-            invariantApplied: financial.invariantApplied,
+            originalTotalPrice: financial.valoresOriginais.totalPrice ?? undefined,
+            invariantApplied: financial.invarianteAplicada,
           }
         : undefined,
       semantic,

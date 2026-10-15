@@ -103,7 +103,7 @@ import {
   clearObservers,
 } from "@/services/semantic/dictionary";
 import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
-import { safeApplySemanticToItem, createSemanticContext } from "@/services/financial/semanticGuard";
+import { aplicarEnriquecimentoSemanticoSeguro, criarContextoSemantico } from "@/services/financeiro/guardaSemantica";
 
 // ===== Helpers =====
 
@@ -154,7 +154,7 @@ function setOffline(): void {
   mockConnectionState.lastOfflineAt = Date.now();
 }
 
-/** Simula o que replayOperation faz: dequeue → reconcile → write → complete */
+/** Simula o que replayOperation faz: dequeue → reconciliar → write → complete */
 async function flushReplay(): Promise<void> {
   while (true) {
     const op = await dequeueNext();
@@ -287,9 +287,9 @@ describe("semantic-runtime-e2e", () => {
   // ================================================================
   // 2 — Stale enrichment descartado pelo semanticVersion guard
   // ================================================================
-  it("2: safeApplySemanticToItem rejeita stale enrichment (semanticVersion avançou)", () => {
+  it("2: aplicarEnriquecimentoSemanticoSeguro rejeita stale enrichment (semanticVersion avançou)", () => {
     const item = makeItem({ semanticVersion: 5 });
-    const context = createSemanticContext(item);
+    const context = criarContextoSemantico(item);
 
     const advancedItem = { ...item, semanticVersion: 6 };
     const entry = makeEntry();
@@ -305,9 +305,9 @@ describe("semantic-runtime-e2e", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(advancedItem, enrichment as import("../../financial/semanticGuard").EnrichmentPayload, context);
-    expect(result.applied).toBe(false);
-    expect(result.reason).toContain("stale");
+    const result = aplicarEnriquecimentoSemanticoSeguro(advancedItem, enrichment as import("../../financeiro/guardaSemantica").DadosDeEnriquecimento, context);
+    expect(result.aplicado).toBe(false);
+    expect(result.motivo).toContain("stale");
   });
 
   // ================================================================
@@ -362,13 +362,13 @@ describe("semantic-runtime-e2e", () => {
   });
 
   // ================================================================
-  // 6 — safeApplySemanticToItem bloqueia campos financeiros
+  // 6 — aplicarEnriquecimentoSemanticoSeguro bloqueia campos financeiros
   // ================================================================
-  it("6: safeApplySemanticToItem rejeita enrichment que contém qty/price", () => {
+  it("6: aplicarEnriquecimentoSemanticoSeguro rejeita enrichment que contém qty/price", () => {
     // Item financeiramente NAO resolvido: o bloqueio ocorre na checagem
     // de campos financeiros (não na regra de monotonia)
     const item = makeItem({ totalPrice: 15.5 });
-    const context = createSemanticContext(item);
+    const context = criarContextoSemantico(item);
     const enrichment: Record<string, unknown> = {
       canonicalFingerprint: "fp",
       canonicalName: "Test",
@@ -381,15 +381,15 @@ describe("semantic-runtime-e2e", () => {
       price: 0.01,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment as unknown as import("../../financial/semanticGuard").EnrichmentPayload, context);
-    expect(result.applied).toBe(false);
-    expect(result.reason).toContain("financial");
+    const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment as unknown as import("../../financeiro/guardaSemantica").DadosDeEnriquecimento, context);
+    expect(result.aplicado).toBe(false);
+    expect(result.motivo).toContain("financial");
   });
 
   // ================================================================
   // 7 — registerFromRaw → observer → enrichItemFromDictionary em cadeia
   // ================================================================
-  it("7: registerFromRaw → onDictionaryUpdate → enrichItemFromDictionary → safeApplySemanticToItem", async () => {
+  it("7: registerFromRaw → onDictionaryUpdate → enrichItemFromDictionary → aplicarEnriquecimentoSemanticoSeguro", async () => {
     // totalPrice divergente de qty x price: enrichment semântico pode aplicar
     const item = makeItem({ qty: 2, price: 10, totalPrice: 19 });
     let enrichmentResult: { applied: boolean; reason?: string } | null = null;

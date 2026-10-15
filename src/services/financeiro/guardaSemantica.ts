@@ -1,31 +1,31 @@
 import type { Item, WritePayload } from "@/types";
-import { recordFinancialMetric } from "./metrics";
+import { registrarMetricaFinanceira } from "./metricas";
 
 /**
  * Contexto capturado no momento do agendamento de um job de hydration/enrichment.
  * Usado para detectar respostas async obsoletas (late async mutation).
  */
-export interface SemanticContext {
-  contextId: string;
+export interface ContextoSemantico {
+  idDoContexto: string;
   /** semanticVersion do item no momento do agendamento */
   semanticVersion: number;
   /** Timestamp do agendamento */
-  capturedAt: number;
+  capturadoEm: number;
   /** Snapshot financeiro do item no momento do agendamento */
-  financialSnapshot: {
+  snapshotFinanceiro: {
     qty: number;
     price: number | undefined;
     totalPrice: number | undefined;
   };
   /** updatedAt do item no momento do agendamento (se disponível) */
-  capturedUpdatedAt?: number;
+  updatedAtCapturado?: number;
 }
 
 /**
  * Payload permitido do pipeline semântico.
  * Contém APENAS campos semânticos — NENHUM campo financeiro.
  */
-export interface EnrichmentPayload {
+export interface DadosDeEnriquecimento {
   canonicalFingerprint: string;
   canonicalName: string;
   displayName: string;
@@ -37,34 +37,34 @@ export interface EnrichmentPayload {
   normalizerVersion?: string;
 }
 
-export interface SafeApplyResult {
-  applied: boolean;
-  reason?: string;
+export interface ResultadoDaAplicacaoSegura {
+  aplicado: boolean;
+  motivo?: string;
   item?: Item;
 }
 
-let contextCounter = 0;
+let contadorDeContexto = 0;
 
 /**
- * Cria um SemanticContext a partir do estado atual do item.
+ * Cria um ContextoSemantico a partir do estado atual do item.
  * Chamado no momento do agendamento do hydration/enrichment.
  */
-export function createSemanticContext(item: Item): SemanticContext {
-  contextCounter++;
+export function criarContextoSemantico(item: Item): ContextoSemantico {
+  contadorDeContexto++;
   return {
-    contextId: `ctx-${Date.now()}-${contextCounter}`,
+    idDoContexto: `ctx-${Date.now()}-${contadorDeContexto}`,
     semanticVersion: item.semanticVersion ?? 0,
-    capturedAt: Date.now(),
-    financialSnapshot: {
+    capturadoEm: Date.now(),
+    snapshotFinanceiro: {
       qty: item.qty,
       price: item.price,
       totalPrice: item.totalPrice,
     },
-    capturedUpdatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : undefined,
+    updatedAtCapturado: typeof item.updatedAt === 'number' ? item.updatedAt : undefined,
   };
 }
 
-export const ALLOWED_SEMANTIC_FIELDS = new Set([
+export const CAMPOS_SEMANTICOS_PERMITIDOS = new Set([
   "canonicalFingerprint",
   "canonicalName",
   "displayName",
@@ -76,7 +76,7 @@ export const ALLOWED_SEMANTIC_FIELDS = new Set([
   "normalizerVersion",
 ]);
 
-const FINANCIAL_FIELDS = new Set([
+const CAMPOS_FINANCEIROS = new Set([
   "qty",
   "price",
   "totalPrice",
@@ -91,11 +91,11 @@ const FINANCIAL_FIELDS = new Set([
  * Se sim, a operação deve ser bloqueada — o runtime semântico não tem
  * autoridade sobre valores monetários.
  */
-export function enrichmentContainsFinancialFields(
-  payload: EnrichmentPayload,
+export function enriquecimentoContemCamposFinanceiros(
+  payload: DadosDeEnriquecimento,
 ): string | null {
   for (const key of Object.keys(payload)) {
-    if (FINANCIAL_FIELDS.has(key)) {
+    if (CAMPOS_FINANCEIROS.has(key)) {
       return key;
     }
   }
@@ -106,16 +106,16 @@ export function enrichmentContainsFinancialFields(
  * Verifica se o enrichment response está stale comparando o snapshot
  * financeiro capturado no agendamento com o estado atual do item.
  */
-export function isEnrichmentStale(
-  context: SemanticContext,
+export function enriquecimentoEstaObsoleto(
+  context: ContextoSemantico,
   currentItem: Item,
 ): boolean {
-  const currentVersion = currentItem.semanticVersion;
-  if (currentVersion !== undefined && currentVersion > context.semanticVersion) {
+  const versaoAtual = currentItem.semanticVersion;
+  if (versaoAtual !== undefined && versaoAtual > context.semanticVersion) {
     return true;
   }
 
-  const snap = context.financialSnapshot;
+  const snap = context.snapshotFinanceiro;
   if (currentItem.qty !== snap.qty) return true;
   if (currentItem.price !== snap.price) return true;
   if (currentItem.totalPrice !== snap.totalPrice) return true;
@@ -129,7 +129,7 @@ export function isEnrichmentStale(
  * Valores financeiros resolvidos NUNCA podem ser alterados por
  * mutações semânticas.
  */
-export function isFinanciallyResolved(item: Item): boolean {
+export function estaFinanceiramenteResolvido(item: Item): boolean {
   if (item.totalPrice === undefined || item.price === undefined) return false;
   if (item.price < 0 || item.qty < 1) return false;
   const expected = Math.round(item.price * item.qty * 100) / 100;
@@ -148,63 +148,63 @@ export function isFinanciallyResolved(item: Item): boolean {
  * 4. Se totalPrice já está financeiramente resolvido (qty × price),
  *    nenhuma mutação semântica pode alterá-lo indiretamente
  *
- * Retorna { applied: true, item } em caso de sucesso,
- * ou { applied: false, reason } em caso de rejeição.
+ * Retorna { aplicado: true, item } em caso de sucesso,
+ * ou { aplicado: false, motivo } em caso de rejeição.
  */
-export function safeApplySemanticToItem(
+export function aplicarEnriquecimentoSemanticoSeguro(
   existingItem: Item,
-  enrichment: EnrichmentPayload,
-  context: SemanticContext,
-): SafeApplyResult {
-  if (isEnrichmentStale(context, existingItem)) {
-    recordFinancialMetric("semanticGuardDiscardStale", 1);
+  enrichment: DadosDeEnriquecimento,
+  context: ContextoSemantico,
+): ResultadoDaAplicacaoSegura {
+  if (enriquecimentoEstaObsoleto(context, existingItem)) {
+    registrarMetricaFinanceira("guardaSemanticaDescartesObsoletos", 1);
     const result = {
-      applied: false,
-      reason: `Enrichment stale: semanticVersion changed (ctx:${context.semanticVersion}, current:${existingItem.semanticVersion ?? 0}) or financial snapshot diverged`,
+      aplicado: false,
+      motivo: `Enrichment stale: semanticVersion alterou (ctx:${context.semanticVersion}, current:${existingItem.semanticVersion ?? 0}) or financial snapshot diverged`,
     };
     return result;
   }
 
   // Guard de Estado Estável: item já enriquecido → não re-aplicar
   if ((existingItem.semanticVersion ?? 0) > 0) {
-    recordFinancialMetric("semanticGuardAlreadyEnriched", 1);
-    const result = { applied: false, reason: "item already enriched (semanticVersion > 0)" };
+    registrarMetricaFinanceira("guardaSemanticaJaEnriquecidos", 1);
+    const result = { aplicado: false, motivo: "item already enriched (semanticVersion > 0)" };
     return result;
   }
 
-  if (isFinanciallyResolved(existingItem)) {
-    recordFinancialMetric("semanticGuardFinancialMonotonicity", 1);
+  if (estaFinanceiramenteResolvido(existingItem)) {
+    registrarMetricaFinanceira("guardaSemanticaMonotonicidadeFinanceira", 1);
     const result = {
-      applied: false,
-      reason: "Item is financially resolved (totalPrice === qty * price); semantic mutation not allowed",
+      aplicado: false,
+      motivo: "Item is financially resolved (totalPrice === qty * price); semantic mutation not allowed",
     };
     return result;
   }
 
-  const forbiddenField = enrichmentContainsFinancialFields(
-    enrichment as EnrichmentPayload,
+  const campoProibido = enriquecimentoContemCamposFinanceiros(
+    enrichment as DadosDeEnriquecimento,
   );
-  if (forbiddenField) {
-    recordFinancialMetric("semanticGuardBlockFinancialField", 1);
+  if (campoProibido) {
+    registrarMetricaFinanceira("guardaSemanticaBloqueiosDeCampoFinanceiro", 1);
     return {
-      applied: false,
-      reason: `Enrichment contains financial field "${forbiddenField}" — semantic pipeline lacks authority over monetary values`,
+      aplicado: false,
+      motivo: `Enrichment contains financial field "${campoProibido}" — semantic pipeline lacks authority over monetary values`,
     };
   }
 
-  const updatedItem: Item = {
+  const itemAtualizado: Item = {
     ...existingItem,
   };
 
-  for (const key of ALLOWED_SEMANTIC_FIELDS) {
+  for (const key of CAMPOS_SEMANTICOS_PERMITIDOS) {
     const val = (enrichment as unknown as Record<string, unknown>)[key];
     if (val !== undefined) {
-      (updatedItem as unknown as Record<string, unknown>)[key] = val;
+      (itemAtualizado as unknown as Record<string, unknown>)[key] = val;
     }
   }
 
-  recordFinancialMetric("semanticGuardApplied", 1);
-  return { applied: true, item: updatedItem };
+  registrarMetricaFinanceira("guardaSemanticaAplicados", 1);
+  return { aplicado: true, item: itemAtualizado };
 }
 
 /**
@@ -212,12 +212,12 @@ export function safeApplySemanticToItem(
  * Remove qualquer campo financeiro que possa ter sido incluído erroneamente.
  * Usado como rede de segurança (safety net) antes de qualquer write.
  */
-export function stripFinancialFields(
+export function removerCamposFinanceiros(
   payload: WritePayload,
 ): WritePayload {
   const clean: WritePayload = {};
   for (const [key, value] of Object.entries(payload)) {
-    if (!FINANCIAL_FIELDS.has(key)) {
+    if (!CAMPOS_FINANCEIROS.has(key)) {
       (clean as Record<string, unknown>)[key] = value;
     }
   }

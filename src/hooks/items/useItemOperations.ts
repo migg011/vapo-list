@@ -20,14 +20,14 @@ import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
 import { categorize } from "@/services/categorization/categorizer";
 import { categoryKey } from "@/utils/data/guessCategory";
-import { validateItemName, sanitizePrice, MAX_PRICE, MAX_QTY } from "@/utils/validation/validateItemName";
+import { validateItemName, sanitizePrice, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utils/validation/validateItemName";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { ITEM_STATUS } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { normalizeProductNameSync } from "@/services/semantic/normalizer";
 import { saveProductMapping } from "@/services/semantic/productMappings";
-import { reconcileCausalPatch } from "@/services/financial/reconciliator";
-import { createCausalPatch } from "@/services/financial/causalPatch";
+import { reconciliarPatchCausal } from "@/services/financeiro/reconciliador";
+import { criarPatchCausal } from "@/services/financeiro/patchCausal";
 import type { Item, AddItemResult, WritePayload } from "@/types";
 import type { UserPreferences } from "@/services/categorization/types";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
@@ -199,18 +199,18 @@ export function useItemOperations(
       if (existing) {
         const targetQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
         const mergeQty = Math.max(1, targetQty - (existing.qty || 0));
-        const causal = createCausalPatch(existing, 'merge_add', { qty: existing.qty + mergeQty });
-        const reconciled = reconcileCausalPatch(existing, causal);
-        if ('discarded' in reconciled) {
+        const causal = criarPatchCausal(existing, 'merge_add', { qty: existing.qty + mergeQty });
+        const reconciled = reconciliarPatchCausal(existing, causal);
+        if ('descartado' in reconciled) {
           return { kind: 'error', error: 'Mutação stale — estado avançou' };
         }
-        const nextQty = reconciled.writePayload.qty ?? (existing.qty + mergeQty);
+        const nextQty = reconciled.payloadDeEscrita.qty ?? (existing.qty + mergeQty);
 
         // Otimista: soma instantânea na UI.
         applyPatch(existing.id, { qty: nextQty, status: ITEM_STATUS.PENDING, editVersion: nextEditVersion(existing) });
 
         const mergedPayload = {
-          ...reconciled.writePayload,
+          ...reconciled.payloadDeEscrita,
           editVersion: nextEditVersion(existing),
         };
 
@@ -337,21 +337,21 @@ export function useItemOperations(
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
-    const causal = createCausalPatch(item, 'qty_change', { qty: item.qty + delta });
-    const reconciled = reconcileCausalPatch(item, causal);
-    if ('discarded' in reconciled) return;
+    const causal = criarPatchCausal(item, 'qty_change', { qty: item.qty + delta });
+    const reconciled = reconciliarPatchCausal(item, causal);
+    if ('descartado' in reconciled) return;
     const patch: Partial<Item> = { qty: item.qty + delta, editVersion: nextEditVersion(item) };
-    if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
-      patch.totalPrice = reconciled.writePayload.totalPrice as number;
+    if (reconciled.payloadDeEscrita.totalPrice !== undefined && reconciled.payloadDeEscrita.totalPrice !== null) {
+      patch.totalPrice = reconciled.payloadDeEscrita.totalPrice as number;
     }
     applyPatch(id, patch);
     writeThrough(
       caminhoDoItem(sharedListId, id),
       'updateDoc',
-      { ...reconciled.writePayload, editVersion: patch.editVersion },
+      { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), {
         qty: increment(delta),
-        totalPrice: reconciled.writePayload.totalPrice as number | null,
+        totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
         originId: causal.originId,
         updatedAt: serverTimestamp(),
@@ -409,21 +409,21 @@ export function useItemOperations(
     const safe = sanitizePrice(price);
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
-    const causal = createCausalPatch(item, 'price_change', { price: safe });
-    const reconciled = reconcileCausalPatch(item, causal);
-    if ('discarded' in reconciled) return;
+    const causal = criarPatchCausal(item, 'price_change', { price: safe });
+    const reconciled = reconciliarPatchCausal(item, causal);
+    if ('descartado' in reconciled) return;
     const patch: Partial<Item> = { price: safe ?? undefined, editVersion: nextEditVersion(item) };
-    if (reconciled.writePayload.totalPrice !== undefined && reconciled.writePayload.totalPrice !== null) {
-      patch.totalPrice = reconciled.writePayload.totalPrice as number;
+    if (reconciled.payloadDeEscrita.totalPrice !== undefined && reconciled.payloadDeEscrita.totalPrice !== null) {
+      patch.totalPrice = reconciled.payloadDeEscrita.totalPrice as number;
     }
     applyPatch(id, patch);
     writeThrough(
       caminhoDoItem(sharedListId, id),
       'updateDoc',
-      { ...reconciled.writePayload, editVersion: patch.editVersion },
+      { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
       () => updateDoc(itemDoc(sharedListId!, id), {
-        price: reconciled.writePayload.price as number | null,
-        totalPrice: reconciled.writePayload.totalPrice as number | null,
+        price: reconciled.payloadDeEscrita.price as number | null,
+        totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
         originId: causal.originId,
         updatedAt: serverTimestamp(),
@@ -439,7 +439,7 @@ export function useItemOperations(
         }
         return;
       }
-      if (reconciled.writePayload.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
+      if (reconciled.payloadDeEscrita.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
     });
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
@@ -628,9 +628,9 @@ const resetAll = useCallback(async () => {
         if (!nfceItem || !nfceItem.name || nfceItem.name.trim().length < 1) continue;
 
         const safePrice = sanitizePrice(nfceItem.price);
-        if (safePrice !== null && (safePrice < 0 || safePrice > MAX_PRICE)) continue;
+        if (safePrice !== null && (safePrice < 0 || safePrice > PRECO_MAXIMO)) continue;
 
-        const cleanQty = Math.max(1, Math.min(Math.round(nfceItem.qty ?? 1), MAX_QTY));
+        const cleanQty = Math.max(1, Math.min(Math.round(nfceItem.qty ?? 1), QUANTIDADE_MAXIMA));
         const cleanName = nfceItem.name.trim();
         const canonicalKey = normalizeForDedupSorted(cleanName);
 
@@ -641,7 +641,7 @@ const resetAll = useCallback(async () => {
         });
 
         if (existing) {
-          const newQty = Math.min((existing.qty ?? 0) + cleanQty, MAX_QTY);
+          const newQty = Math.min((existing.qty ?? 0) + cleanQty, QUANTIDADE_MAXIMA);
           const newPrice = safePrice ?? existing.price;
           const newTotalPrice = newPrice !== undefined && newPrice !== null
             ? Math.round(newPrice * newQty * 100) / 100

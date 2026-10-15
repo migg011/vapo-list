@@ -1,5 +1,5 @@
 import { parseBrazilianNumber, stripHtml, dedupeByKey, accumulateByName } from "./utils";
-import { MAX_QTY } from "./constants";
+import { QUANTIDADE_MAXIMA } from "./constants";
 import type { NFCeProduct } from "./types";
 
 const EAN_RE = /^\d{8,14}$/;
@@ -210,7 +210,7 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
       const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
       const qty = parseBrazilianNumber(raw);
       if (qty !== null && qty >= 0.001) {
-        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+        qtyVal = Math.min(Math.round(qty), QUANTIDADE_MAXIMA);
       }
     }
 
@@ -316,7 +316,7 @@ function extractFromTable(table: Element): ParseResult {
       const qty = parseBrazilianNumber(qtyRaw);
       let qtyVal: number;
       if (qty !== null && qty >= 0.001) {
-        qtyVal = Math.min(Math.round(qty), MAX_QTY);
+        qtyVal = Math.min(Math.round(qty), QUANTIDADE_MAXIMA);
       } else {
         qtyVal = 1;
       }
@@ -541,7 +541,7 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
         if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
-            qty: Math.min(Math.round(qty), MAX_QTY),
+            qty: Math.min(Math.round(qty), QUANTIDADE_MAXIMA),
             price,
             totalPrice: totalPrice ?? undefined,
           });
@@ -558,7 +558,7 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
         if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
-            qty: Math.min(Math.round(qty), MAX_QTY),
+            qty: Math.min(Math.round(qty), QUANTIDADE_MAXIMA),
             price,
           });
         }
@@ -576,7 +576,7 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
           if (hasProductWord) {
             products.push({
               name,
-              qty: Math.min(Math.round(qty), MAX_QTY),
+              qty: Math.min(Math.round(qty), QUANTIDADE_MAXIMA),
               price,
             });
           }

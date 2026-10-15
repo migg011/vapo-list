@@ -1,6 +1,6 @@
-import { MAX_PRICE, MAX_QTY } from "@/constants/financial";
+import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constants/financeiro";
 
-export { MAX_PRICE, MAX_QTY };
+export { PRECO_MAXIMO, QUANTIDADE_MAXIMA };
 
 interface ValidationResult {
   valid: boolean;
@@ -52,8 +52,8 @@ export function validateFinancialItem(price: number | undefined, qty: number): F
     if (price < 0) {
       return { valid: false, error: 'Valor não pode ser negativo', price: null, qty: 1 };
     }
-    if (price > MAX_PRICE) {
-      return { valid: false, error: `Valor máximo permitido: R$ ${MAX_PRICE.toFixed(2).replace('.', ',')}`, price: null, qty: 1 };
+    if (price > PRECO_MAXIMO) {
+      return { valid: false, error: `Valor máximo permitido: R$ ${PRECO_MAXIMO.toFixed(2).replace('.', ',')}`, price: null, qty: 1 };
     }
     safePrice = Math.round(price * 100) / 100;
   }
@@ -64,8 +64,8 @@ export function validateFinancialItem(price: number | undefined, qty: number): F
     safeQty = 1;
   } else if (qty < 1) {
     safeQty = 1;
-  } else if (qty > MAX_QTY) {
-    return { valid: false, error: `Quantidade máxima: ${MAX_QTY}`, price: safePrice, qty: 1 };
+  } else if (qty > QUANTIDADE_MAXIMA) {
+    return { valid: false, error: `Quantidade máxima: ${QUANTIDADE_MAXIMA}`, price: safePrice, qty: 1 };
   } else {
     safeQty = Math.round(qty);
   }
@@ -78,12 +78,12 @@ export function validateQuantity(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || Number.isNaN(num)) return 1;
   const rounded = Math.round(num);
-  return Math.max(1, Math.min(MAX_QTY, rounded));
+  return Math.max(1, Math.min(QUANTIDADE_MAXIMA, rounded));
 }
 
 export function sanitizePrice(raw: unknown): number | null {
   if (raw === undefined || raw === null) return null;
   const num = Number(raw);
-  if (!Number.isFinite(num) || Number.isNaN(num) || num < 0 || num > MAX_PRICE) return null;
+  if (!Number.isFinite(num) || Number.isNaN(num) || num < 0 || num > PRECO_MAXIMO) return null;
   return Math.round(num * 100) / 100;
 }

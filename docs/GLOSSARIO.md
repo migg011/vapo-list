@@ -25,7 +25,7 @@ Extensão desta lista só por decisão registrada durante a revisão da fase.
 |---|---|
 | `Firebase, Firestore, Gemini, Vercel, React, Vite, Tailwind, Node, npm` | nomes próprios de ferramenta |
 | `QR, NFC-e, ID, URL, JSON, API, HTTP, HTML, CSS` | siglas/tecnologia universais |
-| `token, cache, hook, snapshot, batch, mock, fingerprint, ean, uid` | termos consagrados no domínio/detalhamento técnico |
+| `token, cache, hook, snapshot, batch, mock, fingerprint, ean, uid, patch, parser` | termos consagrados no domínio/detalhamento técnico |
 | `dark mode, build, dev/prod` | convenção universal de UI/entrega |
 
 ## 3. Contratos que **nunca** mudam de nome
@@ -62,7 +62,7 @@ O mapa completo old→new é gerado por domínio na própria fase (grep + codemo
 
 | Fase | Domínio | Status |
 |---|---|---|
-| 2 | financeiro | ⬜ pendente |
+| 2 | financeiro | ✅ concluída (15/10/2026) |
 | 3 | categorização | ⬜ pendente |
 | 4 | semântico | ⬜ pendente |
 | 5 | nfce | ⬜ pendente |
@@ -72,6 +72,27 @@ O mapa completo old→new é gerado por domínio na própria fase (grep + codemo
 | 9 | ganchos | ⬜ pendente |
 | 10 | componentes | ⬜ pendente |
 | 11 | páginas / app | ⬜ pendente |
+
+### Fase 2 — financeiro (✅ 15/10/2026)
+
+- **Pasta/arquivos:** `services/financial/` → `services/financeiro/` (`tipos`, `invariantes`,
+  `metricas`, `reconciliador`, `patchCausal`, `guardaSemantica`); `constants/financial.ts` →
+  `constants/financeiro.ts`; testes renomeados (`caosDoPatchCausal`, `edicaoManualFinanceira`,
+  `invariantes`, `auditoriaDoPipeline`, `caosDoReconciliador`, `caosDaGuardaSemantica`).
+- **Funções/tipos:** `inferFinancialValues` → `inferirValoresFinanceiros`,
+  `reconcileCausalPatch` → `reconciliarPatchCausal`, `createCausalPatch` → `criarPatchCausal`,
+  `safeApplySemanticToItem` → `aplicarEnriquecimentoSemanticoSeguro`, `CausalPatch` → `PatchCausal`,
+  `AdjustmentReason` → `MotivoDoAjuste`, `FinancialConfidence` → `ConfiancaFinanceira`,
+  `MAX_PRICE`/`MAX_QTY` → `PRECO_MAXIMO`/`QUANTIDADE_MAXIMA` etc.
+- **Propriedades de API:** `writePayload` → `payloadDeEscrita`, `discarded` → `descartado`,
+  `applied`/`reason` (guard) → `aplicado`/`motivo`, `unitPrice`/`quantity` (resultados internos)
+  → `precoUnitario`/`quantidade`.
+- **Fora de escopo registrado:** campos espelhados do `Item` (`qty`, `price`, `totalPrice`,
+  `authorityVersion`, `originId`, `rawPrices`) e campos PERSISTIDOS dos payloads semânticos
+  (`confidence`, `canonicalFingerprint`…), valores de enum (`'pending'`,
+  `'UNIT_DUPLICATED_FROM_TOTAL'`) — mudam na fase 14 / na fase própria dos campos.
+  **Lição:** `confidence` do payload de enriquecimento é gravado no documento do item;
+  a suíte pegou a tentativa de renomeio e o nome foi revertido.
 
 ## 6. Como propor um nome novo
 

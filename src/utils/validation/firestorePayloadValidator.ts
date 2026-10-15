@@ -16,7 +16,7 @@
  */
 
 import { serverTimestamp, FieldValue } from 'firebase/firestore';
-import { validateItemName, sanitizePrice, validateQuantity, MAX_PRICE, MAX_QTY } from './validateItemName';
+import { validateItemName, sanitizePrice, validateQuantity, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from './validateItemName';
 
 export interface ItemCreatePayload {
   id: string;
@@ -66,7 +66,7 @@ export function createItemPayload(
 
   // Normalizar qty (deve ser positivo integer)
   const cleanQty = validateQuantity(qty);
-  if (cleanQty < 1 || cleanQty > MAX_QTY) {
+  if (cleanQty < 1 || cleanQty > QUANTIDADE_MAXIMA) {
     return null;
   }
 
@@ -77,9 +77,9 @@ export function createItemPayload(
     return null;
   }
 
-  // Normalizar price (null ou 0-MAX_PRICE)
+  // Normalizar price (null ou 0-PRECO_MAXIMO)
   const cleanPrice = sanitizePrice(price);
-  if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > MAX_PRICE)) {
+  if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > PRECO_MAXIMO)) {
     return null;
   }
 
@@ -127,7 +127,7 @@ export function updateItemPayload(
   // Se qty está sendo atualizado
   if ('qty' in partialUpdate) {
     const cleanQty = validateQuantity(partialUpdate.qty);
-    if (cleanQty < 1 || cleanQty > MAX_QTY) {
+    if (cleanQty < 1 || cleanQty > QUANTIDADE_MAXIMA) {
       return null;
     }
     payload.qty = cleanQty;
@@ -146,7 +146,7 @@ export function updateItemPayload(
   // Se price está sendo atualizado
   if ('price' in partialUpdate) {
     const cleanPrice = sanitizePrice(partialUpdate.price);
-    if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > MAX_PRICE)) {
+    if (cleanPrice !== null && (cleanPrice < 0 || cleanPrice > PRECO_MAXIMO)) {
       return null;
     }
     payload.price = cleanPrice ?? null;

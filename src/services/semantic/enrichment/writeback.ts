@@ -6,11 +6,11 @@ import type { Item, WritePayload } from "@/types";
 import type { SemanticDictionaryEntry } from "../types";
 import { caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import {
-  createSemanticContext,
-  safeApplySemanticToItem,
-  ALLOWED_SEMANTIC_FIELDS,
-} from "@/services/financial/semanticGuard";
-import type { EnrichmentPayload, SemanticContext } from "@/services/financial/semanticGuard";
+  criarContextoSemantico,
+  aplicarEnriquecimentoSemanticoSeguro,
+  CAMPOS_SEMANTICOS_PERMITIDOS,
+} from "@/services/financeiro/guardaSemantica";
+import type { DadosDeEnriquecimento, ContextoSemantico } from "@/services/financeiro/guardaSemantica";
 
 export interface EnrichWriteBackResult {
   applied: boolean;
@@ -27,24 +27,24 @@ export async function enrichItemFromDictionary(
   // atual. Isso ativa estruturalmente o guard de stale (semanticGuard) e a
   // comparação de editVersion no caminho de produção.
   const epoch = getEnrichmentEpoch(entry.canonicalFingerprint);
-  let context: SemanticContext;
+  let context: ContextoSemantico;
   if (epoch) {
     if (item.editVersion !== undefined && item.editVersion > epoch.editVersion) {
       // Edição manual ocorreu depois do agendamento → previsão tardia descartada.
       return { applied: false, reason: "stale_manual_edit" };
     }
     context = {
-      contextId: `epoch-${epoch.fingerprint}-${epoch.capturedAt}`,
+      idDoContexto: `epoch-${epoch.fingerprint}-${epoch.capturedAt}`,
       semanticVersion: epoch.semanticVersion,
-      capturedAt: epoch.capturedAt,
-      financialSnapshot: epoch.financialSnapshot,
-      capturedUpdatedAt: epoch.capturedUpdatedAt,
+      capturadoEm: epoch.capturedAt,
+      snapshotFinanceiro: epoch.financialSnapshot,
+      updatedAtCapturado: epoch.capturedUpdatedAt,
     };
   } else {
-    context = createSemanticContext(item);
+    context = criarContextoSemantico(item);
   }
 
-  const enrichment: EnrichmentPayload = {
+  const enrichment: DadosDeEnriquecimento = {
     canonicalFingerprint: entry.canonicalFingerprint,
     canonicalName: entry.canonicalName,
     displayName: entry.displayName,
@@ -56,33 +56,33 @@ export async function enrichItemFromDictionary(
     normalizerVersion: entry.normalizerVersion,
   };
 
-  const result = safeApplySemanticToItem(item, enrichment as unknown as Parameters<typeof safeApplySemanticToItem>[1], context);
-  if (!result.applied || !result.item) {
-    return { applied: false, reason: result.reason };
+  const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment as unknown as Parameters<typeof aplicarEnriquecimentoSemanticoSeguro>[1], context);
+  if (!result.aplicado || !result.item) {
+    return { applied: false, reason: result.motivo };
   }
 
   const enriched = result.item;
-  const writePayload: WritePayload = {};
-  for (const key of ALLOWED_SEMANTIC_FIELDS) {
+  const payloadDeEscrita: WritePayload = {};
+  for (const key of CAMPOS_SEMANTICOS_PERMITIDOS) {
     const newVal = (enriched as unknown as Record<string, unknown>)[key];
     const oldVal = (item as unknown as Record<string, unknown>)[key];
     if (newVal !== oldVal) {
-      (writePayload as Record<string, unknown>)[key] = newVal;
+      (payloadDeEscrita as Record<string, unknown>)[key] = newVal;
     }
   }
 
-  if (Object.keys(writePayload).length === 0) {
+  if (Object.keys(payloadDeEscrita).length === 0) {
     return { applied: false, reason: "no_changes" };
   }
 
-  writePayload.semanticVersion = (enriched.semanticVersion ?? 0) + 1;
+  payloadDeEscrita.semanticVersion = (enriched.semanticVersion ?? 0) + 1;
 
   try {
     const wResult = await writeThrough(
       caminhoDoItem(listId, item.id),
       "updateDoc",
-      writePayload,
-      () => updateDoc(doc(getDb(), ...segmentosDoItem(listId, item.id)), writePayload as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
+      payloadDeEscrita,
+      () => updateDoc(doc(getDb(), ...segmentosDoItem(listId, item.id)), payloadDeEscrita as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
       { priority: "low", deduplicationKey: `enrich:${item.id}` },
     );
     return { applied: wResult.kind !== "error" };

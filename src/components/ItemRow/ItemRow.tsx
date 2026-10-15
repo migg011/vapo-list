@@ -3,7 +3,7 @@ import { CircleCheckBig, Circle, Trash2, Pause, Tag, Minus, Plus, ChevronDown } 
 import styles from './ItemRow.module.css';
 import { ITEM_STATUS } from '@/constants/categories';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
-import { MAX_PRICE } from '@/utils/validation/validateItemName';
+import { PRECO_MAXIMO } from '@/utils/validation/validateItemName';
 import { categoriesEqual, type ItemRowProps } from './categoriesEqual';
 
 
@@ -64,7 +64,7 @@ function ItemRowComponent({
     onUpdateQty(item.id, -1);
   };
 
-  const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= MAX_PRICE
+  const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= PRECO_MAXIMO
     ? item.price : null;
   const safeQty = typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
   const itemTotalPrice = typeof item.totalPrice === 'number' && Number.isFinite(item.totalPrice) && item.totalPrice >= 0
@@ -87,7 +87,7 @@ function ItemRowComponent({
     }
     const num = Number(v);
     if (!Number.isFinite(num) || num < 0) return;
-    if (num > MAX_PRICE) return;
+    if (num > PRECO_MAXIMO) return;
     onUpdatePrice(item.id, num);
   };
 
@@ -197,7 +197,7 @@ function ItemRowComponent({
               type="number"
               inputMode="decimal"
               min={0}
-              max={MAX_PRICE}
+              max={PRECO_MAXIMO}
               step="0.01"
               placeholder="0,00"
               className={styles.priceInput}

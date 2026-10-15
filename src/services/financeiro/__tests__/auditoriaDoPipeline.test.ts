@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { validateFinancialInvariant } from "../invariant";
+import { validarInvarianteFinanceira } from "../invariantes";
 
 // ─── Pipeline audit: stale propagation, object spread, subtotal immutability ───
 
 describe("Financial pipeline audit — stale propagation", () => {
   // Simulates the exact scenario: "RETENTOR DE VALVULA ORIGINAL HONDA 2 20,00 20,00"
-  it("detects parser collision when unitPrice == totalPrice with qty > 1", () => {
+  it("detects parser collision when precoUnitario == totalPrice with qty > 1", () => {
     // Simulate parser output: both prices are 20.00 (duplicated)
     const rawPrices = [20.0, 20.0];
     const qty = 2;
@@ -13,26 +13,26 @@ describe("Financial pipeline audit — stale propagation", () => {
     // ParsedItem.price would be 20.00 (last extracted price)
     const extractedPrice = rawPrices[rawPrices.length - 1];
 
-    // Before fix: no invariant → unitPrice = 20.00, total computed = 40.00
+    // Before fix: no invariant → precoUnitario = 20.00, total computed = 40.00
     const wrongTotal = extractedPrice * qty; // 40.00
     expect(wrongTotal).toBe(40.0);
 
-    // After fix: invariant with rawPrices[0] as unitGuess, rawPrices[1] as totalGuess
-    const unitGuess = rawPrices[0];
-    const totalGuess = rawPrices[rawPrices.length - 1];
-    const invariant = validateFinancialInvariant({
+    // After fix: invariant with rawPrices[0] as suposicaoDePrecoUnitario, rawPrices[1] as suposicaoDePrecoTotal
+    const suposicaoDePrecoUnitario = rawPrices[0];
+    const suposicaoDePrecoTotal = rawPrices[rawPrices.length - 1];
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: unitGuess,
-      totalPrice: totalGuess,
+      precoUnitario: suposicaoDePrecoUnitario,
+      totalPrice: suposicaoDePrecoTotal,
     });
 
-    // Invariant detects qty>1 && unitPrice≈totalPrice
-    expect(invariant.adjustmentReason).toBe("UNIT_DUPLICATED_FROM_TOTAL");
-    expect(invariant.unitPrice).toBe(10.0); // Corrected: 20.00 / 2
+    // Invariant detects qty>1 && precoUnitario≈totalPrice
+    expect(invariant.motivoDoAjuste).toBe("UNIT_DUPLICATED_FROM_TOTAL");
+    expect(invariant.precoUnitario).toBe(10.0); // Corrected: 20.00 / 2
     expect(invariant.totalPrice).toBe(20.0); // Anchored: original total
 
     // Subtotal MUST equal totalPrice after correction
-    const recomputedSubtotal = invariant.unitPrice * invariant.qty;
+    const recomputedSubtotal = invariant.precoUnitario * invariant.qty;
     expect(Math.abs(recomputedSubtotal - invariant.totalPrice)).toBeLessThanOrEqual(0.01);
   });
 
@@ -40,21 +40,21 @@ describe("Financial pipeline audit — stale propagation", () => {
     const rawPrices = [10.0, 20.0]; // unit=10, total=20
     const qty = 2;
 
-    const unitGuess = rawPrices[0];
-    const totalGuess = rawPrices[rawPrices.length - 1];
-    const invariant = validateFinancialInvariant({
+    const suposicaoDePrecoUnitario = rawPrices[0];
+    const suposicaoDePrecoTotal = rawPrices[rawPrices.length - 1];
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: unitGuess,
-      totalPrice: totalGuess,
+      precoUnitario: suposicaoDePrecoUnitario,
+      totalPrice: suposicaoDePrecoTotal,
     });
 
     // 2 × 10 = 20 → invariant holds
-    expect(invariant.adjustmentReason).toBe("OK");
-    expect(invariant.unitPrice).toBe(10.0);
+    expect(invariant.motivoDoAjuste).toBe("OK");
+    expect(invariant.precoUnitario).toBe(10.0);
     expect(invariant.totalPrice).toBe(20.0);
 
     // Subtotal invariant assertion
-    const sub = invariant.unitPrice * invariant.qty;
+    const sub = invariant.precoUnitario * invariant.qty;
     expect(Math.abs(sub - invariant.totalPrice)).toBeLessThanOrEqual(0.01);
   });
 
@@ -63,34 +63,34 @@ describe("Financial pipeline audit — stale propagation", () => {
     const price = 5.99;
     const qty = 3;
 
-    // Without totalPrice, invariant computes total = qty × unitPrice
-    const invariant = validateFinancialInvariant({
+    // Without totalPrice, invariant computes total = qty × precoUnitario
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: price,
+      precoUnitario: price,
     });
 
-    expect(invariant.adjustmentReason).toBe("OK");
-    expect(invariant.unitPrice).toBe(5.99);
+    expect(invariant.motivoDoAjuste).toBe("OK");
+    expect(invariant.precoUnitario).toBe(5.99);
     expect(invariant.totalPrice).toBe(17.97); // 3 × 5.99
 
     // Subtotal invariant
-    expect(Math.abs(invariant.unitPrice * invariant.qty - invariant.totalPrice)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(invariant.precoUnitario * invariant.qty - invariant.totalPrice)).toBeLessThanOrEqual(0.01);
   });
 
   it("subtotal is immutable after invariant correction", () => {
-    // After invariant, subsequent computations MUST use corrected values
+    // After invariant, subsequent computations MUST use corrigido values
     const rawPrices = [20.0, 20.0];
     const qty = 2;
 
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: rawPrices[0],
+      precoUnitario: rawPrices[0],
       totalPrice: rawPrices[rawPrices.length - 1],
     });
 
-    // Someone tries to recompute with OLD unitPrice (stale)
+    // Someone tries to recompute with OLD precoUnitario (stale)
     const staleSubtotal = 20.0 * 2; // 40 — wrong!
-    const correctSubtotal = invariant.unitPrice * invariant.qty; // 20 — correct
+    const correctSubtotal = invariant.precoUnitario * invariant.qty; // 20 — correct
 
     expect(correctSubtotal).not.toBe(staleSubtotal);
     expect(correctSubtotal).toBe(invariant.totalPrice);
@@ -101,16 +101,16 @@ describe("Financial pipeline audit — stale propagation", () => {
     // Simulating: const newItem = { ...oldItem, price: correctedPrice }
     const staleItem = { name: "Retentor", qty: 2, price: 20.0 };
 
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty: staleItem.qty,
-      unitPrice: staleItem.price,
+      precoUnitario: staleItem.price,
       totalPrice: staleItem.price, // same value = duplication
     });
 
     // Correct spread pattern
     const correctedItem = {
       ...staleItem,
-      price: invariant.unitPrice,
+      price: invariant.precoUnitario,
       totalPrice: invariant.totalPrice,
     };
 
@@ -132,68 +132,68 @@ describe("Financial pipeline audit — stale propagation", () => {
     const rawPrices = [5.0, 5.0]; // two prices, same value
     const qty = 1;
 
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: rawPrices[0],
+      precoUnitario: rawPrices[0],
       totalPrice: rawPrices[rawPrices.length - 1],
     });
 
     // qty=1, so UNIT_DUPLICATED rule doesn't trigger
-    expect(invariant.adjustmentReason).toBe("OK");
-    expect(invariant.unitPrice).toBe(5.0);
+    expect(invariant.motivoDoAjuste).toBe("OK");
+    expect(invariant.precoUnitario).toBe(5.0);
   });
 
   it("OCR collision: 3 identical prices with qty=3", () => {
     const rawPrices = [15.0, 15.0, 15.0]; // 3 prices, all same
     const qty = 3;
 
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: rawPrices[rawPrices.length - 2], // second-to-last = 15
+      precoUnitario: rawPrices[rawPrices.length - 2], // second-to-last = 15
       totalPrice: rawPrices[rawPrices.length - 1], // last = 15
     });
 
-    expect(invariant.adjustmentReason).toBe("UNIT_DUPLICATED_FROM_TOTAL");
-    expect(invariant.unitPrice).toBe(5.0); // 15/3
+    expect(invariant.motivoDoAjuste).toBe("UNIT_DUPLICATED_FROM_TOTAL");
+    expect(invariant.precoUnitario).toBe(5.0); // 15/3
     expect(invariant.totalPrice).toBe(15.0);
 
     // Subtotal immutability
-    expect(invariant.unitPrice * invariant.qty).toBe(invariant.totalPrice);
+    expect(invariant.precoUnitario * invariant.qty).toBe(invariant.totalPrice);
   });
 
   it("TOTAL_PRIORIZED_RECALCULATION: unit price does not match qty*total", () => {
     const rawPrices = [0.75, 1.0]; // unit=0.75, total=1.0 but qty=7
     const qty = 7;
 
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty,
-      unitPrice: rawPrices[0],
+      precoUnitario: rawPrices[0],
       totalPrice: rawPrices[rawPrices.length - 1],
     });
 
     // 7 × 0.75 = 5.25 ≠ 1.00 → divergence
-    expect(invariant.adjustmentReason).toBe("TOTAL_PRIORIZED_RECALCULATION");
-    expect(invariant.unitPrice).toBeCloseTo(0.14, 2);
+    expect(invariant.motivoDoAjuste).toBe("TOTAL_PRIORIZED_RECALCULATION");
+    expect(invariant.precoUnitario).toBeCloseTo(0.14, 2);
     expect(invariant.totalPrice).toBe(1.0);
 
-    // Subtotal stability: corrected unitPrice may not multiply perfectly back
+    // Subtotal stability: corrigido precoUnitario may not multiply perfectly back
     // due to 2-decimal rounding, but totalPrice remains authoritative
     expect(invariant.totalPrice).toBe(1.0);
-    expect(invariant.unitPrice).toBeCloseTo(0.14, 2);
+    expect(invariant.precoUnitario).toBeCloseTo(0.14, 2);
   });
 
   it("Firestore payload MUST NOT contain stale financial fields", () => {
     // Simulate Firestore document creation after invariant correction
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty: 2,
-      unitPrice: 20.0,
+      precoUnitario: 20.0,
       totalPrice: 20.0,
     });
 
     // Payload sent to Firestore
     const firestorePayload = {
       qty: invariant.qty,
-      price: invariant.unitPrice,
+      price: invariant.precoUnitario,
       totalPrice: invariant.totalPrice,
     };
 
@@ -209,18 +209,18 @@ describe("Financial pipeline audit — stale propagation", () => {
   it("multiple recalculation attempts always yield same totalPrice", () => {
     // Verify that calling invariant multiple times gives same result
     const qty = 2;
-    const unitPrice = 20.0;
+    const precoUnitario = 20.0;
     const totalPrice = 20.0;
 
     const results = Array.from({ length: 5 }, () =>
-      validateFinancialInvariant({ qty, unitPrice, totalPrice }),
+      validarInvarianteFinanceira({ qty, precoUnitario, totalPrice }),
     );
 
     results.forEach((r) => {
-      expect(r.adjustmentReason).toBe("UNIT_DUPLICATED_FROM_TOTAL");
-      expect(r.unitPrice).toBe(10.0);
+      expect(r.motivoDoAjuste).toBe("UNIT_DUPLICATED_FROM_TOTAL");
+      expect(r.precoUnitario).toBe(10.0);
       expect(r.totalPrice).toBe(20.0);
-      expect(Math.abs(r.unitPrice * r.qty - r.totalPrice)).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(r.precoUnitario * r.qty - r.totalPrice)).toBeLessThanOrEqual(0.01);
     });
   });
 
@@ -242,16 +242,16 @@ describe("Financial pipeline audit — stale propagation", () => {
     let totalPrice: number | null = null;
 
     if (item.price !== undefined && item.rawPrices && item.rawPrices.length >= 2) {
-      const lastIdx = item.rawPrices.length - 1;
-      const unitGuess = item.rawPrices[lastIdx - 1];
-      const totalGuess = item.rawPrices[lastIdx];
-      const invariant = validateFinancialInvariant({
+      const indiceFinal = item.rawPrices.length - 1;
+      const suposicaoDePrecoUnitario = item.rawPrices[indiceFinal - 1];
+      const suposicaoDePrecoTotal = item.rawPrices[indiceFinal];
+      const invariant = validarInvarianteFinanceira({
         name: item.name,
         qty: item.qty,
-        unitPrice: unitGuess,
-        totalPrice: totalGuess,
+        precoUnitario: suposicaoDePrecoUnitario,
+        totalPrice: suposicaoDePrecoTotal,
       });
-      finalPrice = invariant.unitPrice;
+      finalPrice = invariant.precoUnitario;
       finalQty = invariant.qty;
       totalPrice = invariant.totalPrice;
     }
@@ -277,16 +277,16 @@ describe("Financial pipeline audit — stale propagation", () => {
     let totalPrice: number | null = null;
 
     if (item.price !== undefined && item.rawPrices && item.rawPrices.length >= 2) {
-      const lastIdx = item.rawPrices.length - 1;
-      const unitGuess = item.rawPrices[lastIdx - 1];
-      const totalGuess = item.rawPrices[lastIdx];
-      const invariant = validateFinancialInvariant({
+      const indiceFinal = item.rawPrices.length - 1;
+      const suposicaoDePrecoUnitario = item.rawPrices[indiceFinal - 1];
+      const suposicaoDePrecoTotal = item.rawPrices[indiceFinal];
+      const invariant = validarInvarianteFinanceira({
         name: item.name,
         qty: item.qty,
-        unitPrice: unitGuess,
-        totalPrice: totalGuess,
+        precoUnitario: suposicaoDePrecoUnitario,
+        totalPrice: suposicaoDePrecoTotal,
       });
-      finalPrice = invariant.unitPrice;
+      finalPrice = invariant.precoUnitario;
       totalPrice = invariant.totalPrice;
     }
 
@@ -311,16 +311,16 @@ describe("Financial pipeline audit — stale propagation", () => {
 
   it("persistence consistency: stored totalPrice survives round-trip", () => {
     // Simulate: invariant correction → Firestore → read back → display
-    const invariant = validateFinancialInvariant({
+    const invariant = validarInvarianteFinanceira({
       qty: 3,
-      unitPrice: 30.0,
+      precoUnitario: 30.0,
       totalPrice: 30.0, // same value, qty=3 → DUPLICATED
     });
 
     // Store in Firestore
     const stored = {
       qty: invariant.qty,
-      price: invariant.unitPrice,
+      price: invariant.precoUnitario,
       totalPrice: invariant.totalPrice,
     };
 
@@ -332,64 +332,64 @@ describe("Financial pipeline audit — stale propagation", () => {
 
     // Must be correct
     expect(subtotal).toBe(30.0);
-    expect(stored.price).toBe(10.0); // corrected
+    expect(stored.price).toBe(10.0); // corrigido
     expect(stored.totalPrice).toBe(30.0);
     expect(fromFirestore.price * fromFirestore.qty).toBe(30.0);
   });
 });
 
 // ─── New: SINGLE_PRICE_TREATED_AS_TOTAL heuristic pipeline ────
-import { inferFinancialValues } from "../invariant";
+import { inferirValoresFinanceiros } from "../invariantes";
 
-describe("SINGLE_PRICE_TREATED_AS_TOTAL pipeline (preferTotalInference=true)", () => {
+describe("SINGLE_PRICE_TREATED_AS_TOTAL pipeline (preferirInferenciaDeTotal=true)", () => {
   // Core scenario: "Retentor Valvula Original Honda qtd 2 R$ 20,00"
-  it("infers unitPrice from single total price when qty>1", () => {
-    const inferred = inferFinancialValues({
+  it("infers precoUnitario from single total price when qty>1", () => {
+    const inferred = inferirValoresFinanceiros({
       name: "Retentor Valvula Original Honda",
       qty: 2,
       rawPrices: [20.0],
-      preferTotalInference: true,
+      preferirInferenciaDeTotal: true,
     });
 
     expect(inferred.totalPrice).toBe(20.0);
-    expect(inferred.unitPrice).toBe(10.0);
-    expect(inferred.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
-    expect(inferred.confidence).toBe("HEURISTIC_TOTAL_INFERENCE");
-    expect(inferred.corrected).toBe(true);
+    expect(inferred.precoUnitario).toBe(10.0);
+    expect(inferred.motivo).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+    expect(inferred.confianca).toBe("HEURISTIC_TOTAL_INFERENCE");
+    expect(inferred.corrigido).toBe(true);
 
-    const recomputed = inferred.quantity * inferred.unitPrice!;
+    const recomputed = inferred.quantidade * inferred.precoUnitario!;
     expect(Math.abs(recomputed - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
   });
 
   // Prevents the "40" inflation: 20.00 × 2 → should be 20.00
   it("prevents inflation: single price treated as total, not unit", () => {
     const wrong = 20.0 * 2;
-    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const inferred = inferirValoresFinanceiros({ qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true });
     expect(wrong).toBe(40.0);
     expect(inferred.totalPrice).toBe(20.0);
   });
 
   it("handles fractional qty with single price", () => {
-    const inferred = inferFinancialValues({ qty: 3, rawPrices: [25.0], preferTotalInference: true });
-    expect(inferred.unitPrice).toBeCloseTo(8.33, 2);
+    const inferred = inferirValoresFinanceiros({ qty: 3, rawPrices: [25.0], preferirInferenciaDeTotal: true });
+    expect(inferred.precoUnitario).toBeCloseTo(8.33, 2);
     expect(inferred.totalPrice).toBe(25.0);
-    expect(Math.abs(inferred.quantity * inferred.unitPrice! - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(inferred.quantidade * inferred.precoUnitario! - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
   });
 
   it("handles OCR-truncated line with single total price", () => {
-    const inferred = inferFinancialValues({ qty: 5, rawPrices: [47.5], preferTotalInference: true });
-    expect(inferred.unitPrice).toBe(9.5);
+    const inferred = inferirValoresFinanceiros({ qty: 5, rawPrices: [47.5], preferirInferenciaDeTotal: true });
+    expect(inferred.precoUnitario).toBe(9.5);
     expect(inferred.totalPrice).toBe(47.5);
   });
 
   it("correctly infers auto parts compact lines", () => {
-    const inferred = inferFinancialValues({
+    const inferred = inferirValoresFinanceiros({
       name: "Retentor Crank",
       qty: 2,
       rawPrices: [45.0],
-      preferTotalInference: true,
+      preferirInferenciaDeTotal: true,
     });
-    expect(inferred.unitPrice).toBe(22.5);
+    expect(inferred.precoUnitario).toBe(22.5);
     expect(inferred.totalPrice).toBe(45.0);
   });
 
@@ -398,24 +398,24 @@ describe("SINGLE_PRICE_TREATED_AS_TOTAL pipeline (preferTotalInference=true)", (
     const staleQty = 2;
     const staleSubtotal = stalePrice * staleQty;
 
-    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const inferred = inferirValoresFinanceiros({ qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true });
     expect(staleSubtotal).toBe(40.0);
     expect(inferred.totalPrice).toBe(20.0);
   });
 
   it("financial snapshot is immutable after inference", () => {
-    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
+    const inferred = inferirValoresFinanceiros({ qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true });
     const snapshot = { ...inferred.snapshot };
     expect(snapshot.subtotal).toBe(inferred.totalPrice);
-    expect(snapshot.unitPrice).toBe(inferred.unitPrice);
+    expect(snapshot.precoUnitario).toBe(inferred.precoUnitario);
     expect(snapshot.totalPrice).toBe(inferred.totalPrice);
-    expect(snapshot.corrected).toBe(true);
-    expect(snapshot.reason).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
+    expect(snapshot.corrigido).toBe(true);
+    expect(snapshot.motivo).toBe("SINGLE_PRICE_TREATED_AS_TOTAL");
   });
 
-  it("Firestore persistence preserves corrected financial fields", () => {
-    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
-    const payload = { qty: inferred.quantity, price: inferred.unitPrice, totalPrice: inferred.totalPrice };
+  it("Firestore persistence preserves corrigido financial fields", () => {
+    const inferred = inferirValoresFinanceiros({ qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true });
+    const payload = { qty: inferred.quantidade, price: inferred.precoUnitario, totalPrice: inferred.totalPrice };
     const fromFS = { ...payload };
     const subtotal = fromFS.totalPrice ?? fromFS.price! * fromFS.qty;
     expect(subtotal).toBe(20.0);
@@ -425,8 +425,8 @@ describe("SINGLE_PRICE_TREATED_AS_TOTAL pipeline (preferTotalInference=true)", (
 
   it("no stale price survives object spread after inference", () => {
     const oldItem = { name: "Test", qty: 2, price: 20.0 };
-    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
-    const newItem = { ...oldItem, price: inferred.unitPrice, totalPrice: inferred.totalPrice };
+    const inferred = inferirValoresFinanceiros({ qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true });
+    const newItem = { ...oldItem, price: inferred.precoUnitario, totalPrice: inferred.totalPrice };
     expect(newItem.price).toBe(10.0);
     expect(newItem.totalPrice).toBe(20.0);
 
@@ -437,27 +437,27 @@ describe("SINGLE_PRICE_TREATED_AS_TOTAL pipeline (preferTotalInference=true)", (
   });
 
   it("subtotal MUST equal totalPrice after heuristic", () => {
-    const inferred = inferFinancialValues({ qty: 3, rawPrices: [15.0], preferTotalInference: true });
+    const inferred = inferirValoresFinanceiros({ qty: 3, rawPrices: [15.0], preferirInferenciaDeTotal: true });
     expect(inferred.totalPrice).toBe(15.0);
-    const recomputedSubtotal = inferred.quantity * inferred.unitPrice!;
+    const recomputedSubtotal = inferred.quantidade * inferred.precoUnitario!;
     expect(Math.abs(recomputedSubtotal - inferred.totalPrice!)).toBeLessThanOrEqual(0.01);
   });
 
   it("prevents cart total inflation across multiple items", () => {
     const items = [
-      { qty: 2, rawPrices: [20.0], preferTotalInference: true },
+      { qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true },
       { qty: 1, rawPrices: [5.99] },
       { qty: 3, rawPrices: [30.0, 30.0] },
     ];
-    const results = items.map((i) => inferFinancialValues(i));
+    const results = items.map((i) => inferirValoresFinanceiros(i));
     const correctCartTotal = results.reduce((sum, r) => sum + r.totalPrice!, 0);
     expect(correctCartTotal).toBe(20 + 5.99 + 30);
   });
 
-  it("semantic enrichment preserves corrected financial values", () => {
-    const inferred = inferFinancialValues({ qty: 2, rawPrices: [20.0], preferTotalInference: true });
-    const enriched = { ...inferred, semantic: { source: "heuristic", confidence: 0.9 } };
+  it("semantic enrichment preserves corrigido financial values", () => {
+    const inferred = inferirValoresFinanceiros({ qty: 2, rawPrices: [20.0], preferirInferenciaDeTotal: true });
+    const enriched = { ...inferred, semantic: { source: "heuristic", confianca: 0.9 } };
     expect(enriched.totalPrice).toBe(20.0);
-    expect(enriched.unitPrice).toBe(10.0);
+    expect(enriched.precoUnitario).toBe(10.0);
   });
 });

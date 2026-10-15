@@ -234,7 +234,7 @@ describe("DESTRUCTIVE: Converter — Financial boundary attacks", () => {
     expect(items[0].price).toBe(-10);
   });
 
-  it("REJECTS price > MAX_PRICE", async () => {
+  it("REJECTS price > PRECO_MAXIMO", async () => {
     expect(await convertNFCeItems([makeProduct({ price: 10000 })])).toHaveLength(0);
   });
 
@@ -260,7 +260,7 @@ describe("DESTRUCTIVE: Converter — Financial boundary attacks", () => {
     expect(items[0].qty).toBe(1);
   });
 
-  it("REJECTS qty > MAX_QTY (999)", async () => {
+  it("REJECTS qty > QUANTIDADE_MAXIMA (999)", async () => {
     expect(await convertNFCeItems([makeProduct({ qty: 1000 })])).toHaveLength(0);
   });
 

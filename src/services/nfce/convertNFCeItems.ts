@@ -1,6 +1,6 @@
 import { categorizeBulk } from "../categorization/categorizer";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
-import { inferFinancialValues } from "@/services/financial/invariant";
+import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
 import type { NFCeProduct } from "./types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { dedupeByKey, stripHtml } from "./utils";
@@ -122,12 +122,12 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
     const rawPrices = buildRawPrices(item.price, item.totalPrice);
 
-    const inferred = inferFinancialValues({
+    const inferred = inferirValoresFinanceiros({
       name: item.name,
       qty: validation.qty,
       rawPrices,
       price: validation.price ?? undefined,
-      preferTotalInference: true,
+      preferirInferenciaDeTotal: true,
     });
 
     const categoryId = categorizeBulk(item.name);
@@ -197,18 +197,18 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
       name: displayName !== item.name ? displayName : item.name,
       rawName,
       ean,
-      qty: inferred.quantity,
-      price: inferred.unitPrice ?? validation.price ?? undefined,
+      qty: inferred.quantidade,
+      price: inferred.precoUnitario ?? validation.price ?? undefined,
       totalPrice: inferred.totalPrice ?? undefined,
       rawPrices,
-      financialConfidence: inferred.confidence ?? undefined,
-      financialIntegrity: inferred.corrected
+      financialConfidence: inferred.confianca ?? undefined,
+      financialIntegrity: inferred.corrigido
         ? {
             corrected: true,
-            reason: inferred.reason ?? "OK",
+            reason: inferred.motivo ?? "OK",
             originalUnitPrice: item.price,
             originalTotalPrice: item.totalPrice,
-            invariantApplied: inferred.invariantApplied,
+            invariantApplied: inferred.invarianteAplicada,
           }
         : undefined,
       categoryId: resolvedCategoryId,

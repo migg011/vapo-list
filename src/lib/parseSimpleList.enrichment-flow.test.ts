@@ -15,7 +15,7 @@ import { enrichItemFromDictionary } from '@/services/semantic/enrichment/writeba
 import type { Item } from '@/types';
 import type { WriteThroughResult } from '@/services/offline/writeThrough';
 import type { SemanticDictionaryEntry } from '@/services/semantic/types';
-import type { EnrichmentPayload } from '@/services/financial/semanticGuard';
+import type { DadosDeEnriquecimento } from '@/services/financeiro/guardaSemantica';
 
 const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<WriteThroughResult>>());
 vi.mock('@/services/offline/writeThrough', () => ({
@@ -230,7 +230,7 @@ describe('Enrichment flow — local pipeline', () => {
       unsub();
     });
 
-    it('safeApplySemanticToItem permite enrichment quando item não mudou', async () => {
+    it('aplicarEnriquecimentoSemanticoSeguro permite enrichment quando item não mudou', async () => {
       mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
 
       const item = makeItem('feijão', { semanticVersion: 0 });
@@ -258,7 +258,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
   });
 
-  describe('4. Proteção financeira — safeApplySemanticToItem', () => {
+  describe('4. Proteção financeira — aplicarEnriquecimentoSemanticoSeguro', () => {
     it('campos financeiros permanecem idênticos após enrichment do dicionário', async () => {
       mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
 
@@ -288,7 +288,7 @@ describe('Enrichment flow — local pipeline', () => {
       unsub();
     });
 
-    it('writeThrough payload contém apenas campos de ALLOWED_SEMANTIC_FIELDS', async () => {
+    it('writeThrough payload contém apenas campos de CAMPOS_SEMANTICOS_PERMITIDOS', async () => {
       mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
 
       const allowedFields = [
@@ -347,11 +347,11 @@ describe('Enrichment flow — local pipeline', () => {
       expect(names).not.toContain('feijão');
     });
 
-    it('safeApplySemanticToItem rejeita item com semanticVersion > 0', async () => {
+    it('aplicarEnriquecimentoSemanticoSeguro rejeita item com semanticVersion > 0', async () => {
       const item = makeItem('arroz', { semanticVersion: 1 });
       const entry = makeEntry('arroz');
-      const { createSemanticContext, safeApplySemanticToItem } = await import('@/services/financial/semanticGuard');
-      const context = createSemanticContext(item);
+      const { criarContextoSemantico, aplicarEnriquecimentoSemanticoSeguro } = await import('@/services/financeiro/guardaSemantica');
+      const context = criarContextoSemantico(item);
       const enrichment = {
         canonicalFingerprint: entry.canonicalFingerprint,
         canonicalName: entry.canonicalName,
@@ -363,9 +363,9 @@ describe('Enrichment flow — local pipeline', () => {
         reviewed: entry.reviewed,
         normalizerVersion: entry.normalizerVersion,
       };
-      const result = safeApplySemanticToItem(item, enrichment as EnrichmentPayload, context);
-      expect(result.applied).toBe(false);
-      expect(result.reason).toContain('already enriched');
+      const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment as DadosDeEnriquecimento, context);
+      expect(result.aplicado).toBe(false);
+      expect(result.motivo).toContain('already enriched');
     });
 
     it('pipeline ignora segundo registerFromRaw do mesmo item', () => {

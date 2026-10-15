@@ -46,9 +46,9 @@ import { markIncrement, markTimestamp } from '@/services/offline/serializer';
 import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
-import { inferFinancialValues } from '@/services/financial/invariant';
-import { reconcile, reconcileCausalPatch } from '@/services/financial/reconciliator';
-import { createCausalPatch } from '@/services/financial/causalPatch';
+import { inferirValoresFinanceiros } from '@/services/financeiro/invariantes';
+import { reconciliar, reconciliarPatchCausal } from '@/services/financeiro/reconciliador';
+import { criarPatchCausal } from '@/services/financeiro/patchCausal';
 
 import { normalizeForDedupSorted } from "@/lib/textUtils";
 import { onDictionaryUpdate } from "@/services/semantic/dictionary";
@@ -238,14 +238,14 @@ export default function ShoppingApp() {
       let totalPrice: number | null = item.totalPrice ?? null;
 
       if (totalPrice === null && item.rawPrices && item.rawPrices.length > 0) {
-        const inferred = inferFinancialValues({
+        const inferred = inferirValoresFinanceiros({
           name: item.name,
           qty: validation.qty,
           rawPrices: item.rawPrices,
           price: validation.price ?? undefined,
         });
-        finalPrice = inferred.unitPrice ?? finalPrice;
-        finalQty = inferred.quantity;
+        finalPrice = inferred.precoUnitario ?? finalPrice;
+        finalQty = inferred.quantidade;
         totalPrice = inferred.totalPrice;
       }
 
@@ -270,14 +270,14 @@ export default function ShoppingApp() {
       }
 
       if (existing) {
-        const causal = createCausalPatch(existing, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
-        const reconciled = reconcileCausalPatch(existing, causal);
-        if ('discarded' in reconciled) {
-          console.warn(`[handleBulkImportItem] Merge descartado para "${item.name}": ${reconciled.reason}`);
+        const causal = criarPatchCausal(existing, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
+        const reconciled = reconciliarPatchCausal(existing, causal);
+        if ('descartado' in reconciled) {
+          console.warn(`[handleBulkImportItem] Merge descartado para "${item.name}": ${reconciled.motivo}`);
           return;
         }
         const markerData: WritePayload = {
-          ...reconciled.writePayload,
+          ...reconciled.payloadDeEscrita,
           qty: markIncrement(finalQty) as unknown as number,
           status: 'pending',
         };
@@ -293,8 +293,8 @@ export default function ShoppingApp() {
           () => {
             const directUpdate: WritePayload = {
               qty: increment(finalQty) as unknown as number,
-              price: reconciled.writePayload.price as number | null ?? null,
-              totalPrice: reconciled.writePayload.totalPrice as number | null ?? null,
+              price: reconciled.payloadDeEscrita.price as number | null ?? null,
+              totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null ?? null,
               status: 'pending',
               authorityVersion: causal.authorityVersion,
               originId: causal.originId,
@@ -310,7 +310,7 @@ export default function ShoppingApp() {
         }
       } else {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        const fin = reconcile(
+        const fin = reconciliar(
           { qty: 1, price: null, totalPrice: null },
           { qty: finalQty, price: finalPrice ?? null },
         );

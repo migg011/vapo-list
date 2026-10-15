@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Item } from "@/types";
 import type { SemanticDictionaryEntry } from "../../types";
 import type { WriteThroughResult } from "@/services/offline/writeThrough";
-import type { EnrichmentPayload } from "@/services/financial/semanticGuard";
+import type { DadosDeEnriquecimento } from "@/services/financeiro/guardaSemantica";
 
 const mockWriteThrough = vi.hoisted(() => vi.fn());
 vi.mock("@/services/offline/writeThrough", () => ({
@@ -10,7 +10,7 @@ vi.mock("@/services/offline/writeThrough", () => ({
 }));
 
 import { enrichItemFromDictionary } from "../writeback";
-import { safeApplySemanticToItem, createSemanticContext } from "@/services/financial/semanticGuard";
+import { aplicarEnriquecimentoSemanticoSeguro, criarContextoSemantico } from "@/services/financeiro/guardaSemantica";
 
 function makeItem(overrides: Partial<Item> = {}): Item {
   return {
@@ -151,10 +151,10 @@ describe("enrichItemFromDictionary", () => {
     expect(result.reason).toBe("Error: network error");
   });
 
-  it("safeApplySemanticToItem + createSemanticContext sao usados corretamente", () => {
+  it("aplicarEnriquecimentoSemanticoSeguro + criarContextoSemantico sao usados corretamente", () => {
     const item = makeItem();
     const entry = makeEntry();
-    const context = createSemanticContext(item);
+    const context = criarContextoSemantico(item);
 
     const enrichment = {
       canonicalFingerprint: entry.canonicalFingerprint,
@@ -168,13 +168,13 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment as EnrichmentPayload, context);
-    expect(result.applied).toBe(true);
+    const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment as DadosDeEnriquecimento, context);
+    expect(result.aplicado).toBe(true);
     expect(result.item!.categoryId).toBe("laticinios");
     expect(result.item!.canonicalName).toBe("LEITE INTEGRAL 1L");
   });
 
-  it("safeApplySemanticToItem rejeita se item ja tem enrichment identico (nao pela stale check)", () => {
+  it("aplicarEnriquecimentoSemanticoSeguro rejeita se item ja tem enrichment identico (nao pela stale check)", () => {
     const item = makeItem({
       canonicalFingerprint: "fp-leite-integral-1l",
       canonicalName: "LEITE INTEGRAL 1L",
@@ -187,7 +187,7 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: "1.0.0",
     } as Partial<Item>);
     const entry = makeEntry();
-    const context = createSemanticContext(item);
+    const context = criarContextoSemantico(item);
 
     const enrichment = {
       canonicalFingerprint: entry.canonicalFingerprint,
@@ -201,8 +201,8 @@ describe("enrichItemFromDictionary", () => {
       normalizerVersion: entry.normalizerVersion,
     };
 
-    const result = safeApplySemanticToItem(item, enrichment as EnrichmentPayload, context);
-    expect(result.applied).toBe(true);
+    const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment as DadosDeEnriquecimento, context);
+    expect(result.aplicado).toBe(true);
 
     const deltaFields = Object.keys(enrichment).filter(
       k => (item as unknown as Record<string, unknown>)[k] !== (enrichment as unknown as Record<string, unknown>)[k],

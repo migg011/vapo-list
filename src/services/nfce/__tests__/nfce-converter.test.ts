@@ -50,11 +50,11 @@ describe("convertNFCeItems", () => {
     expect(await convertNFCeItems([makeItem({ name: "   " })])).toHaveLength(0);
   });
 
-  it("filters out price > MAX_PRICE (9999.99)", async () => {
+  it("filters out price > PRECO_MAXIMO (9999.99)", async () => {
     expect(await convertNFCeItems([makeItem({ price: 100000 })])).toHaveLength(0);
   });
 
-  it("filters out qty > MAX_QTY (999)", async () => {
+  it("filters out qty > QUANTIDADE_MAXIMA (999)", async () => {
     expect(await convertNFCeItems([makeItem({ qty: 5000 })])).toHaveLength(0);
   });
 
