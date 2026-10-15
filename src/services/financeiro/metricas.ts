@@ -5,19 +5,19 @@ export interface MetricasFinanceiras {
   recalculosDerivadosBloqueados: number;
   violacoesDeInvariante: number;
   ambiguidadesDePrecoNoParser: number;
-  /** Semantic enrichment payloads descartado because the item alterou after scheduling */
+  /** Cargas de enriquecimento semântico descartadas porque o item mudou após o agendamento */
   guardaSemanticaDescartesObsoletos: number;
-  /** Semantic enrichment payloads descartado because the item was already enriched */
+  /** Cargas de enriquecimento semântico descartadas porque o item já estava enriquecido */
   guardaSemanticaJaEnriquecidos: number;
-  /** Semantic enrichment payloads blocked because they contained financial fields */
+  /** Cargas de enriquecimento semântico bloqueadas por conterem campos financeiros */
   guardaSemanticaBloqueiosDeCampoFinanceiro: number;
-  /** Items where financial monotonicity was enforced (totalPrice = qty × price) */
+  /** Itens em que a monotonia financeira foi imposta (precoTotal = qty × preco) */
   guardaSemanticaMonotonicidadeFinanceira: number;
-  /** Semantic enrichment payloads successfully aplicado */
+  /** Cargas de enriquecimento semântico aplicadas com sucesso */
   guardaSemanticaAplicados: number;
 }
 
-const metrics: MetricasFinanceiras = {
+const metricas: MetricasFinanceiras = {
   inferenciasDePrecoUnico: 0,
   correcoesDeColisaoFinanceira: 0,
   subtotaisObsoletosImpedidos: 0,
@@ -32,23 +32,23 @@ const metrics: MetricasFinanceiras = {
 };
 
 export function registrarMetricaFinanceira(
-  key: keyof MetricasFinanceiras,
+  chave: keyof MetricasFinanceiras,
   incremento: number = 1,
 ): void {
   if (incremento < 0) return;
-  metrics[key] += incremento;
+  metricas[chave] += incremento;
 }
 
 export function obterMetricasFinanceiras(): Readonly<MetricasFinanceiras> {
-  return { ...metrics };
+  return { ...metricas };
 }
 
 export function reiniciarMetricasFinanceiras(): void {
-  for (const key of Object.keys(metrics) as (keyof MetricasFinanceiras)[]) {
-    metrics[key] = 0;
+  for (const chave of Object.keys(metricas) as (keyof MetricasFinanceiras)[]) {
+    metricas[chave] = 0;
   }
 }
 
 export function imprimirMetricasFinanceiras(): void {
-  /* console output removed — kept for future integration */
+  /* saída de console removida — mantida para integração futura */
 }

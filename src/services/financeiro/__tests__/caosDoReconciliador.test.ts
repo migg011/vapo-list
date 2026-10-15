@@ -1,19 +1,19 @@
 /**
- * CHAOS: Financial Reconciliator — invariantes, concorrência, edge cases.
+ * CAOS: Reconciliador financeiro — invariantes, concorrência, casos de borda.
  *
  * Cenários:
- *   1. Invariante core: totalPrice = round(price × qty, 2)
- *   2. Invariante: price null → totalPrice null
- *   3. Invariante: qty clamped a [1, ∞)
- *   4. qty incremento → totalPrice derivado
- *   5. price change → totalPrice derivado
- *   6. Ambos qty + price mudam simultaneamente
- *   7. price removido → totalPrice null
+ *   1. Invariante central: precoTotal = round(preco × qty, 2)
+ *   2. Invariante: preco null → precoTotal null
+ *   3. Invariante: qty limitada a [1, ∞)
+ *   4. Incremento de qty → precoTotal derivado
+ *   5. Mudança de preco → precoTotal derivado
+ *   6. qty e preco mudam simultaneamente
+ *   7. preco removido → precoTotal null
  *   8. Múltiplos incrementos de qty em sequência (simula clique rápido)
- *   9. Merge bulk import com price pre-existente
- *   10. Precisão de ponto flutuante
- *   11. criarSnapshotDoItem e reconciliacaoParaEstado
- *   12. Sem patch → mesmo estado
+ *   9. Merge de importação em lote com preco pré-existente
+ *  10. Precisão de ponto flutuante
+ *  11. criarSnapshotDoItem e reconciliacaoParaEstado
+ *  12. Sem patch → mesmo estado
  *
  * NENHUM teste usa timeout. Ordem temporal controlada por chamadas síncronas.
  */
@@ -27,229 +27,229 @@ import {
 } from '../reconciliador';
 import type { SnapshotFinanceiroDoItem } from '../reconciliador';
 
-function snap(qty: number, price?: number | null, totalPrice?: number | null): SnapshotFinanceiroDoItem {
+function criarEstado(qty: number, price?: number | null, totalPrice?: number | null): SnapshotFinanceiroDoItem {
   return { qty, price: price ?? null, totalPrice: totalPrice ?? null };
 }
 
-describe('Invariante core: totalPrice = round(price × qty, 2)', () => {
-  it('price presente: totalPrice = price × qty', () => {
-    const r = reconciliar(snap(11, 3));
-    expect(r.qty).toBe(11);
-    expect(r.price).toBe(3);
-    expect(r.totalPrice).toBe(33);
+describe('Invariante central: precoTotal = round(preco × qty, 2)', () => {
+  it('com preço: precoTotal = preco × qty', () => {
+    const resultado = reconciliar(criarEstado(11, 3));
+    expect(resultado.qty).toBe(11);
+    expect(resultado.price).toBe(3);
+    expect(resultado.totalPrice).toBe(33);
   });
 
-  it('qty=1: totalPrice = price', () => {
-    const r = reconciliar(snap(1, 5.99));
-    expect(r.totalPrice).toBe(5.99);
+  it('qty=1: precoTotal = preco', () => {
+    const resultado = reconciliar(criarEstado(1, 5.99));
+    expect(resultado.totalPrice).toBe(5.99);
   });
 
   it('preço fracionário: arredondamento correto', () => {
-    const r = reconciliar(snap(3, 1.33));
-    expect(r.totalPrice).toBe(3.99);
+    const resultado = reconciliar(criarEstado(3, 1.33));
+    expect(resultado.totalPrice).toBe(3.99);
   });
 
   it('preço com 3 casas decimais: truncado para 2', () => {
-    const r = reconciliar(snap(2, 1.337));
-    expect(r.totalPrice).toBe(2.67); // 1.337 * 2 = 2.674 → round 2.67
+    const resultado = reconciliar(criarEstado(2, 1.337));
+    expect(resultado.totalPrice).toBe(2.67); // 1.337 * 2 = 2.674 → round 2.67
   });
 
   it('qty grande: multiplicação correta', () => {
-    const r = reconciliar(snap(100, 2.50));
-    expect(r.totalPrice).toBe(250);
+    const resultado = reconciliar(criarEstado(100, 2.50));
+    expect(resultado.totalPrice).toBe(250);
   });
 
-  it('price = 0: totalPrice = 0', () => {
-    const r = reconciliar(snap(10, 0));
-    expect(r.totalPrice).toBe(0);
-  });
-});
-
-describe('Invariante: price null → totalPrice null', () => {
-  it('price nunca definido', () => {
-    const r = reconciliar(snap(1));
-    expect(r.price).toBeNull();
-    expect(r.totalPrice).toBeNull();
-  });
-
-  it('price removido (patch: price=null)', () => {
-    const r = reconciliar(snap(5, 3, 15), { price: null });
-    expect(r.price).toBeNull();
-    expect(r.totalPrice).toBeNull();
-  });
-
-  it('price undefined → tratado como null', () => {
-    const r = reconciliar(snap(5, undefined, 15));
-    expect(r.price).toBeNull();
-    expect(r.totalPrice).toBeNull();
+  it('preco = 0: precoTotal = 0', () => {
+    const resultado = reconciliar(criarEstado(10, 0));
+    expect(resultado.totalPrice).toBe(0);
   });
 });
 
-describe('Invariante: qty clamped a [1, ∞)', () => {
-  it('qty = 0 → clamped para 1', () => {
-    const r = reconciliar(snap(5), { qty: 0 });
-    expect(r.qty).toBe(1);
+describe('Invariante: preco null → precoTotal null', () => {
+  it('preço nunca definido', () => {
+    const resultado = reconciliar(criarEstado(1));
+    expect(resultado.price).toBeNull();
+    expect(resultado.totalPrice).toBeNull();
   });
 
-  it('qty negativo → clamped para 1', () => {
-    const r = reconciliar(snap(5), { qty: -3 });
-    expect(r.qty).toBe(1);
+  it('preço removido (patch: price=null)', () => {
+    const resultado = reconciliar(criarEstado(5, 3, 15), { price: null });
+    expect(resultado.price).toBeNull();
+    expect(resultado.totalPrice).toBeNull();
+  });
+
+  it('preço undefined → tratado como null', () => {
+    const resultado = reconciliar(criarEstado(5, undefined, 15));
+    expect(resultado.price).toBeNull();
+    expect(resultado.totalPrice).toBeNull();
+  });
+});
+
+describe('Invariante: qty limitada a [1, ∞)', () => {
+  it('qty = 0 → limitada a 1', () => {
+    const resultado = reconciliar(criarEstado(5), { qty: 0 });
+    expect(resultado.qty).toBe(1);
+  });
+
+  it('qty negativo → limitada a 1', () => {
+    const resultado = reconciliar(criarEstado(5), { qty: -3 });
+    expect(resultado.qty).toBe(1);
   });
 
   it('qty fracionário → arredondado', () => {
-    const r = reconciliar(snap(5), { qty: 3.7 });
-    expect(r.qty).toBe(4);
+    const resultado = reconciliar(criarEstado(5), { qty: 3.7 });
+    expect(resultado.qty).toBe(4);
   });
 });
 
-describe('Mutation: qty incremento', () => {
-  it('addItem merge: qty 1→2 com price=3 → totalPrice 3→6', () => {
-    const r = reconciliar(snap(1, 3, 3), { qty: 2 });
-    expect(r.totalPrice).toBe(6);
+describe('Mutações: incremento de qty', () => {
+  it('adicionar item com merge: qty 1→2 com preco=3 → precoTotal 3→6', () => {
+    const resultado = reconciliar(criarEstado(1, 3, 3), { qty: 2 });
+    expect(resultado.totalPrice).toBe(6);
   });
 
-  it('updateQty(+5) em item com price=3 → totalPrice 33', () => {
-    const r = reconciliar(snap(6, 3, 18), { qty: 11 });
-    expect(r.totalPrice).toBe(33);
+  it('incremento de +5 em item com preco=3 → precoTotal 33', () => {
+    const resultado = reconciliar(criarEstado(6, 3, 18), { qty: 11 });
+    expect(resultado.totalPrice).toBe(33);
   });
 
-  it('updateQty(-1) em item com qty=1 → qty=1 (floor)', () => {
-    const r = reconciliar(snap(1, 5, 5), { qty: 0 });
-    expect(r.qty).toBe(1);
-    expect(r.totalPrice).toBe(5);
-  });
-});
-
-describe('Mutation: price change', () => {
-  it('updatePrice: 3→5 com qty=10 → totalPrice 30→50', () => {
-    const r = reconciliar(snap(10, 3, 30), { price: 5 });
-    expect(r.totalPrice).toBe(50);
-  });
-
-  it('updatePrice(null): remove price → totalPrice null', () => {
-    const r = reconciliar(snap(10, 3, 30), { price: null });
-    expect(r.price).toBeNull();
-    expect(r.totalPrice).toBeNull();
+  it('decremento de -1 em item com qty=1 → qty=1 (piso)', () => {
+    const resultado = reconciliar(criarEstado(1, 5, 5), { qty: 0 });
+    expect(resultado.qty).toBe(1);
+    expect(resultado.totalPrice).toBe(5);
   });
 });
 
-describe('Mutation: ambos qty + price simultâneos', () => {
-  it('qty e price mudam → totalPrice derivado do novo par', () => {
-    const r = reconciliar(snap(1, 3, 3), { qty: 12, price: 5 });
-    expect(r.qty).toBe(12);
-    expect(r.price).toBe(5);
-    expect(r.totalPrice).toBe(60);
+describe('Mutações: mudança de preco', () => {
+  it('preco de 3→5 com qty=10 → precoTotal 30→50', () => {
+    const resultado = reconciliar(criarEstado(10, 3, 30), { price: 5 });
+    expect(resultado.totalPrice).toBe(50);
   });
 
-  it('handleBulkImportItem merge: existing {qty:1,price:3} + finalQty=11, price=3 → qty=12, totalPrice=36', () => {
-    const r = reconciliar(snap(1, 3, 3), { qty: 12, price: 3 });
-    expect(r.qty).toBe(12);
-    expect(r.totalPrice).toBe(36);
+  it('preco removido (null) → precoTotal null', () => {
+    const resultado = reconciliar(criarEstado(10, 3, 30), { price: null });
+    expect(resultado.price).toBeNull();
+    expect(resultado.totalPrice).toBeNull();
+  });
+});
+
+describe('Mutações: qty e preco simultâneos', () => {
+  it('qty e preco mudam → precoTotal derivado do novo par', () => {
+    const resultado = reconciliar(criarEstado(1, 3, 3), { qty: 12, price: 5 });
+    expect(resultado.qty).toBe(12);
+    expect(resultado.price).toBe(5);
+    expect(resultado.totalPrice).toBe(60);
   });
 
-  it('bulk import new item: {qty:1} + qty=11,price=3 → totalPrice=33', () => {
-    const r = reconciliar(snap(1, null, null), { qty: 11, price: 3 });
-    expect(r.totalPrice).toBe(33);
+  it('merge do handleBulkImportItem: existente {qty:1,price:3} + qty=11, preco=3 → qty=12, precoTotal=36', () => {
+    const resultado = reconciliar(criarEstado(1, 3, 3), { qty: 12, price: 3 });
+    expect(resultado.qty).toBe(12);
+    expect(resultado.totalPrice).toBe(36);
+  });
+
+  it('item novo em importação em lote: {qty:1} + qty=11, preco=3 → precoTotal=33', () => {
+    const resultado = reconciliar(criarEstado(1, null, null), { qty: 11, price: 3 });
+    expect(resultado.totalPrice).toBe(33);
   });
 });
 
 describe('Múltiplos incrementos de qty (simula clique rápido)', () => {
   it('3 incrementos de +1 cada', () => {
-    let state = snap(2, 3, 6);
-    state = reconciliar(state, { qty: 3 }); // +1
-    state = reconciliar(state, { qty: 4 }); // +1
-    state = reconciliar(state, { qty: 5 }); // +1
-    expect(state.totalPrice).toBe(15); // 5 × 3
+    let estado = criarEstado(2, 3, 6);
+    estado = reconciliar(estado, { qty: 3 }); // +1
+    estado = reconciliar(estado, { qty: 4 }); // +1
+    estado = reconciliar(estado, { qty: 5 }); // +1
+    expect(estado.totalPrice).toBe(15); // 5 × 3
   });
 
-  it('incremento e price change intercalados', () => {
-    let state = snap(1, 3, 3);
-    state = reconciliar(state, { qty: 3 });     // +2
-    state = reconciliar(state, { price: 5 });    // price 5
-    state = reconciliar(state, { qty: 10 });     // +7
-    expect(state.qty).toBe(10);
-    expect(state.price).toBe(5);
-    expect(state.totalPrice).toBe(50); // 10 × 5
+  it('incremento e mudança de preço intercalados', () => {
+    let estado = criarEstado(1, 3, 3);
+    estado = reconciliar(estado, { qty: 3 });     // +2
+    estado = reconciliar(estado, { price: 5 });   // preço 5
+    estado = reconciliar(estado, { qty: 10 });    // +7
+    expect(estado.qty).toBe(10);
+    expect(estado.price).toBe(5);
+    expect(estado.totalPrice).toBe(50); // 10 × 5
   });
 });
 
 describe('Precisão de ponto flutuante', () => {
   it('3 × 0.1 = 0.3 (não 0.30000000000000004)', () => {
-    const r = reconciliar(snap(3, 0.1));
-    expect(r.totalPrice).toBe(0.3);
+    const resultado = reconciliar(criarEstado(3, 0.1));
+    expect(resultado.totalPrice).toBe(0.3);
   });
 
-  it('0.1 + 0.2 = 0.3', () => {
-    const r = reconciliar(snap(2, 0.15));
-    expect(r.totalPrice).toBe(0.3);
+  it('2 × 0.15 = 0.3', () => {
+    const resultado = reconciliar(criarEstado(2, 0.15));
+    expect(resultado.totalPrice).toBe(0.3);
   });
 
   it('2.01 × 3 = 6.03', () => {
-    const r = reconciliar(snap(3, 2.01));
-    expect(r.totalPrice).toBe(6.03);
+    const resultado = reconciliar(criarEstado(3, 2.01));
+    expect(resultado.totalPrice).toBe(6.03);
   });
 });
 
 describe('Sem patch → mesmo estado', () => {
   it('reconciliar sem patch retorna estado inalterado', () => {
-    const current = snap(10, 3, 30);
-    const r = reconciliar(current);
-    expect(r.qty).toBe(10);
-    expect(r.price).toBe(3);
-    expect(r.totalPrice).toBe(30);
+    const estadoAtual = criarEstado(10, 3, 30);
+    const resultado = reconciliar(estadoAtual);
+    expect(resultado.qty).toBe(10);
+    expect(resultado.price).toBe(3);
+    expect(resultado.totalPrice).toBe(30);
   });
 
-  it('reconciliar com patch vazio retorna inalterado', () => {
-    const current = snap(10, 3, 30);
-    const r = reconciliar(current, {});
-    expect(r.qty).toBe(10);
-    expect(r.price).toBe(3);
-    expect(r.totalPrice).toBe(30);
+  it('reconciliar com patch vazio retorna estado inalterado', () => {
+    const estadoAtual = criarEstado(10, 3, 30);
+    const resultado = reconciliar(estadoAtual, {});
+    expect(resultado.qty).toBe(10);
+    expect(resultado.price).toBe(3);
+    expect(resultado.totalPrice).toBe(30);
   });
 });
 
-describe('reconciliarEstadoFinanceiro: log', () => {
-  it('log reflete mudança quando qty altera', () => {
-    const { log } = reconciliarEstadoFinanceiro(snap(1, 3, 3), { qty: 5 });
-    expect(log.alterou).toBe(true);
-    expect(log.derivado).toBe(true);
-    expect(log.quantidadeAnterior).toBe(1);
-    expect(log.quantidadeNova).toBe(5);
+describe('reconciliarEstadoFinanceiro: registro', () => {
+  it('registro reflete mudança quando qty altera', () => {
+    const { registro } = reconciliarEstadoFinanceiro(criarEstado(1, 3, 3), { qty: 5 });
+    expect(registro.alterou).toBe(true);
+    expect(registro.derivado).toBe(true);
+    expect(registro.quantidadeAnterior).toBe(1);
+    expect(registro.quantidadeNova).toBe(5);
   });
 
-  it('log mostra sem mudança quando patch = undefined', () => {
-    const { log } = reconciliarEstadoFinanceiro(snap(5, 3, 15));
-    expect(log.alterou).toBe(false);
+  it('registro mostra sem mudança quando patch = undefined', () => {
+    const { registro } = reconciliarEstadoFinanceiro(criarEstado(5, 3, 15));
+    expect(registro.alterou).toBe(false);
   });
 });
 
 describe('criarSnapshotDoItem e reconciliacaoParaEstado', () => {
   it('criarSnapshotDoItem normaliza undefined → null', () => {
-    const s = criarSnapshotDoItem({ qty: 5, price: undefined, totalPrice: undefined });
-    expect(s.price).toBeNull();
-    expect(s.totalPrice).toBeNull();
+    const snapshot = criarSnapshotDoItem({ qty: 5, price: undefined, totalPrice: undefined });
+    expect(snapshot.price).toBeNull();
+    expect(snapshot.totalPrice).toBeNull();
   });
 
   it('criarSnapshotDoItem preserva qty', () => {
-    const s = criarSnapshotDoItem({ qty: 11 });
-    expect(s.qty).toBe(11);
+    const snapshot = criarSnapshotDoItem({ qty: 11 });
+    expect(snapshot.qty).toBe(11);
   });
 
   it('criarSnapshotDoItem preserva null', () => {
-    const s = criarSnapshotDoItem({ qty: 5, price: null, totalPrice: null });
-    expect(s.price).toBeNull();
-    expect(s.totalPrice).toBeNull();
+    const snapshot = criarSnapshotDoItem({ qty: 5, price: null, totalPrice: null });
+    expect(snapshot.price).toBeNull();
+    expect(snapshot.totalPrice).toBeNull();
   });
 
   it('reconciliacaoParaEstado converte null → undefined', () => {
-    const st = reconciliacaoParaEstado({ qty: 5, price: null, totalPrice: null });
-    expect(st.price).toBeUndefined();
-    expect(st.totalPrice).toBeUndefined();
+    const estadoDevolvido = reconciliacaoParaEstado({ qty: 5, price: null, totalPrice: null });
+    expect(estadoDevolvido.price).toBeUndefined();
+    expect(estadoDevolvido.totalPrice).toBeUndefined();
   });
 
   it('reconciliacaoParaEstado preserva valores numéricos', () => {
-    const st = reconciliacaoParaEstado({ qty: 11, price: 3, totalPrice: 33 });
-    expect(st.price).toBe(3);
-    expect(st.totalPrice).toBe(33);
+    const estadoDevolvido = reconciliacaoParaEstado({ qty: 11, price: 3, totalPrice: 33 });
+    expect(estadoDevolvido.price).toBe(3);
+    expect(estadoDevolvido.totalPrice).toBe(33);
   });
 });

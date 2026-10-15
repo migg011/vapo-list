@@ -1,15 +1,15 @@
 /**
- * CHAOS: Financial Authority + Late Async Mutation Protection.
+ * CAOS: Autoridade financeira + proteção contra mutação assíncrona tardia.
  *
  * Cenários:
- *   1. Item criado qty=1, price=3; qty alterado para 11; enrichment async
- *      tardio retorna payload antigo; guard descarta; resultado: qty=11,
- *      price=3, totalPrice=33, fingerprint semântico atualizado
- *   2. Authority separation: enrichment com campos financeiros é bloqueado
- *   3. Financial monotonicity: totalPrice = qty × price é protegido
- *   4. Late async via semanticVersion: versão do item muda entre schedule e apply
+ *   1. Item criado qty=1, price=3; qty alterado para 11; enriquecimento
+ *      assíncrono tardio retorna payload antigo; a guarda descarta;
+ *      resultado: qty=11, price=3, totalPrice=33, fingerprint semântico intacto
+ *   2. Separação de autoridade: enriquecimento com campos financeiros é bloqueado
+ *   3. Monotonia financeira: precoTotal = qty × price é protegido
+ *   4. Mutação tardia via semanticVersion: a versão do item muda entre agendamento e aplicação
  *   5. removerCamposFinanceiros remove todos os campos financeiros
- *   6. Vários enrichments concorrentes, apenas um stale
+ *   6. Vários enriquecimentos concorrentes, apenas um obsoleto
  *
  * NENHUM teste usa timeout ou temporizador frágil.
  * Ordem temporal controlada por chamadas síncronas e captura de promises.
@@ -28,7 +28,7 @@ import type { Item } from '@/types';
 import type { DadosDeEnriquecimento } from '../guardaSemantica';
 import { reiniciarMetricasFinanceiras, obterMetricasFinanceiras } from '../metricas';
 
-function makeItem(overrides: Partial<Item> = {}): Item {
+function criarItem(overrides: Partial<Item> = {}): Item {
   return {
     id: 'item-1',
     name: 'arroz',
@@ -40,7 +40,7 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-function makeEnrichment(overrides: Partial<DadosDeEnriquecimento> = {}): DadosDeEnriquecimento {
+function criarEnriquecimento(overrides: Partial<DadosDeEnriquecimento> = {}): DadosDeEnriquecimento {
   return {
     canonicalFingerprint: 'v1__arroz__branco__1kg',
     canonicalName: 'arroz branco 1kg',
@@ -53,192 +53,192 @@ function makeEnrichment(overrides: Partial<DadosDeEnriquecimento> = {}): DadosDe
   };
 }
 
-describe('Cenário real: qty incremento + delayed semantic enrichment', () => {
-  it('item qty=1 price=3; user altera qty para 11; enrichment async tardio descartado; estado final correto', () => {
+describe('Cenário real: incremento de qty + enriquecimento semântico tardio', () => {
+  it('item qty=1 price=3; usuário altera qty para 11; enriquecimento tardio é descartado; estado final correto', () => {
     reiniciarMetricasFinanceiras();
 
     // Estado inicial: item com qty=1, price=3, totalPrice=3
-    const item = makeItem({ qty: 1, price: 3, totalPrice: 3, semanticVersion: 0 });
+    const item = criarItem({ qty: 1, price: 3, totalPrice: 3, semanticVersion: 0 });
 
-    // Simula agendamento do enrichment (captura contexto com estado atual)
-    const ctx = criarContextoSemantico(item);
-    expect(ctx.semanticVersion).toBe(0);
-    expect(ctx.snapshotFinanceiro.qty).toBe(1);
+    // Simula o agendamento do enriquecimento (captura o contexto com o estado atual)
+    const contexto = criarContextoSemantico(item);
+    expect(contexto.semanticVersion).toBe(0);
+    expect(contexto.snapshotFinanceiro.qty).toBe(1);
 
-    // Usuário altera qty para 11 (simula updateQty com recálculo)
-    const mutatedItem: Item = {
+    // Usuário altera qty para 11 (simula atualização com recálculo)
+    const itemAlterado: Item = {
       ...item,
       qty: 11,
       totalPrice: 33,
       semanticVersion: 1,
     };
 
-    // Enrichment async retorna payload antigo (ainda com fingerprint do schedule)
-    const enrichment = makeEnrichment({
+    // O enriquecimento assíncrono retorna payload antigo (ainda com o fingerprint do agendamento)
+    const enriquecimento = criarEnriquecimento({
       canonicalFingerprint: 'v1__arroz__branco__1kg',
       displayName: 'Arroz Branco Tipo 1',
     });
 
-    // safeApply: deve DETECTAR stale e DESCARTAR
-    const result = aplicarEnriquecimentoSemanticoSeguro(mutatedItem, enrichment, ctx);
+    // A aplicação segura deve DETECTAR a obsolescência e DESCARTAR
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(itemAlterado, enriquecimento, contexto);
 
-    expect(result.aplicado).toBe(false);
-    expect(result.motivo).toContain('stale');
+    expect(resultado.aplicado).toBe(false);
+    expect(resultado.motivo).toContain('stale');
 
     // Estado final não foi corrompido
-    expect(mutatedItem.qty).toBe(11);
-    expect(mutatedItem.price).toBe(3);
-    expect(mutatedItem.totalPrice).toBe(33);
-    expect(mutatedItem.semanticVersion).toBe(1);
-    // Nome canônico NÃO foi atualizado (enrichment descartado)
-    expect('canonicalFingerprint' in mutatedItem).toBe(false);
+    expect(itemAlterado.qty).toBe(11);
+    expect(itemAlterado.price).toBe(3);
+    expect(itemAlterado.totalPrice).toBe(33);
+    expect(itemAlterado.semanticVersion).toBe(1);
+    // Nome canônico NÃO foi atualizado (enriquecimento descartado)
+    expect('canonicalFingerprint' in itemAlterado).toBe(false);
 
     // Métrica registrada
-    const metrics = obterMetricasFinanceiras();
-    expect(metrics.guardaSemanticaDescartesObsoletos).toBe(1);
+    const metricas = obterMetricasFinanceiras();
+    expect(metricas.guardaSemanticaDescartesObsoletos).toBe(1);
   });
 
-  it('enrichment nao-stale: fingerprint semantico aplicado sem regressao financeira', () => {
+  it('enriquecimento não obsoleto: fingerprint semântico aplicado sem regressão financeira', () => {
     reiniciarMetricasFinanceiras();
 
-    // Item financeiramente NAO resolvido (totalPrice divergente de qty x price):
-    // a regra de monotonia financeira nao bloqueia, mas nenhum campo financeiro
-    // pode ser alterado pelo enrichment
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+    // Item financeiramente NÃO resolvido (totalPrice divergente de qty × price):
+    // a regra de monotonia financeira não bloqueia, mas nenhum campo financeiro
+    // pode ser alterado pelo enriquecimento
+    const item = criarItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    // Enrichment retorna fingerprint (sem alteração financeira)
-    const enrichment = makeEnrichment({
+    // O enriquecimento retorna o fingerprint (sem alteração financeira)
+    const enriquecimento = criarEnriquecimento({
       canonicalFingerprint: 'v1__arroz__branco__1kg',
       categoryLabel: 'Grãos',
     });
 
-    // Nenhuma mutação aconteceu entre schedule e apply
-    const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment, ctx);
+    // Nenhuma mutação aconteceu entre o agendamento e a aplicação
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(item, enriquecimento, contexto);
 
-    expect(result.aplicado).toBe(true);
-    expect(result.item).toBeDefined();
-    expect(result.item!.qty).toBe(11);
-    expect(result.item!.price).toBe(3);
-    expect(result.item!.totalPrice).toBe(30);
+    expect(resultado.aplicado).toBe(true);
+    expect(resultado.item).toBeDefined();
+    expect(resultado.item!.qty).toBe(11);
+    expect(resultado.item!.price).toBe(3);
+    expect(resultado.item!.totalPrice).toBe(30);
     // Campos semânticos aplicados
-    expect(result.item!).toHaveProperty('canonicalFingerprint', 'v1__arroz__branco__1kg');
+    expect(resultado.item!).toHaveProperty('canonicalFingerprint', 'v1__arroz__branco__1kg');
   });
 });
 
-describe('Authority separation', () => {
-  it('enrichment com totalPrice no payload é bloqueado', () => {
+describe('Separação de autoridade', () => {
+  it('enriquecimento com totalPrice no payload é bloqueado', () => {
     reiniciarMetricasFinanceiras();
-    // Item financeiramente NAO resolvido: o bloqueio deve ocorrer na checagem
-    // de campos financeiros, nao na regra de monotonia
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+    // Item financeiramente NÃO resolvido: o bloqueio deve ocorrer na checagem
+    // de campos financeiros, não na regra de monotonia
+    const item = criarItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    // Enrichment tenta sobrescrever totalPrice (payload corrompido)
-    const badEnrichment = {
-      ...makeEnrichment(),
+    // O enriquecimento tenta sobrescrever totalPrice (payload corrompido)
+    const enriquecimentoHostil = {
+      ...criarEnriquecimento(),
       totalPrice: 3, // Campo financeiro NÃO autorizado
     } as unknown as DadosDeEnriquecimento;
 
-    const result = aplicarEnriquecimentoSemanticoSeguro(item, badEnrichment, ctx);
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(item, enriquecimentoHostil, contexto);
 
-    expect(result.aplicado).toBe(false);
-    expect(result.motivo).toContain('totalPrice');
+    expect(resultado.aplicado).toBe(false);
+    expect(resultado.motivo).toContain('totalPrice');
     expect(obterMetricasFinanceiras().guardaSemanticaBloqueiosDeCampoFinanceiro).toBe(1);
   });
 
-  it('enrichment com qty no payload é bloqueado', () => {
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+  it('enriquecimento com qty no payload é bloqueado', () => {
+    const item = criarItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    const badEnrichment = {
-      ...makeEnrichment(),
+    const enriquecimentoHostil = {
+      ...criarEnriquecimento(),
       qty: 5,
     } as unknown as DadosDeEnriquecimento;
 
-    const result = aplicarEnriquecimentoSemanticoSeguro(item, badEnrichment, ctx);
-    expect(result.aplicado).toBe(false);
-    expect(result.motivo).toContain('qty');
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(item, enriquecimentoHostil, contexto);
+    expect(resultado.aplicado).toBe(false);
+    expect(resultado.motivo).toContain('qty');
   });
 
-  it('enrichment com price no payload é bloqueado', () => {
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+  it('enriquecimento com price no payload é bloqueado', () => {
+    const item = criarItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    const badEnrichment = {
-      ...makeEnrichment(),
+    const enriquecimentoHostil = {
+      ...criarEnriquecimento(),
       price: 10,
     } as unknown as DadosDeEnriquecimento;
 
-    const result = aplicarEnriquecimentoSemanticoSeguro(item, badEnrichment, ctx);
-    expect(result.aplicado).toBe(false);
-    expect(result.motivo).toContain('price');
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(item, enriquecimentoHostil, contexto);
+    expect(resultado.aplicado).toBe(false);
+    expect(resultado.motivo).toContain('price');
   });
 
-  it('enrichment puramente semantico passa pelo guard', () => {
+  it('enriquecimento puramente semântico passa pela guarda', () => {
     reiniciarMetricasFinanceiras();
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+    const item = criarItem({ qty: 11, price: 3, totalPrice: 30, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    const result = aplicarEnriquecimentoSemanticoSeguro(item, makeEnrichment(), ctx);
-    expect(result.aplicado).toBe(true);
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(item, criarEnriquecimento(), contexto);
+    expect(resultado.aplicado).toBe(true);
     expect(obterMetricasFinanceiras().guardaSemanticaAplicados).toBe(1);
   });
 });
 
-describe('Financial monotonicity', () => {
-  it('totalPrice = qty x price e protegido de enrichment', () => {
-    const item = makeItem({ qty: 5, price: 10, totalPrice: 50, semanticVersion: 0 });
+describe('Monotonia financeira', () => {
+  it('totalPrice = qty × price é protegido de enriquecimento', () => {
+    const item = criarItem({ qty: 5, price: 10, totalPrice: 50, semanticVersion: 0 });
 
-    const resolved = estaFinanceiramenteResolvido(item);
-    expect(resolved).toBe(true);
+    const resolvido = estaFinanceiramenteResolvido(item);
+    expect(resolvido).toBe(true);
   });
 
-  it('totalPrice divergente de qty x price nao e considerado resolvido', () => {
-    const item = makeItem({ qty: 5, price: 10, totalPrice: 30, semanticVersion: 0 });
+  it('totalPrice divergente de qty × price não é considerado resolvido', () => {
+    const item = criarItem({ qty: 5, price: 10, totalPrice: 30, semanticVersion: 0 });
 
-    const resolved = estaFinanceiramenteResolvido(item);
-    expect(resolved).toBe(false);
+    const resolvido = estaFinanceiramenteResolvido(item);
+    expect(resolvido).toBe(false);
   });
 
-  it('totalPrice undefined nao e considerado resolvido', () => {
-    const item = makeItem({ qty: 5, price: 10, totalPrice: undefined });
+  it('totalPrice undefined não é considerado resolvido', () => {
+    const item = criarItem({ qty: 5, price: 10, totalPrice: undefined });
 
-    const resolved = estaFinanceiramenteResolvido(item);
-    expect(resolved).toBe(false);
+    const resolvido = estaFinanceiramenteResolvido(item);
+    expect(resolvido).toBe(false);
   });
 
-  it('aplicarEnriquecimentoSemanticoSeguro bloqueia enrichment em item financeiramente resolvido', () => {
+  it('aplicarEnriquecimentoSemanticoSeguro bloqueia enriquecimento em item financeiramente resolvido', () => {
     reiniciarMetricasFinanceiras();
-    const item = makeItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+    const item = criarItem({ qty: 11, price: 3, totalPrice: 33, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    // Item financeiramente resolvido (totalPrice === qty x price): NENHUMA
+    // Item financeiramente resolvido (totalPrice === qty × price): NENHUMA
     // mutação semântica pode alterá-lo — nem mesmo com payload limpo
-    const result = aplicarEnriquecimentoSemanticoSeguro(item, makeEnrichment(), ctx);
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(item, criarEnriquecimento(), contexto);
 
-    expect(result.aplicado).toBe(false);
-    expect(result.motivo).toContain('financially resolved');
+    expect(resultado.aplicado).toBe(false);
+    expect(resultado.motivo).toContain('financially resolved');
     expect(obterMetricasFinanceiras().guardaSemanticaMonotonicidadeFinanceira).toBe(1);
   });
 });
 
-describe('Late async mutation via semanticVersion', () => {
-  it('semanticVersion incrementado entre schedule e apply: enrichment descartado', () => {
+describe('Mutação assíncrona tardia via semanticVersion', () => {
+  it('semanticVersion incrementado entre agendamento e aplicação: enriquecimento descartado', () => {
     reiniciarMetricasFinanceiras();
-    const item = makeItem({ qty: 2, price: 5, totalPrice: 10, semanticVersion: 0 });
+    const item = criarItem({ qty: 2, price: 5, totalPrice: 10, semanticVersion: 0 });
 
-    const ctx = criarContextoSemantico(item);
+    const contexto = criarContextoSemantico(item);
 
-    // Mutação manual incrementa semanticVersion sem mudar financial snapshot
-    const mutatedItem: Item = { ...item, semanticVersion: 1, name: 'arroz parboilizado' };
+    // Mutação manual incrementa semanticVersion sem mudar o instantâneo financeiro
+    const itemAlterado: Item = { ...item, semanticVersion: 1, name: 'arroz parboilizado' };
 
-    // Mesmo com financial snapshot idêntico, enrichment é stale por semanticVersion
-    const enrichment = makeEnrichment({ displayName: 'Arroz Parboilizado' });
-    const result = aplicarEnriquecimentoSemanticoSeguro(mutatedItem, enrichment, ctx);
+    // Mesmo com o instantâneo financeiro idêntico, o enriquecimento é obsoleto por semanticVersion
+    const enriquecimento = criarEnriquecimento({ displayName: 'Arroz Parboilizado' });
+    const resultado = aplicarEnriquecimentoSemanticoSeguro(itemAlterado, enriquecimento, contexto);
 
-    expect(result.aplicado).toBe(false);
-    expect(result.motivo).toContain('semanticVersion');
+    expect(resultado.aplicado).toBe(false);
+    expect(resultado.motivo).toContain('semanticVersion');
     expect(obterMetricasFinanceiras().guardaSemanticaDescartesObsoletos).toBe(1);
   });
 });
@@ -256,16 +256,16 @@ describe('removerCamposFinanceiros', () => {
       categoryLabel: 'Mercado',
     };
 
-    const clean = removerCamposFinanceiros(payload);
+    const payloadLimpo = removerCamposFinanceiros(payload);
 
-    expect(clean).toHaveProperty('canonicalFingerprint');
-    expect(clean).toHaveProperty('displayName');
-    expect(clean).toHaveProperty('categoryLabel');
-    expect(clean).not.toHaveProperty('qty');
-    expect(clean).not.toHaveProperty('price');
-    expect(clean).not.toHaveProperty('totalPrice');
-    expect(clean).not.toHaveProperty('rawPrices');
-    expect(clean).not.toHaveProperty('financialConfidence');
+    expect(payloadLimpo).toHaveProperty('canonicalFingerprint');
+    expect(payloadLimpo).toHaveProperty('displayName');
+    expect(payloadLimpo).toHaveProperty('categoryLabel');
+    expect(payloadLimpo).not.toHaveProperty('qty');
+    expect(payloadLimpo).not.toHaveProperty('price');
+    expect(payloadLimpo).not.toHaveProperty('totalPrice');
+    expect(payloadLimpo).not.toHaveProperty('rawPrices');
+    expect(payloadLimpo).not.toHaveProperty('financialConfidence');
   });
 
   it('payload sem campos financeiros passa intacto', () => {
@@ -275,8 +275,8 @@ describe('removerCamposFinanceiros', () => {
       categoryLabel: 'Mercado',
     };
 
-    const clean = removerCamposFinanceiros(payload);
-    expect(clean).toEqual(payload);
+    const payloadLimpo = removerCamposFinanceiros(payload);
+    expect(payloadLimpo).toEqual(payload);
   });
 
   it('payload vazio retorna objeto vazio', () => {
@@ -285,35 +285,35 @@ describe('removerCamposFinanceiros', () => {
 });
 
 describe('enriquecimentoEstaObsoleto', () => {
-  it('qty alterado: stale', () => {
-    const item = makeItem({ qty: 1, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+  it('qty alterado: obsoleto', () => {
+    const item = criarItem({ qty: 1, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    const mutated = { ...item, qty: 5 };
-    expect(enriquecimentoEstaObsoleto(ctx, mutated)).toBe(true);
+    const itemAlterado = { ...item, qty: 5 };
+    expect(enriquecimentoEstaObsoleto(contexto, itemAlterado)).toBe(true);
   });
 
-  it('price alterado: stale', () => {
-    const item = makeItem({ price: 3, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+  it('price alterado: obsoleto', () => {
+    const item = criarItem({ price: 3, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    const mutated = { ...item, price: 5 };
-    expect(enriquecimentoEstaObsoleto(ctx, mutated)).toBe(true);
+    const itemAlterado = { ...item, price: 5 };
+    expect(enriquecimentoEstaObsoleto(contexto, itemAlterado)).toBe(true);
   });
 
-  it('totalPrice alterado: stale', () => {
-    const item = makeItem({ totalPrice: 10, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+  it('totalPrice alterado: obsoleto', () => {
+    const item = criarItem({ totalPrice: 10, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    const mutated = { ...item, totalPrice: 20 };
-    expect(enriquecimentoEstaObsoleto(ctx, mutated)).toBe(true);
+    const itemAlterado = { ...item, totalPrice: 20 };
+    expect(enriquecimentoEstaObsoleto(contexto, itemAlterado)).toBe(true);
   });
 
-  it('sem alteracao financeira: nao stale', () => {
-    const item = makeItem({ qty: 1, price: 3, totalPrice: 3, semanticVersion: 0 });
-    const ctx = criarContextoSemantico(item);
+  it('sem alteração financeira: não obsoleto', () => {
+    const item = criarItem({ qty: 1, price: 3, totalPrice: 3, semanticVersion: 0 });
+    const contexto = criarContextoSemantico(item);
 
-    expect(enriquecimentoEstaObsoleto(ctx, item)).toBe(false);
+    expect(enriquecimentoEstaObsoleto(contexto, item)).toBe(false);
   });
 });
 

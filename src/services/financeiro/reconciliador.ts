@@ -1,21 +1,21 @@
 /**
- * Central Financial Reconciliator — única autoridade para derivação monetária.
+ * Reconciliador financeiro central — única autoridade para derivação monetária.
  *
  * PROPRIEDADES:
  * - Função pura e deterministicamente testável
- * - Único lugar onde Math.round(price * qty) é computado
+ * - Único lugar onde o precoTotal é derivado (Math.round(preco × qty, 2))
  * - Toda mutação que altera qty ou price CONVERGE para esta função
- * - Invariante: totalPrice = round(price × qty, 2) quando price presente
- * - Invariante: totalPrice = null quando price ausente
- * - NENHUM call site pode derivar totalPrice manualmente
+ * - Invariante: precoTotal = round(preco × qty, 2) quando o preço está presente
+ * - Invariante: precoTotal = null quando o preço está ausente
+ * - NENHUM ponto de chamada pode derivar precoTotal manualmente
  *
  * CLASSES DE REGRESSÃO FINANCEIRA ELIMINADAS:
- * - updateQty sem recalcular totalPrice ✓ (sistêmico)
- * - updatePrice sem recalcular totalPrice ✓ (sistêmico)
- * - Merge de item sem propagar totalPrice ✓ (sistêmico)
- * - Partial update esquece de derivar totalPrice ✓ (sistêmico)
- * - Enrichment semântico sobrescreve totalPrice ✓ (guard adicional)
- * - Replay offline reaplica payload stale ✓ (reconciliação sempre no presente)
+ * - Atualização de qty sem recalcular precoTotal ✓ (sistêmico)
+ * - Atualização de preco sem recalcular precoTotal ✓ (sistêmico)
+ * - Merge de item sem propagar precoTotal ✓ (sistêmico)
+ * - Atualização parcial esquece de derivar precoTotal ✓ (sistêmico)
+ * - Enriquecimento semântico sobrescreve precoTotal ✓ (guarda adicional)
+ * - Replay offline reaplica payload obsoleto ✓ (reconciliação sempre no presente)
  * - Mutação concorrente deixa estado inconsistente ✓ (derivação atômica)
  */
 
@@ -52,26 +52,26 @@ export interface RegistroDaReconciliacao {
 }
 
 /**
- * Reconcilia estado financeiro de um item.
+ * Reconcilia o estado financeiro de um item.
  *
  * Regras:
- * 1. Start com valores atuais
- * 2. Aplica patch (qty e/ou price) se fornecido
- * 3. Deriva totalPrice = round(price × qty, 2) APENAS quando price é um número >= 0 e qty >= 1
- * 4. Se price é null (removido), totalPrice = null
- * 5. Se patch não altera qty nem price, retorna estado atual inalterado
+ * 1. Parte dos valores atuais
+ * 2. Aplica o patch (qty e/ou price) se fornecido
+ * 3. Deriva precoTotal = round(preco × qty, 2) APENAS quando price é número >= 0 e qty >= 1
+ * 4. Se price é null (removido), precoTotal = null
+ * 5. Se o patch não altera qty nem price, retorna o estado atual inalterado
  *
- * @param current  Estado financeiro atual do item
- * @param patch    Mudanças solicitadas (undefined = sem mudança)
- * @returns        Estado financeiro reconciliado + log
+ * @param estadoAtual Estado financeiro atual do item
+ * @param patch Mudanças solicitadas (undefined = sem mudança)
+ * @returns Estado financeiro reconciliado + registro da reconciliação
  */
 export function reconciliarEstadoFinanceiro(
-  current: SnapshotFinanceiroDoItem,
+  estadoAtual: SnapshotFinanceiroDoItem,
   patch?: PatchFinanceiro,
-): { state: ReconciliacaoFinanceira; log: RegistroDaReconciliacao } {
-  const quantidadeAnterior = current.qty;
-  const precoAnterior = current.price;
-  const precoTotalAnterior = current.totalPrice;
+): { estado: ReconciliacaoFinanceira; registro: RegistroDaReconciliacao } {
+  const quantidadeAnterior = estadoAtual.qty;
+  const precoAnterior = estadoAtual.price;
+  const precoTotalAnterior = estadoAtual.totalPrice;
 
   const quantidadeNova = patch?.qty !== undefined && patch.qty !== null
     ? Math.max(Math.round(patch.qty), 1)
@@ -89,8 +89,8 @@ export function reconciliarEstadoFinanceiro(
   const derivado = precoNovo !== null && precoTotalNovo !== null;
 
   return {
-    state: { qty: quantidadeNova, price: precoNovo, totalPrice: precoTotalNovo },
-    log: {
+    estado: { qty: quantidadeNova, price: precoNovo, totalPrice: precoTotalNovo },
+    registro: {
       alterou,
       derivado,
       quantidadeAnterior,
@@ -105,18 +105,18 @@ export function reconciliarEstadoFinanceiro(
 
 /**
  * Versão simplificada que retorna apenas os campos financeiros reconciliados.
- * Usada quando o log de reconciliação não é necessário.
+ * Usada quando o registro da reconciliação não é necessário.
  */
 export function reconciliar(
-  current: SnapshotFinanceiroDoItem,
+  estadoAtual: SnapshotFinanceiroDoItem,
   patch?: PatchFinanceiro,
 ): ReconciliacaoFinanceira {
-  return reconciliarEstadoFinanceiro(current, patch).state;
+  return reconciliarEstadoFinanceiro(estadoAtual, patch).estado;
 }
 
 /**
- * Cria um SnapshotFinanceiroDoItem a partir de um Item (React state).
- * Normaliza undefined → null para campos financeiros.
+ * Cria um SnapshotFinanceiroDoItem a partir de um Item (estado do React).
+ * Normaliza undefined → null nos campos financeiros.
  */
 export function criarSnapshotDoItem(item: {
   qty: number;
@@ -132,34 +132,34 @@ export function criarSnapshotDoItem(item: {
 
 /**
  * Converte ReconciliacaoFinanceira de volta para valores compatíveis
- * com o React state (totalPrice: undefined em vez de null).
+ * com o estado do React (totalPrice: undefined em vez de null).
  */
-export function reconciliacaoParaEstado(r: ReconciliacaoFinanceira): {
+export function reconciliacaoParaEstado(reconciliacao: ReconciliacaoFinanceira): {
   qty: number;
   price: number | undefined;
   totalPrice: number | undefined;
 } {
   return {
-    qty: r.qty,
-    price: r.price ?? undefined,
-    totalPrice: r.totalPrice ?? undefined,
+    qty: reconciliacao.qty,
+    price: reconciliacao.price ?? undefined,
+    totalPrice: reconciliacao.totalPrice ?? undefined,
   };
 }
 
 /**
  * Reconcilia um PatchCausal contra o estado atual do item.
- * Valida versão causal, deriva campos financeiros, retorna write payload.
+ * Valida a versão causal, deriva os campos financeiros e retorna o payload de escrita.
  *
- * @param currentItem Item atual (React state)
- * @param causalPatch Patch causal com versão
- * @returns WritePayload com campos para Firestore, ou { descartado: true }
+ * @param itemAtual Item atual (estado do React)
+ * @param causalPatch Patch causal com a versão esperada
+ * @returns Payload de escrita com os campos para o Firestore, ou { descartado: true }
  */
 export function reconciliarPatchCausal(
-  currentItem: Item | undefined,
+  itemAtual: Item | undefined,
   causalPatch: PatchCausal,
 ): { payloadDeEscrita: WritePayload } | { descartado: true; motivo: string } {
-  const checagemDeVersao = validarPatchCausal(causalPatch, currentItem);
-  if (!checagemDeVersao.valid) {
+  const checagemDeVersao = validarPatchCausal(causalPatch, itemAtual);
+  if (!checagemDeVersao.valido) {
     return { descartado: true, motivo: checagemDeVersao.motivo };
   }
 
@@ -167,7 +167,7 @@ export function reconciliarPatchCausal(
   if (causalPatch.fields.qty !== undefined) camposFinanceiros.qty = causalPatch.fields.qty;
   if (causalPatch.fields.price !== undefined) camposFinanceiros.price = causalPatch.fields.price;
   const reconciliacao = reconciliar(
-    currentItem ? criarSnapshotDoItem(currentItem) : { qty: 1, price: null, totalPrice: null },
+    itemAtual ? criarSnapshotDoItem(itemAtual) : { qty: 1, price: null, totalPrice: null },
     camposFinanceiros,
   );
 
@@ -179,16 +179,16 @@ export function reconciliarPatchCausal(
     originId: causalPatch.originId,
   };
 
-  for (const [key, value] of Object.entries(causalPatch.fields)) {
-    if (key !== 'qty' && key !== 'price') {
-      payloadDeEscrita[key] = value;
+  for (const [chave, valor] of Object.entries(causalPatch.fields)) {
+    if (chave !== 'qty' && chave !== 'price') {
+      payloadDeEscrita[chave] = valor;
     }
   }
 
   const limpo: WritePayload = {};
-  for (const [key, value] of Object.entries(payloadDeEscrita)) {
-    if (value !== undefined) {
-      (limpo as Record<string, unknown>)[key] = value;
+  for (const [chave, valor] of Object.entries(payloadDeEscrita)) {
+    if (valor !== undefined) {
+      (limpo as Record<string, unknown>)[chave] = valor;
     }
   }
 

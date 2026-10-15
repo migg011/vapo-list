@@ -42,9 +42,9 @@ export interface EntradaDaInferenciaFinanceira {
   qty: number;
   rawPrices: number[];
   price?: number;
-  /** When true (NFC-e / OCR mode), a single price with qty>1 is treated as
-   *  totalPrice and precoUnitario is derivado. When false (manual text mode),
-   *  single price is treated as precoUnitario and totalPrice = qty × precoUnitario. */
+  /** Quando true (modo NFC-e / OCR), um preço único com qty>1 é tratado como
+   *  precoTotal e o precoUnitario é derivado. Quando false (modo texto manual),
+   *  o preço único é tratado como precoUnitario e precoTotal = qty × precoUnitario. */
   preferirInferenciaDeTotal?: boolean;
 }
 

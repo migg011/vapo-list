@@ -1,19 +1,19 @@
 /**
- * CHAOS: Causal Consistency — authorityVersion guards contra regressão temporal.
+ * CAOS: Consistência causal — a authorityVersion guarda contra regressão temporal.
  *
  * Cenários:
  *   1. authorityVersion incrementa em toda mutação
- *   2. Patch stale (version <= current) é descartado
- *   3. versaoBaseEsperada mismatch detecta concorrência
- *   4. onSnapshot com version regression: item stale preserva estado local
+ *   2. Patch obsoleto (versão <= atual) é descartado
+ *   3. versaoBaseEsperada divergente detecta concorrência
+ *   4. onSnapshot com regressão de versão: item obsoleto preserva estado local
  *   5. Múltiplas mutações em sequência: versão cresce monotonicamente
  *   6. Replay após mutação mais nova: patch descartado
- *   7. Duas tabs mutando concorrentemente: última vence
- *   8. offine queue replay com version check
- *   9. eSnapshotObsoletoPorVersao: casos de borda
- *  10. PatchCausal sem item (novo): version = 0
- *  11. criarPatchCausal com diferentes mutationTypes
- *  12. reconciliarPatchCausal: success path integrado
+ *   7. Duas abas mutando concorrentemente: última versão vence
+ *   8. Replay da fila offline com checagem de versão
+ *   9. snapshotEstaObsoleto: casos de borda
+ *  10. PatchCausal sem item (novo): versão = 0
+ *  11. criarPatchCausal com diferentes tiposDeMutacao
+ *  12. reconciliarPatchCausal: caminho feliz integrado
  *
  * NENHUM teste usa timeout. Controle temporal síncrono.
  */
@@ -22,14 +22,14 @@ import { describe, it, expect } from 'vitest';
 import {
   criarPatchCausal,
   validarPatchCausal,
-  eSnapshotObsoletoPorVersao,
+  snapshotEstaObsoleto,
   ID_DE_ORIGEM,
 } from '../patchCausal';
 import { reconciliarPatchCausal } from '../reconciliador';
 import type { Item } from '@/types';
 import type { PatchCausal } from '../patchCausal';
 
-function makeItem(overrides: Partial<Item> = {}): Item {
+function criarItem(overrides: Partial<Item> = {}): Item {
   return {
     id: 'item-1', name: 'arroz', categoryId: 'mercado',
     qty: 1, status: 'pending', createdAt: Date.now(),
@@ -39,7 +39,7 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-function makePatch(overrides: Partial<PatchCausal> = {}): PatchCausal {
+function criarPatch(overrides: Partial<PatchCausal> = {}): PatchCausal {
   return {
     originId: ID_DE_ORIGEM,
     versaoBaseEsperada: 0,
@@ -52,15 +52,15 @@ function makePatch(overrides: Partial<PatchCausal> = {}): PatchCausal {
 }
 
 describe('authorityVersion: monotonicidade', () => {
-  it('criarPatchCausal com item version 0 → authorityVersion = 1', () => {
-    const item = makeItem();
+  it('criarPatchCausal com item de versão 0 → authorityVersion = 1', () => {
+    const item = criarItem();
     const patch = criarPatchCausal(item, 'qty_change', { qty: 5 });
     expect(patch.versaoBaseEsperada).toBe(0);
     expect(patch.authorityVersion).toBe(1);
   });
 
-  it('criarPatchCausal com item version 5 → authorityVersion = 6', () => {
-    const item = makeItem({ authorityVersion: 5 });
+  it('criarPatchCausal com item de versão 5 → authorityVersion = 6', () => {
+    const item = criarItem({ authorityVersion: 5 });
     const patch = criarPatchCausal(item, 'price_change', { price: 10 });
     expect(patch.versaoBaseEsperada).toBe(5);
     expect(patch.authorityVersion).toBe(6);
@@ -73,171 +73,171 @@ describe('authorityVersion: monotonicidade', () => {
   });
 
   it('múltiplas mutações em sequência: versão cresce', () => {
-    let item = makeItem();
+    let item = criarItem();
     expect(item.authorityVersion).toBe(0);
 
-    const p1 = criarPatchCausal(item, 'qty_change', { qty: 5 });
-    expect(p1.authorityVersion).toBe(1);
+    const primeiroPatch = criarPatchCausal(item, 'qty_change', { qty: 5 });
+    expect(primeiroPatch.authorityVersion).toBe(1);
     item = { ...item, qty: 5, authorityVersion: 1 };
 
-    const p2 = criarPatchCausal(item, 'price_change', { price: 3 });
-    expect(p2.authorityVersion).toBe(2);
+    const segundoPatch = criarPatchCausal(item, 'price_change', { price: 3 });
+    expect(segundoPatch.authorityVersion).toBe(2);
     item = { ...item, price: 3, totalPrice: 15, authorityVersion: 2 };
 
-    const p3 = criarPatchCausal(item, 'qty_change', { qty: 10 });
-    expect(p3.authorityVersion).toBe(3);
-    expect(p3.versaoBaseEsperada).toBe(2);
+    const terceiroPatch = criarPatchCausal(item, 'qty_change', { qty: 10 });
+    expect(terceiroPatch.authorityVersion).toBe(3);
+    expect(terceiroPatch.versaoBaseEsperada).toBe(2);
   });
 });
 
-describe('validarPatchCausal: stale detection', () => {
-  it('patch authorityVersion > versaoAtual: válido', () => {
-    const item = makeItem({ authorityVersion: 3 });
-    const patch = makePatch({ authorityVersion: 4, versaoBaseEsperada: 3 });
-    expect(validarPatchCausal(patch, item)).toEqual({ valid: true });
+describe('validarPatchCausal: detecção de obsoleto', () => {
+  it('patch com authorityVersion > versaoAtual: válido', () => {
+    const item = criarItem({ authorityVersion: 3 });
+    const patch = criarPatch({ authorityVersion: 4, versaoBaseEsperada: 3 });
+    expect(validarPatchCausal(patch, item)).toEqual({ valido: true });
   });
 
-  it('patch authorityVersion = versaoAtual: stale (regressão)', () => {
-    const item = makeItem({ authorityVersion: 3 });
-    const patch = makePatch({ authorityVersion: 3, versaoBaseEsperada: 2 });
-    const result = validarPatchCausal(patch, item);
-    expect(result.valid).toBe(false);
-    if (!result.valid) expect(result.motivo).toContain('authorityVersion regression');
+  it('patch com authorityVersion = versaoAtual: obsoleto (regressão)', () => {
+    const item = criarItem({ authorityVersion: 3 });
+    const patch = criarPatch({ authorityVersion: 3, versaoBaseEsperada: 2 });
+    const resultado = validarPatchCausal(patch, item);
+    expect(resultado.valido).toBe(false);
+    if (!resultado.valido) expect(resultado.motivo).toContain('authorityVersion regression');
   });
 
-  it('patch authorityVersion < versaoAtual: stale', () => {
-    const item = makeItem({ authorityVersion: 5 });
-    const patch = makePatch({ authorityVersion: 3, versaoBaseEsperada: 2 });
-    const result = validarPatchCausal(patch, item);
-    expect(result.valid).toBe(false);
+  it('patch com authorityVersion < versaoAtual: obsoleto', () => {
+    const item = criarItem({ authorityVersion: 5 });
+    const patch = criarPatch({ authorityVersion: 3, versaoBaseEsperada: 2 });
+    const resultado = validarPatchCausal(patch, item);
+    expect(resultado.valido).toBe(false);
   });
 
-  it('versaoBaseEsperada mismatch detecta concorrência', () => {
-    const item = makeItem({ authorityVersion: 5 });
-    // Patch esperava base 3 mas current é 5
-    const patch = makePatch({ authorityVersion: 6, versaoBaseEsperada: 3 });
-    const result = validarPatchCausal(patch, item);
-    expect(result.valid).toBe(false);
-    if (!result.valid) expect(result.motivo).toContain('versaoBaseEsperada mismatch');
+  it('versaoBaseEsperada divergente detecta concorrência', () => {
+    const item = criarItem({ authorityVersion: 5 });
+    // O patch esperava base 3, mas a versão atual é 5
+    const patch = criarPatch({ authorityVersion: 6, versaoBaseEsperada: 3 });
+    const resultado = validarPatchCausal(patch, item);
+    expect(resultado.valido).toBe(false);
+    if (!resultado.valido) expect(resultado.motivo).toContain('versaoBaseEsperada mismatch');
   });
 
-  it('item sem version (undefined): versaoAtual tratado como 0', () => {
-    const item = makeItem({ authorityVersion: undefined });
-    const patch = makePatch({ authorityVersion: 1, versaoBaseEsperada: 0 });
-    expect(validarPatchCausal(patch, item)).toEqual({ valid: true });
+  it('item sem versão (undefined): versaoAtual tratada como 0', () => {
+    const item = criarItem({ authorityVersion: undefined });
+    const patch = criarPatch({ authorityVersion: 1, versaoBaseEsperada: 0 });
+    expect(validarPatchCausal(patch, item)).toEqual({ valido: true });
   });
 
-  it('replay com version stale: descartado', () => {
-    const item = makeItem({ authorityVersion: 10 });
-    // Replay de uma mutação antiga (version 8)
-    const patch = makePatch({ authorityVersion: 9, versaoBaseEsperada: 8 });
-    const result = validarPatchCausal(patch, item);
-    expect(result.valid).toBe(false);
+  it('replay com versão obsoleta: descartado', () => {
+    const item = criarItem({ authorityVersion: 10 });
+    // Replay de uma mutação antiga (versão 8)
+    const patch = criarPatch({ authorityVersion: 9, versaoBaseEsperada: 8 });
+    const resultado = validarPatchCausal(patch, item);
+    expect(resultado.valido).toBe(false);
   });
 });
 
-describe('eSnapshotObsoletoPorVersao', () => {
-  it('incoming < current → stale', () => {
-    expect(eSnapshotObsoletoPorVersao(3, 5)).toBe(true);
+describe('snapshotEstaObsoleto', () => {
+  it('versão do snapshot < atual → obsoleto', () => {
+    expect(snapshotEstaObsoleto(3, 5)).toBe(true);
   });
 
-  it('incoming = current → não stale', () => {
-    expect(eSnapshotObsoletoPorVersao(5, 5)).toBe(false);
+  it('versão do snapshot = atual → não obsoleto', () => {
+    expect(snapshotEstaObsoleto(5, 5)).toBe(false);
   });
 
-  it('incoming > current → não stale (versão mais nova)', () => {
-    expect(eSnapshotObsoletoPorVersao(7, 5)).toBe(false);
+  it('versão do snapshot > atual → não obsoleto (versão mais nova)', () => {
+    expect(snapshotEstaObsoleto(7, 5)).toBe(false);
   });
 
-  it('incoming undefined → não stale (item sem version)', () => {
-    expect(eSnapshotObsoletoPorVersao(undefined, 5)).toBe(false);
+  it('snapshot sem versão → não obsoleto (item sem versão)', () => {
+    expect(snapshotEstaObsoleto(undefined, 5)).toBe(false);
   });
 
-  it('current undefined → não stale (item novo)', () => {
-    expect(eSnapshotObsoletoPorVersao(3, undefined)).toBe(false);
+  it('versão atual ausente → não obsoleto (item novo)', () => {
+    expect(snapshotEstaObsoleto(3, undefined)).toBe(false);
   });
 
-  it('ambos undefined → não stale', () => {
-    expect(eSnapshotObsoletoPorVersao(undefined, undefined)).toBe(false);
+  it('ambas as versões ausentes → não obsoleto', () => {
+    expect(snapshotEstaObsoleto(undefined, undefined)).toBe(false);
   });
 });
 
 describe('reconciliarPatchCausal: integração causal + financeiro', () => {
-  it('patch válido: deriva totalPrice e authorityVersion', () => {
-    const item = makeItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 0 });
+  it('patch válido: deriva precoTotal e authorityVersion', () => {
+    const item = criarItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 0 });
     const causal = criarPatchCausal(item, 'qty_change', { qty: 11 });
 
-    const result = reconciliarPatchCausal(item, causal);
-    expect('descartado' in result).toBe(false);
-    if ('descartado' in result) return;
+    const resultado = reconciliarPatchCausal(item, causal);
+    expect('descartado' in resultado).toBe(false);
+    if ('descartado' in resultado) return;
 
-    expect(result.payloadDeEscrita.totalPrice).toBe(33);
-    expect(result.payloadDeEscrita.authorityVersion).toBe(1);
-    expect(result.payloadDeEscrita.originId).toBe(ID_DE_ORIGEM);
-    expect(result.payloadDeEscrita.qty).toBe(11);
+    expect(resultado.payloadDeEscrita.totalPrice).toBe(33);
+    expect(resultado.payloadDeEscrita.authorityVersion).toBe(1);
+    expect(resultado.payloadDeEscrita.originId).toBe(ID_DE_ORIGEM);
+    expect(resultado.payloadDeEscrita.qty).toBe(11);
   });
 
-  it('patch stale: descartado com motivo', () => {
-    const item = makeItem({ authorityVersion: 5 });
-    const stale = makePatch({ authorityVersion: 4, versaoBaseEsperada: 3, tipoDeMutacao: 'replay' });
+  it('patch obsoleto: descartado com motivo', () => {
+    const item = criarItem({ authorityVersion: 5 });
+    const patchObsoleto = criarPatch({ authorityVersion: 4, versaoBaseEsperada: 3, tipoDeMutacao: 'replay' });
 
-    const result = reconciliarPatchCausal(item, stale);
-    expect('descartado' in result).toBe(true);
-    if ('descartado' in result) {
-      expect(result.motivo).toContain('regression');
+    const resultado = reconciliarPatchCausal(item, patchObsoleto);
+    expect('descartado' in resultado).toBe(true);
+    if ('descartado' in resultado) {
+      expect(resultado.motivo).toContain('regression');
     }
   });
 
-  it('patch com price: deriva totalPrice', () => {
-    const item = makeItem({ qty: 10, authorityVersion: 0 });
+  it('patch com price: deriva precoTotal', () => {
+    const item = criarItem({ qty: 10, authorityVersion: 0 });
     const causal = criarPatchCausal(item, 'price_change', { price: 5 });
 
-    const result = reconciliarPatchCausal(item, causal);
-    expect('descartado' in result).toBe(false);
-    if ('descartado' in result) return;
+    const resultado = reconciliarPatchCausal(item, causal);
+    expect('descartado' in resultado).toBe(false);
+    if ('descartado' in resultado) return;
 
-    expect(result.payloadDeEscrita.price).toBe(5);
-    expect(result.payloadDeEscrita.totalPrice).toBe(50);
+    expect(resultado.payloadDeEscrita.price).toBe(5);
+    expect(resultado.payloadDeEscrita.totalPrice).toBe(50);
   });
 
-  it('patch remove price → totalPrice null', () => {
-    const item = makeItem({ qty: 10, price: 3, totalPrice: 30, authorityVersion: 0 });
+  it('patch remove price → precoTotal null', () => {
+    const item = criarItem({ qty: 10, price: 3, totalPrice: 30, authorityVersion: 0 });
     const causal = criarPatchCausal(item, 'price_change', { price: null });
 
-    const result = reconciliarPatchCausal(item, causal);
-    expect('descartado' in result).toBe(false);
-    if ('descartado' in result) return;
+    const resultado = reconciliarPatchCausal(item, causal);
+    expect('descartado' in resultado).toBe(false);
+    if ('descartado' in resultado) return;
 
-    expect(result.payloadDeEscrita.price).toBeNull();
-    expect(result.payloadDeEscrita.totalPrice).toBeNull();
+    expect(resultado.payloadDeEscrita.price).toBeNull();
+    expect(resultado.payloadDeEscrita.totalPrice).toBeNull();
   });
 
-  it('item sem price: não deriva totalPrice', () => {
-    const item = makeItem({ qty: 10, price: undefined, totalPrice: undefined, authorityVersion: 0 });
+  it('item sem price: não deriva precoTotal', () => {
+    const item = criarItem({ qty: 10, price: undefined, totalPrice: undefined, authorityVersion: 0 });
     const causal = criarPatchCausal(item, 'qty_change', { qty: 15 });
 
-    const result = reconciliarPatchCausal(item, causal);
-    expect('descartado' in result).toBe(false);
-    if ('descartado' in result) return;
+    const resultado = reconciliarPatchCausal(item, causal);
+    expect('descartado' in resultado).toBe(false);
+    if ('descartado' in resultado) return;
 
-    expect(result.payloadDeEscrita.qty).toBe(15);
-    expect(result.payloadDeEscrita.totalPrice).toBeNull();
+    expect(resultado.payloadDeEscrita.qty).toBe(15);
+    expect(resultado.payloadDeEscrita.totalPrice).toBeNull();
   });
 });
 
 describe('Cenários distribuídos', () => {
-  it('Tab A (offline) altera qty; Tab B (online) altera price; replay atrasado da Tab A descartado', () => {
-    let item = makeItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 0 });
+  it('aba A (offline) altera qty; aba B (online) altera price; replay atrasado da aba A é descartado', () => {
+    let item = criarItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 0 });
 
-    // Tab B: altera price (online)
-    const tabB = criarPatchCausal(item, 'price_change', { price: 5 });
-    const resultB = reconciliarPatchCausal(item, tabB);
-    expect('descartado' in resultB).toBe(false);
-    if ('descartado' in resultB) return;
+    // Aba B: altera price (online)
+    const abaB = criarPatchCausal(item, 'price_change', { price: 5 });
+    const resultadoDaAbabaB = reconciliarPatchCausal(item, abaB);
+    expect('descartado' in resultadoDaAbabaB).toBe(false);
+    if ('descartado' in resultadoDaAbabaB) return;
     item = { ...item, price: 5, totalPrice: 5, authorityVersion: 1 };
 
-    // Tab A: replay atrasado (ainda com base version 0)
-    const tabA = makePatch({
+    // Aba A: replay atrasado (ainda com base na versão 0)
+    const patchDeReplayDaAbabaA = criarPatch({
       originId: 'tab-a-old',
       versaoBaseEsperada: 0,
       authorityVersion: 1,
@@ -245,66 +245,66 @@ describe('Cenários distribuídos', () => {
       fields: { qty: 5 },
     });
 
-    const replayResult = reconciliarPatchCausal(item, tabA);
-    expect('descartado' in replayResult).toBe(true);
-    if ('descartado' in replayResult) {
-      expect(replayResult.motivo).toContain('regression');
+    const resultadoDoReplay = reconciliarPatchCausal(item, patchDeReplayDaAbabaA);
+    expect('descartado' in resultadoDoReplay).toBe(true);
+    if ('descartado' in resultadoDoReplay) {
+      expect(resultadoDoReplay.motivo).toContain('regression');
     }
 
-    // Estado final: mutations da Tab B preservadas
+    // Estado final: mutações da aba B preservadas
     expect(item.qty).toBe(1);
     expect(item.price).toBe(5);
     expect(item.totalPrice).toBe(5);
     expect(item.authorityVersion).toBe(1);
   });
 
-  it('Duas tabs mutando concorrentemente: autoridade da última versão', () => {
-    const item = makeItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 5 });
+  it('duas abas mutando concorrentemente: autoridade da última versão', () => {
+    const item = criarItem({ qty: 1, price: 3, totalPrice: 3, authorityVersion: 5 });
 
-    // Tab A: altera qty (base 5)
-    const tabA = criarPatchCausal(item, 'qty_change', { qty: 10 });
-    // Tab B: altera price (base 5, mesmo versaoBaseEsperada)
-    const tabB = criarPatchCausal(item, 'price_change', { price: 8 });
+    // Aba A: altera qty (base 5)
+    const abaA = criarPatchCausal(item, 'qty_change', { qty: 10 });
+    // Aba B: altera price (base 5, mesma versaoBaseEsperada)
+    const abaB = criarPatchCausal(item, 'price_change', { price: 8 });
 
-    // Ambas as patches são válidas individualmente contra o item base
-    expect(validarPatchCausal(tabA, item).valid).toBe(true);
-    expect(validarPatchCausal(tabB, item).valid).toBe(true);
+    // Ambos os patches são válidos individualmente contra o item base
+    expect(validarPatchCausal(abaA, item).valido).toBe(true);
+    expect(validarPatchCausal(abaB, item).valido).toBe(true);
 
     // Aplica A primeiro
-    const resultA = reconciliarPatchCausal(item, tabA);
-    expect('descartado' in resultA).toBe(false);
+    const resultadoDaAbabaA = reconciliarPatchCausal(item, abaA);
+    expect('descartado' in resultadoDaAbabaA).toBe(false);
 
-    // Aplica B depois (B agora está stale porque A incrementou a versão)
-    const resultB = reconciliarPatchCausal({ ...item, authorityVersion: 6 }, tabB);
-    expect('descartado' in resultB).toBe(true);
-    if ('descartado' in resultB) {
-      expect(resultB.motivo).toContain('regression');
+    // Aplica B depois (B agora está obsoleto porque A incrementou a versão)
+    const resultadoDaAbabaB2 = reconciliarPatchCausal({ ...item, authorityVersion: 6 }, abaB);
+    expect('descartado' in resultadoDaAbabaB2).toBe(true);
+    if ('descartado' in resultadoDaAbabaB2) {
+      expect(resultadoDaAbabaB2.motivo).toContain('regression');
     }
   });
 
   it('clearAll concorrendo com replay: replay descartado', () => {
-    let item = makeItem({ authorityVersion: 10 });
+    let item = criarItem({ authorityVersion: 10 });
     // Item foi deletado por clearAll
     item = { ...item, status: 'pending', qty: 0, authorityVersion: 0 };
     // Força a versão para simular que clearAll removeu e recriou
 
     // Replay antigo tenta reaplicar
-    const replay = makePatch({
+    const patchDeReplay = criarPatch({
       authorityVersion: 8,
       versaoBaseEsperada: 7,
       tipoDeMutacao: 'replay',
       fields: { qty: 5 },
     });
 
-    reconciliarPatchCausal({ ...item, authorityVersion: 7 }, replay);
-    // Se item atual tem version 7 e replay espera base 7 e produz 8
+    reconciliarPatchCausal({ ...item, authorityVersion: 7 }, patchDeReplay);
+    // Se o item atual tem versão 7 e o replay espera base 7, ele produz 8
     item = { ...item, authorityVersion: 7 };
-    const result2 = reconciliarPatchCausal(item, replay);
-    expect('descartado' in result2).toBe(false);
+    const resultadoAceito = reconciliarPatchCausal(item, patchDeReplay);
+    expect('descartado' in resultadoAceito).toBe(false);
     // Se o item avançou além, é descartado
     item = { ...item, authorityVersion: 9 };
-    const result3 = reconciliarPatchCausal(item, replay);
-    expect('descartado' in result3).toBe(true);
+    const resultadoDescartado = reconciliarPatchCausal(item, patchDeReplay);
+    expect('descartado' in resultadoDescartado).toBe(true);
   });
 });
 
@@ -313,13 +313,13 @@ describe('originId', () => {
     expect(ID_DE_ORIGEM.length).toBeGreaterThan(0);
   });
 
-  it('criarPatchCausal usa ID_DE_ORIGEM global', () => {
-    const patch = criarPatchCausal(makeItem(), 'qty_change', { qty: 2 });
+  it('criarPatchCausal usa o ID_DE_ORIGEM global', () => {
+    const patch = criarPatchCausal(criarItem(), 'qty_change', { qty: 2 });
     expect(patch.originId).toBe(ID_DE_ORIGEM);
   });
 
   it('tipoDeMutacao é preservado no patch', () => {
-    const patch = criarPatchCausal(makeItem(), 'toggle_bought', { status: 'bought' });
+    const patch = criarPatchCausal(criarItem(), 'toggle_bought', { status: 'bought' });
     expect(patch.tipoDeMutacao).toBe('toggle_bought');
     expect(patch.fields.status).toBe('bought');
   });

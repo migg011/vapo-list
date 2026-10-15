@@ -10,46 +10,48 @@ import type {
   SnapshotFinanceiro,
 } from "./tipos";
 
+// Tolerância de arredondamento em reais: diferenças abaixo dela são
+// consideradas ruído de ponto flutuante, não divergência real.
 const EPSILON = 0.01;
 
-function saneQuantidade(raw: number): number {
-  if (typeof raw !== "number" || !Number.isFinite(raw) || isNaN(raw) || raw < 1)
+function saneQuantidade(bruto: number): number {
+  if (typeof bruto !== "number" || !Number.isFinite(bruto) || isNaN(bruto) || bruto < 1)
     return 1;
-  return Math.min(Math.round(raw), QUANTIDADE_MAXIMA);
+  return Math.min(Math.round(bruto), QUANTIDADE_MAXIMA);
 }
 
-function sanePreco(raw: number): number {
+function sanePreco(bruto: number): number {
   if (
-    typeof raw !== "number" ||
-    !Number.isFinite(raw) ||
-    isNaN(raw) ||
-    raw < 0
+    typeof bruto !== "number" ||
+    !Number.isFinite(bruto) ||
+    isNaN(bruto) ||
+    bruto < 0
   )
     return 0;
-  return Math.min(Math.round(raw * 100) / 100, PRECO_MAXIMO);
+  return Math.min(Math.round(bruto * 100) / 100, PRECO_MAXIMO);
 }
 
-function sanePrecoTotal(raw: unknown): number | undefined {
+function sanePrecoTotal(bruto: unknown): number | undefined {
   if (
-    raw === undefined ||
-    raw === null ||
-    typeof raw !== "number" ||
-    !Number.isFinite(raw) ||
-    isNaN(raw) ||
-    raw < 0
+    bruto === undefined ||
+    bruto === null ||
+    typeof bruto !== "number" ||
+    !Number.isFinite(bruto) ||
+    isNaN(bruto) ||
+    bruto < 0
   ) {
     return undefined;
   }
-  return Math.round(raw * 100) / 100;
+  return Math.round(bruto * 100) / 100;
 }
 
 export function validarInvarianteFinanceira(
-  input: EntradaDaInvarianteFinanceira,
+  entrada: EntradaDaInvarianteFinanceira,
 ): SaidaDaInvarianteFinanceira {
-  const { name } = input;
-  const qty = saneQuantidade(input.qty);
-  const precoUnitario = sanePreco(input.precoUnitario);
-  const precoTotalBruto = sanePrecoTotal(input.totalPrice);
+  const { name } = entrada;
+  const qty = saneQuantidade(entrada.qty);
+  const precoUnitario = sanePreco(entrada.precoUnitario);
+  const precoTotalBruto = sanePrecoTotal(entrada.totalPrice);
 
   const totalPrice =
     precoTotalBruto !== undefined
@@ -57,10 +59,13 @@ export function validarInvarianteFinanceira(
       : Math.round(qty * precoUnitario * 100) / 100;
 
   const entradaBruta = {
-    precoUnitario: input.precoUnitario,
-    totalPrice: input.totalPrice,
+    precoUnitario: entrada.precoUnitario,
+    totalPrice: entrada.totalPrice,
   };
 
+  // Colisião típica de extração: qty > 1 e o preço único digitado é igual ao
+  // total — o parser duplicou o preço da linha. O precoUnitario correto é o
+  // total dividido pela quantidade.
   if (qty > 1 && Math.abs(precoUnitario - totalPrice) < EPSILON) {
     const precoUnitarioCorrigido = Math.min(
       Math.round((totalPrice / qty) * 100) / 100,
@@ -77,9 +82,11 @@ export function validarInvarianteFinanceira(
   }
 
   const totalEsperado = Math.round(qty * precoUnitario * 100) / 100;
-  const diff = Math.abs(totalEsperado - totalPrice);
+  const diferenca = Math.abs(totalEsperado - totalPrice);
 
-  if (diff > EPSILON) {
+  // O total informado manda: quando diverge do produto qty × precoUnitario,
+  // o precoUnitario é rederivado a partir do total (ex.: nota fiscal).
+  if (diferenca > EPSILON) {
     const precoUnitarioCorrigido = Math.min(
       Math.round((totalPrice / qty) * 100) / 100,
       PRECO_MAXIMO,
@@ -105,40 +112,40 @@ export function validarInvarianteFinanceira(
 }
 
 export function validarInvarianteFinanceiraEmLote(
-  items: EntradaDaInvarianteFinanceira[],
+  itens: EntradaDaInvarianteFinanceira[],
 ): SaidaDaInvarianteFinanceira[] {
-  return items.map((item) => validarInvarianteFinanceira(item));
+  return itens.map((item) => validarInvarianteFinanceira(item));
 }
 
-function montarSnapshot(
-  quantidade: number,
-  precoUnitario: number | null,
-  totalPrice: number | null,
-  corrigido: boolean,
-  motivo: MotivoDoAjuste | null,
-  invarianteAplicada: boolean,
-  originalQty: number,
-  precoUnitarioOriginal: number | null,
-  precoTotalOriginal: number | null,
-  rawPrices: number[],
-): SnapshotFinanceiro {
+function montarSnapshot(parametros: {
+  quantidade: number;
+  precoUnitario: number | null;
+  precoTotal: number | null;
+  corrigido: boolean;
+  motivo: MotivoDoAjuste | null;
+  invarianteAplicada: boolean;
+  quantidadeOriginal: number;
+  precoUnitarioOriginal: number | null;
+  precoTotalOriginal: number | null;
+  precosBrutos: number[];
+}): SnapshotFinanceiro {
   const subtotal =
-    precoUnitario !== null && totalPrice !== null
-      ? Math.min(totalPrice, PRECO_MAXIMO * QUANTIDADE_MAXIMA)
+    parametros.precoUnitario !== null && parametros.precoTotal !== null
+      ? Math.min(parametros.precoTotal, PRECO_MAXIMO * QUANTIDADE_MAXIMA)
       : null;
   return {
-    quantidade,
-    precoUnitario,
-    totalPrice,
+    quantidade: parametros.quantidade,
+    precoUnitario: parametros.precoUnitario,
+    totalPrice: parametros.precoTotal,
     subtotal,
-    corrigido,
-    motivo,
-    invarianteAplicada,
+    corrigido: parametros.corrigido,
+    motivo: parametros.motivo,
+    invarianteAplicada: parametros.invarianteAplicada,
     valoresOriginais: {
-      precoUnitario: precoUnitarioOriginal,
-      totalPrice: precoTotalOriginal,
-      qty: originalQty,
-      rawPrices,
+      precoUnitario: parametros.precoUnitarioOriginal,
+      totalPrice: parametros.precoTotalOriginal,
+      qty: parametros.quantidadeOriginal,
+      rawPrices: parametros.precosBrutos,
     },
   };
 }
@@ -158,34 +165,34 @@ function confiancaPeloMotivo(
   }
 }
 
-// ─── Main inferential entry point ───────────────────────────────
+// ─── Ponto de entrada da inferência financeira ──────────────────
 //
-// Accepts raw parser data (qty, rawPrices[]) and returns the
-// best financial inference with confianca metadata.
+// Aceita os dados brutos do parser (qty, rawPrices[]) e retorna a melhor
+// inferência financeira com os metadados de confiança.
 //
-// Heuristic matrix:
+// Matriz heurística:
 //
-//   rawPrices.length | qty   | behavior
+//   rawPrices.length | qty   | comportamento
 //   ─────────────────┼───────┼──────────────────────────────────────
-//   0                | any   | No inference possible; returns nulls
-//   1                | 1     | precoUnitario = totalPrice = rawPrices[0]
-//   1                | >1    | SINGLE_PRICE_TREATED_AS_TOTAL
-//   2+               | any   | Delegates to validarInvarianteFinanceira
+//   0                | qualquer | Sem inferência possível; retorna nulos
+//   1                | 1     | precoUnitario = precoTotal = rawPrices[0]
+//   1                | >1    | SINGLE_PRICE_TREATED_AS_TOTAL (ou precoUnitário, no modo manual)
+//   2+               | qualquer | Delega para validarInvarianteFinanceira
 //
 export function inferirValoresFinanceiros(
-  input: EntradaDaInferenciaFinanceira,
+  entrada: EntradaDaInferenciaFinanceira,
 ): ResultadoDaInferenciaFinanceira {
-  const { name } = input;
-  const originalQty = input.qty;
-  const rawPrices = [...input.rawPrices];
-  const precoUnitarioOriginal: number | null = input.price ?? null;
+  const { name } = entrada;
+  const quantidadeOriginal = entrada.qty;
+  const rawPrices = [...entrada.rawPrices];
+  const precoUnitarioOriginal: number | null = entrada.price ?? null;
   const precoTotalOriginal: number | null =
     rawPrices.length > 0 ? rawPrices[rawPrices.length - 1] : null;
 
-  // ── No prices at all ─────────────────────────────────────
+  // ── Sem nenhum preço ─────────────────────────────────────
   if (rawPrices.length === 0) {
-    const result: ResultadoDaInferenciaFinanceira = {
-      quantidade: originalQty,
+    const resultado: ResultadoDaInferenciaFinanceira = {
+      quantidade: quantidadeOriginal,
       precoUnitario: null,
       totalPrice: null,
       confianca: null,
@@ -193,24 +200,32 @@ export function inferirValoresFinanceiros(
       motivo: null,
       invarianteAplicada: false,
       valoresOriginais: {
-        qty: originalQty,
+        qty: quantidadeOriginal,
         rawPrices,
         precoUnitario: precoUnitarioOriginal,
         totalPrice: precoTotalOriginal,
       },
-      snapshot: montarSnapshot(
-        originalQty, null, null, false, null, false,
-        originalQty, precoUnitarioOriginal, precoTotalOriginal, rawPrices,
-      ),
+      snapshot: montarSnapshot({
+        quantidade: quantidadeOriginal,
+        precoUnitario: null,
+        precoTotal: null,
+        corrigido: false,
+        motivo: null,
+        invarianteAplicada: false,
+        quantidadeOriginal,
+        precoUnitarioOriginal,
+        precoTotalOriginal,
+        precosBrutos: rawPrices,
+      }),
     };
-    return result;
+    return resultado;
   }
 
-  // ── Single price with qty=1 ──────────────────────────────
-  if (rawPrices.length === 1 && originalQty <= 1) {
+  // ── Preço único com qty=1 ────────────────────────────────
+  if (rawPrices.length === 1 && quantidadeOriginal <= 1) {
     const precoUnitario = sanePreco(rawPrices[0]);
     const totalPrice = Math.round(precoUnitario * 1 * 100) / 100;
-    const result: ResultadoDaInferenciaFinanceira = {
+    const resultado: ResultadoDaInferenciaFinanceira = {
       quantidade: 1,
       precoUnitario,
       totalPrice,
@@ -219,32 +234,40 @@ export function inferirValoresFinanceiros(
       motivo: "OK",
       invarianteAplicada: true,
       valoresOriginais: {
-        qty: originalQty,
+        qty: quantidadeOriginal,
         rawPrices,
         precoUnitario: precoUnitarioOriginal,
         totalPrice: precoTotalOriginal,
       },
-      snapshot: montarSnapshot(
-        1, precoUnitario, totalPrice, false, "OK", true,
-        originalQty, precoUnitarioOriginal, precoTotalOriginal, rawPrices,
-      ),
+      snapshot: montarSnapshot({
+        quantidade: 1,
+        precoUnitario,
+        precoTotal: totalPrice,
+        corrigido: false,
+        motivo: "OK",
+        invarianteAplicada: true,
+        quantidadeOriginal,
+        precoUnitarioOriginal,
+        precoTotalOriginal,
+        precosBrutos: rawPrices,
+      }),
     };
-    return result;
+    return resultado;
   }
 
-  // ── HEURISTIC: Single price with qty > 1 ─────────────────
-  // When preferirInferenciaDeTotal is true (NFC-e / OCR mode), a single price
-  // with qty > 1 is treated as the line TOTAL and precoUnitario is derivado.
-  // When false (manual text mode), the single price is treated as precoUnitario.
-  if (rawPrices.length === 1 && originalQty > 1) {
-    if (input.preferirInferenciaDeTotal) {
+  // ── HEURÍSTICA: preço único com qty > 1 ──────────────────
+  // Com preferirInferenciaDeTotal true (modo NFC-e / OCR), um preço único
+  // com qty > 1 é tratado como o TOTAL da linha e o precoUnitario é derivado.
+  // Com false (modo texto manual), o preço único é tratado como precoUnitario.
+  if (rawPrices.length === 1 && quantidadeOriginal > 1) {
+    if (entrada.preferirInferenciaDeTotal) {
       const precoUnico = sanePreco(rawPrices[0]);
-      const precoUnitarioDerivado = sanePreco(precoUnico / originalQty);
+      const precoUnitarioDerivado = sanePreco(precoUnico / quantidadeOriginal);
 
       registrarMetricaFinanceira("inferenciasDePrecoUnico");
 
       return {
-        quantidade: originalQty,
+        quantidade: quantidadeOriginal,
         precoUnitario: precoUnitarioDerivado,
         totalPrice: precoUnico,
         confianca: "HEURISTIC_TOTAL_INFERENCE" as ConfiancaFinanceira,
@@ -252,24 +275,31 @@ export function inferirValoresFinanceiros(
         motivo: "SINGLE_PRICE_TREATED_AS_TOTAL" as MotivoDoAjuste,
         invarianteAplicada: true,
         valoresOriginais: {
-          qty: originalQty,
+          qty: quantidadeOriginal,
           rawPrices,
           precoUnitario: precoUnitarioOriginal,
           totalPrice: precoTotalOriginal,
         },
-        snapshot: montarSnapshot(
-          originalQty, precoUnitarioDerivado, precoUnico, true,
-          "SINGLE_PRICE_TREATED_AS_TOTAL", true,
-          originalQty, precoUnitarioOriginal, precoTotalOriginal, rawPrices,
-        ),
+        snapshot: montarSnapshot({
+          quantidade: quantidadeOriginal,
+          precoUnitario: precoUnitarioDerivado,
+          precoTotal: precoUnico,
+          corrigido: true,
+          motivo: "SINGLE_PRICE_TREATED_AS_TOTAL",
+          invarianteAplicada: true,
+          quantidadeOriginal,
+          precoUnitarioOriginal,
+          precoTotalOriginal,
+          precosBrutos: rawPrices,
+        }),
       };
     }
 
-    // Manual text mode: single price is precoUnitario, total = qty × precoUnitario
+    // Modo texto manual: o preço único é o precoUnitario, total = qty × precoUnitario
     const precoUnitario = sanePreco(rawPrices[0]);
-    const totalPrice = Math.round(originalQty * precoUnitario * 100) / 100;
+    const totalPrice = Math.round(quantidadeOriginal * precoUnitario * 100) / 100;
     return {
-      quantidade: originalQty,
+      quantidade: quantidadeOriginal,
       precoUnitario,
       totalPrice,
       confianca: "EXPLICIT_UNIT" as ConfiancaFinanceira,
@@ -277,31 +307,39 @@ export function inferirValoresFinanceiros(
       motivo: "OK" as MotivoDoAjuste,
       invarianteAplicada: true,
       valoresOriginais: {
-        qty: originalQty,
+        qty: quantidadeOriginal,
         rawPrices,
         precoUnitario: precoUnitarioOriginal,
         totalPrice: precoTotalOriginal,
       },
-      snapshot: montarSnapshot(
-        originalQty, precoUnitario, totalPrice, false, "OK", true,
-        originalQty, precoUnitarioOriginal, precoTotalOriginal, rawPrices,
-      ),
+      snapshot: montarSnapshot({
+        quantidade: quantidadeOriginal,
+        precoUnitario,
+        precoTotal: totalPrice,
+        corrigido: false,
+        motivo: "OK",
+        invarianteAplicada: true,
+        quantidadeOriginal,
+        precoUnitarioOriginal,
+        precoTotalOriginal,
+        precosBrutos: rawPrices,
+      }),
     };
   }
 
-  // ── Multiple prices: delegate to invariant ───────────────
+  // ── Múltiplos preços: delega para a invariante ───────────
   const indiceFinal = rawPrices.length - 1;
   const suposicaoDePrecoUnitario = rawPrices[indiceFinal - 1];
   const suposicaoDePrecoTotal = rawPrices[indiceFinal];
 
-  const invariant = validarInvarianteFinanceira({
+  const invariante = validarInvarianteFinanceira({
     name,
-    qty: originalQty,
+    qty: quantidadeOriginal,
     precoUnitario: suposicaoDePrecoUnitario,
     totalPrice: suposicaoDePrecoTotal,
   });
 
-  const motivo = invariant.motivoDoAjuste;
+  const motivo = invariante.motivoDoAjuste;
   const corrigido = motivo !== "OK";
 
   if (corrigido) {
@@ -313,31 +351,38 @@ export function inferirValoresFinanceiros(
     registrarMetricaFinanceira("ambiguidadesDePrecoNoParser");
   }
 
-  const result: ResultadoDaInferenciaFinanceira = {
-    quantidade: invariant.qty,
-    precoUnitario: invariant.precoUnitario,
-    totalPrice: invariant.totalPrice,
+  const resultado: ResultadoDaInferenciaFinanceira = {
+    quantidade: invariante.qty,
+    precoUnitario: invariante.precoUnitario,
+    totalPrice: invariante.totalPrice,
     confianca: confiancaPeloMotivo(motivo),
     corrigido,
     motivo,
     invarianteAplicada: true,
     valoresOriginais: {
-      qty: originalQty,
+      qty: quantidadeOriginal,
       rawPrices,
       precoUnitario: precoUnitarioOriginal,
       totalPrice: precoTotalOriginal,
     },
-    snapshot: montarSnapshot(
-      invariant.qty, invariant.precoUnitario, invariant.totalPrice,
-      corrigido, motivo, true,
-      originalQty, precoUnitarioOriginal, precoTotalOriginal, rawPrices,
-    ),
+    snapshot: montarSnapshot({
+      quantidade: invariante.qty,
+      precoUnitario: invariante.precoUnitario,
+      precoTotal: invariante.totalPrice,
+      corrigido,
+      motivo,
+      invarianteAplicada: true,
+      quantidadeOriginal,
+      precoUnitarioOriginal,
+      precoTotalOriginal,
+      precosBrutos: rawPrices,
+    }),
   };
-  return result;
+  return resultado;
 }
 
 export function inferirValoresFinanceirosEmLote(
-  items: EntradaDaInferenciaFinanceira[],
+  itens: EntradaDaInferenciaFinanceira[],
 ): ResultadoDaInferenciaFinanceira[] {
-  return items.map((item) => inferirValoresFinanceiros(item));
+  return itens.map((item) => inferirValoresFinanceiros(item));
 }

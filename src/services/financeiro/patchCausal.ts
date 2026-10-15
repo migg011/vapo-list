@@ -2,17 +2,17 @@
  * PatchCausal — modelo explícito de causalidade temporal para mutações distribuídas.
  *
  * PROPRIEDADES:
- * - authorityVersion é o guard principal (monotônico por item)
- * - Nenhum patch com version <= versaoAtual pode ser aplicado
- * - Timestamp é APENAS para observabilidade/debug
- * - Toda mutação carrega originId (tab/processo) para rastreamento
+ * - authorityVersion é a guarda principal (monotônica por item)
+ * - Nenhum patch com versão <= versão atual pode ser aplicado
+ * - carimboDeTempoDaMutacao é APENAS para observabilidade/debug
+ * - Toda mutação carrega originId (aba/processo) para rastreamento
  *
  * PONTOS DE GUARDA:
- * - writeThrough: validateVersionBeforeWrite
- * - onSnapshot: versionCheckPerItem (stale snapshot discard)
- * - Replay scheduler: versionCheckBeforeReplay
- * - Hydration scheduler: versionCheckBeforeApply
- * - Offline queue: versionCheckBeforeDequeue
+ * - writeThrough: valida a versão antes de gravar
+ * - onSnapshot: descarta snapshot obsoleto por item
+ * - Replay offline: valida a versão antes de reaplicar
+ * - Hydratação: valida a versão antes de aplicar
+ * - Fila offline: valida a versão antes de esvaziar a fila
  */
 
 import type { Item } from '@/types';
@@ -93,42 +93,42 @@ export function criarPatchCausal(
 
 /**
  * Valida se um PatchCausal pode ser aplicado sobre um item.
- * Retorna { valid: true } se o patch é mais novo que o item atual.
- * Retorna { valid: false, motivo } se o patch é stale.
+ * Retorna { valido: true } se o patch é mais novo que o item atual.
+ * Retorna { valido: false, motivo } se o patch está obsoleto.
  */
 export function validarPatchCausal(
   patch: PatchCausal,
-  currentItem: Item | undefined,
-): { valid: true } | { valid: false; motivo: string } {
-  const versaoAtual = currentItem?.authorityVersion ?? 0;
+  itemAtual: Item | undefined,
+): { valido: true } | { valido: false; motivo: string } {
+  const versaoAtual = itemAtual?.authorityVersion ?? 0;
 
   if (patch.authorityVersion <= versaoAtual) {
     return {
-      valid: false,
+      valido: false,
       motivo: `authorityVersion regression: patch=${patch.authorityVersion} <= current=${versaoAtual} (origin=${patch.originId}, type=${patch.tipoDeMutacao})`,
     };
   }
 
   if (patch.versaoBaseEsperada !== versaoAtual) {
     return {
-      valid: false,
+      valido: false,
       motivo: `versaoBaseEsperada mismatch: expected=${patch.versaoBaseEsperada}, current=${versaoAtual} (origin=${patch.originId}, type=${patch.tipoDeMutacao})`,
     };
   }
 
-  return { valid: true };
+  return { valido: true };
 }
 
 /**
- * Valida se um valor de authorityVersion vindo de um snapshot Firestore
- * é mais novo que a versão local. Usado no onSnapshot handler para
- * descartar snapshots stale do cache.
+ * Verifica se um snapshot com a versão informada está obsoleto em relação
+ * à versão atual do item. Usado no handler do onSnapshot para descartar
+ * snapshots obsoletos vindos do cache.
  */
-export function eSnapshotObsoletoPorVersao(
-  incomingVersion: number | undefined,
+export function snapshotEstaObsoleto(
+  versaoDoSnapshot: number | undefined,
   versaoAtual: number | undefined,
 ): boolean {
-  if (incomingVersion === undefined) return false; // item sem version info — aceitar
+  if (versaoDoSnapshot === undefined) return false; // item sem informação de versão — aceitar
   if (versaoAtual === undefined) return false; // item novo — aceitar
-  return incomingVersion < versaoAtual;
+  return versaoDoSnapshot < versaoAtual;
 }

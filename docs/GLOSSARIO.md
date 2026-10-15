@@ -16,6 +16,13 @@
 5. **Substantivo** nomeia coisas; **verbo** nomeia ações (`calcularTotalNota()`).
 6. Termo em inglês só entra se estiver na **lista fechada** do §2 — fora dela, é
    traduzido ou o caso é registrado como decisão.
+7. **Predicados booleanos** são frase: **sujeito + Esta/Contem/Possui**
+   (`snapshotEstaObsoleto`, `enriquecimentoEstaObsoleto`,
+   `estaFinanceiramenteResolvido`) — nunca verbo solto tipo `eSnapshot…`
+   (o "e" de "é" sem acento vira lixo visual).
+8. **Escopo de limpeza por domínio:** quando um domínio é renomeado, a **mesma fase**
+   leva comentários, JSDoc e descrições `it()`/`describe()` para PT-BR e mata
+   abreviações/letras isoladas — um domínio nasce limpo, sem dívida acumulada.
 
 ## 2. Lista fechada de termos que permanecem em inglês
 
@@ -25,7 +32,7 @@ Extensão desta lista só por decisão registrada durante a revisão da fase.
 |---|---|
 | `Firebase, Firestore, Gemini, Vercel, React, Vite, Tailwind, Node, npm` | nomes próprios de ferramenta |
 | `QR, NFC-e, ID, URL, JSON, API, HTTP, HTML, CSS` | siglas/tecnologia universais |
-| `token, cache, hook, snapshot, batch, mock, fingerprint, ean, uid, patch, parser` | termos consagrados no domínio/detalhamento técnico |
+| `token, cache, hook, snapshot, batch, mock, fingerprint, ean, uid, patch, parser, payload` | termos consagrados no domínio/detalhamento técnico |
 | `dark mode, build, dev/prod` | convenção universal de UI/entrega |
 
 ## 3. Contratos que **nunca** mudam de nome
@@ -93,6 +100,28 @@ O mapa completo old→new é gerado por domínio na própria fase (grep + codemo
   `'UNIT_DUPLICATED_FROM_TOTAL'`) — mudam na fase 14 / na fase própria dos campos.
   **Lição:** `confidence` do payload de enriquecimento é gravado no documento do item;
   a suíte pegou a tentativa de renomeio e o nome foi revertido.
+
+### Fase 2.5 — limpeza do domínio financeiro (✅ 15/10/2026)
+
+Segunda rodada da fase 2: Clean Code além dos identificadores (decisão do mantenedor —
+regra contínua para as fases 3–11, §1.8).
+
+- **Comentários/JSDoc:** todos os 12 arquivos do domínio em PT-BR; corrigidos os híbridos
+  que o codemod da fase 2 corrompeu (inglês + palavra PT injetada, ex.: *"payloads
+  **descartado** because…"*, *"MUST use **corrigido** values"*).
+- **Descrições BDD:** todos os `it()`/`describe()` dos 6 testes do domínio em PT-BR (§10).
+- **Predicado:** `eSnapshotObsoletoPorVersao` → `snapshotEstaObsoleto` (regra §1.7).
+- **Propriedades de API:** `valid` → `valido` (retorno de `validarPatchCausal`); `state`/`log`
+  → `estado`/`registro` (retorno de `reconciliarEstadoFinanceiro`).
+- **Abreviações mortas:** `val`, `key`, `snap`, `clean`, `result`, `r`, `s`, `st`, `ctx`,
+  `invariant`, `fromFS`, `stored`, `p1/p2/p3` → nomes completos.
+- **Argumentos:** `montarSnapshot` (10 args) → objeto de configuração único (AGENTS §4).
+- **Achado:** teste `invariantes.test.ts` tinha descrição contradizendo a própria asserção
+  (`"sanitizes qty (negative → 1)"` com `toBe(-5)`); nome corrigido para
+  `"NÃO saneia qty (negativo permanece)"`, asserção intocada.
+- **Fora de escopo:** strings de `motivo` em inglês (ex.: `'financially resolved'`,
+  `'stale'`) — são valores de diagnóstico; convertem para PT-BR na fase 12 junto com as
+  exceções estruturadas.
 
 ## 6. Como propor um nome novo
 
