@@ -1,12 +1,12 @@
 import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constants/financeiro";
 
 export { PRECO_MAXIMO, QUANTIDADE_MAXIMA };
-export const ACCESS_KEY_LENGTH = 44;
-export const API_ENDPOINT = "/api/lookup-nfce";
-export const QR_MULTI_ATTEMPT_COUNT = 5;
-export const QR_MULTI_ATTEMPT_DELAY_MS = 120;
+export const TAMANHO_DA_CHAVE_DE_ACESSO = 44;
+export const ENDPOINT_DA_API = "/api/lookup-nfce";
+export const CONTAGEM_DE_TENTATIVAS_DE_QR = 5;
+export const INTERVALO_ENTRE_TENTATIVAS_DE_QR_MS = 120;
 
-export const UF_IBGE: Record<string, string> = {
+export const UFS_DO_IBGE: Record<string, string> = {
   "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",
   "16": "AP", "17": "TO", "21": "MA", "22": "PI", "23": "CE",
   "24": "RN", "25": "PB", "26": "PE", "27": "AL", "28": "SE",
@@ -15,7 +15,7 @@ export const UF_IBGE: Record<string, string> = {
   "52": "GO", "53": "DF",
 };
 
-export const UF_NAMES: Record<string, string> = {
+export const NOMES_DAS_UFS: Record<string, string> = {
   AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas",
   BA: "Bahia", CE: "Ceará", DF: "Distrito Federal",
   ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão",
@@ -28,5 +28,5 @@ export const UF_NAMES: Record<string, string> = {
   TO: "Tocantins",
 };
 
-export const SEFAZ_HOST_RE =
+export const REGEX_DE_HOST_DA_SEFAZ =
   /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)*(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;

@@ -7,14 +7,14 @@ const CHAVE_44 = "35200627089397000106550010000012341876543210";
 function mockRequest(method = "POST", contentType = "application/json", body: unknown = {}) {
   const chunks: Buffer[] = [];
   if (body !== null) {
-    const str = JSON.stringify(body);
-    chunks.push(Buffer.from(str));
+    const texto = JSON.stringify(body);
+    chunks.push(Buffer.from(texto));
   }
   return {
     method,
     headers: { "content-type": contentType },
     async *[Symbol.asyncIterator]() {
-      for (const chunk of chunks) yield chunk;
+      for (const lote of chunks) yield lote;
     },
   } as unknown as IncomingMessage;
 }
@@ -33,103 +33,103 @@ function mockResponse(): ServerResponse & { body: string; headers: Record<string
   } as unknown as ServerResponse & { body: string; headers: Record<string, string> };
 }
 
-let handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+let handler: (requisicao: IncomingMessage, res: ServerResponse) => Promise<void>;
 beforeAll(async () => {
     const mod = await import("../../../../api/lookup-nfce");
   handler = mod.default;
 });
 
-describe("NFCe API handler (unit tests)", () => {
-  it("rejects non-POST methods", async () => {
-    const req = mockRequest("GET");
+describe("handler da API da NFC-e (testes unitarios)", () => {
+  it("rejeita metodos diferentes de POST", async () => {
+    const requisicao = mockRequest("GET");
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(405);
     const body = JSON.parse(res.body);
     expect(body.code).toBe("method-not-allowed");
   });
 
-  it("rejects missing Content-Type", async () => {
-    const req = mockRequest("POST", "");
+  it("rejeita Content-Type ausente", async () => {
+    const requisicao = mockRequest("POST", "");
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects empty body", async () => {
-    const req = mockRequest("POST", "application/json", {});
+  it("rejeita corpo vazio", async () => {
+    const requisicao = mockRequest("POST", "application/json", {});
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
     const body = JSON.parse(res.body);
     expect(body.code).toBe("invalid-argument");
   });
 
-  it("rejects non-string url", async () => {
-    const req = mockRequest("POST", "application/json", { url: 12345 });
+  it("rejeita url que nao e string", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: 12345 });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("normalizes HTTP SEFAZ URL to HTTPS (legacy QR Code support)", async () => {
-    const req = mockRequest("POST", "application/json", { url: "http://sefaz.sp.gov.br/NFCE" });
+  it("normaliza URL HTTP da SEFAZ para HTTPS (suporte a QR Code legado)", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: "http://sefaz.sp.gov.br/NFCE" });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).not.toBe(400);
   });
 
-  it("rejects HTTP evil host after normalization", async () => {
-    const req = mockRequest("POST", "application/json", { url: "http://evil.com/steal" });
+  it("rejeita host malicioso HTTP depois da normalizacao", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: "http://evil.com/steal" });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects localhost", async () => {
-    const req = mockRequest("POST", "application/json", { url: "https://localhost/secret" });
+  it("rejeita localhost", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: "https://localhost/secret" });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects private IP", async () => {
-    const req = mockRequest("POST", "application/json", { url: "https://192.168.1.1/secret" });
+  it("rejeita IP privado", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: "https://192.168.1.1/secret" });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects non-SEFAZ host", async () => {
-    const req = mockRequest("POST", "application/json", { url: "https://evil.com/steal" });
+  it("rejeita host que nao e da SEFAZ", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: "https://evil.com/steal" });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
     const body = JSON.parse(res.body);
     expect(body.code).toBe("invalid-argument");
   });
 
-  it("rejects evil subdomains", async () => {
-    const req = mockRequest("POST", "application/json", { url: "https://evil.sefaz.sp.gov.br/NFCE" });
+  it("rejeita subdominios maliciosos", async () => {
+    const requisicao = mockRequest("POST", "application/json", { url: "https://evil.sefaz.sp.gov.br/NFCE" });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects URL longer than 2048 chars", async () => {
+  it("rejeita URL com mais de 2048 caracteres", async () => {
     const longUrl = "https://sefaz.sp.gov.br/NFCE?p=" + "a".repeat(3000);
-    const req = mockRequest("POST", "application/json", { url: longUrl });
+    const requisicao = mockRequest("POST", "application/json", { url: longUrl });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).toBe(400);
   });
 
-  it("accepts valid SEFAZ URL (will fail on fetch but validates correctly)", async () => {
-    const req = mockRequest("POST", "application/json", {
+  it("aceita URL valida da SEFAZ (falha no fetch, mas valida corretamente)", async () => {
+    const requisicao = mockRequest("POST", "application/json", {
       url: `https://www.sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`,
     });
     const res = mockResponse();
-    await handler(req, res);
+    await handler(requisicao, res);
     expect(res.statusCode).not.toBe(400);
   });
 });

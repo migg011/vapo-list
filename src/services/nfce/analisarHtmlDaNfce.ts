@@ -1,6 +1,6 @@
-import { parseBrazilianNumber, stripHtml, dedupeByKey, accumulateByName } from "./utils";
-import { QUANTIDADE_MAXIMA } from "./constants";
-import type { NFCeProduct } from "./types";
+import { converterNumeroBrasileiro, removerHtml, deduplicarPorChave, acumularPorNome } from "./utilitarios";
+import { QUANTIDADE_MAXIMA } from "./constantes";
+import type { ProdutoDaNfce } from "./tipos";
 
 const EAN_RE = /^\d{8,14}$/;
 const ITEM_NUM_RE = /^\d{1,3}$/;
@@ -14,8 +14,8 @@ interface ColumnGuess {
   totalIdx: number;
 }
 
-interface ParseResult {
-  items: NFCeProduct[];
+interface ResultadoDaAnalise {
+  items: ProdutoDaNfce[];
   totalValue?: number;
 }
 
@@ -34,8 +34,8 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
   const findLastPrice = (): number => {
     for (let i = colCount - 1; i >= 0; i--) {
       const val = sampleRow[i].trim();
-      const num = parseBrazilianNumber(val);
-      if (num !== null && isBrazilianPrice(val)) return i;
+      const numero = converterNumeroBrasileiro(val);
+      if (numero !== null && isBrazilianPrice(val)) return i;
     }
     return -1;
   };
@@ -45,8 +45,8 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
   if (totalIdx >= 0) {
     for (let i = totalIdx - 1; i >= 0; i--) {
       const val = sampleRow[i].trim();
-      const num = parseBrazilianNumber(val);
-      if (num !== null && isBrazilianPrice(val)) {
+      const numero = converterNumeroBrasileiro(val);
+      if (numero !== null && isBrazilianPrice(val)) {
         secondPriceIdx = i;
         break;
       }
@@ -63,12 +63,12 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
   for (let i = 0; i < colCount; i++) {
     if (i === priceIdx || i === totalIdx) continue;
     const val = sampleRow[i].trim();
-    const num = parseBrazilianNumber(val);
+    const numero = converterNumeroBrasileiro(val);
     if (
-      num !== null &&
-      num >= 0.001 &&
-      num <= 9999 &&
-      val.trim() === String(Math.round(num))
+      numero !== null &&
+      numero >= 0.001 &&
+      numero <= 9999 &&
+      val.trim() === String(Math.round(numero))
     ) {
       if (EAN_RE.test(val.trim()) || ITEM_NUM_RE.test(val.trim())) continue;
       qtyIdx = i;
@@ -76,9 +76,9 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
     }
     // Also detect fractional quantities like 0,970 (kg items)
     if (
-      num !== null &&
-      num > 0 &&
-      num < 100 &&
+      numero !== null &&
+      numero > 0 &&
+      numero < 100 &&
       /^\d+[.,]\d{1,4}$/.test(val.trim())
     ) {
       qtyIdx = i;
@@ -90,8 +90,8 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
     for (let i = priceIdx - 1; i >= 0; i--) {
       if (i === priceIdx || i === totalIdx) continue;
       const val = sampleRow[i].trim();
-      const num = parseBrazilianNumber(val);
-      if (num !== null && num >= 0.001 && num <= 9999) {
+      const numero = converterNumeroBrasileiro(val);
+      if (numero !== null && numero >= 0.001 && numero <= 9999) {
         qtyIdx = i;
         break;
       }
@@ -108,12 +108,12 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
   }
 
   nameIdx = -1;
-  let longestLen = 0;
-  for (const idx of nonNumericIndices) {
-    const len = sampleRow[idx].trim().length;
-    if (len > longestLen && sampleRow[idx].trim() !== "") {
-      longestLen = len;
-      nameIdx = idx;
+  let maiorComprimento = 0;
+  for (const indice of nonNumericIndices) {
+    const comprimento = sampleRow[indice].trim().length;
+    if (comprimento > maiorComprimento && sampleRow[indice].trim() !== "") {
+      maiorComprimento = comprimento;
+      nameIdx = indice;
     }
   }
   if (nameIdx === -1 && nonNumericIndices.length > 0) {
@@ -130,7 +130,7 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
   };
 }
 
-function extractTotalFromText(text: string): number | undefined {
+function extractTotalFromText(texto: string): number | undefined {
   // Busca por "VALOR TOTAL" ou "VALOR A PAGAR" seguido de valor numérico
   const totalPatterns = [
     /valor\s+total[^\d]*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i,
@@ -140,9 +140,9 @@ function extractTotalFromText(text: string): number | undefined {
   ];
 
   for (const pattern of totalPatterns) {
-    const match = text.match(pattern);
+    const match = texto.match(pattern);
     if (match && match[1]) {
-      const parsed = parseBrazilianNumber(match[1]);
+      const parsed = converterNumeroBrasileiro(match[1]);
       return parsed ?? undefined;
     }
   }
@@ -187,7 +187,7 @@ function isTotalRow(cells: string[]): boolean {
 function extractRowCells(row: Element): string[] {
   const cells: string[] = [];
   const tds = row.querySelectorAll("td, th");
-  tds.forEach((td) => cells.push(stripHtml(td.textContent ?? "")));
+  tds.forEach((td) => cells.push(removerHtml(td.textContent ?? "")));
   return cells;
 }
 
@@ -198,17 +198,17 @@ const QTY_SELECTORS = "span.Rqtd, span.quantidade, span[data-campo='quantidade']
 const PRICE_SELECTORS = "span.valor, span.preco, span[data-campo='valor'], span.vlUnit, td.valor, td.preco";
 const TOTAL_SELECTORS = "span.valor, span.total, span[data-campo='valor-total'], span.vlTotal, td.total";
 
-function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
+function extractRowWithSpanSelectors(row: Element): ProdutoDaNfce | null {
   try {
     const nameEl = row.querySelector(NAME_SELECTORS);
-    const name = stripHtml(nameEl?.textContent ?? "");
+    const name = removerHtml(nameEl?.textContent ?? "");
     if (!name || name.length < 2) return null;
 
     let qtyVal = 1;
     const qtdEl = row.querySelector(QTY_SELECTORS);
     if (qtdEl) {
-      const raw = stripHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
-      const qty = parseBrazilianNumber(raw);
+      const raw = removerHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
+      const qty = converterNumeroBrasileiro(raw);
       if (qty !== null && qty >= 0.001) {
         qtyVal = Math.min(Math.round(qty), QUANTIDADE_MAXIMA);
       }
@@ -217,16 +217,16 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
     let price: number | undefined;
     const valorEl = row.querySelector(PRICE_SELECTORS);
     if (valorEl) {
-      const raw = stripHtml(valorEl.textContent ?? "").trim();
-      const parsed = parseBrazilianNumber(raw);
+      const raw = removerHtml(valorEl.textContent ?? "").trim();
+      const parsed = converterNumeroBrasileiro(raw);
       if (parsed !== null) price = parsed;
     }
 
     if (price === undefined) {
       const r$Span = [...row.querySelectorAll("span")].find(s => s.className.includes("R$") && !s.className.includes("RvlTot"));
       if (r$Span) {
-        const raw = stripHtml(r$Span.textContent ?? "").trim();
-        const parsed = parseBrazilianNumber(raw);
+        const raw = removerHtml(r$Span.textContent ?? "").trim();
+        const parsed = converterNumeroBrasileiro(raw);
         if (parsed !== null) price = parsed;
       }
     }
@@ -235,8 +235,8 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
     let totalPrice: number | undefined;
     const totalEl = row.querySelector(TOTAL_SELECTORS);
     if (totalEl) {
-      const raw = stripHtml(totalEl.textContent ?? "").trim();
-      const parsed = parseBrazilianNumber(raw);
+      const raw = removerHtml(totalEl.textContent ?? "").trim();
+      const parsed = converterNumeroBrasileiro(raw);
       if (parsed !== null) totalPrice = parsed;
     }
 
@@ -246,9 +246,9 @@ function extractRowWithSpanSelectors(row: Element): NFCeProduct | null {
   }
 }
 
-function extractFromSefazAmTable(table: Element): ParseResult {
+function extractFromSefazAmTable(table: Element): ResultadoDaAnalise {
   const allRows = table.querySelectorAll("tr");
-  const products: NFCeProduct[] = [];
+  const products: ProdutoDaNfce[] = [];
 
   allRows.forEach((row) => {
     const product = extractRowWithSpanSelectors(row);
@@ -268,17 +268,17 @@ function extractFromSefazAmTable(table: Element): ParseResult {
   }
 
   return {
-    items: accumulateByName(products),
+    items: acumularPorNome(products),
     totalValue: extractTotalFromText(table.textContent ?? ""),
   };
 }
 
-function extractFromTable(table: Element): ParseResult {
-  const rows = table.querySelectorAll("tr");
-  if (rows.length < 2) return { items: [] };
+function extractFromTable(table: Element): ResultadoDaAnalise {
+  const linhasTabela = table.querySelectorAll("tr");
+  if (linhasTabela.length < 2) return { items: [] };
 
   const allData: { cells: string[] }[] = [];
-  rows.forEach((row) => {
+  linhasTabela.forEach((row) => {
     const cells = extractRowCells(row);
     if (cells.length < 2) return;
     if (isTotalRow(cells)) return;
@@ -290,30 +290,30 @@ function extractFromTable(table: Element): ParseResult {
   if (allData.length === 0) return { items: [] };
 
   const sampleRow = allData.length > 1 ? allData[1].cells : allData[0].cells;
-  const guess = guessColumns(sampleRow);
-  if (!guess) return { items: [] };
+  const adivinho = guessColumns(sampleRow);
+  if (!adivinho) return { items: [] };
 
-  const products: NFCeProduct[] = [];
+  const products: ProdutoDaNfce[] = [];
 
   for (const { cells } of allData) {
     try {
-      const name = stripHtml(cells[guess.nameIdx] ?? "");
+      const name = removerHtml(cells[adivinho.nameIdx] ?? "");
       if (!name || name.length < 2) continue;
 
       const qtyRaw =
-        guess.qtyIdx >= 0 && guess.qtyIdx < cells.length
-          ? cells[guess.qtyIdx]
+        adivinho.qtyIdx >= 0 && adivinho.qtyIdx < cells.length
+          ? cells[adivinho.qtyIdx]
           : "1";
       const priceRaw =
-        guess.priceIdx >= 0 && guess.priceIdx < cells.length
-          ? cells[guess.priceIdx]
+        adivinho.priceIdx >= 0 && adivinho.priceIdx < cells.length
+          ? cells[adivinho.priceIdx]
           : "";
       const totalRaw =
-        guess.totalIdx >= 0 && guess.totalIdx < cells.length
-          ? cells[guess.totalIdx]
+        adivinho.totalIdx >= 0 && adivinho.totalIdx < cells.length
+          ? cells[adivinho.totalIdx]
           : "";
 
-      const qty = parseBrazilianNumber(qtyRaw);
+      const qty = converterNumeroBrasileiro(qtyRaw);
       let qtyVal: number;
       if (qty !== null && qty >= 0.001) {
         qtyVal = Math.min(Math.round(qty), QUANTIDADE_MAXIMA);
@@ -321,8 +321,8 @@ function extractFromTable(table: Element): ParseResult {
         qtyVal = 1;
       }
 
-      const price = parseBrazilianNumber(priceRaw);
-      const totalPrice = parseBrazilianNumber(totalRaw);
+      const price = converterNumeroBrasileiro(priceRaw);
+      const totalPrice = converterNumeroBrasileiro(totalRaw);
 
       products.push({
         name,
@@ -338,7 +338,7 @@ function extractFromTable(table: Element): ParseResult {
 
   const totalValue = extractTotalFromText(table.textContent ?? "");
   return {
-    items: accumulateByName(products),
+    items: acumularPorNome(products),
     totalValue,
   };
 }
@@ -371,27 +371,27 @@ function findProductTable(doc: Element): Element | null {
     const className = (tbl.className ?? "").toString().toLowerCase();
     const idAttr = (tbl.id ?? "").toLowerCase();
     const classId = `${className} ${idAttr}`;
-    let score = 0;
+    let pontuacao = 0;
 
-    if (/resultado|itens|produto|tabresult|nota|nfce|detalhe|lista/i.test(classId)) score += 3;
-    if (/total|subtotal|valor|cabecalho|header|footer/i.test(classId)) score -= 2;
+    if (/resultado|itens|produto|tabresult|nota|nfce|detalhe|lista/i.test(classId)) pontuacao += 3;
+    if (/total|subtotal|valor|cabecalho|header|footer/i.test(classId)) pontuacao -= 2;
 
-    const trs = tbl.querySelectorAll("tr");
-    score += trs.length;
+    const linhasTabela = tbl.querySelectorAll("tr");
+    pontuacao += linhasTabela.length;
 
-    const text = tbl.textContent ?? "";
-    if (/arroz|feijão|açúcar|óleo|leite|pão|refrigerante|sabão|detergente/i.test(text))
-      score += 3;
-    if (/\d+,\d{2}/.test(text)) score += 2;
+    const texto = tbl.textContent ?? "";
+    if (/arroz|feijão|açúcar|óleo|leite|pão|refrigerante|sabão|detergente/i.test(texto))
+      pontuacao += 3;
+    if (/\d+,\d{2}/.test(texto)) pontuacao += 2;
 
-    const firstRow = trs[0];
+    const firstRow = linhasTabela[0];
     if (firstRow) {
       const cells = firstRow.querySelectorAll("td, th");
-      if (cells.length >= 4) score += 1;
+      if (cells.length >= 4) pontuacao += 1;
     }
 
-    if (score > bestScore) {
-      bestScore = score;
+    if (pontuacao > bestScore) {
+      bestScore = pontuacao;
       best = tbl;
     }
   });
@@ -399,7 +399,7 @@ function findProductTable(doc: Element): Element | null {
   return best;
 }
 
-export function parseNFCeItems(html: string): ParseResult {
+export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
   if (!html || html.length < 50) {
     return { items: [] };
   }
@@ -407,7 +407,7 @@ export function parseNFCeItems(html: string): ParseResult {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, "text/html");
 
-  let result: ParseResult = { items: [] };
+  let result: ResultadoDaAnalise = { items: [] };
 
   const table = findProductTable(doc as unknown as Element);
 
@@ -416,13 +416,13 @@ export function parseNFCeItems(html: string): ParseResult {
 
     const tableResult = extractFromTable(table);
 
-    const merged: NFCeProduct[] = [];
-    const seen = new Map<string, number>();
-    const preferItem = (item: NFCeProduct) => {
-      const key = item.name.toLowerCase();
-      const existingIdx = seen.get(key);
+    const merged: ProdutoDaNfce[] = [];
+    const vistos = new Map<string, number>();
+    const preferItem = (item: ProdutoDaNfce) => {
+      const chave = item.name.toLowerCase();
+      const existingIdx = vistos.get(chave);
       if (existingIdx === undefined) {
-        seen.set(key, merged.length);
+        vistos.set(chave, merged.length);
         const entry = { ...item };
         // Blindagem: usar totalPrice da SEFAZ quando disponível,
         // só recalcular como último recurso
@@ -433,13 +433,13 @@ export function parseNFCeItems(html: string): ParseResult {
         return;
       }
       // Acumular: soma de qty + soma de line totals
-      const current = merged[existingIdx];
+      const atual = merged[existingIdx];
       const lineTotal = item.totalPrice ?? (item.price !== undefined ? item.qty * item.price : 0);
-      current.qty += item.qty;
-      current.totalPrice = (current.totalPrice ?? 0) + lineTotal;
+      atual.qty += item.qty;
+      atual.totalPrice = (atual.totalPrice ?? 0) + lineTotal;
       // Se tinha price unitário, recalculá-lo como média ponderada
-      if (current.price !== undefined && item.price !== undefined) {
-        current.price = Math.round((current.totalPrice ?? 0) / current.qty * 100) / 100;
+      if (atual.price !== undefined && item.price !== undefined) {
+        atual.price = Math.round((atual.totalPrice ?? 0) / atual.qty * 100) / 100;
       }
     };
     for (const item of [...amResult.items, ...tableResult.items]) {
@@ -523,21 +523,21 @@ const LINE_PRODUCT_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s*
 const LINE_PRODUCT_SIMPLE_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
 const SIMPLE_PRODUCT_RE = /^(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;
 
-function extractFromTextContent(doc: Element): NFCeProduct[] {
+function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
   const bodyText = doc.querySelector("body")?.textContent ?? "";
-  const lines = bodyText.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const linhas = bodyText.split(/\n/).map((l) => l.trim()).filter(Boolean);
 
-  const products: NFCeProduct[] = [];
+  const products: ProdutoDaNfce[] = [];
 
-  for (const line of lines) {
+  for (const linha of linhas) {
     try {
       // Try qty x price format first (e.g., "0,970x20,99")
-      const m = LINE_PRODUCT_RE.exec(line);
+      const m = LINE_PRODUCT_RE.exec(linha);
       if (m) {
         const name = m[2].trim();
-        const qty = parseBrazilianNumber(m[3]);
-        const price = parseBrazilianNumber(m[4]);
-        const totalPrice = parseBrazilianNumber(m[5]);
+        const qty = converterNumeroBrasileiro(m[3]);
+        const price = converterNumeroBrasileiro(m[4]);
+        const totalPrice = converterNumeroBrasileiro(m[5]);
         if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
@@ -550,11 +550,11 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
       }
 
       // Try simple format (e.g., "1. | Product  2 UN R$ 12,99")
-      const sm = LINE_PRODUCT_SIMPLE_RE.exec(line);
-      if (sm) {
-        const name = sm[2].trim();
-        const qty = parseBrazilianNumber(sm[3]);
-        const price = parseBrazilianNumber(sm[4]);
+      const correspondenciaSimples = LINE_PRODUCT_SIMPLE_RE.exec(linha);
+      if (correspondenciaSimples) {
+        const name = correspondenciaSimples[2].trim();
+        const qty = converterNumeroBrasileiro(correspondenciaSimples[3]);
+        const price = converterNumeroBrasileiro(correspondenciaSimples[4]);
         if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
@@ -566,11 +566,11 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
       }
 
       // Fallback: name + qty + price without unit
-      const fm = SIMPLE_PRODUCT_RE.exec(line);
-      if (fm) {
-        const name = fm[1].trim();
-        const qty = parseBrazilianNumber(fm[2]);
-        const price = parseBrazilianNumber(fm[3]);
+      const correspondenciaFormatada = SIMPLE_PRODUCT_RE.exec(linha);
+      if (correspondenciaFormatada) {
+        const name = correspondenciaFormatada[1].trim();
+        const qty = converterNumeroBrasileiro(correspondenciaFormatada[2]);
+        const price = converterNumeroBrasileiro(correspondenciaFormatada[3]);
         if (name.length >= 3 && qty !== null && price !== null) {
           const hasProductWord = /[a-záàâãéèêíïóôõöúç]{4,}/i.test(name);
           if (hasProductWord) {
@@ -588,5 +588,5 @@ function extractFromTextContent(doc: Element): NFCeProduct[] {
     }
   }
 
-  return dedupeByKey(products, (p) => p.name.toLowerCase());
+  return deduplicarPorChave(products, (p) => p.name.toLowerCase());
 }

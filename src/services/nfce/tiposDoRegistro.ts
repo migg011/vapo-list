@@ -7,7 +7,7 @@
  */
 
 /** Registro completo de uma NFC-e processada. */
-export interface NFCeDocument {
+export interface DocumentoDaNfce {
   /** Chave de acesso de 44 dígitos — índice primário. */
   accessKey: string;
   /** UF de origem da nota (ex: "SP", "MG"). */
@@ -31,7 +31,7 @@ export interface NFCeDocument {
 }
 
 /** Lote de importação — vincula itens a uma NFC-e específica. */
-export interface NFCeImportBatch {
+export interface LoteDeImportacaoDaNfce {
   /** ID único do lote (timestamp + random). */
   batchId: string;
   /** Chave de acesso da NFC-e de origem. */
@@ -45,22 +45,22 @@ export interface NFCeImportBatch {
 }
 
 /** Status de duplicata detectada. */
-export type NFCeDuplicateStatus =
+export type SituacaoDeDuplicataDaNfce =
   | { isDuplicate: false }
   | {
       isDuplicate: true;
-      existing: NFCeDocument;
+      existing: DocumentoDaNfce;
       /** Quantidade de itens já importados desta nota. */
       existingItemCount: number;
     };
 
 /** Opções de ação quando duplicata é detectada. */
-export type NFCeDuplicateAction =
+export type AcaoDeDuplicataDaNfce =
   | "cancel"
   | "reprocess"
   | "update_metadata";
 
 /** Resultado da operação de registro. */
-export type NFCeRegistryResult =
-  | { ok: true; document: NFCeDocument; isUpdate: boolean }
+export type ResultadoDoRegistroDaNfce =
+  | { ok: true; document: DocumentoDaNfce; isUpdate: boolean }
   | { ok: false; error: string };

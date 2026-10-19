@@ -1,4 +1,4 @@
-export function normalizeNFCeUrl(raw: string): string {
+export function normalizarUrlDaNfce(raw: string): string {
   const trimmed = raw.trim();
   if (/^http:\/\//i.test(trimmed)) {
     return "https://" + trimmed.slice(7);
@@ -6,7 +6,7 @@ export function normalizeNFCeUrl(raw: string): string {
   return trimmed;
 }
 
-export function parseBrazilianNumber(raw: string): number | null {
+export function converterNumeroBrasileiro(raw: string): number | null {
   const cleaned = raw.trim().replace(/\s+/g, "");
   if (!cleaned) return null;
   const normalized = cleaned.replace(/\./g, "").replace(",", ".");
@@ -15,7 +15,7 @@ export function parseBrazilianNumber(raw: string): number | null {
   return Math.round(val * 100) / 100;
 }
 
-export function stripHtml(raw: string): string {
+export function removerHtml(raw: string): string {
   return raw
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/g, " ")
@@ -37,32 +37,32 @@ export function stripHtml(raw: string): string {
     .trim();
 }
 
-export function dedupeByKey<T>(items: T[], keyFn: (item: T) => string): T[] {
-  const seen = new Set<string>();
+export function deduplicarPorChave<T>(items: T[], keyFn: (item: T) => string): T[] {
+  const vistos = new Set<string>();
   const result: T[] = [];
   for (const item of items) {
-    const key = keyFn(item);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const chave = keyFn(item);
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
     result.push(item);
   }
   return result;
 }
 
-export function accumulateByName(
+export function acumularPorNome(
   items: Array<{ name: string; qty: number; price?: number; totalPrice?: number }>
 ): Array<{ name: string; qty: number; price?: number; totalPrice?: number }> {
-  const map = new Map<string, { name: string; qty: number; price?: number; totalPrice?: number }>();
+  const mapa = new Map<string, { name: string; qty: number; price?: number; totalPrice?: number }>();
   for (const item of items) {
-    const key = item.name.toLowerCase();
-    const existing = map.get(key);
+    const chave = item.name.toLowerCase();
+    const existing = mapa.get(chave);
     if (!existing) {
       const entry = { ...item };
       // Initialize totalPrice from qty*price on first insert
       if (entry.totalPrice === undefined && entry.price !== undefined) {
         entry.totalPrice = Math.round(entry.qty * entry.price * 100) / 100;
       }
-      map.set(key, entry);
+      mapa.set(chave, entry);
       continue;
     }
     // Accumulate: qty increment + sum of line totals
@@ -70,5 +70,5 @@ export function accumulateByName(
     existing.qty += item.qty;
     existing.totalPrice = (existing.totalPrice ?? 0) + lineTotal;
   }
-  return Array.from(map.values());
+  return Array.from(mapa.values());
 }

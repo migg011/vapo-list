@@ -9,7 +9,7 @@ const mockWriteBatch = vi.hoisted(() => vi.fn(() => ({
   set: vi.fn(),
   commit: vi.fn().mockResolvedValue(undefined),
 })));
-const mockDoc = vi.hoisted(() => vi.fn((...args: unknown[]) => ({ _path: args })));
+const mockDoc = vi.hoisted(() => vi.fn((...argumentos: unknown[]) => ({ _path: argumentos })));
 
 vi.mock("@/services/offline/writeThrough", () => ({
   writeThrough: mockWriteThrough,
@@ -33,7 +33,7 @@ vi.mock("firebase/firestore", () => ({
 
 /* ────────────────────────── Helpers ──────────────────────── */
 
-import { reconcileListWithNFCe, addImpulseItems } from "../reconcileListWithNFCe";
+import { reconciliarListaComNfce, adicionarItensDeImpulso } from "../reconciliarListaComNfce";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import type { Item } from "@/types";
 
@@ -67,13 +67,13 @@ function makeListItem(overrides: Partial<Item> = {}): Item {
 
 /* ────────────────────────── Tests ────────────────────────── */
 
-describe("reconcileListWithNFCe — flow de reconciliação", () => {
+describe("reconciliarListaComNfce — fluxo de reconciliação", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     itemCounter = 0;
   });
 
-  describe("Layer 1 — fingerprint match", () => {
+  describe("Camada 1 — casamento por fingerprint", () => {
     it("match por fingerprint exato", async () => {
       const name = "Arroz Branco 5kg";
       const fp = gerarFingerprintComoTexto(name);
@@ -81,7 +81,7 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
       const nfceItems = [makeParsedItem({ name })];
       const listItems = [makeListItem({ name, canonicalFingerprint: fp })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(1);
       expect(result.impulses).toHaveLength(0);
@@ -95,66 +95,66 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
         canonicalFingerprint: "v1__requeijao__cremoso__200g",
       });
 
-      const result = await reconcileListWithNFCe([nfceItem], [listItem], "room-1");
+      const result = await reconciliarListaComNfce([nfceItem], [listItem], "room-1");
 
       expect(result.matched).toHaveLength(0);
       expect(result.impulses).toHaveLength(1);
     });
   });
 
-  describe("Layer 2 — normalizeForDedup exact match", () => {
+  describe("Camada 2 — casamento exato por normalizeForDedup", () => {
     it("match quando normalizeForDedup coincide", async () => {
       const nfceItems = [makeParsedItem({ name: "Coca Cola 2L" })];
       const listItems = [makeListItem({ name: "Coca-Cola 2L" })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(1);
       expect(result.impulses).toHaveLength(0);
     });
 
-    it("NFC-e item sem fingerprint ainda matcha via layer 2", async () => {
+    it("item da NFC-e sem fingerprint ainda casa pela camada 2", async () => {
       const nfceItems = [makeParsedItem({ name: "Creme de Leite 200g" })];
       const listItems = [makeListItem({ name: "Creme de Leite 200g", canonicalFingerprint: undefined })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(1);
     });
   });
 
-  describe("Layer 3 — safe containment match (≥2 tokens)", () => {
-    it("contenção segura matcha quando ≥2 tokens comuns", async () => {
+  describe("Camada 3 — casamento por contenção segura (≥2 tokens)", () => {
+    it("a contenção segura casa quando há ≥2 tokens comuns", async () => {
       const nfceItems = [makeParsedItem({ name: "Feijao Carioca 1kg" })];
       const listItems = [makeListItem({ name: "Feijão Carioca" })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(1);
       expect(result.impulses).toHaveLength(0);
     });
 
-    it("item com 1 token nao gera match via contenção", async () => {
+    it("item com 1 token não gera match por contenção", async () => {
       const nfceItems = [makeParsedItem({ name: "Arroz Tio Joao 5kg" })];
       const listItems = [makeListItem({ name: "Arroz" })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(0);
       expect(result.impulses).toHaveLength(1);
     });
 
-    it("ordem invertida ainda matcha via contenção", async () => {
+    it("ordem invertida ainda casa por contenção", async () => {
       const nfceItems = [makeParsedItem({ name: "BATATA PALHA SANTA HELENA" })];
       const listItems = [makeListItem({ name: "Santa Helena Batata Palha" })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(1);
     });
   });
 
-  describe("Cross-layer — fluxo misto", () => {
+  describe("Entre camadas — fluxo misto", () => {
     it("alguns matcham, outros viram impulse", async () => {
       const fp = gerarFingerprintComoTexto("Leite Integral 1L");
 
@@ -168,21 +168,21 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
         makeListItem({ name: "Ovo Branco" }),
       ];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(2);
       expect(result.impulses).toHaveLength(1);
       expect(result.impulses[0].name).toBe("Farofa Pronta 500g");
     });
 
-    it("cada item so pode ser matchado uma vez", async () => {
+    it("cada item só pode ser casado uma vez", async () => {
       const nfceItems = [
         makeParsedItem({ name: "Arroz Branco 5kg" }),
         makeParsedItem({ name: "Arroz Branco 5kg" }),
       ];
       const listItems = [makeListItem({ name: "Arroz Branco 5kg" })];
 
-      const result = await reconcileListWithNFCe(nfceItems, listItems, "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, listItems, "room-1");
 
       expect(result.matched).toHaveLength(1);
       expect(result.impulses).toHaveLength(1);
@@ -196,7 +196,7 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
         makeParsedItem({ name: "Item Novo 2" }),
       ];
 
-      await addImpulseItems(items, "room-1");
+      await adicionarItensDeImpulso(items, "room-1");
 
       expect(mockWriteBatch).toHaveBeenCalledTimes(1);
       expect(mockTouchRoom).toHaveBeenCalledTimes(1);
@@ -204,20 +204,20 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
   });
 
   describe("Casos de borda", () => {
-    it("lista ativa vazia → todos impulses", async () => {
+    it("lista ativa vazia → todos os impulsos", async () => {
       const nfceItems = [
         makeParsedItem({ name: "Leite Integral 1L" }),
         makeParsedItem({ name: "Arroz Branco 5kg" }),
       ];
 
-      const result = await reconcileListWithNFCe(nfceItems, [], "room-1");
+      const result = await reconciliarListaComNfce(nfceItems, [], "room-1");
 
       expect(result.matched).toHaveLength(0);
       expect(result.impulses).toHaveLength(2);
     });
 
-    it("NFC-e vazia → sem matches, sem impulses", async () => {
-      const result = await reconcileListWithNFCe(
+    it("NFC-e vazia → sem matches, sem impulsos", async () => {
+      const result = await reconciliarListaComNfce(
         [],
         [makeListItem({ name: "Arroz" })],
         "room-1",

@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { parseNFCeItems } from "@/services/nfce/parseNFCeHtml";
-import type { ParseResult } from "@/services/nfce/types";
+import { analisarItensDaNfce } from "@/services/nfce/analisarHtmlDaNfce";
+import type { ResultadoDaAnalise } from "@/services/nfce/tipos";
 
-function getItems(result: ParseResult) {
+function getItems(result: ResultadoDaAnalise) {
   return result.items;
 }
 
@@ -162,9 +162,9 @@ const HTML_WITH_MULTIPLE_TABLES = `
 </html>
 `;
 
-describe("parseNFCeItems — SEFAZ-AM production HTML", () => {
-  it("extracts all 5 products from SEFAZ-AM HTML", () => {
-    const result = parseNFCeItems(SEFAZ_AM_PRODUCTION_HTML);
+describe("analisarItensDaNfce — HTML de produção da SEFAZ-AM", () => {
+  it("extrai os 5 produtos do HTML da SEFAZ-AM", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_PRODUCTION_HTML);
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(4);
     expect(items[0].name).toBe("ARROZ TIPO 1 KG");
@@ -172,16 +172,16 @@ describe("parseNFCeItems — SEFAZ-AM production HTML", () => {
     expect(items[0].price).toBe(25.9);
   });
 
-  it("does not include total rows", () => {
-    const result = parseNFCeItems(SEFAZ_AM_PRODUCTION_HTML);
+  it("não inclui as linhas de total", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_PRODUCTION_HTML);
     const items = getItems(result);
-    const names = items.map((i) => i.name.toLowerCase());
-    expect(names).not.toContain("total dos produtos:");
-    expect(names).not.toContain("valor total da nfc-e:");
+    const nomes = items.map((i) => i.name.toLowerCase());
+    expect(nomes).not.toContain("total dos produtos:");
+    expect(nomes).not.toContain("valor total da nfc-e:");
   });
 
-  it("parses all prices correctly", () => {
-    const result = parseNFCeItems(SEFAZ_AM_PRODUCTION_HTML);
+  it("analisa todos os preços corretamente", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_PRODUCTION_HTML);
     const items = getItems(result);
     const prices = items.map((i) => i.price).filter(Boolean);
     expect(prices).toContain(25.9);
@@ -192,16 +192,16 @@ describe("parseNFCeItems — SEFAZ-AM production HTML", () => {
   });
 });
 
-describe("parseNFCeItems — SEFAZ-SP layout", () => {
-  it("extracts products from SP layout", () => {
-    const result = parseNFCeItems(SEFAZ_SP_LAYOUT_HTML);
+describe("analisarItensDaNfce — layout da SEFAZ-SP", () => {
+  it("extrai produtos do layout de SP", () => {
+    const result = analisarItensDaNfce(SEFAZ_SP_LAYOUT_HTML);
     const items = getItems(result);
     expect(items.some((i) => i.name.includes("COCA-COLA"))).toBe(true);
     expect(items.some((i) => i.name.includes("PÃO FRANCÊS"))).toBe(true);
   });
 
-  it("handles KG unit correctly", () => {
-    const result = parseNFCeItems(SEFAZ_SP_LAYOUT_HTML);
+  it("trata a unidade KG corretamente", () => {
+    const result = analisarItensDaNfce(SEFAZ_SP_LAYOUT_HTML);
     const items = getItems(result);
     const queijo = items.find((i) => i.name.includes("QUEIJO"));
     if (queijo) {
@@ -210,17 +210,17 @@ describe("parseNFCeItems — SEFAZ-SP layout", () => {
     }
   });
 
-  it("does not include subtotal row", () => {
-    const result = parseNFCeItems(SEFAZ_SP_LAYOUT_HTML);
+  it("não inclui a linha de subtotal", () => {
+    const result = analisarItensDaNfce(SEFAZ_SP_LAYOUT_HTML);
     const items = getItems(result);
-    const names = items.map((i) => i.name.toLowerCase());
-    expect(names).not.toContain("subtotal:");
+    const nomes = items.map((i) => i.name.toLowerCase());
+    expect(nomes).not.toContain("subtotal:");
   });
 });
 
-describe("parseNFCeItems — Multiple tables", () => {
-  it("finds the product table, not header or totals", () => {
-    const result = parseNFCeItems(HTML_WITH_MULTIPLE_TABLES);
+describe("analisarItensDaNfce — múltiplas tabelas", () => {
+  it("encontra a tabela de produtos, não o cabeçalho nem os totais", () => {
+    const result = analisarItensDaNfce(HTML_WITH_MULTIPLE_TABLES);
     const items = getItems(result);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("ARROZ 5KG");
@@ -228,8 +228,8 @@ describe("parseNFCeItems — Multiple tables", () => {
   });
 });
 
-describe("parseNFCeItems — Encoding and edge cases", () => {
-  it("handles UTF-8 accented characters", () => {
+describe("analisarItensDaNfce — codificação e casos de borda", () => {
+  it("trata caracteres acentuados em UTF-8", () => {
     const html = `<!DOCTYPE html><html><body>
       <table class="tabResult">
         <thead><tr><th>Item</th><th>Produto</th><th>Qtd</th><th>UN</th><th>Preço</th><th>Total</th></tr></thead>
@@ -239,13 +239,13 @@ describe("parseNFCeItems — Encoding and edge cases", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(2);
     expect(items[0].name).toContain("AÇÚCAR");
   });
 
-  it("handles large price values", () => {
+  it("trata valores de preço grandes", () => {
     const html = `<!DOCTYPE html><html><body>
       <table class="tabResult">
         <thead><tr><th>Item</th><th>Produto</th><th>Qtd</th><th>UN</th><th>Preço</th><th>Total</th></tr></thead>
@@ -254,13 +254,13 @@ describe("parseNFCeItems — Encoding and edge cases", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].price).toBe(3499.9);
   });
 
-  it("handles HTML with &nbsp; entities", () => {
+  it("trata HTML com entidades &nbsp;", () => {
     const html = `<!DOCTYPE html><html><body>
       <table class="tabResult">
         <thead><tr><th>Item</th><th>Produto</th><th>Qtd</th><th>UN</th><th>Preço</th><th>Total</th></tr></thead>
@@ -269,25 +269,25 @@ describe("parseNFCeItems — Encoding and edge cases", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toContain("ARROZ");
   });
 
-  it("handles table with no thead (only trs)", () => {
+  it("trata tabela sem thead (só trs)", () => {
     const html = `<!DOCTYPE html><html><body>
       <table class="tabResult">
         <tr><td>1</td><td>ARROZ</td><td>2</td><td>UN</td><td>10,00</td><td>20,00</td></tr>
         <tr><td>2</td><td>FEIJÃO</td><td>3</td><td>UN</td><td>8,50</td><td>25,50</td></tr>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("handles qty > 999 with clamping", () => {
+  it("trata qty > 999 com limitação", () => {
     const html = `<!DOCTYPE html><html><body>
       <table class="tabResult">
         <thead><tr><th>Item</th><th>Produto</th><th>Qtd</th><th>UN</th><th>Preço</th><th>Total</th></tr></thead>
@@ -296,7 +296,7 @@ describe("parseNFCeItems — Encoding and edge cases", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].qty).toBe(999);
@@ -355,38 +355,38 @@ const SEFAZ_AM_REAL_HTML = `
 </html>
 `;
 
-describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
-  it("extracts products from real SEFAZ-AM span-based layout", () => {
-    const result = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+describe("analisarItensDaNfce — estrutura real do HTML da SEFAZ-AM", () => {
+  it("extrai produtos do layout real da SEFAZ-AM baseado em span", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_REAL_HTML);
     const items = getItems(result);
     expect(items).toHaveLength(3);
   });
 
-  it("extracts correct product names", () => {
-    const result = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+  it("extrai os nomes de produto corretos", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_REAL_HTML);
     const items = getItems(result);
     expect(items[0].name).toBe("ARROZ TIPO 1 KG");
     expect(items[1].name).toBe("FEIJÃO PRETO 1KG");
     expect(items[2].name).toBe("LEITE INTEGRAL 1L");
   });
 
-  it("extracts correct quantities from span.Rqtd", () => {
-    const result = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+  it("extrai as quantidades corretas de span.Rqtd", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_REAL_HTML);
     const items = getItems(result);
     expect(items[0].qty).toBe(2);
     expect(items[1].qty).toBe(3);
     expect(items[2].qty).toBe(4);
   });
 
-  it("extracts correct total prices from span.valor", () => {
-    const result = parseNFCeItems(SEFAZ_AM_REAL_HTML);
+  it("extrai os preços totais corretos de span.valor", () => {
+    const result = analisarItensDaNfce(SEFAZ_AM_REAL_HTML);
     const items = getItems(result);
     expect(items[0].price).toBe(51.8);
     expect(items[1].price).toBe(25.5);
     expect(items[2].price).toBe(19.2);
   });
 
-  it("skips rows without product name", () => {
+  it("ignora linhas sem nome de produto", () => {
     const html = `<!DOCTYPE html><html><body>
       <table id="tabResult">
         <tbody>
@@ -405,13 +405,13 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe("ARROZ");
   });
 
-  it("handles qty with varying formats", () => {
+  it("trata qty com formatos variados", () => {
     const html = `<!DOCTYPE html><html><body>
       <table id="tabResult">
         <tbody>
@@ -439,12 +439,12 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("handles SEFAZ-AM structure with other tables present", () => {
+  it("trata a estrutura da SEFAZ-AM com outras tabelas presentes", () => {
     const html = `<!DOCTYPE html><html><body>
       <table class="header"><tr><td>Dados</td></tr></table>
       <table id="tabResult">
@@ -460,13 +460,13 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
       </table>
       <table class="totals"><tr><td>Total: 15,90</td></tr></table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe("CAFÉ");
   });
 
-  it("deduplicates products with same name in SEFAZ-AM layout", () => {
+  it("deduplica produtos de mesmo nome no layout da SEFAZ-AM", () => {
     const html = `<!DOCTYPE html><html><body>
       <table id="tabResult">
         <tbody>
@@ -487,12 +487,12 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
   });
 
-  it("handles price with thousands separator in SEFAZ-AM layout", () => {
+  it("trata preço com separador de milhar no layout da SEFAZ-AM", () => {
     const html = `<!DOCTYPE html><html><body>
       <table id="tabResult">
         <tbody>
@@ -506,13 +506,13 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].price).toBe(3499.9);
   });
 
-  it("handles qty > 999 clamped in SEFAZ-AM layout", () => {
+  it("trata qty > 999 limitado no layout da SEFAZ-AM", () => {
     const html = `<!DOCTYPE html><html><body>
       <table id="tabResult">
         <tbody>
@@ -526,13 +526,13 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
         </tbody>
       </table>
     </body></html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(1);
     expect(items[0].qty).toBe(999);
   });
 
-  it("full real SEFAZ-AM HTML with header and footer", () => {
+  it("HTML real completo da SEFAZ-AM com cabeçalho e rodapé", () => {
     const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="UTF-8"><title>Consulta NFC-e</title></head>
@@ -593,7 +593,7 @@ describe("parseNFCeItems — Real SEFAZ-AM HTML structure", () => {
   </table>
 </body>
 </html>`;
-    const result = parseNFCeItems(html);
+    const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items).toHaveLength(3);
     expect(items[0].name).toBe("ARROZ TIPO 1 KG");

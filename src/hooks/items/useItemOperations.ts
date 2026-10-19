@@ -31,7 +31,7 @@ import { criarPatchCausal } from "@/services/financeiro/patchCausal";
 import type { Item, AddItemResult, WritePayload } from "@/types";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
-import type { NFCeLookupResult } from "@/services/nfce/types";
+import type { ResultadoDaConsultaDaNfce } from "@/services/nfce/tipos";
 
 interface UseItemOperationsOptions {
   onError?: (error: string) => void;
@@ -51,7 +51,7 @@ interface UseItemOperationsResult {
   resetAll: () => Promise<void>;
   clearAll: () => Promise<void>;
   markAllBought: () => Promise<void>;
-  ingestNFCe: (result: NFCeLookupResult, accessKey: string) => Promise<{ merged: number; added: number }>;
+  ingestNFCe: (result: ResultadoDaConsultaDaNfce, accessKey: string) => Promise<{ merged: number; added: number }>;
 }
 
 const itemDoc = (listId: string, itemId: string) => {
@@ -605,7 +605,7 @@ const resetAll = useCallback(async () => {
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const ingestNFCe = useCallback(
-    async (result: NFCeLookupResult, accessKey: string): Promise<{ merged: number; added: number }> => {
+    async (result: ResultadoDaConsultaDaNfce, accessKey: string): Promise<{ merged: number; added: number }> => {
       if (result.kind !== "success") {
         return { merged: 0, added: 0 };
       }

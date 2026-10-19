@@ -1,0 +1,128 @@
+import { describe, it, expect } from "vitest";
+import { converterItensDaNfce } from "@/services/nfce/converterItensDaNfce";
+import type { ProdutoDaNfce } from "@/services/nfce/tipos";
+
+function makeItem(overrides: Partial<ProdutoDaNfce> = {}): ProdutoDaNfce {
+  return {
+    name: "ARROZ BRANCO 5KG",
+    qty: 1,
+    price: 25.9,
+    ...overrides,
+  };
+}
+
+describe("converterItensDaNfce", () => {
+  it("converte um único ProdutoDaNfce em ItemParseado", async () => {
+    const items = await converterItensDaNfce([makeItem()]);
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toBe("Arroz Branco 5 kg");
+    expect(items[0].qty).toBe(1);
+    expect(items[0].price).toBeCloseTo(25.9);
+    expect(typeof items[0].categoryId).toBe("string");
+  });
+
+  it("normaliza os nomes para Title Case", async () => {
+    const items = await converterItensDaNfce([makeItem({ name: "LEITE INTEGRAL 1L" })]);
+    expect(items[0].name).toBe("Leite Integral 1 l");
+  });
+
+  it("deduplica nomes normalizados iguais", async () => {
+    const items = await converterItensDaNfce([
+      makeItem({ name: "ARROZ BRANCO 5KG" }),
+      makeItem({ name: "Arroz Branco 5kg" }),
+    ]);
+    expect(items).toHaveLength(1);
+  });
+
+  it("deduplica nomes que diferem só por pontuação", async () => {
+    const items = await converterItensDaNfce([
+      makeItem({ name: "CAFÉ 500G" }),
+      makeItem({ name: "CAFÉ  500G" }),
+    ]);
+    expect(items).toHaveLength(1);
+  });
+
+  it("ignora itens com nome curto demais", async () => {
+    expect(await converterItensDaNfce([makeItem({ name: "A" })])).toHaveLength(0);
+  });
+
+  it("ignora itens com nome vazio após a normalização", async () => {
+    expect(await converterItensDaNfce([makeItem({ name: "   " })])).toHaveLength(0);
+  });
+
+  it("descarta price > PRECO_MAXIMO (9999.99)", async () => {
+    expect(await converterItensDaNfce([makeItem({ price: 100000 })])).toHaveLength(0);
+  });
+
+  it("descarta qty > QUANTIDADE_MAXIMA (999)", async () => {
+    expect(await converterItensDaNfce([makeItem({ qty: 5000 })])).toHaveLength(0);
+  });
+
+  it("trata itens sem preco", async () => {
+    const items = await converterItensDaNfce([makeItem({ price: undefined })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].price).toBeUndefined();
+  });
+
+  it("limita qty=0 para 1", async () => {
+    const items = await converterItensDaNfce([makeItem({ qty: 0 })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(1);
+  });
+
+  it("descarta price Infinity", async () => {
+    expect(await converterItensDaNfce([makeItem({ price: Infinity })])).toHaveLength(0);
+  });
+
+  it("descarta price NaN", async () => {
+    expect(await converterItensDaNfce([makeItem({ price: NaN })])).toHaveLength(0);
+  });
+
+  it("limita qty Infinity para 1", async () => {
+    const items = await converterItensDaNfce([makeItem({ qty: Infinity })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(1);
+  });
+
+  it("rounds fractional qty", async () => {
+    const items = await converterItensDaNfce([makeItem({ qty: 1.5 })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(2);
+  });
+
+  it("arredonda o price para 2 casas decimais", async () => {
+    const items = await converterItensDaNfce([makeItem({ price: 10.123 })]);
+    expect(items[0].price).toBe(10.12);
+  });
+
+  it("trata price=0", async () => {
+    const items = await converterItensDaNfce([makeItem({ price: 0 })]);
+    expect(items).toHaveLength(1);
+    expect(items[0].price).toBe(0);
+  });
+
+  it("atribui a categoria a cada item", async () => {
+    const items = await converterItensDaNfce([
+      makeItem({ name: "ARROZ BRANCO 5KG" }),
+      makeItem({ name: "LEITE INTEGRAL 1L" }),
+      makeItem({ name: "REFRIGERANTE COCA-COLA" }),
+    ]);
+    items.forEach((item) => {
+      expect(typeof item.categoryId).toBe("string");
+      expect(item.categoryId.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("trata entrada vazia", async () => {
+    expect(await converterItensDaNfce([])).toEqual([]);
+  });
+
+  it("preserva vários itens diferentes", async () => {
+    const items = await converterItensDaNfce([
+      makeItem({ name: "ARROZ BRANCO 5KG" }),
+      makeItem({ name: "FEIJÃO PRETO 1KG" }),
+      makeItem({ name: "LEITE INTEGRAL 1L" }),
+    ]);
+    expect(items).toHaveLength(3);
+  });
+});

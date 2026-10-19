@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
-  hasNormalizedEntry,
-  lookupNormalized,
-  cacheNormalization,
-  listNormalizationCache,
-  getNormalizationCacheStats,
-  removeNormalizationEntry,
-  clearNormalizationCache,
-} from "../normalizationCache";
+  possuiEntradaNormalizada,
+  buscarNormalizacao,
+  cachearNormalizacao,
+  listarCacheDeNormalizacao,
+  obterEstatisticasDoCacheDeNormalizacao,
+  removerEntradaDoCache,
+  limparCacheDeNormalizacao,
+} from "../cacheDeNormalizacao";
 
 const ROOM_ID = "test-room-normcache";
 
@@ -15,18 +15,18 @@ function clearTestData() {
   localStorage.removeItem(`vapo_nfce_normcache:${ROOM_ID}`);
 }
 
-describe("Semantic Normalization Cache", () => {
+describe("cache de normalizacao semantica", () => {
   beforeEach(() => {
     clearTestData();
   });
 
-  describe("hasNormalizedEntry", () => {
-    it("retorna false quando o cache está vazio", () => {
-      expect(hasNormalizedEntry(ROOM_ID, "SAD RECH C/Q")).toBe(false);
+  describe("possuiEntradaNormalizada", () => {
+    it("devolve falso quando o cache está vazio", () => {
+      expect(possuiEntradaNormalizada(ROOM_ID, "SAD RECH C/Q")).toBe(false);
     });
 
-    it("retorna true quando o rawName já foi cacheado", () => {
-      cacheNormalization(
+    it("devolve verdadeiro quando o rawName já foi cacheado", () => {
+      cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada",
@@ -34,11 +34,11 @@ describe("Semantic Normalization Cache", () => {
         "Congelados",
         "v1__sadia__lasanha recheada",
       );
-      expect(hasNormalizedEntry(ROOM_ID, "SAD RECH C/Q")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "SAD RECH C/Q")).toBe(true);
     });
 
-    it("match é case-insensitive", () => {
-      cacheNormalization(
+    it("a correspondencia ignora caixa", () => {
+      cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada",
@@ -46,12 +46,12 @@ describe("Semantic Normalization Cache", () => {
         "Congelados",
         "v1__sadia__lasanha recheada",
       );
-      expect(hasNormalizedEntry(ROOM_ID, "sad rech c/q")).toBe(true);
-      expect(hasNormalizedEntry(ROOM_ID, "SAD RECH C/Q")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "sad rech c/q")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "SAD RECH C/Q")).toBe(true);
     });
 
-    it("match ignora acentos", () => {
-      cacheNormalization(
+    it("a correspondencia ignora acentos", () => {
+      cachearNormalizacao(
         ROOM_ID,
         "ACUCAR REFINADO",
         "Açúcar Refinado",
@@ -59,12 +59,12 @@ describe("Semantic Normalization Cache", () => {
         "Mercearia",
         "v1___acucar refinado",
       );
-      expect(hasNormalizedEntry(ROOM_ID, "AÇÚCAR REFINADO")).toBe(true);
-      expect(hasNormalizedEntry(ROOM_ID, "ACUCAR REFINADO")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "AÇÚCAR REFINADO")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "ACUCAR REFINADO")).toBe(true);
     });
 
-    it("retorna false para rawName não cacheado", () => {
-      cacheNormalization(
+    it("devolve falso para rawName não cacheado", () => {
+      cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada",
@@ -72,17 +72,17 @@ describe("Semantic Normalization Cache", () => {
         "Congelados",
         "v1__sadia__lasanha recheada",
       );
-      expect(hasNormalizedEntry(ROOM_ID, "COCA COLA")).toBe(false);
+      expect(possuiEntradaNormalizada(ROOM_ID, "COCA COLA")).toBe(false);
     });
   });
 
   describe("lookupNormalized", () => {
-    it("retorna null para cache miss", () => {
-      expect(lookupNormalized(ROOM_ID, "SAD RECH C/Q")).toBeNull();
+    it("devolve nulo para cache miss", () => {
+      expect(buscarNormalizacao(ROOM_ID, "SAD RECH C/Q")).toBeNull();
     });
 
     it("retorna a entrada cacheada no hit", () => {
-      cacheNormalization(
+      cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada",
@@ -91,7 +91,7 @@ describe("Semantic Normalization Cache", () => {
         "v1__sadia__lasanha recheada",
       );
 
-      const result = lookupNormalized(ROOM_ID, "SAD RECH C/Q");
+      const result = buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
       expect(result).not.toBeNull();
       expect(result!.rawName).toBe("SAD RECH C/Q");
       expect(result!.canonicalName).toBe("Lasanha Sadia Recheada");
@@ -101,7 +101,7 @@ describe("Semantic Normalization Cache", () => {
     });
 
     it("incrementa hitCount a cada consulta", () => {
-      cacheNormalization(
+      cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada",
@@ -110,18 +110,18 @@ describe("Semantic Normalization Cache", () => {
         "v1__sadia__lasanha recheada",
       );
 
-      lookupNormalized(ROOM_ID, "SAD RECH C/Q");
-      lookupNormalized(ROOM_ID, "SAD RECH C/Q");
-      lookupNormalized(ROOM_ID, "SAD RECH C/Q");
+      buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
+      buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
+      buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
 
-      const entry = lookupNormalized(ROOM_ID, "SAD RECH C/Q");
+      const entry = buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
       expect(entry!.hitCount).toBe(4); // 1 (cacheNormalization) + 3 (lookup)
     });
   });
 
   describe("cacheNormalization", () => {
     it("cria uma nova entrada", () => {
-      const entry = cacheNormalization(
+      const entry = cachearNormalizacao(
         ROOM_ID,
         "TANGERINA PONKAN",
         "Mexerica",
@@ -136,8 +136,8 @@ describe("Semantic Normalization Cache", () => {
       expect(entry.hitCount).toBe(0);
     });
 
-    it("preserva hitCount e cachedAt em updates", () => {
-      cacheNormalization(
+    it("preserva hitCount e cachedAt em atualizacoes", () => {
+      cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada",
@@ -147,15 +147,15 @@ describe("Semantic Normalization Cache", () => {
       );
 
       // Incrementa hitCount
-      lookupNormalized(ROOM_ID, "SAD RECH C/Q");
-      lookupNormalized(ROOM_ID, "SAD RECH C/Q");
+      buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
+      buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
 
-      const before = lookupNormalized(ROOM_ID, "SAD RECH C/Q");
+      const before = buscarNormalizacao(ROOM_ID, "SAD RECH C/Q");
       const originalCachedAt = before!.cachedAt;
       const originalHitCount = before!.hitCount;
 
       // Atualiza o canonicalName
-      const after = cacheNormalization(
+      const after = cachearNormalizacao(
         ROOM_ID,
         "SAD RECH C/Q",
         "Lasanha Sadia Recheada Quatro Queijos",
@@ -171,20 +171,20 @@ describe("Semantic Normalization Cache", () => {
   });
 
   describe("listNormalizationCache", () => {
-    it("retorna array vazio quando cache está vazio", () => {
-      expect(listNormalizationCache(ROOM_ID)).toEqual([]);
+    it("devolve array vazio quando o cache está vazio", () => {
+      expect(listarCacheDeNormalizacao(ROOM_ID)).toEqual([]);
     });
 
     it("retorna entradas ordenadas por hitCount desc", () => {
-      cacheNormalization(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
-      cacheNormalization(ROOM_ID, "C", "D", "c2", "Cat2", "fp2");
-      cacheNormalization(ROOM_ID, "E", "F", "c3", "Cat3", "fp3");
+      cachearNormalizacao(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
+      cachearNormalizacao(ROOM_ID, "C", "D", "c2", "Cat2", "fp2");
+      cachearNormalizacao(ROOM_ID, "E", "F", "c3", "Cat3", "fp3");
 
-      lookupNormalized(ROOM_ID, "E");
-      lookupNormalized(ROOM_ID, "E");
-      lookupNormalized(ROOM_ID, "A");
+      buscarNormalizacao(ROOM_ID, "E");
+      buscarNormalizacao(ROOM_ID, "E");
+      buscarNormalizacao(ROOM_ID, "A");
 
-      const list = listNormalizationCache(ROOM_ID);
+      const list = listarCacheDeNormalizacao(ROOM_ID);
       expect(list[0].rawName).toBe("E"); // hitCount 2
       expect(list[1].rawName).toBe("A"); // hitCount 1
       expect(list[2].rawName).toBe("C"); // hitCount 0
@@ -192,23 +192,23 @@ describe("Semantic Normalization Cache", () => {
   });
 
   describe("getNormalizationCacheStats", () => {
-    it("retorna stats vazios quando cache está vazio", () => {
-      const stats = getNormalizationCacheStats(ROOM_ID);
+    it("devolve stats vazios quando o cache esta vazio", () => {
+      const stats = obterEstatisticasDoCacheDeNormalizacao(ROOM_ID);
       expect(stats.size).toBe(0);
       expect(stats.totalHits).toBe(0);
       expect(stats.avgHitsPerEntry).toBe(0);
       expect(stats.topEntries).toEqual([]);
     });
 
-    it("retorna stats corretos com dados", () => {
-      cacheNormalization(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
-      cacheNormalization(ROOM_ID, "C", "D", "c2", "Cat2", "fp2");
+    it("devolve stats corretos com dados", () => {
+      cachearNormalizacao(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
+      cachearNormalizacao(ROOM_ID, "C", "D", "c2", "Cat2", "fp2");
 
-      lookupNormalized(ROOM_ID, "A");
-      lookupNormalized(ROOM_ID, "A");
-      lookupNormalized(ROOM_ID, "A");
+      buscarNormalizacao(ROOM_ID, "A");
+      buscarNormalizacao(ROOM_ID, "A");
+      buscarNormalizacao(ROOM_ID, "A");
 
-      const stats = getNormalizationCacheStats(ROOM_ID);
+      const stats = obterEstatisticasDoCacheDeNormalizacao(ROOM_ID);
       expect(stats.size).toBe(2);
       expect(stats.totalHits).toBe(3); // 3 do lookup de A
       expect(stats.avgHitsPerEntry).toBe(1.5);
@@ -219,29 +219,29 @@ describe("Semantic Normalization Cache", () => {
 
   describe("removeNormalizationEntry", () => {
     it("remove uma entrada existente", () => {
-      cacheNormalization(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
-      expect(hasNormalizedEntry(ROOM_ID, "A")).toBe(true);
+      cachearNormalizacao(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
+      expect(possuiEntradaNormalizada(ROOM_ID, "A")).toBe(true);
 
-      const removed = removeNormalizationEntry(ROOM_ID, "A");
+      const removed = removerEntradaDoCache(ROOM_ID, "A");
       expect(removed).toBe(true);
-      expect(hasNormalizedEntry(ROOM_ID, "A")).toBe(false);
+      expect(possuiEntradaNormalizada(ROOM_ID, "A")).toBe(false);
     });
 
-    it("retorna false quando a entrada não existe", () => {
-      expect(removeNormalizationEntry(ROOM_ID, "NÃO EXISTE")).toBe(false);
+    it("devolve falso quando a entrada não existe", () => {
+      expect(removerEntradaDoCache(ROOM_ID, "NÃO EXISTE")).toBe(false);
     });
   });
 
   describe("clearNormalizationCache", () => {
     it("limpa todo o cache", () => {
-      cacheNormalization(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
-      cacheNormalization(ROOM_ID, "C", "D", "c2", "Cat2", "fp2");
+      cachearNormalizacao(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
+      cachearNormalizacao(ROOM_ID, "C", "D", "c2", "Cat2", "fp2");
 
-      expect(listNormalizationCache(ROOM_ID)).toHaveLength(2);
+      expect(listarCacheDeNormalizacao(ROOM_ID)).toHaveLength(2);
 
-      clearNormalizationCache(ROOM_ID);
+      limparCacheDeNormalizacao(ROOM_ID);
 
-      expect(listNormalizationCache(ROOM_ID)).toHaveLength(0);
+      expect(listarCacheDeNormalizacao(ROOM_ID)).toHaveLength(0);
     });
   });
 
@@ -252,27 +252,27 @@ describe("Semantic Normalization Cache", () => {
       localStorage.removeItem(`vapo_nfce_normcache:${ROOM_2}`);
     });
 
-    it("cache é isolado por roomId", () => {
-      cacheNormalization(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
-      cacheNormalization(ROOM_2, "C", "D", "c2", "Cat2", "fp2");
+    it("o cache é isolado por roomId", () => {
+      cachearNormalizacao(ROOM_ID, "A", "B", "c1", "Cat1", "fp1");
+      cachearNormalizacao(ROOM_2, "C", "D", "c2", "Cat2", "fp2");
 
-      expect(hasNormalizedEntry(ROOM_ID, "A")).toBe(true);
-      expect(hasNormalizedEntry(ROOM_ID, "C")).toBe(false);
+      expect(possuiEntradaNormalizada(ROOM_ID, "A")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "C")).toBe(false);
 
-      expect(hasNormalizedEntry(ROOM_2, "C")).toBe(true);
-      expect(hasNormalizedEntry(ROOM_2, "A")).toBe(false);
+      expect(possuiEntradaNormalizada(ROOM_2, "C")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_2, "A")).toBe(false);
     });
   });
 
-  describe("Edge cases", () => {
+  describe("casos de borda", () => {
     it("rawName vazio não causa erro", () => {
-      const entry = cacheNormalization(ROOM_ID, "", "Canonical", "cat", "Cat", "fp");
+      const entry = cachearNormalizacao(ROOM_ID, "", "Canonical", "cat", "Cat", "fp");
       expect(entry.rawName).toBe("");
-      expect(hasNormalizedEntry(ROOM_ID, "")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "")).toBe(true);
     });
 
     it("rawName com caracteres especiais", () => {
-      cacheNormalization(
+      cachearNormalizacao(
         ROOM_ID,
         "PRODUTO COM/EM (ESPACOS) +CARACTERES!",
         "Produto Com Em Espaços Caracteres",
@@ -280,7 +280,7 @@ describe("Semantic Normalization Cache", () => {
         "Outros",
         "fp",
       );
-      expect(hasNormalizedEntry(ROOM_ID, "PRODUTO COM/EM (ESPACOS) +CARACTERES!")).toBe(true);
+      expect(possuiEntradaNormalizada(ROOM_ID, "PRODUTO COM/EM (ESPACOS) +CARACTERES!")).toBe(true);
     });
   });
 });

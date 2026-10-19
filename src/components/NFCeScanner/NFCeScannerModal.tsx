@@ -9,12 +9,12 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useNFCeScanner, type ScannerState } from "@/hooks/useNFCeScanner";
-import type { NFCeData } from "@/services/nfce/types";
+import type { DadosDaNfce } from "@/services/nfce/tipos";
 
 interface NFCeScannerModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onScan: (data: NFCeData) => void;
+  onScan: (data: DadosDaNfce) => void;
 }
 
 function StatusIndicator({ state }: { state: ScannerState }) {
@@ -56,7 +56,7 @@ export function NFCeScannerModal({
 
   useEffect(() => {
     const handler = (e: Event) => {
-      const customEvent = e as CustomEvent<NFCeData>;
+      const customEvent = e as CustomEvent<DadosDaNfce>;
       onScan(customEvent.detail);
       onOpenChange(false);
     };
@@ -85,7 +85,7 @@ export function NFCeScannerModal({
 
   const handleManualSubmit = useCallback(() => {
     if (!manualUrl.trim()) return;
-    const event = new CustomEvent<NFCeData>("nfce-scanned", {
+    const event = new CustomEvent<DadosDaNfce>("nfce-scanned", {
       detail: {
         accessKey: "",
         state: "",

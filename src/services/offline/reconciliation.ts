@@ -12,7 +12,7 @@ export interface ConflictInfo {
   queuedAt?: number;
 }
 
-export interface ReconciliationResult {
+export interface ResultadoDaReconciliacao {
   action: 'write' | 'skip' | 'merge';
   reason: string;
   conflict: ConflictInfo;
@@ -49,7 +49,7 @@ export async function detectAndReconcile(
   queuedFields: string[],
   isDeleteOperation: boolean,
   queuedAuthorityVersion?: number,
-): Promise<ReconciliationResult> {
+): Promise<ResultadoDaReconciliacao> {
   const start = performance.now();
 
   try {

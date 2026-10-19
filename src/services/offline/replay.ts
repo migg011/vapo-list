@@ -9,7 +9,7 @@ import { resetProcessingToPending, getQueueStats, removeDeadWritesOlderThan, cou
 import { deserializeForFirestore } from './serializer';
 import { detectAndReconcile, setSyncState } from './reconciliation';
 import type { WriteOperation } from './types';
-import type { ReconciliationResult } from './reconciliation';
+import type { ResultadoDaReconciliacao } from './reconciliation';
 import { computeIntegrityHash } from './integrity';
 
 let running = false;
@@ -158,7 +158,7 @@ async function replayOperation(op: WriteOperation): Promise<void> {
         return detectAndReconcile(entry.path, op.createdAt, fields, entry.type === 'delete', av);
       }));
 
-      const filtered: Array<{ entry: typeof entries[number]; result: ReconciliationResult }> = [];
+      const filtered: Array<{ entry: typeof entries[number]; result: ResultadoDaReconciliacao }> = [];
       for (let i = 0; i < entries.length; i++) {
         if (results[i].action !== 'skip') {
           filtered.push({ entry: entries[i], result: results[i] });

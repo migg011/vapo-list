@@ -6,8 +6,8 @@ import {
 } from "../bandeirasDeFuncionalidade";
 import { buscarSemantica, registrarAPartirDoBruto, limparDicionario } from "../dicionario";
 import { normalizarNomeDeProduto } from "../normalizador";
-import { convertNFCeItems } from "../../nfce/convertNFCeItems";
-import type { NFCeProduct } from "../../nfce/types";
+import { converterItensDaNfce } from "../../nfce/converterItensDaNfce";
+import type { ProdutoDaNfce } from "../../nfce/tipos";
 import {
   registrarMetricaSemantica,
   obterTaxaDeAcertoSemantico,
@@ -79,10 +79,10 @@ describe("Integracao semantica com convertNFCeItems", () => {
   });
 
   it("comporta-se igual sem a bandeira", async () => {
-    const items: NFCeProduct[] = [
+    const items: ProdutoDaNfce[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
-    const result = await convertNFCeItems(items);
+    const result = await converterItensDaNfce(items);
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe("Arroz Branco 5 kg");
     expect(result[0].semantic).toBeUndefined();
@@ -90,10 +90,10 @@ describe("Integracao semantica com convertNFCeItems", () => {
 
   it("acrescenta dados semanticos com a bandeira ligada", async () => {
     definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
-    const items: NFCeProduct[] = [
+    const items: ProdutoDaNfce[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
-    const result = await convertNFCeItems(items);
+    const result = await converterItensDaNfce(items);
     expect(result).toHaveLength(1);
     expect(result[0].semantic).toBeDefined();
     expect(result[0].semantic?.source).toBe("heuristic");
@@ -102,10 +102,10 @@ describe("Integracao semantica com convertNFCeItems", () => {
   it("usa o acerto do dicionario quando disponivel", async () => {
     definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
     registrarAPartirDoBruto("ARROZ BRANCO 5KG", "mercearia", "Mercearia", "manual", true);
-    const items: NFCeProduct[] = [
+    const items: ProdutoDaNfce[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
-    const result = await convertNFCeItems(items);
+    const result = await converterItensDaNfce(items);
     expect(result[0].categoryId).toBe("mercearia");
     expect(result[0].semantic).toBeDefined();
     expect(result[0].semantic?.source).toBe("heuristic");
@@ -113,10 +113,10 @@ describe("Integracao semantica com convertNFCeItems", () => {
 
   it("fallback to categorizer on miss", async () => {
     definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
-    const items: NFCeProduct[] = [
+    const items: ProdutoDaNfce[] = [
       { name: "LEITE INTEGRAL 1L", qty: 1, price: 4.8 },
     ];
-    const result = await convertNFCeItems(items);
+    const result = await converterItensDaNfce(items);
     expect(result).toHaveLength(1);
     expect(result[0].categoryId).toBeTruthy();
     expect(result[0].semantic).toBeDefined();
@@ -124,10 +124,10 @@ describe("Integracao semantica com convertNFCeItems", () => {
 
   it("nunca bloqueia a importacao em caso de falha semantica", async () => {
     definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
-    const items: NFCeProduct[] = [
+    const items: ProdutoDaNfce[] = [
       { name: "A", qty: 1, price: 1.0 },
     ];
-    const result = await convertNFCeItems(items);
+    const result = await converterItensDaNfce(items);
     expect(result).toHaveLength(0);
   });
 });

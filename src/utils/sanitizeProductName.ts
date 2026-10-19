@@ -46,7 +46,7 @@ function cleanPackagingAndUnits(text: string): string {
   return result;
 }
 
-function stripHtml(text: string): string {
+function removerHtml(text: string): string {
   return text
     .replace(/<[^>]*>/g, " ")
     .replace(/[\u200B-\u200F]/g, "")
@@ -106,7 +106,7 @@ function toTitleCase(text: string): string {
 export function sanitizeProductName(rawName: string): string {
   if (!rawName || typeof rawName !== "string") return "";
 
-  let text = stripHtml(rawName)
+  let text = removerHtml(rawName)
     .normalize("NFC")
     .replace(/\s+/g, " ")
     .trim();

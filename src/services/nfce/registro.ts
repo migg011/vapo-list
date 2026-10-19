@@ -11,11 +11,11 @@
  */
 
 import type {
-  NFCeDocument,
-  NFCeImportBatch,
-  NFCeDuplicateStatus,
-  NFCeRegistryResult,
-} from "./registryTypes";
+  DocumentoDaNfce,
+  LoteDeImportacaoDaNfce,
+  SituacaoDeDuplicataDaNfce,
+  ResultadoDoRegistroDaNfce,
+} from "./tiposDoRegistro";
 
 const STORAGE_PREFIX = "vapo_nfce_registry:";
 const BATCH_PREFIX = "vapo_nfce_batch:";
@@ -28,17 +28,17 @@ function batchKey(roomId: string): string {
   return `${BATCH_PREFIX}${roomId}`;
 }
 
-function loadRegistry(roomId: string): Record<string, NFCeDocument> {
+function loadRegistry(roomId: string): Record<string, DocumentoDaNfce> {
   try {
     const raw = localStorage.getItem(registryKey(roomId));
     if (!raw) return {};
-    return JSON.parse(raw) as Record<string, NFCeDocument>;
+    return JSON.parse(raw) as Record<string, DocumentoDaNfce>;
   } catch {
     return {};
   }
 }
 
-function saveRegistry(roomId: string, data: Record<string, NFCeDocument>): void {
+function saveRegistry(roomId: string, data: Record<string, DocumentoDaNfce>): void {
   try {
     localStorage.setItem(registryKey(roomId), JSON.stringify(data));
   } catch {
@@ -46,17 +46,17 @@ function saveRegistry(roomId: string, data: Record<string, NFCeDocument>): void 
   }
 }
 
-function loadBatches(roomId: string): Record<string, NFCeImportBatch> {
+function loadBatches(roomId: string): Record<string, LoteDeImportacaoDaNfce> {
   try {
     const raw = localStorage.getItem(batchKey(roomId));
     if (!raw) return {};
-    return JSON.parse(raw) as Record<string, NFCeImportBatch>;
+    return JSON.parse(raw) as Record<string, LoteDeImportacaoDaNfce>;
   } catch {
     return {};
   }
 }
 
-function saveBatches(roomId: string, data: Record<string, NFCeImportBatch>): void {
+function saveBatches(roomId: string, data: Record<string, LoteDeImportacaoDaNfce>): void {
   try {
     localStorage.setItem(batchKey(roomId), JSON.stringify(data));
   } catch {
@@ -67,10 +67,10 @@ function saveBatches(roomId: string, data: Record<string, NFCeImportBatch>): voi
 /**
  * Verifica se uma chave de acesso de 44 dígitos já foi registrada.
  */
-export function isDuplicateAccessKey(
+export function ehChaveDeAcessoDuplicada(
   roomId: string,
   accessKey: string,
-): NFCeDuplicateStatus {
+): SituacaoDeDuplicataDaNfce {
   if (!accessKey || accessKey.length !== 44) {
     return { isDuplicate: false };
   }
@@ -83,10 +83,10 @@ export function isDuplicateAccessKey(
     return { isDuplicate: false };
   }
 
-  const batches = loadBatches(roomId);
+  const lotes = loadBatches(roomId);
   
   let existingItemCount = 0;
-  for (const batch of Object.values(batches)) {
+  for (const batch of Object.values(lotes)) {
     if (batch.accessKey === accessKey) {
       existingItemCount += batch.itemCount;
     }
@@ -105,10 +105,10 @@ export function isDuplicateAccessKey(
  * Se a chave de acesso já existe, atualiza metadados (purchaseDate,
  * storeName, totalValue) sem duplicar o registro.
  */
-export function registerNFCeDocument(
+export function registrarDocumentoDaNfce(
   roomId: string,
-  document: Omit<NFCeDocument, "importedAt">,
-): NFCeRegistryResult {
+  document: Omit<DocumentoDaNfce, "importedAt">,
+): ResultadoDoRegistroDaNfce {
   if (!document.accessKey || document.accessKey.length !== 44) {
     return { ok: false, error: "Chave de acesso inválida" };
   }
@@ -117,7 +117,7 @@ export function registerNFCeDocument(
   const existing = registry[document.accessKey];
   const isUpdate = Boolean(existing);
 
-  const entry: NFCeDocument = {
+  const entry: DocumentoDaNfce = {
     ...document,
     importedAt: existing?.importedAt ?? Date.now(),
     updatedAt: isUpdate ? Date.now() : undefined,
@@ -133,11 +133,11 @@ export function registerNFCeDocument(
  * Atualiza apenas os metadados de uma NFC-e já registrada.
  * Útil quando o usuário opta por "Atualizar Metadados" na UI de duplicata.
  */
-export function updateNFCeMetadata(
+export function atualizarMetadadosDaNfce(
   roomId: string,
   accessKey: string,
-  updates: Partial<Pick<NFCeDocument, "purchaseDate" | "storeName" | "totalValue">>,
-): NFCeRegistryResult {
+  updates: Partial<Pick<DocumentoDaNfce, "purchaseDate" | "storeName" | "totalValue">>,
+): ResultadoDoRegistroDaNfce {
   if (!accessKey || accessKey.length !== 44) {
     return { ok: false, error: "Chave de acesso inválida" };
   }
@@ -149,7 +149,7 @@ export function updateNFCeMetadata(
     return { ok: false, error: "NFC-e não encontrada no registry" };
   }
 
-  const updated: NFCeDocument = {
+  const updated: DocumentoDaNfce = {
     ...existing,
     ...updates,
     updatedAt: Date.now(),
@@ -164,15 +164,15 @@ export function updateNFCeMetadata(
 /**
  * Registra um novo lote de importação vinculado a uma NFC-e.
  */
-export function registerImportBatch(
+export function registrarLoteDeImportacao(
   roomId: string,
   accessKey: string,
   itemIds: string[],
-): NFCeImportBatch {
-  const batches = loadBatches(roomId);
+): LoteDeImportacaoDaNfce {
+  const lotes = loadBatches(roomId);
   const batchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-  const batch: NFCeImportBatch = {
+  const batch: LoteDeImportacaoDaNfce = {
     batchId,
     accessKey,
     createdAt: Date.now(),
@@ -180,8 +180,8 @@ export function registerImportBatch(
     itemIds,
   };
 
-  batches[batchId] = batch;
-  saveBatches(roomId, batches);
+  lotes[batchId] = batch;
+  saveBatches(roomId, lotes);
 
   return batch;
 }
@@ -189,21 +189,21 @@ export function registerImportBatch(
 /**
  * Recupera todos os lotes associados a uma chave de acesso.
  */
-export function getBatchesByAccessKey(
+export function obterLotesPelaChaveDeAcesso(
   roomId: string,
   accessKey: string,
-): NFCeImportBatch[] {
-  const batches = loadBatches(roomId);
-  return Object.values(batches).filter((b) => b.accessKey === accessKey);
+): LoteDeImportacaoDaNfce[] {
+  const lotes = loadBatches(roomId);
+  return Object.values(lotes).filter((b) => b.accessKey === accessKey);
 }
 
 /**
  * Recupera um documento NFC-e registrado por chave de acesso.
  */
-export function getNFCeDocument(
+export function obterDocumentoDaNfce(
   roomId: string,
   accessKey: string,
-): NFCeDocument | null {
+): DocumentoDaNfce | null {
   const registry = loadRegistry(roomId);
   return registry[accessKey] ?? null;
 }
@@ -212,7 +212,7 @@ export function getNFCeDocument(
  * Lista todas as NFC-e registradas para uma sala, ordenadas por importação
  * (mais recente primeiro).
  */
-export function listNFCeDocuments(roomId: string): NFCeDocument[] {
+export function listarDocumentosDaNfce(roomId: string): DocumentoDaNfce[] {
   const registry = loadRegistry(roomId);
   return Object.values(registry).sort(
     (a, b) => b.importedAt - a.importedAt,
@@ -223,7 +223,7 @@ export function listNFCeDocuments(roomId: string): NFCeDocument[] {
  * Remove um registro de NFC-e e seus lotes associados.
  * Usado quando o usuário opta por reverter uma importação.
  */
-export function removeNFCeDocument(
+export function removerDocumentoDaNfce(
   roomId: string,
   accessKey: string,
 ): boolean {
@@ -233,13 +233,13 @@ export function removeNFCeDocument(
   delete registry[accessKey];
   saveRegistry(roomId, registry);
 
-  const batches = loadBatches(roomId);
-  for (const [id, batch] of Object.entries(batches)) {
+  const lotes = loadBatches(roomId);
+  for (const [id, batch] of Object.entries(lotes)) {
     if (batch.accessKey === accessKey) {
-      delete batches[id];
+      delete lotes[id];
     }
   }
-  saveBatches(roomId, batches);
+  saveBatches(roomId, lotes);
 
   return true;
 }

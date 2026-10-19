@@ -1,10 +1,10 @@
-import { categorizarParaId } from "../categorizacao/categorizador";
+import { categorizarParaId, CATEGORIA_DE_RESERVA } from "../categorizacao/categorizador";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
-import type { NFCeProduct } from "./types";
+import type { ProdutoDaNfce } from "./tipos";
 import type { ParsedItem } from "@/lib/parseSimpleList";
-import { dedupeByKey, stripHtml } from "./utils";
-import { dedupeKeyNFCe } from "./normalizeNFCeName";
+import { deduplicarPorChave, removerHtml } from "./utilitarios";
+import { chaveDeDeduplicacaoDaNfce } from "./normalizarNomeDaNfce";
 import { sanitizeProductName } from "@/utils/sanitizeProductName";
 import { funcionalidadeEstaAtiva } from "../semantico/bandeirasDeFuncionalidade";
 import { normalizarNomeDeProduto } from "../semantico/normalizador";
@@ -17,10 +17,8 @@ import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 
 const EAN_RE = /^\d{8,14}$/;
 
-const FALLBACK_CATEGORY = "outros";
-
 function sanitizeRawName(raw: string): string {
-  return stripHtml(raw)
+  return removerHtml(raw)
     .normalize("NFC")
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
@@ -44,7 +42,7 @@ function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
   return prices;
 }
 
-export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem[]> {
+export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<ParsedItem[]> {
   const normalized = items.map((item) => ({
     ...item,
     rawName: sanitizeRawName(item.name),
@@ -55,8 +53,8 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
     (item) => item.name.length >= 2
   );
 
-  const deduped = dedupeByKey(validItems, (item) =>
-    dedupeKeyNFCe(item.name)
+  const deduped = deduplicarPorChave(validItems, (item) =>
+    chaveDeDeduplicacaoDaNfce(item.name)
   );
 
   const useSemantic = funcionalidadeEstaAtiva("ENABLE_SEMANTIC_PIPELINE");
@@ -85,7 +83,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
   const result: ParsedItem[] = [];
 
   for (const item of deduped) {
-    const rawName = (item as NFCeProduct & { rawName: string }).rawName;
+    const rawName = (item as ProdutoDaNfce & { rawName: string }).rawName;
     const ean = extractEan(rawName);
 
     if (ean) {
@@ -135,7 +133,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
     let canonicalName = item.name;
     let displayName = item.name;
     let resolvedCategoryId = categoryId;
-    let resolvedCategoryLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
+    let resolvedCategoryLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? CATEGORIA_DE_RESERVA;
     let semantic: ParsedItem["semantic"] | undefined = undefined;
 
     if (useSemantic) {
@@ -165,7 +163,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
         }
         registrarMetricaSemantica("pipeline:hit", { fingerprint: lookup.fingerprint });
       } else {
-        const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
+        const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? CATEGORIA_DE_RESERVA;
         const entrada = registrarAPartirDoBruto(canonicalName, categoryId, catLabel, "heuristic", false);
         if (ean) {
           if (!entrada.eans) entrada.eans = [];

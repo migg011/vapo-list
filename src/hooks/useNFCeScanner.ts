@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { validateNFCeQRCode } from "@/services/nfce/validateNFCe";
-import type { NFCeData } from "@/services/nfce/types";
+import { validarQrCodeDaNfce } from "@/services/nfce/validarNfce";
+import type { DadosDaNfce } from "@/services/nfce/tipos";
 
 export type ScannerState = "idle" | "requesting" | "scanning" | "decoding" | "denied" | "error";
 
@@ -172,13 +172,13 @@ export function useNFCeScanner(): UseNFCeScannerResult {
         if (rawData && isScanning()) {
           const accessKey = extractAccessKeyFromUrl(rawData) ?? extractAccessKeyFromText(rawData);
           if (accessKey && accessKey.length === 44) {
-            const validation = validateNFCeQRCode(rawData);
+            const validation = validarQrCodeDaNfce(rawData);
             if (validation.valid) {
               decodedRef.current = true;
               setState("decoding");
               if (navigator.vibrate) navigator.vibrate(150);
               window.dispatchEvent(
-                new CustomEvent<NFCeData>("nfce-scanned", {
+                new CustomEvent<DadosDaNfce>("nfce-scanned", {
                   detail: validation.data,
                 }),
               );

@@ -2,22 +2,22 @@ const DEBUG = typeof process !== "undefined"
   ? process.env?.NODE_ENV === "development"
   : false;
 
-export interface NfceDiagnostic {
+export interface DiagnosticoDaNfce {
   event: string;
   timestamp: number;
   duration?: number;
   details?: Record<string, unknown>;
 }
 
-const diagnostics: NfceDiagnostic[] = [];
+const diagnostics: DiagnosticoDaNfce[] = [];
 const MAX_DIAGNOSTICS = 50;
 
-export function logNfceEvent(
+export function registrarEventoDaNfce(
   event: string,
   details?: Record<string, unknown>,
   duration?: number
 ): void {
-  const entry: NfceDiagnostic = {
+  const entry: DiagnosticoDaNfce = {
     event,
     timestamp: Date.now(),
     duration,
@@ -37,50 +37,50 @@ export function logNfceEvent(
   }
 }
 
-export function logNfceParserResult(
+export function registrarResultadoDaAnaliseDaNfce(
   itemCount: number,
   strategy: "sefaz-am" | "columnar" | "none",
   htmlLength: number
 ): void {
-  logNfceEvent("parser:complete", {
+  registrarEventoDaNfce("parser:complete", {
     itemCount,
     strategy,
     htmlLength,
   });
 }
 
-export function logNfceLookupTiming(
+export function registrarTempoDaConsultaDaNfce(
   url: string,
   durationMs: number,
   status: "success" | "error" | "timeout"
 ): void {
-  logNfceEvent("lookup:complete", {
+  registrarEventoDaNfce("lookup:complete", {
     host: (() => { try { return new URL(url).hostname; } catch { return "unknown"; } })(),
     durationMs,
     status,
   }, durationMs);
 }
 
-export function logNfceValidationError(error: string): void {
-  logNfceEvent("validation:rejected", { error });
+export function registrarErroDeValidacaoDaNfce(error: string): void {
+  registrarEventoDaNfce("validation:rejected", { error });
 }
 
-export function logNfceImportResult(
+export function registrarResultadoDeImportacaoDaNfce(
   itemCount: number,
   successCount: number,
   errorCount: number
 ): void {
-  logNfceEvent("import:complete", {
+  registrarEventoDaNfce("import:complete", {
     itemCount,
     successCount,
     errorCount,
   });
 }
 
-export function getNfceDiagnostics(): readonly NfceDiagnostic[] {
+export function obterDiagnosticosDaNfce(): readonly DiagnosticoDaNfce[] {
   return diagnostics;
 }
 
-export function clearNfceDiagnostics(): void {
+export function limparDiagnosticosDaNfce(): void {
   diagnostics.length = 0;
 }

@@ -4,9 +4,9 @@ import { useTopToast } from '@/contexts/TopToastContext';
 import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
 import { BatchPreviewModal } from '@/components/BatchPreviewModal';
-import { reconcileListWithNFCe, addImpulseItems } from '@/services/nfce/reconcileListWithNFCe';
-import { registerNFCeDocument, isDuplicateAccessKey, removeNFCeDocument } from '@/services/nfce/registry';
-import { cacheNormalization } from '@/services/nfce/normalizationCache';
+import { reconciliarListaComNfce, adicionarItensDeImpulso } from '@/services/nfce/reconciliarListaComNfce';
+import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaNfce } from '@/services/nfce/registro';
+import { cachearNormalizacao } from '@/services/nfce/cacheDeNormalizacao';
 import { caminhoDoItem, segmentosDoItem } from '@/services/persistencia/caminhos';
 
 import { CATEGORIAS_PADRAO } from '@/constants/categories';
@@ -36,8 +36,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { ParsedItem } from '@/lib/parseSimpleList';
 import type { ItemSegment } from '@/lib/detectItemSegments';
-import { fetchNFCeHtml } from '@/services/nfce/nfceLookup';
-import type { NFCeData } from '@/services/nfce/types';
+import { buscarHtmlDaNfce } from '@/services/nfce/consultaDaNfce';
+import type { DadosDaNfce } from '@/services/nfce/tipos';
 import type { WritePayload } from '@/types';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
@@ -97,7 +97,7 @@ export default function ShoppingApp() {
   const [reconcileVersion, setReconcileVersion] = useState(0);
   const [nfcProcessing, setNfcProcessing] = useState<NFCeProcessingStage>("idle");
   const [scannerOpen, setScannerOpen] = useState(false);
-  const pendingNFCeDataRef = useRef<NFCeData | null>(null);
+  const pendingNFCeDataRef = useRef<DadosDaNfce | null>(null);
   const nfcProcessingRef = useRef(false);
 
   // Stable refs for handleBulkImportItem — avoids stale closure
@@ -111,14 +111,14 @@ export default function ShoppingApp() {
     setScannerOpen(true);
   }, []);
 
-  const handleQRScan = useCallback(async (data: NFCeData) => {
+  const handleQRScan = useCallback(async (data: DadosDaNfce) => {
     if (nfcProcessingRef.current) return;
     nfcProcessingRef.current = true;
     setScannerOpen(false);
 
     setNfcProcessing("fetch");
     try {
-      const result = await fetchNFCeHtml(data);
+      const result = await buscarHtmlDaNfce(data);
       if (result.kind === "success") {
         setNfcProcessing("parse");
         const listId = sharedListIdRef.current;
@@ -126,7 +126,7 @@ export default function ShoppingApp() {
         // Verificar duplicata APENAS se já temos um listId válido (sala selecionada)
         // Sem listId, não há sala para verificar duplicatas - evita falso positivo "__global__"
         if (listId) {
-          const dupStatus = isDuplicateAccessKey(listId, data.accessKey);
+          const dupStatus = ehChaveDeAcessoDuplicada(listId, data.accessKey);
           if (dupStatus.isDuplicate) {
             setDuplicateInfo({
               accessKey: data.accessKey,
@@ -141,7 +141,7 @@ export default function ShoppingApp() {
         }
 
         // Registrar NFC-e no registry (com listId ou global para batch)
-        registerNFCeDocument(listId ?? "__global__", {
+        registrarDocumentoDaNfce(listId ?? "__global__", {
           accessKey: data.accessKey,
           state: data.state,
           stateName: data.stateName,
@@ -155,7 +155,7 @@ export default function ShoppingApp() {
             if (item.rawName) {
               const fp = gerarFingerprintComoTexto(item.name);
               const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === item.categoryId)?.name ?? "outros";
-              cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
+              cachearNormalizacao(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
             }
           }
         }
@@ -169,7 +169,7 @@ export default function ShoppingApp() {
           return;
         }
         setNfcProcessing("render");
-        const { matched, impulses } = await reconcileListWithNFCe(
+        const { matched, impulses } = await reconciliarListaComNfce(
           result.items,
           itemsRef.current,
           listId,
@@ -418,7 +418,7 @@ export default function ShoppingApp() {
     if (!listId || isImportingImpulses) return;
     setIsImportingImpulses(true);
     try {
-      await addImpulseItems(items, listId);
+      await adicionarItensDeImpulso(items, listId);
       setReconcileVersion(v => v + 1);
       // Defer UI update to next frame to avoid jank with large lists
       requestAnimationFrame(() => {
@@ -450,7 +450,7 @@ export default function ShoppingApp() {
       setDuplicateInfo(null);
       const listId = sharedListIdRef.current;
       if (listId) {
-        removeNFCeDocument(listId, data.accessKey);
+        removerDocumentoDaNfce(listId, data.accessKey);
       }
       handleQRScan(data);
     }

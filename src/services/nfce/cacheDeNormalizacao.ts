@@ -15,7 +15,7 @@
 
 const CACHE_PREFIX = "vapo_nfce_normcache:";
 
-export interface NormalizationCacheEntry {
+export interface EntradaDoCacheDeNormalizacao {
   /** Nome bruto original extraído do HTML da SEFAZ. */
   rawName: string;
   /** Nome canônico normalizado (resultado do pipeline de normalização). */
@@ -36,17 +36,17 @@ function cacheKey(roomId: string): string {
   return `${CACHE_PREFIX}${roomId}`;
 }
 
-function loadCache(roomId: string): Record<string, NormalizationCacheEntry> {
+function loadCache(roomId: string): Record<string, EntradaDoCacheDeNormalizacao> {
   try {
     const raw = localStorage.getItem(cacheKey(roomId));
     if (!raw) return {};
-    return JSON.parse(raw) as Record<string, NormalizationCacheEntry>;
+    return JSON.parse(raw) as Record<string, EntradaDoCacheDeNormalizacao>;
   } catch {
     return {};
   }
 }
 
-function saveCache(roomId: string, data: Record<string, NormalizationCacheEntry>): void {
+function saveCache(roomId: string, data: Record<string, EntradaDoCacheDeNormalizacao>): void {
   try {
     localStorage.setItem(cacheKey(roomId), JSON.stringify(data));
   } catch {
@@ -70,29 +70,29 @@ function normalizeLookupKey(rawName: string): string {
 /**
  * Verifica se um nome bruto fiscal já possui mapeamento no cache.
  */
-export function hasNormalizedEntry(roomId: string, rawName: string): boolean {
+export function possuiEntradaNormalizada(roomId: string, rawName: string): boolean {
   const cache = loadCache(roomId);
-  const key = normalizeLookupKey(rawName);
-  return key in cache;
+  const chave = normalizeLookupKey(rawName);
+  return chave in cache;
 }
 
 /**
  * Recupera o nome canônico de um nome bruto fiscal do cache local.
  * Retorna null se não encontrar (cache miss).
  */
-export function lookupNormalized(
+export function buscarNormalizacao(
   roomId: string,
   rawName: string,
-): NormalizationCacheEntry | null {
+): EntradaDoCacheDeNormalizacao | null {
   const cache = loadCache(roomId);
-  const key = normalizeLookupKey(rawName);
-  const entry = cache[key];
+  const chave = normalizeLookupKey(rawName);
+  const entry = cache[chave];
 
   if (!entry) return null;
 
   // Incrementa hit count
   entry.hitCount++;
-  cache[key] = entry;
+  cache[chave] = entry;
   saveCache(roomId, cache);
 
   return entry;
@@ -105,19 +105,19 @@ export function lookupNormalized(
  * e o cachedAt originais — apenas atualiza o mapeamento se o canonical
  * mudou (ex: refinement do pipeline semântico).
  */
-export function cacheNormalization(
+export function cachearNormalizacao(
   roomId: string,
   rawName: string,
   canonicalName: string,
   categoryId: string,
   categoryLabel: string,
   fingerprint: string,
-): NormalizationCacheEntry {
+): EntradaDoCacheDeNormalizacao {
   const cache = loadCache(roomId);
-  const key = normalizeLookupKey(rawName);
-  const existing = cache[key];
+  const chave = normalizeLookupKey(rawName);
+  const existing = cache[chave];
 
-  const entry: NormalizationCacheEntry = {
+  const entry: EntradaDoCacheDeNormalizacao = {
     rawName,
     canonicalName,
     categoryId,
@@ -127,7 +127,7 @@ export function cacheNormalization(
     hitCount: existing?.hitCount ?? 0,
   };
 
-  cache[key] = entry;
+  cache[chave] = entry;
   saveCache(roomId, cache);
 
   return entry;
@@ -136,9 +136,9 @@ export function cacheNormalization(
 /**
  * Retorna todas as entradas do cache, ordenadas por hitCount decrescente.
  */
-export function listNormalizationCache(
+export function listarCacheDeNormalizacao(
   roomId: string,
-): NormalizationCacheEntry[] {
+): EntradaDoCacheDeNormalizacao[] {
   const cache = loadCache(roomId);
   return Object.values(cache).sort((a, b) => b.hitCount - a.hitCount);
 }
@@ -146,21 +146,21 @@ export function listNormalizationCache(
 /**
  * Retorna estatísticas do cache.
  */
-export function getNormalizationCacheStats(roomId: string): {
+export function obterEstatisticasDoCacheDeNormalizacao(roomId: string): {
   size: number;
   totalHits: number;
   avgHitsPerEntry: number;
   topEntries: Array<{ rawName: string; canonicalName: string; hitCount: number }>;
 } {
   const cache = loadCache(roomId);
-  const entries = Object.values(cache);
-  const totalHits = entries.reduce((sum, e) => sum + e.hitCount, 0);
+  const entradas = Object.values(cache);
+  const totalHits = entradas.reduce((soma, e) => soma + e.hitCount, 0);
 
   return {
-    size: entries.length,
+    size: entradas.length,
     totalHits,
-    avgHitsPerEntry: entries.length > 0 ? totalHits / entries.length : 0,
-    topEntries: entries
+    avgHitsPerEntry: entradas.length > 0 ? totalHits / entradas.length : 0,
+    topEntries: entradas
       .sort((a, b) => b.hitCount - a.hitCount)
       .slice(0, 10)
       .map((e) => ({
@@ -174,15 +174,15 @@ export function getNormalizationCacheStats(roomId: string): {
 /**
  * Remove uma entrada do cache.
  */
-export function removeNormalizationEntry(
+export function removerEntradaDoCache(
   roomId: string,
   rawName: string,
 ): boolean {
   const cache = loadCache(roomId);
-  const key = normalizeLookupKey(rawName);
-  if (!(key in cache)) return false;
+  const chave = normalizeLookupKey(rawName);
+  if (!(chave in cache)) return false;
 
-  delete cache[key];
+  delete cache[chave];
   saveCache(roomId, cache);
   return true;
 }
@@ -190,7 +190,7 @@ export function removeNormalizationEntry(
 /**
  * Limpa todo o cache de normalização para uma sala.
  */
-export function clearNormalizationCache(roomId: string): void {
+export function limparCacheDeNormalizacao(roomId: string): void {
   try {
     localStorage.removeItem(cacheKey(roomId));
   } catch {

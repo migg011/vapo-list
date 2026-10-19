@@ -214,6 +214,49 @@ domínio semântico inteiro.
   O caminho seguro é ancorar por tipo (`ResultadoDeEnriquecimentoDoGemini`) e usar o `tsc`
   como oráculo — cada erro aponta exatamente o que falta.
 
+### Fase 5 — NFC-e (✅ 19/10/2026)
+
+- **Pasta/arquivos:** `services/nfce/` — 12 arquivos de código + 10 de teste renomeados:
+  `constants.ts` → `constantes.ts`, `convertNFCeItems.ts` → `converterItensDaNfce.ts`,
+  `nfceLookup.ts` → `consultaDaNfce.ts`, `normalizationCache.ts` → `cacheDeNormalizacao.ts`,
+  `normalizeNFCeName.ts` → `normalizarNomeDaNfce.ts`, `observability.ts` → `observabilidade.ts`,
+  `parseNFCeHtml.ts` → `analisarHtmlDaNfce.ts`, `reconcileListWithNFCe.ts` →
+  `reconciliarListaComNfce.ts`, `registry.ts` → `registro.ts`, `registryTypes.ts` →
+  `tiposDoRegistro.ts`, `types.ts` → `tipos.ts`, `utils.ts` → `utilitarios.ts`,
+  `validateNFCe.ts` → `validarNfce.ts`.
+- **Funções:** `convertNFCeItems` → `converterItensDaNfce`, `fetchNFCeHtml` →
+  `buscarHtmlDaNfce`, `parseNFCeItems` → `analisarItensDaNfce`, `reconcileListWithNFCe` →
+  `reconciliarListaComNfce`, `addImpulseItems` → `adicionarItensDeImpulso`,
+  `validateNFCeQRCode` → `validarQrCodeDaNfce`, `normalizeNFCeName` →
+  `normalizarNomeDaNfce`, `dedupeKeyNFCe` → `chaveDeDeduplicacaoDaNfce`,
+  `normalizeNFCeUrl` → `normalizarUrlDaNfce`, `parseBrazilianNumber` →
+  `converterNumeroBrasileiro`, `stripHtml` → `removerHtml`, `accumulateByName` →
+  `acumularPorNome`, `dedupeByKey` → `deduplicarPorChave`, `cacheNormalization` →
+  `cachearNormalizacao`, `lookupNormalized` → `buscarNormalizacao`.
+- **Tipos:** `NFCeProduct` → `ProdutoDaNfce`, `NFCeDocument` → `DocumentoDaNfce`,
+  `NFcEMatch` → `CorrespondenciaDaNfce`, `NFCeData` → `DadosDaNfce`,
+  `NFCeValidationResult` → `ResultadoDaValidacaoDaNfce`, `NFCeLookupResult` →
+  `ResultadoDaConsultaDaNfce`, `NFCeImportBatch` → `LoteDeImportacaoDaNfce`,
+  `ParseResult` → `ResultadoDaAnalise`, `ParserWarning` → `AvisoDaAnalise`,
+  `NormalizationCacheEntry` → `EntradaDoCacheDeNormalizacao`, `NfceDiagnostic` →
+  `DiagnosticoDaNfce`.
+- **Constantes:** `ACCESS_KEY_LENGTH` → `TAMANHO_DA_CHAVE_DE_ACESSO`, `API_ENDPOINT` →
+  `ENDPOINT_DA_API`, `SEFAZ_HOST_RE` → `REGEX_DE_HOST_DA_SEFAZ`, `UF_IBGE` →
+  `UFS_DO_IBGE`, `UF_NAMES` → `NOMES_DAS_UFS`.
+- **DRY:** `FALLBACK_CATEGORY` (cópia local no `nfce`) deixou de existir — o módulo
+  importa `CATEGORIA_DE_RESERVA` de `categorizacao/categorizador.ts`.
+- **Persistidos mantidos (fase 14):** `accessKey`, `state`, `stateName`, `qrUrl`,
+  `purchaseDate`, `storeName`, `totalValue`, `importedAt`, `itemCount`, `updatedAt`,
+  `batchId`, `createdAt`, `itemIds`, `isDuplicate`, `existing`, `existingItemCount`,
+  `hitCount`, `cachedAt`, `name`, `qty`, `price`, `totalPrice`, `items`, `kind`,
+  `error`, `message`, `type`, `data`, `raw`, `url` — o `DocumentoDaNfce` e o
+  `LoteDeImportacaoDaNfce` são gravados no `localStorage`/Firestore.
+- **NFC-e é sigla** (lista fechada §2): os tipos levam `DaNfce` como sufixo.
+- **Lição:** renomear chave de objeto (`kind:` → `tipo:`) sem renomear o acesso
+  (`.kind`) quebra o tipo — o compilador acusa. E `import type`/`new Set()` não podem
+  ser tocados por renome de identificador: `type` e `new` são palavras-chave. O
+  codemod de locais precisou tratar interpolação de template string como código.
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.

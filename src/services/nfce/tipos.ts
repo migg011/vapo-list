@@ -1,6 +1,6 @@
 import type { ParsedItem } from "@/lib/parseSimpleList";
 
-export interface NFCeData {
+export interface DadosDaNfce {
   accessKey: string;
   state: string;
   stateName: string;
@@ -8,28 +8,28 @@ export interface NFCeData {
   raw: string;
 }
 
-export type NFCeValidationResult =
-  | { valid: true; data: NFCeData }
+export type ResultadoDaValidacaoDaNfce =
+  | { valid: true; data: DadosDaNfce }
   | { valid: false; error: string };
 
-export interface NFCeProduct {
+export interface ProdutoDaNfce {
   name: string;
   qty: number;
   price?: number;
   totalPrice?: number;
 }
 
-export interface ParseResult {
-  items: NFCeProduct[];
+export interface ResultadoDaAnalise {
+  items: ProdutoDaNfce[];
   totalValue?: number;
 }
 
-export type NFCeLookupResult =
+export type ResultadoDaConsultaDaNfce =
   | { kind: "success"; items: ParsedItem[]; totalValue?: number; accessKey: string }
   | { kind: "error"; error: string }
   | { kind: "unavailable"; error?: string };
 
-export interface ParserWarning {
+export interface AvisoDaAnalise {
   type: "qty_clamped" | "price_filtered" | "empty_name" | "duplicate_removed";
   message: string;
   item?: string;

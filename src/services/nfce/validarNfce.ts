@@ -1,10 +1,10 @@
-import type { NFCeValidationResult } from "./types";
+import type { ResultadoDaValidacaoDaNfce } from "./tipos";
 import {
-  UF_NAMES,
-  UF_IBGE,
-  SEFAZ_HOST_RE,
-  ACCESS_KEY_LENGTH,
-} from "./constants";
+  NOMES_DAS_UFS,
+  UFS_DO_IBGE,
+  REGEX_DE_HOST_DA_SEFAZ,
+  TAMANHO_DA_CHAVE_DE_ACESSO,
+} from "./constantes";
 
 const ACCESS_KEY_RE = /^\d{44}$/;
 
@@ -15,10 +15,10 @@ function extractAccessKey(pValue: string): string | null {
 }
 
 function lookupStateName(uf: string): string {
-  return UF_NAMES[uf.toUpperCase()] ?? uf.toUpperCase();
+  return NOMES_DAS_UFS[uf.toUpperCase()] ?? uf.toUpperCase();
 }
 
-export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
+export function validarQrCodeDaNfce(rawData: string): ResultadoDaValidacaoDaNfce {
   if (!rawData || rawData.length < 10) {
     return { valid: false, error: "QR Code vazio ou muito curto" };
   }
@@ -50,7 +50,7 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     return { valid: false, error: "URL não pode apontar para localhost ou IP" };
   }
 
-  const hostMatch = SEFAZ_HOST_RE.exec(url.hostname);
+  const hostMatch = REGEX_DE_HOST_DA_SEFAZ.exec(url.hostname);
   if (!hostMatch) {
     return {
       valid: false,
@@ -61,7 +61,7 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
 
   const state = hostMatch[1].toUpperCase();
 
-  if (!UF_NAMES[state]) {
+  if (!NOMES_DAS_UFS[state]) {
     return {
       valid: false,
       error: `Estado "${state}" não é uma UF válida`,
@@ -93,15 +93,15 @@ export function validateNFCeQRCode(rawData: string): NFCeValidationResult {
     };
   }
 
-  if (accessKey.length !== ACCESS_KEY_LENGTH) {
+  if (accessKey.length !== TAMANHO_DA_CHAVE_DE_ACESSO) {
     return {
       valid: false,
-      error: `Chave de acesso deve ter ${ACCESS_KEY_LENGTH} dígitos`,
+      error: `Chave de acesso deve ter ${TAMANHO_DA_CHAVE_DE_ACESSO} dígitos`,
     };
   }
 
   const firstTwo = accessKey.slice(0, 2);
-  const ibgeState = UF_IBGE[firstTwo];
+  const ibgeState = UFS_DO_IBGE[firstTwo];
   if (ibgeState && ibgeState !== state) {
     return {
       valid: false,

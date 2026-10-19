@@ -14,13 +14,13 @@ import type { ParsedItem } from "@/lib/parseSimpleList";
 import { getDb } from "@/lib/firebase";
 import { gerarChave } from "@/services/semantico/mapeamentosDeProduto";
 
-export interface NFcEMatch {
+export interface CorrespondenciaDaNfce {
   nfceItem: ParsedItem;
   listItem: Item;
 }
 
-export interface ReconciliationResult {
-  matched: NFcEMatch[];
+export interface ResultadoDaReconciliacao {
+  matched: CorrespondenciaDaNfce[];
   impulses: ParsedItem[];
 }
 
@@ -97,12 +97,12 @@ async function applySilentUpdate(
   touchRoom(listId);
 }
 
-export async function reconcileListWithNFCe(
+export async function reconciliarListaComNfce(
   nfceItems: ParsedItem[],
   activeList: Item[],
   listId: string,
-): Promise<ReconciliationResult> {
-  const matched: NFcEMatch[] = [];
+): Promise<ResultadoDaReconciliacao> {
+  const matched: CorrespondenciaDaNfce[] = [];
   const impulses: ParsedItem[] = [];
 
   const fingerprintMap = new Map<string, Item>();
@@ -148,8 +148,8 @@ export async function reconcileListWithNFCe(
 async function ensureProductMapping(rawName: string): Promise<void> {
   try {
     const db = getDb();
-    const key = gerarChave(rawName);
-    const docRef = doc(db, COLECAO_MAPEAMENTOS_DE_PRODUTO, key);
+    const chave = gerarChave(rawName);
+    const docRef = doc(db, COLECAO_MAPEAMENTOS_DE_PRODUTO, chave);
     const docSnap = await getDoc(docRef);
     
     if (!docSnap.exists()) {
@@ -164,7 +164,7 @@ async function ensureProductMapping(rawName: string): Promise<void> {
   }
 }
 
-export async function addImpulseItems(
+export async function adicionarItensDeImpulso(
   items: ParsedItem[],
   listId: string,
 ): Promise<void> {
@@ -177,14 +177,14 @@ export async function addImpulseItems(
   const CHUNK_SIZE = 400;
 
   for (let i = 0; i < items.length; i += CHUNK_SIZE) {
-    const chunk = items.slice(i, i + CHUNK_SIZE);
+    const lote = items.slice(i, i + CHUNK_SIZE);
     const batch = writeBatch(db);
 
-    for (const item of chunk) {
+    for (const item of lote) {
       const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-      const payload = {
+      const carga = {
         id: itemId,
         name: item.name,
         categoryId: item.categoryId,
@@ -199,14 +199,14 @@ export async function addImpulseItems(
       };
 
       const docRef = doc(db, ...segmentosDoItem(listId, itemId));
-      batch.set(docRef, payload);
+      batch.set(docRef, carga);
     }
 
     try {
       await batch.commit();
     } catch (error) {
       console.error(`[addImpulseItems] Chunk ${Math.floor(i / CHUNK_SIZE)} failed:`, error);
-      const failedItems = chunk;
+      const failedItems = lote;
       const fallbackWrites = failedItems.map(async (item) => {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;

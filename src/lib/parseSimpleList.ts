@@ -37,7 +37,7 @@ export interface ParsedItem {
   };
 }
 
-export interface ParseResult {
+export interface ResultadoDaAnalise {
   items: ParsedItem[];
   semanticCandidates: CandidatoSemantico[];
 }
@@ -287,7 +287,7 @@ function extractQuantity(tokens: string[]): { qty: number; remaining: string[] }
   return { qty, remaining };
 }
 
-export function parseList(textoBruto: string): ParseResult {
+export function parseList(textoBruto: string): ResultadoDaAnalise {
   if (!textoBruto || typeof textoBruto !== "string") return { items: [], semanticCandidates: [] };
 
   const lines = textoBruto.split("\n");

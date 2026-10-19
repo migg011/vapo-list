@@ -47,8 +47,8 @@ function isEmoji(code: number): boolean {
   );
 }
 
-function stripNoise(text: string): string {
-  let result = text
+function stripNoise(texto: string): string {
+  let result = texto
     .replace(/<[^>]*>/g, " ")
     .normalize("NFC");
   result = Array.from(result)
@@ -87,10 +87,10 @@ function isNumUnitToken(token: string): boolean {
 function normalizeNumUnit(original: string): string {
   const match = original.toLowerCase().match(NUM_UNIT_RE);
   if (!match) return original;
-  const num = match[1];
+  const numero = match[1];
   const unitKey = match[2].toLowerCase();
   const canonical = UNIT_MAP[unitKey] ?? match[2];
-  return num + canonical;
+  return numero + canonical;
 }
 
 function hasLetters(token: string): boolean {
@@ -114,14 +114,14 @@ function capitalizeToken(original: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-export function normalizeNFCeName(raw: string): string {
+export function normalizarNomeDaNfce(raw: string): string {
   if (!raw || typeof raw !== "string") return "";
 
-  let text = stripNoise(raw);
-  text = text.replace(/\s+/g, " ").trim();
-  if (text.length === 0) return "";
+  let texto = stripNoise(raw);
+  texto = texto.replace(/\s+/g, " ").trim();
+  if (texto.length === 0) return "";
 
-  const tokens = text.split(" ");
+  const tokens = texto.split(" ");
   const cleaned = removeLeadingEan(tokens);
 
   const result: string[] = [];
@@ -139,7 +139,7 @@ export function normalizeNFCeName(raw: string): string {
   return result.join(" ");
 }
 
-export function dedupeKeyNFCe(name: string): string {
+export function chaveDeDeduplicacaoDaNfce(name: string): string {
   return name
     .toLowerCase()
     .normalize("NFD")

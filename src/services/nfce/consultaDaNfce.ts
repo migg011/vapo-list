@@ -1,42 +1,42 @@
-import { parseNFCeItems } from "./parseNFCeHtml";
-import { convertNFCeItems } from "./convertNFCeItems";
-import type { NFCeLookupResult, NFCeData, ParseResult } from "./types";
-import { API_ENDPOINT } from "./constants";
-import { logNfceLookupTiming, logNfceParserResult } from "./observability";
+import { analisarItensDaNfce } from "./analisarHtmlDaNfce";
+import { converterItensDaNfce } from "./converterItensDaNfce";
+import type { ResultadoDaConsultaDaNfce, DadosDaNfce, ResultadoDaAnalise } from "./tipos";
+import { ENDPOINT_DA_API } from "./constantes";
+import { registrarTempoDaConsultaDaNfce, registrarResultadoDaAnaliseDaNfce } from "./observabilidade";
 
-export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
+export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaConsultaDaNfce> {
   const startTime = Date.now();
   try {
-    const response = await fetch(API_ENDPOINT, {
+    const resposta = await fetch(ENDPOINT_DA_API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: data.url }),
     });
 
-    const rawText = await response.text();
+    const rawText = await resposta.text();
 
-    if (!response.ok) {
+    if (!resposta.ok) {
       let parsed: { error?: string; code?: string } = {};
       try {
         parsed = JSON.parse(rawText);
       } catch {
         // Server returned non-JSON error (e.g. Vercel 500/504 HTML page)
         if (rawText.startsWith("<!DOCTYPE") || rawText.startsWith("<html")) {
-          const statusText = response.status === 504
+          const statusText = resposta.status === 504
             ? "Servidor não respondeu a tempo (timeout)."
-            : response.status >= 500
+            : resposta.status >= 500
               ? "Erro interno no servidor."
-              : `Erro HTTP ${response.status}.`;
-          logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+              : `Erro HTTP ${resposta.status}.`;
+          registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
           return { kind: "error", error: statusText };
         }
-        logNfceLookupTiming(data.url, Date.now() - startTime, "error");
-        return { kind: "error", error: `Erro HTTP ${response.status}: ${rawText.slice(0, 200)}` };
+        registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
+        return { kind: "error", error: `Erro HTTP ${resposta.status}: ${rawText.slice(0, 200)}` };
       }
 
       const code = parsed.code ?? "unknown";
       const msg = parsed.error ?? "Erro desconhecido ao consultar NFC-e";
-      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
 
       switch (code) {
         case "invalid-argument":
@@ -47,7 +47,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
             error: "SEFAZ temporariamente indisponível. Tente novamente mais tarde.",
           };
         case "deadline-exceeded":
-          logNfceLookupTiming(data.url, Date.now() - startTime, "timeout");
+          registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "timeout");
           return {
             kind: "error",
             error: "SEFAZ não respondeu a tempo. Verifique sua conexão.",
@@ -73,7 +73,7 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     try {
       result = JSON.parse(rawText);
     } catch {
-      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
       return {
         kind: "error",
         error: "Servidor retornou resposta inválida. Tente novamente.",
@@ -83,18 +83,18 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
     const html = result.html ?? "";
 
     if (!html || html.length < 200) {
-      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
       return {
         kind: "error",
         error: "Resposta da SEFAZ vazia ou incompleta",
       };
     }
 
-    const parseResult: ParseResult = parseNFCeItems(html);
-    logNfceParserResult(parseResult.items.length, "columnar", html.length);
+    const parseResult: ResultadoDaAnalise = analisarItensDaNfce(html);
+    registrarResultadoDaAnaliseDaNfce(parseResult.items.length, "columnar", html.length);
 
     if (parseResult.items.length === 0) {
-      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
       const hasTable = /<table[\s>]/i.test(html);
       const hasCaptcha = /captcha|recaptcha|verificação/i.test(html);
       const hasIframe = /<iframe[\s>]/i.test(html);
@@ -111,20 +111,20 @@ export async function fetchNFCeHtml(data: NFCeData): Promise<NFCeLookupResult> {
       };
     }
 
-    const items = await convertNFCeItems(parseResult.items);
+    const items = await converterItensDaNfce(parseResult.items);
 
     if (items.length === 0) {
-      logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+      registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
       return {
         kind: "error",
         error: "Nenhum produto válido pôde ser extraído da NFC-e.",
       };
     }
 
-    logNfceLookupTiming(data.url, Date.now() - startTime, "success");
+    registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "success");
     return { kind: "success", items, totalValue: parseResult.totalValue, accessKey: data.accessKey };
   } catch (err: unknown) {
-    logNfceLookupTiming(data.url, Date.now() - startTime, "error");
+    registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
     console.error("[nfceLookup] Fetch error:", {
       name: err instanceof Error ? err.name : typeof err,
       message: err instanceof Error ? err.message : String(err),
