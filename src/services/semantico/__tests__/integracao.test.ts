@@ -4,12 +4,6 @@ import {
   definirBandeira,
   obterTodasAsBandeiras,
 } from "../bandeirasDeFuncionalidade";
-import {
-  compararEmSombra,
-  obterRegistroEmSombra,
-  obterTaxaDeDivergencia,
-  limparRegistroEmSombra,
-} from "../sombra";
 import { buscarSemantica, registrarAPartirDoBruto, limparDicionario } from "../dicionario";
 import { normalizarNomeDeProduto } from "../normalizador";
 import { convertNFCeItems } from "../../nfce/convertNFCeItems";
@@ -24,7 +18,6 @@ import {
 describe("Feature Flags", () => {
   beforeEach(() => {
     definirBandeira("ENABLE_SEMANTIC_PIPELINE", false);
-    definirBandeira("ENABLE_SHADOW_LOGGING", true);
     definirBandeira("ENABLE_FIRESTORE_DICTIONARY", false);
   });
 
@@ -46,56 +39,7 @@ describe("Feature Flags", () => {
   it("obterTodasAsBandeiras devolve o estado atual", async () => {
     const flags = obterTodasAsBandeiras();
     expect(flags).toHaveProperty("ENABLE_SEMANTIC_PIPELINE");
-    expect(flags).toHaveProperty("ENABLE_SHADOW_LOGGING");
-  });
-});
-
-describe("Comparacao em sombra", () => {
-  beforeEach(() => {
-    limparRegistroEmSombra();
-    definirBandeira("ENABLE_SHADOW_LOGGING", true);
-  });
-
-  it("registra a comparacao quando o registro esta ligado", async () => {
-    compararEmSombra("ARROZ BRANCO", "arroz branco");
-    expect(obterRegistroEmSombra()).toHaveLength(1);
-  });
-
-  it("devolve nulo quando o registro esta desligado", async () => {
-    definirBandeira("ENABLE_SHADOW_LOGGING", false);
-    const result = compararEmSombra("ARROZ BRANCO", "arroz branco");
-    expect(result).toBeNull();
-  });
-
-  it("detects divergence", async () => {
-    const result = compararEmSombra("LEITE ITALAC INT 1L", "leite italac int 1l");
-    expect(result).not.toBeNull();
-    if (result) {
-      expect(result.diverges).toBe(true);
-    }
-  });
-
-  it("sem divergencia para normalizacao semantica identica", async () => {
-    registrarAPartirDoBruto("ARROZ BRANCO", "mercearia", "Mercearia");
-    const result = compararEmSombra("ARROZ BRANCO", "arroz branco");
-    expect(result).not.toBeNull();
-    if (result) {
-      expect(result.diverges).toBe(true);
-    }
-  });
-
-  it("divergence rate calculates correctly", async () => {
-    compararEmSombra("A", "a");
-    compararEmSombra("B", "b");
-    compararEmSombra("C", "c");
-    expect(obterTaxaDeDivergencia()).toBeGreaterThanOrEqual(0);
-    expect(obterTaxaDeDivergencia()).toBeLessThanOrEqual(1);
-  });
-
-  it("limparRegistroEmSombra resets", async () => {
-    compararEmSombra("A", "a");
-    limparRegistroEmSombra();
-    expect(obterRegistroEmSombra()).toHaveLength(0);
+    expect(flags).toHaveProperty("ENABLE_FIRESTORE_DICTIONARY");
   });
 });
 
@@ -132,7 +76,6 @@ describe("Integracao semantica com convertNFCeItems", () => {
   beforeEach(() => {
     definirBandeira("ENABLE_SEMANTIC_PIPELINE", false);
     limparDicionario();
-    limparRegistroEmSombra();
   });
 
   it("comporta-se igual sem a bandeira", async () => {

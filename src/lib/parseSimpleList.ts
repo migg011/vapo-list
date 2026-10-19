@@ -1,6 +1,6 @@
 import { categorizarParaId } from "@/services/categorizacao/categorizador";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
-import { coletarCandidatosSemanticos, anexarSituacaoSemantica, hidratarTodosOsCandidatos } from "@/services/semantico/preparacao";
+import { coletarCandidatosSemanticos, anexarSituacaoSemantica } from "@/services/semantico/preparacao";
 import type { CandidatoSemantico } from "@/services/semantico/preparacao";
 import type { SituacaoSemantica } from "@/services/semantico/preparacao";
 
@@ -10,7 +10,7 @@ export interface ParsedItem {
   categoryId: string;
   price?: number;
   totalPrice?: number;
-  /** String original do SEFAZ (não sanitizada), preservada para contexto do Gemini. */
+  /** String original do SEFAZ (não sanitizada), preservada para contexto do dicionário semântico. */
   rawName?: string;
   /** Código EAN-13 / GTIN do produto, extraído durante parsing. */
   ean?: string;
@@ -343,11 +343,6 @@ export function parseList(textoBruto: string): ParseResult {
   }
 
   const semanticCandidates = coletarCandidatosSemanticos(semanticInputs);
-  if (semanticCandidates.length > 0) {
-    hidratarTodosOsCandidatos(semanticCandidates).catch((err) => {
-      console.warn("[ParseSimpleList] hydrateAllCandidates failed:", err);
-    });
-  }
 
   return { items, semanticCandidates };
 }

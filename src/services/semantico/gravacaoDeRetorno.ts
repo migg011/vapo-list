@@ -1,9 +1,8 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { writeThrough } from "@/services/offline/writeThrough";
-import { obterEpocaDeEnriquecimento } from "./epoca";
 import type { Item, WritePayload } from "@/types";
-import type { EntradaDoDicionarioSemantico } from "../tipos";
+import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import {
   criarContextoSemantico,
@@ -22,27 +21,9 @@ export async function enriquecerItemDoDicionario(
   entrada: EntradaDoDicionarioSemantico,
   listId: string,
 ): Promise<ResultadoDaGravacaoDeRetorno> {
-  // Trava de época: se o agendador capturou o estado do item antes da chamada
-  // à IA, o contexto é construído a partir DESTE snapshot — e não do item
-  // atual. Isso ativa estruturalmente o guard de stale (semanticGuard) e a
-  // comparação de editVersion no caminho de produção.
-  const epoch = obterEpocaDeEnriquecimento(entrada.canonicalFingerprint);
-  let context: ContextoSemantico;
-  if (epoch) {
-    if (item.editVersion !== undefined && item.editVersion > epoch.editVersion) {
-      // Edição manual ocorreu depois do agendamento → previsão tardia descartada.
-      return { applied: false, reason: "stale_manual_edit" };
-    }
-    context = {
-      idDoContexto: `epoch-${epoch.fingerprint}-${epoch.capturedAt}`,
-      semanticVersion: epoch.semanticVersion,
-      capturadoEm: epoch.capturedAt,
-      snapshotFinanceiro: epoch.financialSnapshot,
-      updatedAtCapturado: epoch.capturedUpdatedAt,
-    };
-  } else {
-    context = criarContextoSemantico(item);
-  }
+  // O contexto é montado a partir do item ATUAL. A trava de época existia para
+  // descartar previsões tardias da IA; sem agendador, não há época capturada.
+  const context: ContextoSemantico = criarContextoSemantico(item);
 
   const enrichment: DadosDeEnriquecimento = {
     canonicalFingerprint: entrada.canonicalFingerprint,

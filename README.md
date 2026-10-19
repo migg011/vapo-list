@@ -20,7 +20,7 @@ O VapoList não é uma lista de compras — é uma plataforma de sincronização
 - **Parser Heurístico Multi-Formato**: Expressões regulares contextuais para extrair quantidade, preço e nome de qualquer formato de texto (WhatsApp, bloco de notas, listas informais) com limpeza de marcadores visuais (emojis, checkboxes, riscados)
 - **Offline-First com Replay Garantido**: Fila persistente em IndexedDB com coalescência de escritas, dedução de caminho, priorização crítica e reconciliação LWW (Last-Write-Wins) com versão de autoridade monotônica — tudo coordenado entre abas via BroadcastChannel
 - **Resumo Financeiro com Histórico Mensal**: Cálculo automático de gastos por categoria, exportação em PDF e registros imutáveis no Firestore (`historico/{YYYY-MM}`) com validação rigorosa de tipos
-- **Motor Semântico com Shadow Deployment**: Pipeline de categorização composto por fingerprint determinística (`v1__marca__produto__variante__volume`), dicionário híbrido L1/L2 (in-memory + Firestore), escalação por contagem de ocorrências e enriquecimento Gemini em background com shadow mode — toda a infraestrutura de IA pode ser dark-launched sem tocar em código
+- **Motor Semântico**: Pipeline de categorização composto por fingerprint determinística (`v1__marca__produto__variante__volume`), dicionário híbrido L1/L2 (in-memory + Firestore), escalação por contagem de ocorrências
 - **Dark Mode**: Interface adaptada para ambiente de supermercado com contraste otimizado
 - **PWA com Service Worker**: Instalável em dispositivos como aplicativo nativo com atualização automática via `autoUpdate`
 
@@ -45,33 +45,15 @@ O VapoList não é uma lista de compras — é uma plataforma de sincronização
 
 O motor semântico opera em 4 camadas independentes, cada uma governada por feature flags que permitem **shadow deployment** e **dark launching** sem impacto no fluxo crítico.
 
-### 0. Shadow Deployment e Dark Launching
+### 0. Feature Flags do Pipeline
 
-O VapoList emprega uma estratégia de **shadow deployment** para toda a infraestrutura de IA: o pipeline semântico e o enriquecimento Gemini existem como cidadãos de primeira classe no código, mas só emitem carga elétrica quando a chave de API é injetada no ambiente.
+O pipeline semântico é governado por feature flags em `src/services/semantico/bandeirasDeFuncionalidade.ts`:
 
-O mecanismo é governado por duas camadas de feature flags em `src/services/semantic/featureFlags.ts`:
-
-```typescript
-function hasGeminiApiKey(): boolean {
-  if (typeof process !== "undefined" && process.env?.GEMINI_API_KEY)
-    return true;
-  if (
-    typeof import.meta !== "undefined" &&
-    (import.meta as any)?.env?.VITE_GEMINI_API_KEY
-  )
-    return true;
-  return false;
-}
-
-const AUTO_GEMINI = hasGeminiApiKey();
-```
-
-A constante `AUTO_GEMINI` é avaliada **em tempo de carga do módulo** e propaga seu valor para `ENABLE_GEMINI_ENRICHMENT` e `ENABLE_FIRESTORE_DICTIONARY`. Isso significa que:
-
-- **Sem chave de API**: `ENABLE_GEMINI_ENRICHMENT=false` — `processGeminiBatch()` retorna na primeira guarda em `scheduler.ts:56`, `bootstrap.ts:47` pula a inicialização do cliente, e o scheduler nunca dispara. O app roda exatamente como se o Gemini não existisse — **zero custo, zero latência, zero erros**.
-- **Com chave de API**: `ENABLE_GEMINI_ENRICHMENT=true` — o bootstrap inicializa o cliente (`initializeGeminiClient()`), o scheduler começa a processar a fila de enrichment em intervalos de 6s, e os resultados são escritos no dicionário L1 e propagados para o Firestore.
-
-Toda a infraestrutura de suporte (cache, circuit breaker, structured outputs, métricas, rate limiter) fica **sempre ativa** (`ENABLE_GEMINI_BATCHING=true`, `ENABLE_GEMINI_CACHE=true`, etc.) — apenas o motor de chamada à API é desligado. Isso garante que, no momento da ativação, não haja surpresas: o cache LRU (500 entradas, 1h TTL), o circuit breaker (3 falhas → 15min OPEN), o rate limiter (RPM + TPM) e o backoff exponencial (1s base, 60s max, 3 retries) já estão prontos e validados pelos testes.
+| Bandeira                       | Padrão | Efeito                                            |
+| ------------------------------ | ------ | ------------------------------------------------- |
+| `ENABLE_SEMANTIC_PIPELINE`     | `true` | Liga a coleta de candidatos semânticos            |
+| `ENABLE_FIRESTORE_DICTIONARY`  | `true` | Liga a leitura/escrita do dicionário no Firestore |
+| `ENABLE_RUNTIME_METRICS`       | `true` | Liga a coleta de métricas de runtime              |
 
 ### 1. Fingerprint Determinística
 
@@ -110,31 +92,23 @@ O sistema não confia em uma única aparição. Cada fingerprint acumula ocorrê
 | ----------- | ------------------ | ------- | ------------------------------------------------------ |
 | 1–2         | `low`              | 0.3–0.4 | Apenas contagem no OccurrenceCache                     |
 | **≥3**      | `low`              | 0.4     | `registerFromRaw()` → entrada no dicionário L1         |
-| **≥5**      | `medium`           | 0.6     | `enqueueEnrichment()` → fila de prioridade para Gemini |
+| **≥5**      | `medium`           | 0.6     | —                                                      |
 | ≥10         | `medium`           | 0.75    | —                                                      |
-| ≥20         | `high`             | 0.9     | Prioridade alta no enrichment (desprioriza por score)  |
+| ≥20         | `high`             | 0.9     | —                                                      |
 | ≥50         | `high`             | 0.95    | —                                                      |
 
-### 4. Enriquecimento Gemini — Pipeline Assíncrono
+### 4. Enriquecimento a Partir do Dicionário
 
-O enrichment é completamente dissociado do fluxo de UI. O pipeline segue:
+O enriquecimento é completamente dissociado do fluxo de UI. O pipeline segue:
 
 ```
-enqueueEnrichment(item) → Fila de prioridade (max 100, cooldown 60s)
-  → dequeueEnrichment() → ordena por priority score
-  → processGeminiBatch() → MAX 25 itens / batch
-    → Guarda 1: ENABLE_GEMINI_ENRICHMENT? (feature flag)
-    → Guarda 2: initializeGeminiClient()? (chave de API)
-    → Guarda 3: isCircuitOpen()? (circuit breaker CLOSED/OPEN/HALF_OPEN)
-    → Guarda 4: isRpmAvailable()? (rate limiter)
-    → Cache LRU check (500 entries, 1h TTL)
-    → Retry com backoff exponencial (1s, 2s, 4s, max 60s, 3 retries)
-    → Chamada Gemini com structured outputs (responseSchema ARRAY)
-    → Se shadow mode: log + métricas, sem escrita
-    → Se write mode: applyGeminiResult() → upsertEntry() → notifyObservers()
+registrarAPartirDoBruto(nome) → entrada no dicionário L1
+  → notifica os observadores registrados
+    → observer do ShoppingApp chama enriquecerItemDoDicionario()
+      → aplicarEnriquecimentoSemanticoSeguro() → grava no Firestore
 ```
 
-O **shadow mode** é ativado por `ENABLE_FIRESTORE_DICTIONARY=false`. Nesse modo, o Gemini responde, os resultados são cacheados no LRU, métricas são registradas, mas `applyGeminiResult` retorna sem escrever no dicionário — os dados ficam **apenas na métrica** para análise de qualidade.
+A escrita é sempre via `writeThrough` (fila offline) e nunca toca campos financeiros — ver a Barreira Financeira abaixo.
 
 ### 5. Tríplice Barreira de Defesa
 
@@ -148,7 +122,7 @@ Além disso, o `scheduleSemanticHydration` aplica **7 filtros de invariância** 
 
 #### Barreira Financeira (Semantic Guard)
 
-O módulo `semanticGuard.ts` (`src/services/semantic/enrichment/semanticGuard.ts`) implementa uma camada de governança que **separa ontologicamente** dados financeiros de dados semânticos:
+O módulo `guardaSemantica.ts` (`src/services/financeiro/guardaSemantica.ts`) implementa uma camada de governança que **separa ontologicamente** dados financeiros de dados semânticos:
 
 ```
 safeApplySemanticToItem(item, entry, listId):
@@ -162,7 +136,7 @@ safeApplySemanticToItem(item, entry, listId):
      - Safety net que remove campos financeiros do payload antes de qualquer write
 ```
 
-Isso garante que **nenhuma resposta assíncrona do Gemini**, **nenhum dado de dicionário corrompido** e **nenhum payload externo** possa alterar quantidades, preços ou totais definidos pelo usuário. A autoridade financeiro é exclusiva do usuário — o pipeline semântico só toca `displayName`, `categoryId` e `categoryLabel`.
+Isso garante que **nenhum dado de dicionário corrompido** e **nenhum payload externo** possa alterar quantidades, preços ou totais definidos pelo usuário. A autoridade financeiro é exclusiva do usuário — o pipeline semântico só toca `displayName`, `categoryId` e `categoryLabel`.
 
 ## Comportamento Offline — Arquitetura de Resiliência
 
@@ -250,16 +224,13 @@ src/
 ├── services/
 │   ├── nfce/                # Pipeline NFC-e (validação URL SSRF-safe, parser HTML multi-estado, normalização, lookup)
 │   ├── semantic/            # Motor semântico completo
-│   │   ├── enrichment/      # Gemini client, queue, scheduler, cache, circuit breaker, rate limiter, backoff, writeback, semanticGuard
-│   │   ├── runtime/         # Runtime hydration scheduler com locks distribuídos (BroadcastChannel)
-│   │   ├── staging/         # Staging pipeline (collectSemanticCandidates, hydrateAllCandidates, staging scheduler)
-│   │   ├── __tests__/       # Phase tests (1-8): fingerprint, dictionary, enrichment, integration, chaos
+│   │   ├── __tests__/       # Testes do domínio semântico
 │   │   ├── fingerprint.ts   # Gerador de fingerprint determinística (aliases, volume, variante, noise removal)
-│   │   ├── featureFlags.ts  # Feature flags centralizadas com detecção dinâmica de chave de API
+│   │   ├── featureFlags.ts  # Feature flags centralizadas do pipeline semântico
 │   │   ├── dictionary.ts    # Dicionário L1 in-memory com observer pattern
-│   │   ├── metrics.ts       # Métricas semânticas e Gemini (17 contadores)
+│   │   ├── metrics.ts       # Métricas semânticas
 │   │   ├── health.ts        # Health check do motor semântico
-│   │   ├── bootstrap.ts     # Inicialização condicional (L2 hydration, Gemini client + scheduler)
+│   │   ├── bootstrap.ts     # Inicialização condicional do pipeline semântico
 │   │   └── repository.ts    # Acesso ao Firestore (L2 lookups, hydratação)
 │   └── offline/             # Fila IndexedDB (enqueue, dequeue, replay, reconciliation), BroadcastChannel coordinator, health check
 ├── lib/                     # Firebase init, parseSimpleList, detectItemSegments, categorizer
@@ -304,11 +275,7 @@ npm install
 cp .env.example .env.local
 ```
 
-Preencha `.env.local` com as credenciais do Firebase. Opcionalmente, adicione:
-
-```env
-VITE_GEMINI_API_KEY=sua-chave-do-google-ai-studio  # ativa enriquecimento semântico
-```
+Preencha `.env.local` com as credenciais do Firebase.
 
 ### Comandos
 
@@ -341,17 +308,10 @@ As regras em `firestore.rules` validam tipos, autenticação e isolamento por sa
 ### Vercel
 
 1. Conecte o repositório à [Vercel](https://vercel.com)
-2. Configure as variáveis de ambiente no painel da Vercel (`VITE_FIREBASE_*`, `GEMINI_API_KEY` opcional)
+2. Configure as variáveis de ambiente no painel da Vercel (`VITE_FIREBASE_*`)
 3. Deploy automático a cada push para `main`
 
 A Vercel Function em `api/lookup-nfce.ts` é detectada e implantada automaticamente.
-
-### Ativação do Gemini em Produção
-
-Para ativar o enriquecimento semântico no deploy:
-
-1. Adicione `GEMINI_API_KEY` (server-side, usada pela Vercel Function) ou `VITE_GEMINI_API_KEY` (client-side, prefixo VITE) nas variáveis de ambiente da Vercel
-2. O pipeline detecta a chave automaticamente — **nenhuma alteração de código necessária**
 
 ## Troubleshooting
 
@@ -375,7 +335,7 @@ Para ativar o enriquecimento semântico no deploy:
 **Exemplo:**
 
 ```
-feat(semantic): adicionar shadow mode no pipeline de enrichment Gemini
+refator(semantico): renomeia dominio semantico e legado da categorizacao para PT-BR
 ```
 
 ### Convenções de Código

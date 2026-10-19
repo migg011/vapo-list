@@ -97,25 +97,6 @@ async function applySilentUpdate(
   touchRoom(listId);
 }
 
-/**
- * Stub para futura camada de reconciliação via IA (Gemini).
- *
- * Assinatura final preparada para receber os itens da NFC-e que não
- * encontraram correspondência nas camadas 1 (fingerprint) e 2 (contenção segura),
- * e os itens da lista ativa que ainda não foram pareados.
- *
- * Comportamento atual: retorna array vazio — placeholder arquitetural.
- * A implementação real substituirá este stub quando o pipeline Gemini
- * for ativado, analisando semântica dos nomes para encontrar matches
- * que as heurísticas puramente sintáticas não capturam.
- */
-export async function geminiReconcileFallback(
-  _unmatchedNfceItems: ParsedItem[],
-  _remainingListItems: Item[],
-): Promise<NFcEMatch[]> {
-  return [];
-}
-
 export async function reconcileListWithNFCe(
   nfceItems: ParsedItem[],
   activeList: Item[],
@@ -155,24 +136,13 @@ export async function reconcileListWithNFCe(
     }
   }
 
-  const remainingListItems = activeList.filter((li) => !matchedListIds.has(li.id));
-  const geminiMatches = await geminiReconcileFallback(impulses, remainingListItems);
-
-  for (const gm of geminiMatches) {
-    matched.push(gm);
-  }
-
-  const finalImpulses = impulses.filter(
-    (ni) => !geminiMatches.some((gm) => gm.nfceItem === ni),
-  );
-
   await Promise.allSettled(
     matched.map(({ nfceItem, listItem }) =>
       applySilentUpdate(listId, listItem, nfceItem),
     ),
   );
 
-  return { matched, impulses: finalImpulses };
+  return { matched, impulses };
 }
 
 async function ensureProductMapping(rawName: string): Promise<void> {

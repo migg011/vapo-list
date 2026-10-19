@@ -53,7 +53,7 @@ import { criarPatchCausal } from '@/services/financeiro/patchCausal';
 import { normalizeForDedupSorted } from "@/lib/textUtils";
 import { aoAtualizarDicionario } from "@/services/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
-import { enriquecerItemDoDicionario } from "@/services/semantico/enriquecimento/gravacaoDeRetorno";
+import { enriquecerItemDoDicionario } from "@/services/semantico/gravacaoDeRetorno";
 import { definirItensAtivos } from "@/services/semantico/listaAtiva";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 

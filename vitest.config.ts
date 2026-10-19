@@ -9,10 +9,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
-    env: {
-      VITE_GEMINI_API_KEY: "",
-      GEMINI_API_KEY: "",
-    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

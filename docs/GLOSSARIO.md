@@ -188,18 +188,22 @@ domínio semântico inteiro.
   `brand`/`product`/`variant`/`raw` → `marca`/`produto`/`variante`/`bruto` (tipos em
   memória `FingerprintSemantico`/`ProdutoNormalizado`), `canonicalName` →
   `nomeCanonico` (idem, em memória).
-- **Contrato da Gemini:** o schema de saída foi traduzido para PT-BR nas **duas cópias**
-  do contrato (`semantico/enriquecimento/tiposDoGemini.ts` e `api/enrich-item.ts`):
-  `canonicalFingerprint` → `fingerprintCanonico`, `displayName` → `nomeDeExibicao`,
-  `categoryId` → `idCategoria`, `categoryLabel` → `rotuloCategoria`, `confidence` →
-  `confianca`, `reasoning` → `justificativa`. A tradução de volta para a forma
-  persistida acontece na fronteira (`aplicarResultadoDoGemini`, no agendador).
-  As chaves do JSON do prompt (`fingerprint`/`rawName`) e a instrução do sistema
-  permanecem — são contrato de comportamento com o modelo.
+- **Contrato da Gemini:** a integração com a IA foi **removida** do app na fase 4 —
+  Function `api/enrich-item.ts`, pasta `services/semantico/enriquecimento/` (13 arquivos),
+  stub `geminiReconcileFallback` (nfce) e as env vars `GEMINI_API_KEY`/`VITE_GEMINI_API_KEY`.
+  O schema de saída deixou de existir, então não há contrato a renomear. O que sobrou é
+  o pipeline semântico **local**: fingerprint → dicionário L1/L2 → escrita no item via
+  `semantico/gravacaoDeRetorno.ts` (movido para a raiz do domínio).
+- **Bandeiras restantes:** `ENABLE_SEMANTIC_PIPELINE`, `ENABLE_FIRESTORE_DICTIONARY` e
+  `ENABLE_RUNTIME_METRICS` (em inglês — registry compartilhado com o domínio offline,
+  unificar na fase 6). As de IA (`ENABLE_GEMINI_*`) e as do pipeline de enriquecimento
+  (`ENABLE_HYDRATION_ON_BOOT`, `ENABLE_CONFIDENCE_ESCALATION`, `ENABLE_REVISION_HISTORY`,
+  `ENABLE_SHADOW_LOGGING`) foram removidas junto com a IA.
 - **Persistidos mantidos (fase 14):** `canonicalFingerprint`, `canonicalName`,
   `displayName`, `categoryId`, `categoryLabel`, `source`, `confidence.level`/`score`,
   `reviewed`, `updatedAt`, `normalizerVersion`, `eans`, `revision.*` e os valores
   `'heuristic' | 'ai' | 'fallback' | 'manual'` e `'high' | 'medium' | 'low'`.
+  O valor `'ai'` (fonte da IA) permanece porque documentos antigos podem conter ele.
 - **Mantidos por decisão:** chaves `ENABLE_*` (registry compartilhado com o domínio
   offline — unificar na fase 6); strings de métrica (`"lookup:hit:l1"`, `"gemini:*"`) e
   seus detalhes (fase 12); `fingerprint`, `cache`, `token`, `batch`, `patch`,

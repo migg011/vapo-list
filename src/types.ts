@@ -16,9 +16,9 @@ export interface Item {
    *  Usada pelo runtime semântico para detectar respostas async obsoletas:
    *  se semanticVersion do item atual > semanticContext.semanticVersion, descartar enrichment. */
   semanticVersion?: number;
-  /** Época de edição manual (trava de época contra respostas assíncronas da IA).
+  /** Época de edição manual (trava de época contra respostas assíncronas).
    *  Incrementada em TODA mutação manual (nome, preço, quantidade, status,
-   *  categoria). O writeback do Gemini descarta respostas cuja época capturada
+   *  categoria). O writeback descarta respostas cuja época capturada
    *  no agendamento seja menor que a época atual do item — edições manuais
    *  síncronas SEMPRE prevalecem sobre previsões assíncronas tardias. */
   editVersion?: number;
@@ -144,7 +144,7 @@ export interface WritePayload {
   status?: string;
   updatedAt?: unknown;
   createdAt?: unknown;
-  /** String original do SEFAZ (não sanitizada), preservada para contexto do Gemini. */
+  /** String original do SEFAZ (não sanitizada), preservada para contexto do dicionário semântico. */
   rawName?: string;
   /** Campos semânticos permitidos no enrichment */
   canonicalFingerprint?: string;

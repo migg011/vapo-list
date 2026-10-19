@@ -35,23 +35,3 @@ export interface ItemParseadoComSituacao {
     source: 'manual_parse';
   };
 }
-
-export interface TarefaDeHidratacao {
-  rawName: string;
-  fingerprint: string;
-  categoryId: string;
-  eligibleAt: number;
-}
-
-export interface LoteDeHidratacao {
-  tarefas: TarefaDeHidratacao[];
-  createdAt: number;
-}
-
-export interface EstadoDoAgendadorDeHidratacao {
-  pendingBatches: number;
-  activeJobs: number;
-  totalScheduled: number;
-  totalSkipped: number;
-  totalRejected: number;
-}

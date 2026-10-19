@@ -9,9 +9,8 @@ import {
   obterTamanhoDaCamada1,
 } from '@/services/semantico/dicionario';
 import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
-import { obterOcorrenciasDeHidratacao, reiniciarEstadoDeHidratacao, reiniciarAgendador, reiniciarSessaoDeDeduplicacao, reiniciarHidratacoesPendentes, marcarHidratacaoComoPendente } from '@/services/semantico/preparacao';
 import { parseList } from './parseSimpleList';
-import { enriquecerItemDoDicionario } from '@/services/semantico/enriquecimento/gravacaoDeRetorno';
+import { enriquecerItemDoDicionario } from '@/services/semantico/gravacaoDeRetorno';
 import type { Item } from '@/types';
 import type { WriteThroughResult } from '@/services/offline/writeThrough';
 import type { EntradaDoDicionarioSemantico } from '@/services/semantico/tipos';
@@ -68,10 +67,6 @@ describe('Enrichment flow — local pipeline', () => {
     vi.clearAllMocks();
     limparDicionario();
     limparObservadores();
-    reiniciarEstadoDeHidratacao();
-    reiniciarAgendador();
-    reiniciarSessaoDeDeduplicacao();
-    reiniciarHidratacoesPendentes();
   });
 
   describe('1. Parser → collectSemanticCandidates → hydrateAllCandidates', () => {
@@ -90,18 +85,7 @@ describe('Enrichment flow — local pipeline', () => {
       expect(result.semanticCandidates).toEqual([]);
     });
 
-    it('hydrateAllCandidates é disparado e rastreia ocorrências', async () => {
-      const result = parseList('arroz 5kg');
-      expect(result.semanticCandidates.length).toBe(1);
-      const fp = result.semanticCandidates[0].fingerprint;
-
-      await vi.waitFor(() => {
-        const occ = obterOcorrenciasDeHidratacao(fp);
-        expect(occ).toBeGreaterThan(0);
-      }, { timeout: 1000, interval: 50 });
-    });
-
-    it('attachSemanticStatus preenche campo semantic nos items', () => {
+    it('anexarSituacaoSemantica preenche campo semantic nos items', () => {
       const result = parseList('arroz 5kg');
       expect(result.items[0].semantic).toBeDefined();
       expect(result.items[0].semantic!.status).toBe('local');
@@ -332,19 +316,11 @@ describe('Enrichment flow — local pipeline', () => {
   });
 
   describe('5. Filtro de invariância — isolamento de gatilho', () => {
-    it('collectSemanticCandidates exclui items já registrados no L1', () => {
+    it('coletarCandidatosSemanticos exclui items já registrados no L1', () => {
       registrarAPartirDoBruto('arroz', 'mercearia', 'Mercearia');
       const result = parseList('arroz 5kg');
       const names = result.semanticCandidates.map(c => c.rawName);
       expect(names).not.toContain('arroz');
-    });
-
-    it('collectSemanticCandidates exclui items com pendingHydration ativo', () => {
-      const fp = gerarFingerprintComoTexto('feijão');
-      marcarHidratacaoComoPendente(fp);
-      const result = parseList('feijão 1kg');
-      const names = result.semanticCandidates.map(c => c.rawName);
-      expect(names).not.toContain('feijão');
     });
 
     it('aplicarEnriquecimentoSemanticoSeguro rejeita item com semanticVersion > 0', async () => {

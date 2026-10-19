@@ -102,7 +102,7 @@ import {
   limparDicionario,
   limparObservadores,
 } from "@/services/semantico/dicionario";
-import { enriquecerItemDoDicionario } from "@/services/semantico/enriquecimento/gravacaoDeRetorno";
+import { enriquecerItemDoDicionario } from "@/services/semantico/gravacaoDeRetorno";
 import { aplicarEnriquecimentoSemanticoSeguro, criarContextoSemantico } from "@/services/financeiro/guardaSemantica";
 
 // ===== Helpers =====
