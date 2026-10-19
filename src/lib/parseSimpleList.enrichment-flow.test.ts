@@ -1,20 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setFeatureFlag } from '@/services/semantic/featureFlags';
+import { definirBandeira } from '@/services/semantico/bandeirasDeFuncionalidade';
 import {
-  onDictionaryUpdate,
-  registerFromRaw,
-  clearDictionary,
-  clearObservers,
-  getL1Entry,
-  getL1Size,
-} from '@/services/semantic/dictionary';
-import { generateFingerprintString } from '@/services/semantic/fingerprint';
-import { getHydrationOccurrences, resetHydrationState, resetScheduler, resetDedupSession, resetPendingHydration, markPendingHydration } from '@/services/semantic/staging';
+  aoAtualizarDicionario,
+  registrarAPartirDoBruto,
+  limparDicionario,
+  limparObservadores,
+  obterEntradaDaCamada1,
+  obterTamanhoDaCamada1,
+} from '@/services/semantico/dicionario';
+import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
+import { obterOcorrenciasDeHidratacao, reiniciarEstadoDeHidratacao, reiniciarAgendador, reiniciarSessaoDeDeduplicacao, reiniciarHidratacoesPendentes, marcarHidratacaoComoPendente } from '@/services/semantico/preparacao';
 import { parseList } from './parseSimpleList';
-import { enrichItemFromDictionary } from '@/services/semantic/enrichment/writeback';
+import { enriquecerItemDoDicionario } from '@/services/semantico/enriquecimento/gravacaoDeRetorno';
 import type { Item } from '@/types';
 import type { WriteThroughResult } from '@/services/offline/writeThrough';
-import type { SemanticDictionaryEntry } from '@/services/semantic/types';
+import type { EntradaDoDicionarioSemantico } from '@/services/semantico/tipos';
 import type { DadosDeEnriquecimento } from '@/services/financeiro/guardaSemantica';
 
 const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<WriteThroughResult>>());
@@ -45,10 +45,10 @@ function makeItem(name: string, overrides: Partial<Item> = {}): Item {
   };
 }
 
-function makeEntry(name: string, overrides: Partial<SemanticDictionaryEntry> = {}): SemanticDictionaryEntry {
+function makeEntry(name: string, overrides: Partial<EntradaDoDicionarioSemantico> = {}): EntradaDoDicionarioSemantico {
   const entry = TEST_ENTRIES.find(e => e.name === name)!;
   return {
-    canonicalFingerprint: generateFingerprintString(name),
+    canonicalFingerprint: gerarFingerprintComoTexto(name),
     canonicalName: name.toUpperCase(),
     displayName: name.charAt(0).toUpperCase() + name.slice(1),
     categoryId: entry.categoryId,
@@ -64,14 +64,14 @@ function makeEntry(name: string, overrides: Partial<SemanticDictionaryEntry> = {
 
 describe('Enrichment flow — local pipeline', () => {
   beforeEach(() => {
-    setFeatureFlag('ENABLE_SEMANTIC_PIPELINE', true);
+    definirBandeira('ENABLE_SEMANTIC_PIPELINE', true);
     vi.clearAllMocks();
-    clearDictionary();
-    clearObservers();
-    resetHydrationState();
-    resetScheduler();
-    resetDedupSession();
-    resetPendingHydration();
+    limparDicionario();
+    limparObservadores();
+    reiniciarEstadoDeHidratacao();
+    reiniciarAgendador();
+    reiniciarSessaoDeDeduplicacao();
+    reiniciarHidratacoesPendentes();
   });
 
   describe('1. Parser → collectSemanticCandidates → hydrateAllCandidates', () => {
@@ -85,7 +85,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('semanticCandidates vazio quando pipeline está desligada', () => {
-      setFeatureFlag('ENABLE_SEMANTIC_PIPELINE', false);
+      definirBandeira('ENABLE_SEMANTIC_PIPELINE', false);
       const result = parseList('arroz 5kg\nfeijão 1kg\n');
       expect(result.semanticCandidates).toEqual([]);
     });
@@ -96,7 +96,7 @@ describe('Enrichment flow — local pipeline', () => {
       const fp = result.semanticCandidates[0].fingerprint;
 
       await vi.waitFor(() => {
-        const occ = getHydrationOccurrences(fp);
+        const occ = obterOcorrenciasDeHidratacao(fp);
         expect(occ).toBeGreaterThan(0);
       }, { timeout: 1000, interval: 50 });
     });
@@ -111,30 +111,30 @@ describe('Enrichment flow — local pipeline', () => {
 
   describe('2. Dicionário local — registerFromRaw', () => {
     it('registerFromRaw povoa o cache L1', () => {
-      registerFromRaw('arroz', 'mercearia', 'Mercearia');
-      const fp = generateFingerprintString('arroz');
-      const entry = getL1Entry(fp);
+      registrarAPartirDoBruto('arroz', 'mercearia', 'Mercearia');
+      const fp = gerarFingerprintComoTexto('arroz');
+      const entry = obterEntradaDaCamada1(fp);
       expect(entry).toBeDefined();
       expect(entry!.categoryId).toBe('mercearia');
       expect(entry!.categoryLabel).toBe('Mercearia');
     });
 
     it('lookupSemantic encontra entries registradas', async () => {
-      const { lookupSemantic } = await import('@/services/semantic/dictionary');
-      registerFromRaw('detergente', 'limpeza', 'Limpeza');
-      const result = await lookupSemantic('detergente');
-      expect(result.hit).toBe(true);
-      expect(result.entry!.categoryId).toBe('limpeza');
+      const { buscarSemantica } = await import('@/services/semantico/dicionario');
+      registrarAPartirDoBruto('detergente', 'limpeza', 'Limpeza');
+      const result = await buscarSemantica('detergente');
+      expect(result.acerto).toBe(true);
+      expect(result.entrada!.categoryId).toBe('limpeza');
     });
 
     it('múltiplas entries no L1', () => {
       for (const e of TEST_ENTRIES) {
-        registerFromRaw(e.name, e.categoryId, e.categoryLabel);
+        registrarAPartirDoBruto(e.name, e.categoryId, e.categoryLabel);
       }
-      expect(getL1Size()).toBe(TEST_ENTRIES.length);
+      expect(obterTamanhoDaCamada1()).toBe(TEST_ENTRIES.length);
       for (const e of TEST_ENTRIES) {
-        const fp = generateFingerprintString(e.name);
-        const entry = getL1Entry(fp);
+        const fp = gerarFingerprintComoTexto(e.name);
+        const entry = obterEntradaDaCamada1(fp);
         expect(entry).toBeDefined();
         expect(entry!.categoryId).toBe(e.categoryId);
       }
@@ -144,8 +144,8 @@ describe('Enrichment flow — local pipeline', () => {
   describe('3. Observer → enrichment → writeback', () => {
     it('observer dispara ao registrar entrada no dicionário', () => {
       const cb = vi.fn();
-      onDictionaryUpdate(cb);
-      registerFromRaw('coca', 'bebidas', 'Bebidas');
+      aoAtualizarDicionario(cb);
+      registrarAPartirDoBruto('coca', 'bebidas', 'Bebidas');
       expect(cb).toHaveBeenCalledTimes(1);
       expect(cb.mock.calls[0][0].categoryId).toBe('bebidas');
     });
@@ -159,14 +159,14 @@ describe('Enrichment flow — local pipeline', () => {
       const item = makeItem('arroz', { qty: 3, price: 10.50, totalPrice: 30.00 });
       makeEntry('arroz'); // efeito colateral: cadastra no dicionário para o listener acima
 
-      const unsub = onDictionaryUpdate((e) => {
-        const fp = generateFingerprintString(item.name);
+      const unsub = aoAtualizarDicionario((e) => {
+        const fp = gerarFingerprintComoTexto(item.name);
         if (fp === e.canonicalFingerprint) {
-          enrichItemFromDictionary(item, e, 'list-test');
+          enriquecerItemDoDicionario(item, e, 'list-test');
         }
       });
 
-      registerFromRaw('arroz', 'mercearia', 'Mercearia');
+      registrarAPartirDoBruto('arroz', 'mercearia', 'Mercearia');
 
       await vi.waitFor(() => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
@@ -202,17 +202,17 @@ describe('Enrichment flow — local pipeline', () => {
 
       const items: Item[] = TEST_ENTRIES.map(e => makeItem(e.name));
 
-      const unsub = onDictionaryUpdate((entry) => {
+      const unsub = aoAtualizarDicionario((entry) => {
         for (const item of items) {
-          const fp = generateFingerprintString(item.name);
+          const fp = gerarFingerprintComoTexto(item.name);
           if (fp === entry.canonicalFingerprint) {
-            enrichItemFromDictionary(item, entry, 'list-test');
+            enriquecerItemDoDicionario(item, entry, 'list-test');
           }
         }
       });
 
       for (const e of TEST_ENTRIES) {
-        registerFromRaw(e.name, e.categoryId, e.categoryLabel);
+        registrarAPartirDoBruto(e.name, e.categoryId, e.categoryLabel);
       }
 
       await vi.waitFor(() => {
@@ -235,14 +235,14 @@ describe('Enrichment flow — local pipeline', () => {
 
       const item = makeItem('feijão', { semanticVersion: 0 });
 
-      const unsub = onDictionaryUpdate((entry) => {
-        const fp = generateFingerprintString(item.name);
+      const unsub = aoAtualizarDicionario((entry) => {
+        const fp = gerarFingerprintComoTexto(item.name);
         if (fp === entry.canonicalFingerprint) {
-          enrichItemFromDictionary(item, entry, 'list-test');
+          enriquecerItemDoDicionario(item, entry, 'list-test');
         }
       });
 
-      registerFromRaw('feijão', 'mercearia', 'Mercearia');
+      registrarAPartirDoBruto('feijão', 'mercearia', 'Mercearia');
 
       await vi.waitFor(() => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
@@ -268,14 +268,14 @@ describe('Enrichment flow — local pipeline', () => {
 
       const original = { qty: item.qty, price: item.price, totalPrice: item.totalPrice };
 
-      const unsub = onDictionaryUpdate((entry) => {
-        const fp = generateFingerprintString(item.name);
+      const unsub = aoAtualizarDicionario((entry) => {
+        const fp = gerarFingerprintComoTexto(item.name);
         if (fp === entry.canonicalFingerprint) {
-          enrichItemFromDictionary(item, entry, 'list-test');
+          enriquecerItemDoDicionario(item, entry, 'list-test');
         }
       });
 
-      registerFromRaw('detergente', 'limpeza', 'Limpeza');
+      registrarAPartirDoBruto('detergente', 'limpeza', 'Limpeza');
 
       await vi.waitFor(() => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
@@ -306,14 +306,14 @@ describe('Enrichment flow — local pipeline', () => {
 
       const item = makeItem('sabão');
 
-      const unsub = onDictionaryUpdate((entry) => {
-        const fp = generateFingerprintString(item.name);
+      const unsub = aoAtualizarDicionario((entry) => {
+        const fp = gerarFingerprintComoTexto(item.name);
         if (fp === entry.canonicalFingerprint) {
-          enrichItemFromDictionary(item, entry, 'list-test');
+          enriquecerItemDoDicionario(item, entry, 'list-test');
         }
       });
 
-      registerFromRaw('sabão', 'limpeza', 'Limpeza');
+      registrarAPartirDoBruto('sabão', 'limpeza', 'Limpeza');
 
       await vi.waitFor(() => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
@@ -333,15 +333,15 @@ describe('Enrichment flow — local pipeline', () => {
 
   describe('5. Filtro de invariância — isolamento de gatilho', () => {
     it('collectSemanticCandidates exclui items já registrados no L1', () => {
-      registerFromRaw('arroz', 'mercearia', 'Mercearia');
+      registrarAPartirDoBruto('arroz', 'mercearia', 'Mercearia');
       const result = parseList('arroz 5kg');
       const names = result.semanticCandidates.map(c => c.rawName);
       expect(names).not.toContain('arroz');
     });
 
     it('collectSemanticCandidates exclui items com pendingHydration ativo', () => {
-      const fp = generateFingerprintString('feijão');
-      markPendingHydration(fp);
+      const fp = gerarFingerprintComoTexto('feijão');
+      marcarHidratacaoComoPendente(fp);
       const result = parseList('feijão 1kg');
       const names = result.semanticCandidates.map(c => c.rawName);
       expect(names).not.toContain('feijão');
@@ -370,10 +370,10 @@ describe('Enrichment flow — local pipeline', () => {
 
     it('pipeline ignora segundo registerFromRaw do mesmo item', () => {
       const cb = vi.fn();
-      onDictionaryUpdate(cb);
-      registerFromRaw('coca', 'bebidas', 'Bebidas');
+      aoAtualizarDicionario(cb);
+      registrarAPartirDoBruto('coca', 'bebidas', 'Bebidas');
       expect(cb).toHaveBeenCalledTimes(1);
-      registerFromRaw('coca', 'bebidas', 'Bebidas');
+      registrarAPartirDoBruto('coca', 'bebidas', 'Bebidas');
       expect(cb).toHaveBeenCalledTimes(1);
     });
   });

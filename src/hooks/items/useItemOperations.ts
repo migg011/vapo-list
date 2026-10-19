@@ -18,18 +18,18 @@ import {
 import { executeChunkedBatch } from "@/lib/batchUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
-import { categorizar } from "@/services/categorization/categorizer";
+import { categorizar } from "@/services/categorizacao/categorizador";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { validateItemName, sanitizePrice, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utils/validation/validateItemName";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { STATUS_DO_ITEM } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
-import { normalizeProductNameSync } from "@/services/semantic/normalizer";
-import { saveProductMapping } from "@/services/semantic/productMappings";
+import { normalizarNomeDeProdutoSincrono } from "@/services/semantico/normalizador";
+import { salvarMapeamentoDeProduto } from "@/services/semantico/mapeamentosDeProduto";
 import { reconciliarPatchCausal } from "@/services/financeiro/reconciliador";
 import { criarPatchCausal } from "@/services/financeiro/patchCausal";
 import type { Item, AddItemResult, WritePayload } from "@/types";
-import type { PreferenciasDoUsuario } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
 import type { NFCeLookupResult } from "@/services/nfce/types";
 
@@ -178,16 +178,16 @@ export function useItemOperations(
       const cleanName = validation.value ?? name;
       const titleCase = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
       // Normalização 100% síncrona — zero IO no caminho crítico.
-      const normalized = normalizeProductNameSync(cleanName);
-      const displayName = normalized.canonicalName
-        ? normalized.canonicalName.split(" ").map(titleCase).join(" ")
+      const normalized = normalizarNomeDeProdutoSincrono(cleanName);
+      const displayName = normalized.nomeCanonico
+        ? normalized.nomeCanonico.split(" ").map(titleCase).join(" ")
         : cleanName;
 
       const userPref = customCategories[categoryKey(displayName) ?? ''];
       const guessed = userPref ?? categorizar(displayName, categorizationPreferences).categoryId;
       const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const categoryId = rawCategoryId.toLowerCase();
-      const canonicalName = normalized.canonicalName || displayName;
+      const canonicalName = normalized.nomeCanonico || displayName;
       const canonicalKey = normalizeForDedupSorted(canonicalName);
 
       const existing = itemsRef.current.find((it) => {
@@ -395,7 +395,7 @@ export function useItemOperations(
         return;
       }
       try {
-        await saveProductMapping(oldName, trimmedName);
+        await salvarMapeamentoDeProduto(oldName, trimmedName);
         successToast(`Sistema aprendeu o novo nome: ${trimmedName}`);
       } catch {
         successToast("Nome atualizado");

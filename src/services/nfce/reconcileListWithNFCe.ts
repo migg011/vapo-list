@@ -7,12 +7,12 @@ import {
 } from "@/services/persistencia/caminhos";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { touchRoom } from "@/lib/firebaseUtils";
-import { generateFingerprintString } from "@/services/semantic/fingerprint";
+import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
 import type { Item, WritePayload } from "@/types";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { getDb } from "@/lib/firebase";
-import { generateKey } from "@/services/semantic/productMappings";
+import { gerarChave } from "@/services/semantico/mapeamentosDeProduto";
 
 export interface NFcEMatch {
   nfceItem: ParsedItem;
@@ -134,7 +134,7 @@ export async function reconcileListWithNFCe(
   }
 
   for (const nfceItem of nfceItems) {
-    const fp = generateFingerprintString(nfceItem.name);
+    const fp = gerarFingerprintComoTexto(nfceItem.name);
     let match: Item | undefined = fingerprintMap.get(fp);
     if (match && matchedListIds.has(match.id)) match = undefined;
 
@@ -178,7 +178,7 @@ export async function reconcileListWithNFCe(
 async function ensureProductMapping(rawName: string): Promise<void> {
   try {
     const db = getDb();
-    const key = generateKey(rawName);
+    const key = gerarChave(rawName);
     const docRef = doc(db, COLECAO_MAPEAMENTOS_DE_PRODUTO, key);
     const docSnap = await getDoc(docRef);
     

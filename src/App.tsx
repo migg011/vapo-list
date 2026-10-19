@@ -10,7 +10,7 @@ import { TopToastProvider } from "@/contexts/TopToastContext";
 import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";
 import { UpdateManager } from "@/components/UpdateManager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { startGeminiScheduler } from "./services/semantic/enrichment/scheduler";
+import { iniciarAgendadorDoGemini } from "./services/semantico/enriquecimento/agendador";
 
 const Index = lazy(() => import("./pages/Index"));
 const JoinRoomPage = lazy(() => import("./pages/JoinRoomPage"));
@@ -34,7 +34,7 @@ function HydrationSafe({ children }: { children: React.ReactNode }) {
 
 const App = () => {
   useEffect(() => {
-    startGeminiScheduler();
+    iniciarAgendadorDoGemini();
   }, []);
 
   return (

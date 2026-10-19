@@ -6,24 +6,27 @@ const GEMINI_MODEL = "models/gemini-2.0-flash";
 const SYSTEM_INSTRUCTION =
   "Você é um resolvedor estrito de tokens. Sua saída deve conter única e exclusivamente o objeto JSON estipulado no schema, sem espaços desnecessários, sem markdown, sem comentários, sem explicações e sem qualquer texto fora do array de resultados.";
 
+// Contrato de SAÍDA do Gemini. Os nomes dos campos devem casar exatamente com
+// `ResultadoDeEnriquecimentoDoGemini` em `src/services/semantico/enriquecimento/tiposDoGemini.ts`
+// (wire contract JSON com o cliente). Traduzidos para PT-BR na fase 4.
 const RESPONSE_SCHEMA = {
   type: SchemaType.ARRAY,
   items: {
     type: SchemaType.OBJECT,
     properties: {
-      canonicalFingerprint: { type: SchemaType.STRING },
-      displayName: { type: SchemaType.STRING },
-      categoryId: { type: SchemaType.STRING },
-      categoryLabel: { type: SchemaType.STRING },
-      confidence: { type: SchemaType.NUMBER },
-      reasoning: { type: SchemaType.STRING },
+      fingerprintCanonico: { type: SchemaType.STRING },
+      nomeDeExibicao: { type: SchemaType.STRING },
+      idCategoria: { type: SchemaType.STRING },
+      rotuloCategoria: { type: SchemaType.STRING },
+      confianca: { type: SchemaType.NUMBER },
+      justificativa: { type: SchemaType.STRING },
     },
     required: [
-      "canonicalFingerprint",
-      "displayName",
-      "categoryId",
-      "categoryLabel",
-      "confidence",
+      "fingerprintCanonico",
+      "nomeDeExibicao",
+      "idCategoria",
+      "rotuloCategoria",
+      "confianca",
     ],
   },
 };

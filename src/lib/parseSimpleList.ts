@@ -1,8 +1,8 @@
-import { categorizarParaId } from "@/services/categorization/categorizer";
+import { categorizarParaId } from "@/services/categorizacao/categorizador";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
-import { collectSemanticCandidates, attachSemanticStatus, hydrateAllCandidates } from "@/services/semantic/staging";
-import type { SemanticCandidate } from "@/services/semantic/staging";
-import type { SemanticStatus } from "@/services/semantic/staging";
+import { coletarCandidatosSemanticos, anexarSituacaoSemantica, hidratarTodosOsCandidatos } from "@/services/semantico/preparacao";
+import type { CandidatoSemantico } from "@/services/semantico/preparacao";
+import type { SituacaoSemantica } from "@/services/semantico/preparacao";
 
 export interface ParsedItem {
   name: string;
@@ -24,7 +24,7 @@ export interface ParsedItem {
     invariantApplied: boolean;
   };
   semantic?: {
-    status?: SemanticStatus;
+    status?: SituacaoSemantica;
     fingerprint?: string;
     rawName?: string;
     source: 'manual_parse' | 'heuristic';
@@ -39,7 +39,7 @@ export interface ParsedItem {
 
 export interface ParseResult {
   items: ParsedItem[];
-  semanticCandidates: SemanticCandidate[];
+  semanticCandidates: CandidatoSemantico[];
 }
 
 const QUANTITY_WORDS = new Set([
@@ -315,7 +315,7 @@ export function parseList(textoBruto: string): ParseResult {
 
     const financial = inferirValoresFinanceiros({ qty, rawPrices, price, preferirInferenciaDeTotal: false });
 
-    const semantic = attachSemanticStatus(finalName, categoryId);
+    const semantic = anexarSituacaoSemantica(finalName, categoryId);
 
     if (semantic) {
       semanticInputs.push({ rawName: finalName, categoryId });
@@ -342,9 +342,9 @@ export function parseList(textoBruto: string): ParseResult {
     });
   }
 
-  const semanticCandidates = collectSemanticCandidates(semanticInputs);
+  const semanticCandidates = coletarCandidatosSemanticos(semanticInputs);
   if (semanticCandidates.length > 0) {
-    hydrateAllCandidates(semanticCandidates).catch((err) => {
+    hidratarTodosOsCandidatos(semanticCandidates).catch((err) => {
       console.warn("[ParseSimpleList] hydrateAllCandidates failed:", err);
     });
   }

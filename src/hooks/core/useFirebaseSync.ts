@@ -22,7 +22,7 @@ import {
 } from "@/hooks/core/snapshotItems";
 import { itemDoDocumento } from "@/services/persistencia/documentosItem";
 import type { Item, Category, HistoryRecord } from "@/types";
-import type { PreferenciasDoUsuario } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
 export type SessionEndReason = "owner_deleted" | "not_found";
 

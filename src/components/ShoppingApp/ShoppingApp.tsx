@@ -51,10 +51,10 @@ import { reconciliar, reconciliarPatchCausal } from '@/services/financeiro/recon
 import { criarPatchCausal } from '@/services/financeiro/patchCausal';
 
 import { normalizeForDedupSorted } from "@/lib/textUtils";
-import { onDictionaryUpdate } from "@/services/semantic/dictionary";
-import { generateFingerprintString } from "@/services/semantic/fingerprint";
-import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
-import { setActiveItems } from "@/services/semantic/activeList";
+import { aoAtualizarDicionario } from "@/services/semantico/dicionario";
+import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
+import { enriquecerItemDoDicionario } from "@/services/semantico/enriquecimento/gravacaoDeRetorno";
+import { definirItensAtivos } from "@/services/semantico/listaAtiva";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 
 const ImpulseItemsModal = lazyWithRetry(async () => {
@@ -153,7 +153,7 @@ export default function ShoppingApp() {
         if (listId) {
           for (const item of result.items) {
             if (item.rawName) {
-              const fp = generateFingerprintString(item.name);
+              const fp = gerarFingerprintComoTexto(item.name);
               const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === item.categoryId)?.name ?? "outros";
               cacheNormalization(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
             }
@@ -198,20 +198,20 @@ export default function ShoppingApp() {
 
 
   useEffect(() => {
-    setActiveItems(list.items);
+    definirItensAtivos(list.items);
   }, [list.items]);
 
   // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens
   useEffect(() => {
     const listId = sharedListIdRef.current;
     if (!listId) return;
-    const unsub = onDictionaryUpdate((entry) => {
+    const unsub = aoAtualizarDicionario((entry) => {
       const fp = entry.canonicalFingerprint;
       const currentItems = itemsRef.current;
       for (const item of currentItems) {
-        const itemFp = generateFingerprintString(item.name);
+        const itemFp = gerarFingerprintComoTexto(item.name);
         if (itemFp === fp) {
-          enrichItemFromDictionary(item, entry, listId).then((res) => {
+          enriquecerItemDoDicionario(item, entry, listId).then((res) => {
             if (res.applied) {
               /* enrichment applied silently */
             }

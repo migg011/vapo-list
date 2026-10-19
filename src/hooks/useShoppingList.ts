@@ -19,7 +19,7 @@ import {
   areItemFieldsEqual,
 } from "./core/snapshotItems";
 import type { Category, HistoryRecord, Item } from "@/types";
-import type { PreferenciasDoUsuario } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
 interface UseShoppingListOptions {
   onError?: (error: string) => void;

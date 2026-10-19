@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { generateFingerprintString } from "@/services/semantic/fingerprint";
+import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
 
 /* ────────────────────────── Mocks ────────────────────────── */
 
@@ -76,7 +76,7 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
   describe("Layer 1 — fingerprint match", () => {
     it("match por fingerprint exato", async () => {
       const name = "Arroz Branco 5kg";
-      const fp = generateFingerprintString(name);
+      const fp = gerarFingerprintComoTexto(name);
 
       const nfceItems = [makeParsedItem({ name })];
       const listItems = [makeListItem({ name, canonicalFingerprint: fp })];
@@ -156,7 +156,7 @@ describe("reconcileListWithNFCe — flow de reconciliação", () => {
 
   describe("Cross-layer — fluxo misto", () => {
     it("alguns matcham, outros viram impulse", async () => {
-      const fp = generateFingerprintString("Leite Integral 1L");
+      const fp = gerarFingerprintComoTexto("Leite Integral 1L");
 
       const nfceItems = [
         makeParsedItem({ name: "Leite Integral 1L" }),

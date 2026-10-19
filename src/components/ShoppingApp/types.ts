@@ -1,5 +1,5 @@
 import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary } from '@/types';
-import type { PreferenciasDoUsuario } from '@/services/categorization/types';
+import type { PreferenciasDoUsuario } from '@/services/categorizacao/tipos';
 
 export interface UseShoppingListResult {
   sharedListId: string | null;

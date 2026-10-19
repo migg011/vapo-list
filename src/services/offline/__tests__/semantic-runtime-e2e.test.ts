@@ -12,7 +12,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Item } from "@/types";
-import type { SemanticDictionaryEntry } from "@/services/semantic/types";
+import type { EntradaDoDicionarioSemantico } from "@/services/semantico/tipos";
 
 // ===== Mocks — APENAS na fronteira Firestore + Connection =====
 
@@ -97,12 +97,12 @@ import { detectAndReconcile, clearConflictMetrics, clearSyncState, setSyncState 
 import { startReplayScheduler, stopReplayScheduler, isReplayRunning } from "@/services/offline/replay";
 import { resetOfflineFlags, setOfflineFeatureFlag } from "@/services/offline/featureFlags";
 import {
-  onDictionaryUpdate,
-  registerFromRaw,
-  clearDictionary,
-  clearObservers,
-} from "@/services/semantic/dictionary";
-import { enrichItemFromDictionary } from "@/services/semantic/enrichment/writeback";
+  aoAtualizarDicionario,
+  registrarAPartirDoBruto,
+  limparDicionario,
+  limparObservadores,
+} from "@/services/semantico/dicionario";
+import { enriquecerItemDoDicionario } from "@/services/semantico/enriquecimento/gravacaoDeRetorno";
 import { aplicarEnriquecimentoSemanticoSeguro, criarContextoSemantico } from "@/services/financeiro/guardaSemantica";
 
 // ===== Helpers =====
@@ -126,7 +126,7 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-function makeEntry(overrides: Partial<SemanticDictionaryEntry> = {}): SemanticDictionaryEntry {
+function makeEntry(overrides: Partial<EntradaDoDicionarioSemantico> = {}): EntradaDoDicionarioSemantico {
   return {
     canonicalFingerprint: "fp-leite-integral-1l",
     canonicalName: "LEITE INTEGRAL 1L",
@@ -195,8 +195,8 @@ describe("semantic-runtime-e2e", () => {
     resetOfflineFlags();
     clearConflictMetrics();
     clearSyncState(ITEM_PATH);
-    clearDictionary();
-    clearObservers();
+    limparDicionario();
+    limparObservadores();
     setOffline();
     mockDocs.clear();
     vi.clearAllMocks();
@@ -241,13 +241,13 @@ describe("semantic-runtime-e2e", () => {
 
     // -- (6+7) Item entra no Dictionary + Observer dispara + (8) Write-back --
     let enrichmentApplied = false;
-    const unsubObs = onDictionaryUpdate((entry) => {
-      enrichItemFromDictionary(item, entry, LIST_ID).then((r) => {
+    const unsubObs = aoAtualizarDicionario((entry) => {
+      enriquecerItemDoDicionario(item, entry, LIST_ID).then((r) => {
         if (r.applied) enrichmentApplied = true;
       });
     });
 
-    registerFromRaw("LEITE INTEGRAL 1L", "laticinios", "Laticínios");
+    registrarAPartirDoBruto("LEITE INTEGRAL 1L", "laticinios", "Laticínios");
 
     await vi.waitFor(async () => {
       expect(await getPendingCount()).toBe(2);
@@ -394,14 +394,14 @@ describe("semantic-runtime-e2e", () => {
     const item = makeItem({ qty: 2, price: 10, totalPrice: 19 });
     let enrichmentResult: { applied: boolean; reason?: string } | null = null;
 
-    onDictionaryUpdate((entry) => {
-      enrichItemFromDictionary(item, entry, LIST_ID).then((r) => {
+    aoAtualizarDicionario((entry) => {
+      enriquecerItemDoDicionario(item, entry, LIST_ID).then((r) => {
         enrichmentResult = r;
       });
     });
 
     setOnline();
-    registerFromRaw("LEITE INTEGRAL 1L", "laticinios", "Laticínios");
+    registrarAPartirDoBruto("LEITE INTEGRAL 1L", "laticinios", "Laticínios");
 
     await vi.waitFor(() => expect(enrichmentResult).not.toBeNull());
     expect(enrichmentResult!.applied).toBe(true);
@@ -439,7 +439,7 @@ describe("semantic-runtime-e2e", () => {
     const entry = makeEntry();
 
     setOnline();
-    const result = await enrichItemFromDictionary(item, entry, LIST_ID);
+    const result = await enriquecerItemDoDicionario(item, entry, LIST_ID);
     expect(result.applied).toBe(true);
 
     const doc = mockDocs.get(ITEM_PATH);

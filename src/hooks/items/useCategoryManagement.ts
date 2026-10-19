@@ -9,7 +9,7 @@ import { touchRoom } from "@/lib/firebaseUtils";
 import { writeThrough } from "@/services/offline/writeThrough";
 import { markTimestamp } from "@/services/offline/serializer";
 import type { Category, Item } from "@/types";
-import type { PreferenciasDoUsuario } from "@/services/categorization/types";
+import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
 interface UseCategoryManagementOptions {
   onError?: (error: string) => void;

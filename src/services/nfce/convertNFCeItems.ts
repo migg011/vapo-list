@@ -1,4 +1,4 @@
-import { categorizarParaId } from "../categorization/categorizer";
+import { categorizarParaId } from "../categorizacao/categorizador";
 import { validateFinancialItem } from "@/utils/validation/validateItemName";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
 import type { NFCeProduct } from "./types";
@@ -6,14 +6,14 @@ import type { ParsedItem } from "@/lib/parseSimpleList";
 import { dedupeByKey, stripHtml } from "./utils";
 import { dedupeKeyNFCe } from "./normalizeNFCeName";
 import { sanitizeProductName } from "@/utils/sanitizeProductName";
-import { isFeatureEnabled } from "../semantic/featureFlags";
-import { normalizeProductName } from "../semantic/normalizer";
-import { lookupSemantic, registerFromRaw } from "../semantic/dictionary";
+import { funcionalidadeEstaAtiva } from "../semantico/bandeirasDeFuncionalidade";
+import { normalizarNomeDeProduto } from "../semantico/normalizador";
+import { buscarSemantica, registrarAPartirDoBruto } from "../semantico/dicionario";
 
-import { recordSemanticMetric } from "../semantic/metrics";
+import { registrarMetricaSemantica } from "../semantico/metricas";
 import { CATEGORIAS_PADRAO } from "@/constants/categories";
-import { upsertEntry } from "../semantic/dictionary";
-import { saveProductMapping } from "../semantic/productMappings";
+import { atualizarOuInserirEntrada } from "../semantico/dicionario";
+import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 
 const EAN_RE = /^\d{8,14}$/;
 
@@ -59,7 +59,7 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
     dedupeKeyNFCe(item.name)
   );
 
-  const useSemantic = isFeatureEnabled("ENABLE_SEMANTIC_PIPELINE");
+  const useSemantic = funcionalidadeEstaAtiva("ENABLE_SEMANTIC_PIPELINE");
 
   function extractEan(rawName: string): string | undefined {
     const firstToken = rawName.split(/\s+/)[0];
@@ -69,12 +69,12 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
   async function registerEanMapping(ean: string, productName: string): Promise<void> {
     try {
-      const lookup = await lookupSemantic(productName);
-      if (lookup.hit && lookup.entry) {
-        if (!lookup.entry.eans) lookup.entry.eans = [];
-        if (!lookup.entry.eans.includes(ean)) {
-          lookup.entry.eans = [...lookup.entry.eans, ean];
-          upsertEntry(lookup.entry);
+      const lookup = await buscarSemantica(productName);
+      if (lookup.acerto && lookup.entrada) {
+        if (!lookup.entrada.eans) lookup.entrada.eans = [];
+        if (!lookup.entrada.eans.includes(ean)) {
+          lookup.entrada.eans = [...lookup.entrada.eans, ean];
+          atualizarOuInserirEntrada(lookup.entrada);
         }
       }
     } catch {
@@ -140,9 +140,9 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
 
     if (useSemantic) {
       try {
-        const normalized = await normalizeProductName(item.name);
-        if (normalized && normalized.canonicalName) {
-          canonicalName = normalized.canonicalName;
+        const normalized = await normalizarNomeDeProduto(item.name);
+        if (normalized && normalized.nomeCanonico) {
+          canonicalName = normalized.nomeCanonico;
           // Exibição separa número da unidade e a minúscula ("5 kg");
           // o canonical permanece compacto ("5kg") para o fingerprint estável.
           displayName = sanitizeProductName(canonicalName);
@@ -152,35 +152,35 @@ export async function convertNFCeItems(items: NFCeProduct[]): Promise<ParsedItem
           }
         }
       } catch {
-        recordSemanticMetric("pipeline:normalize:error");
+        registrarMetricaSemantica("pipeline:normalize:error");
       }
 
-      const lookup = await lookupSemantic(canonicalName).catch(() => ({ hit: false, entry: null, fingerprint: "" }));
+      const lookup = await buscarSemantica(canonicalName).catch(() => ({ acerto: false, entrada: null, fingerprint: "" }));
 
-      if (lookup.hit && lookup.entry) {
-        if (ean && (!lookup.entry.eans || !lookup.entry.eans.includes(ean))) {
-          if (!lookup.entry.eans) lookup.entry.eans = [];
-          lookup.entry.eans = [...lookup.entry.eans, ean];
-          upsertEntry(lookup.entry);
+      if (lookup.acerto && lookup.entrada) {
+        if (ean && (!lookup.entrada.eans || !lookup.entrada.eans.includes(ean))) {
+          if (!lookup.entrada.eans) lookup.entrada.eans = [];
+          lookup.entrada.eans = [...lookup.entrada.eans, ean];
+          atualizarOuInserirEntrada(lookup.entrada);
         }
-        recordSemanticMetric("pipeline:hit", { fingerprint: lookup.fingerprint });
+        registrarMetricaSemantica("pipeline:hit", { fingerprint: lookup.fingerprint });
       } else {
         const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? FALLBACK_CATEGORY;
-        const entry = registerFromRaw(canonicalName, categoryId, catLabel, "heuristic", false);
+        const entrada = registrarAPartirDoBruto(canonicalName, categoryId, catLabel, "heuristic", false);
         if (ean) {
-          if (!entry.eans) entry.eans = [];
-          if (!entry.eans.includes(ean)) {
-            entry.eans = [...entry.eans, ean];
-            upsertEntry(entry);
+          if (!entrada.eans) entrada.eans = [];
+          if (!entrada.eans.includes(ean)) {
+            entrada.eans = [...entrada.eans, ean];
+            atualizarOuInserirEntrada(entrada);
           }
         }
-        recordSemanticMetric("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
+        registrarMetricaSemantica("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
       }
 
       // Persistir mapeamento rawName → displayName + category no product_mappings
       // para que normalizedName() encontre cache completo no próximo processamento
       if (displayName && displayName !== item.name) {
-        saveProductMapping(item.name, displayName, resolvedCategoryId, resolvedCategoryLabel).catch(() => {});
+        salvarMapeamentoDeProduto(item.name, displayName, resolvedCategoryId, resolvedCategoryLabel).catch(() => {});
       }
 
       semantic = {

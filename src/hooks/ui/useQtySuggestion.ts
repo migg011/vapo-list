@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { computeQtySuggestion } from '@/lib/qtySuggestion';
-import { generateFingerprintString } from '@/services/semantic/fingerprint';
+import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
 import type { HistoryRecord } from '@/types';
 
 export function useQtySuggestion(
@@ -23,7 +23,7 @@ export function useQtySuggestion(
   const getSuggestion = useCallback((itemName: string): number | null => {
     if (!itemName || itemName.trim().length < 2) return null;
 
-    const fingerprint = generateFingerprintString(itemName);
+    const fingerprint = gerarFingerprintComoTexto(itemName);
 
     if (cacheRef.current.has(fingerprint)) {
       return cacheRef.current.get(fingerprint)!;
