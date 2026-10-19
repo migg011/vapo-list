@@ -153,6 +153,63 @@ regra contínua para as fases 3–11, §1.8).
   (`"../categorization/categorizer"`) — o grep com aspas simples perdeu `convertNFCeItems`;
   o `tsc` pegou.
 
+### Fase 4 — semântico (✅ 19/10/2026)
+
+Fecha o legado da fase 3 (pasta e nomes de arquivo da categorização) e renomeia o
+domínio semântico inteiro.
+
+- **Pastas/arquivos:** `services/semantic/` → `services/semantico/`,
+  `services/semantic/enrichment/` → `services/semantico/enriquecimento/`,
+  `services/semantic/staging/` → `services/semantico/preparacao/`; 43 arquivos
+  renomeados (`dictionary.ts` → `dicionario.ts`, `queue.ts` → `fila.ts`,
+  `writeback.ts` → `gravacaoDeRetorno.ts`, `staging/index.ts` → `preparacao/index.ts`…);
+  `services/categorization/` → `services/categorizacao/` (7 arquivos) — a fase 3 havia
+  renomeado os símbolos mas deixou pasta e nomes de arquivo em inglês.
+- **Funções:** `lookupSemantic` → `buscarSemantica`, `recordSemanticMetric` →
+  `registrarMetricaSemantica`, `isFeatureEnabled` → `funcionalidadeEstaAtiva`,
+  `getSemanticReport` → `obterRelatorioSemantico`, `generateFingerprintString` →
+  `gerarFingerprintComoTexto`, `enrichItemFromDictionary` →
+  `enriquecerItemDoDicionario`, `computeEscalatedConfidence` →
+  `calcularConfiancaEscalada`, `scheduleSemanticHydration` →
+  `agendarHidratacaoSemantica`, `collectSemanticCandidates` →
+  `coletarCandidatosSemanticos`.
+- **Tipos:** `SemanticDictionaryEntry` → `EntradaDoDicionarioSemantico`,
+  `Confidence` → `ConfiancaSemantica`, `SemanticFingerprint` → `FingerprintSemantico`,
+  `FingerprintSource` → `FonteDoFingerprint`, `RevisionSnapshot` →
+  `InstantaneaDaRevisao`, `SemanticLookupResult` → `ResultadoDaBuscaSemantica`,
+  `EnrichmentItem` → `ItemDeEnriquecimento`, `SemanticCandidate` →
+  `CandidatoSemantico`, `SemanticStatus` → `SituacaoSemantica`,
+  `HydrationJob` → `TarefaDeHidratacao`, `StagingResult` → `ResultadoDaPreparacao`.
+- **Constantes:** `BRAND_ALIASES` → `MAPEAMENTO_DE_MARCAS`, `STOPWORDS` →
+  `PALAVRAS_DE_PARADA`, `VOLUME_PATTERNS` → `PADROES_DE_VOLUME`, `FLAGS` →
+  `BANDEIRAS`, `NORMALIZER_VERSION` → `VERSAO_DO_NORMALIZADOR`, `MAX_L1_SIZE` →
+  `TAMANHO_MAXIMO_DA_CAMADA1`, `SEMANTIC_INSTRUCTIONS` → `INSTRUCAO_DO_SISTEMA`.
+- **Propriedades internas:** `hit` → `acerto`, `entry` → `entrada`, `jobs` → `tarefas`,
+  `brand`/`product`/`variant`/`raw` → `marca`/`produto`/`variante`/`bruto` (tipos em
+  memória `FingerprintSemantico`/`ProdutoNormalizado`), `canonicalName` →
+  `nomeCanonico` (idem, em memória).
+- **Contrato da Gemini:** o schema de saída foi traduzido para PT-BR nas **duas cópias**
+  do contrato (`semantico/enriquecimento/tiposDoGemini.ts` e `api/enrich-item.ts`):
+  `canonicalFingerprint` → `fingerprintCanonico`, `displayName` → `nomeDeExibicao`,
+  `categoryId` → `idCategoria`, `categoryLabel` → `rotuloCategoria`, `confidence` →
+  `confianca`, `reasoning` → `justificativa`. A tradução de volta para a forma
+  persistida acontece na fronteira (`aplicarResultadoDoGemini`, no agendador).
+  As chaves do JSON do prompt (`fingerprint`/`rawName`) e a instrução do sistema
+  permanecem — são contrato de comportamento com o modelo.
+- **Persistidos mantidos (fase 14):** `canonicalFingerprint`, `canonicalName`,
+  `displayName`, `categoryId`, `categoryLabel`, `source`, `confidence.level`/`score`,
+  `reviewed`, `updatedAt`, `normalizerVersion`, `eans`, `revision.*` e os valores
+  `'heuristic' | 'ai' | 'fallback' | 'manual'` e `'high' | 'medium' | 'low'`.
+- **Mantidos por decisão:** chaves `ENABLE_*` (registry compartilhado com o domínio
+  offline — unificar na fase 6); strings de métrica (`"lookup:hit:l1"`, `"gemini:*"`) e
+  seus detalhes (fase 12); `fingerprint`, `cache`, `token`, `batch`, `patch`,
+  `payload` (lista fechada §2); `index.ts` como barrel (convenção de módulo, como
+  `services/offline/index.ts`).
+- **Lição:** renomear variável local por regex global corrompre API e campo persistido
+  (`Object.entries()` → `Object.entradas()`, `confidence.score` → `confidence.pontuacao`).
+  O caminho seguro é ancorar por tipo (`ResultadoDeEnriquecimentoDoGemini`) e usar o `tsc`
+  como oráculo — cada erro aponta exatamente o que falta.
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.
