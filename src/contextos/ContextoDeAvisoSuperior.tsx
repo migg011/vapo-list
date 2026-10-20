@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useCallback, useReducer, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import styles from "@/components/TopToastContainer.module.css";
+import styles from "@/contextos/ContextoDeAvisoSuperior.module.css";
 
 export type TipoDeAviso = "success" | "error" | "warning" | "info";
 

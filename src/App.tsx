@@ -2,14 +2,12 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProvedorDeAutenticacao } from "@/biblioteca/provedorDeAutenticacao";
 import { ProvedorDeAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 import { ProvedorDeIntegridadeDeSessao } from "@/contextos/ContextoDeIntegridadeDeSessao";
-import { UpdateManager } from "@/components/UpdateManager";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { GerenciadorDeAtualizacao } from "@/components/GerenciadorDeAtualizacao/GerenciadorDeAtualizacao";
+import { LimiteDeErro } from "@/components/LimiteDeErro/LimiteDeErro";
 
 
 const Index = lazy(() => import("./pages/Index"));
@@ -40,17 +38,14 @@ const App = () => {
           <TooltipProvider>
             <ProvedorDeAvisoSuperior>
               <ProvedorDeIntegridadeDeSessao>
-                <UpdateManager />
-                <Toaster />
-                <Sonner />
-                <BrowserRouter
+                <GerenciadorDeAtualizacao />                <BrowserRouter
                   future={{
                     v7_startTransition: true,
                     v7_relativeSplatPath: true,
                   }}
                 >
                   <HydrationSafe>
-                    <ErrorBoundary>
+                    <LimiteDeErro>
                       <Suspense fallback={<div className="min-h-screen bg-background" />}>
                         <Routes>
                           <Route path="/" element={<Index />} />
@@ -62,7 +57,7 @@ const App = () => {
                           <Route path="*" element={<NotFound />} />
                         </Routes>
                       </Suspense>
-                    </ErrorBoundary>
+                    </LimiteDeErro>
                   </HydrationSafe>
                 </BrowserRouter>
               </ProvedorDeIntegridadeDeSessao>

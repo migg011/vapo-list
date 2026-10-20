@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/components/ui/use-toast";
+import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 
 /**
  * Estados possíveis da página de convite
@@ -44,7 +44,7 @@ interface JoinError {
 export function JoinRoomPage() {
   const { id: roomIdParam } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { toast } = useToast();
+  const { showToast } = useAvisoSuperior();
   const list = useListaDeCompras();
   const { loading: authLoading } = useAutenticacao();
 
@@ -126,11 +126,7 @@ export function JoinRoomPage() {
 
       // Sucesso → navega imediatamente (zero latência artificial)
       setState("success");
-      toast({
-        title: "✓ Sala Encontrada",
-        description: "Conectando à sala...",
-        duration: 2000,
-      });
+      showToast("✓ Sala Encontrada — Conectando à sala...", "success", 2000);
       navigate("/", { replace: true });
     } catch (err) {
       // Ignora se foi cancelado (desmonte)
@@ -146,12 +142,7 @@ export function JoinRoomPage() {
             details: "Verifique sua conexão com a internet e tente novamente",
           });
           setState("error");
-          toast({
-            title: "Erro de conexão",
-            description: "Verifique sua conexão com a internet e tente novamente",
-            variant: "destructive",
-            duration: 4000,
-          });
+          showToast("Erro de conexão — Verifique sua conexão com a internet e tente novamente", "error", 4000);
           return;
         }
         // Sala não encontrada (inglês do SDK ou português do hook)
@@ -162,12 +153,7 @@ export function JoinRoomPage() {
             details: "Esta sala não existe ou foi deletada",
           });
           setState("error");
-          toast({
-            title: "Sala não encontrada",
-            description: "Esta sala não existe ou foi deletada",
-            variant: "destructive",
-            duration: 4000,
-          });
+          showToast("Sala não encontrada — Esta sala não existe ou foi deletada", "error", 4000);
           navigate("/");
           return;
         }
@@ -179,12 +165,7 @@ export function JoinRoomPage() {
             details: "Tente novamente mais tarde.",
           });
           setState("error");
-          toast({
-            title: "Erro ao conectar",
-            description: "Tente novamente mais tarde.",
-            variant: "destructive",
-            duration: 4000,
-          });
+          showToast("Erro ao conectar — Tente novamente mais tarde.", "error", 4000);
           return;
         }
       } else if (typeof err === "object" && err !== null && "code" in err) {
@@ -194,21 +175,11 @@ export function JoinRoomPage() {
 
         // Handle known error codes from our own throws
         if (errorData.code === "invalid_id") {
-          toast({
-            title: errorData.message,
-            description: errorData.details,
-            variant: "destructive",
-            duration: 4000,
-          });
+          showToast("errorData.message — errorData.details", "error", 4000);
           return;
         }
         // For any other error code, show generic toast
-        toast({
-          title: errorData.message ?? "Erro desconhecido",
-          description: errorData.details,
-          variant: "destructive",
-          duration: 4000,
-        });
+        showToast("errorData.message ?? \"Erro desconhecido\" — errorData.details", "error", 4000);
         return;
       } else {
         setError({
@@ -217,16 +188,11 @@ export function JoinRoomPage() {
           details: "Ocorreu um erro ao processar seu convite",
         });
         setState("error");
-        toast({
-          title: "Erro desconhecido",
-          description: "Ocorreu um erro ao processar seu convite",
-          variant: "destructive",
-          duration: 4000,
-        });
+        showToast("Erro desconhecido — Ocorreu um erro ao processar seu convite", "error", 4000);
         return;
       }
     }
-  }, [navigate, toast]);
+  }, [navigate, showToast]);
 
   /**
    * Portões determinísticos — SEM polling e SEM setTimeout:

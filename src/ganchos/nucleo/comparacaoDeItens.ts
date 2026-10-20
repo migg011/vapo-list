@@ -7,7 +7,7 @@ import type { Item, Category, HistoryRecord } from "@/types";
  * (ex.: flip de hasPendingWrites/fromCache, re-emissões de reconexão)
  * reutiliza as referências de objeto anteriores, permitindo que
  * useSincronizacaoFirebase pule setState e que os memo components (CategorySection,
- * ItemRow) evitem re-renders em cascata.
+ * LinhaDeItem) evitem re-renders em cascata.
  */
 
 /**

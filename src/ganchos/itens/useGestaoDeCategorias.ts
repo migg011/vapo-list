@@ -52,7 +52,7 @@ export function useGestaoDeCategorias(
   const { onError, onSuccess } = options || {};
 
   // Refs estáveis: handlers mantêm identidade mesmo quando os arrays mudam,
-  // evitando cascata de re-render (itemHandlers → CategorySection → ItemRow).
+  // evitando cascata de re-render (itemHandlers → CategorySection → LinhaDeItem).
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const categoriesRef = useRef(categories);

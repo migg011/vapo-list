@@ -15,8 +15,8 @@ vi.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
 }));
 
-vi.mock("@/components/ui/use-toast", () => ({
-  useToast: () => ({ toast: mockToast }),
+vi.mock("@/contextos/ContextoDeAvisoSuperior", () => ({
+  useAvisoSuperior: () => ({ showToast: mockToast }),
 }));
 
 vi.mock("@/biblioteca/useAutenticacao", () => ({

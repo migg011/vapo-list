@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import ShoppingApp from '@/components/ShoppingApp/ShoppingApp';
+import AplicacaoDeCompras from '@/components/AplicacaoDeCompras/AplicacaoDeCompras';
 import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessao';
 import '@/styles/global.css';
 
@@ -26,7 +26,7 @@ const Index = () => {
     }
   }, []);
 
-  return <ShoppingApp key={sessionKey} />;
+  return <AplicacaoDeCompras key={sessionKey} />;
 };
 
 export default Index;

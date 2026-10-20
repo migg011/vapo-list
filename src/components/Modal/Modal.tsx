@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import styles from './Modal.module.css';
 
-interface ModalProps {
+interface PropsDoModal {
   open: boolean;
   onClose: () => void;
   icon?: ReactNode;
@@ -10,7 +10,7 @@ interface ModalProps {
   actions?: ReactNode;
 }
 
-export default function Modal({ open, onClose, icon, title, children, actions }: ModalProps) {
+export default function Modal({ open, onClose, icon, title, children, actions }: PropsDoModal) {
   return (
     <div
       className={`${styles.overlay} ${open ? styles.open : ''}`}
@@ -33,12 +33,12 @@ export default function Modal({ open, onClose, icon, title, children, actions }:
   );
 }
 
-interface ModalButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface PropsDoBotaoDoModal extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'cancel' | 'confirm' | 'primary' | 'destructive';
   children?: ReactNode;
 }
 
-Modal.Button = function ModalButton({ variant = 'cancel', children, ...rest }: ModalButtonProps) {
+Modal.Button = function ModalButton({ variant = 'cancel', children, ...rest }: PropsDoBotaoDoModal) {
   return (
     <button className={`${styles.btn} ${styles[variant]}`} {...rest}>
       {children}

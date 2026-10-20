@@ -473,6 +473,43 @@ domínio semântico inteiro.
   codemod de renome é preciso replace global. E `ref:` é substring de `Pref:`:
   um replace cego renomeia campos que nada têm a ver.
 
+### Fase 10 — componentes (✅ 20/10/2026)
+
+- **Estrutura (§3.5):** 32 pastas PascalCase em PT-BR, uma por componente, e o
+  arquivo com o nome da pasta. 11 componentes que estavam soltos na raiz de
+  `src/components/` viraram pastas próprias.
+- **Renomes de componente:** `ShoppingApp` → `AplicacaoDeCompras` (a raiz
+  orquestradora, como o §3 pede) · `Header` → `Cabecalho` · `AppSidebar` →
+  `BarraLateral` · `ItemRow` → `LinhaDeItem` · `EmptyState` → `EstadoVazio` ·
+  `MonthPickerDialog` → `DialogoDeMes` · `ShareRoomDialog` →
+  `DialogoDeCompartilhamento` · `NFCeScanner` → `ScannerDeNfce` ·
+  `HomeDashboard` → `PainelInicial` · `YearSummary` → `ResumoDoAno` ·
+  `SettingsPanel` → `PainelDeConfiguracoes` · `SyncIndicator` →
+  `IndicadorDeSincronizacao` · `FinancialReport` → `RelatorioFinanceiro` ·
+  `UpdateOverlay` → `SobreposicaoDeAtualizacao` · `UpdateSuccessToast` →
+  `AvisoDeAtualizacaoConcluida` · `ErrorBoundary` → `LimiteDeErro` · e os
+  modais (`ModalDeImportacao`, `ModalDeNomeDeExibicao`, `ModalDePreviaEmLote`,
+  `ModalDeSessaoEncerrada`, `ModalDeItensDeImpulso`).
+- **Props:** 35 tipos `XProps` → `PropsDoX` / `PropsDaX`.
+- **Arquivos que não são de componente:** `ItemRow/categoriesEqual.ts` foi para
+  `services/analises/comparacaoDeCategorias.ts` (regra de comparação, não UI) e
+  `useSyncStatus.ts` para `ganchos/ui/useStatusDeSincronizacao.ts` (é um hook).
+- **Unificação dos toasts (§11):** o projeto tinha 4 mecanismos — o
+  `ContextoDeAvisoSuperior` (o motor), a casca `useFeedback`, o
+  `useAvisoDeFeedback` (cujo estado de toast **nunca era renderizado**) e a
+  família shadcn `use-toast`/`toaster`/`toast` — mais o `sonner`, montado no
+  `App.tsx` e nunca chamado. Agora há **um só**. Removidos
+  `ui/use-toast.ts`, `ui/toaster.tsx`, `ui/toast.tsx`, `ui/sonner.tsx`,
+  `ganchos/ui/useAvisoDeFeedback.ts` e a dependência `sonner` do `package.json`.
+  As chamadas no formato shadcn `{title, description, variant}` viraram
+  `showToast(mensagem, tipo, duracao)`, que é a assinatura do contexto.
+- **A armadilha do `eslint.config.js`:** a exceção que libera
+  `AplicacaoDeCompras` a escrever direto no Firestore é referenciada por
+  **caminho literal**. Sem atualizar o config, a regra do §3.1 sumiria em
+  silêncio — o mesmo mecanismo do `@/lib/firebase` na fase 8.
+- **Duplicata NFC-e:** resolvida na fase 9 (remoção da implementação morta
+  `ingestNFCe`); a fonte única é `services/nfce/reconciliarListaComNfce.ts`.
+
 ### Fase 9 — ganchos (✅ 20/10/2026)
 
 - **Pastas:** `src/hooks/` → `src/ganchos/`; `core/` → `nucleo/`, `items/` →

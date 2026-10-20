@@ -227,7 +227,7 @@ describe("Auditoria do pipeline financeiro — propagação de obsoleto", () => 
   });
 
   it("integração da invariante no importador em lote (simulado)", () => {
-    // Simula o fluxo exato do handleBulkImportItem no ShoppingApp.tsx
+    // Simula o fluxo exato do handleBulkImportItem no AplicacaoDeCompras.tsx
     const item = {
       name: "retentor de valvula original honda",
       qty: 2,

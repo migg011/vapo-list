@@ -30,7 +30,7 @@ export default tseslint.config(
   },
   {
     files: ["src/components/**/*.tsx"],
-    ignores: ["src/components/ShoppingApp/ShoppingApp.tsx"],
+    ignores: ["src/components/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
     rules: {
       "no-restricted-imports": ["error", {
         paths: [
@@ -55,7 +55,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/components/ShoppingApp/ShoppingApp.tsx"],
+    files: ["src/components/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
     rules: {
       "no-restricted-imports": ["warn", {
         paths: [

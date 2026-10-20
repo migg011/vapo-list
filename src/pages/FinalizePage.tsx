@@ -1,8 +1,8 @@
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
-import { useAvisoDeFeedback } from '@/ganchos/ui/useAvisoDeFeedback';
+import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
-import HistoryView from '@/components/HistoryView/HistoryView';
+import TelaDeHistorico from '@/components/TelaDeHistorico/TelaDeHistorico';
 
 /**
  * FinalizePage - Tela dedicada ao fechamento mensal.
@@ -16,7 +16,7 @@ import HistoryView from '@/components/HistoryView/HistoryView';
  * Rota: /room/:roomId/finalize (ou acessível via navegação)
  */
 export default function FinalizePage() {
-  const { showToast } = useAvisoDeFeedback();
+  const { showToast } = useAvisoSuperior();
   
   // Hook usado diretamente (não dentro de useEffect)
   const list = useListaDeCompras({
@@ -77,7 +77,7 @@ export default function FinalizePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header contextual com mês atual */}
+      {/* Cabecalho contextual com mês atual */}
       <header className="px-6 py-8 border-b bg-card">
         <div className="flex items-center gap-2 mb-4">
           <ChevronLeft className="h-5 w-5 text-muted-foreground" />
@@ -181,8 +181,8 @@ export default function FinalizePage() {
           </section>
         )}
 
-        {/* Histórico dos Meses Anteriores - Usando componente HistoryView */}
-        <HistoryView
+        {/* Histórico dos Meses Anteriores - Usando componente TelaDeHistorico */}
+        <TelaDeHistorico
           history={list.historico}
           onRemoveRecord={list.removerRegistroDoHistorico}
         />
