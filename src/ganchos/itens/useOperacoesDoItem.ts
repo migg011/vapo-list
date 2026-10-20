@@ -52,7 +52,7 @@ interface ResultadoDasOperacoesDoItem {
   marcarTudoComoComprado: () => Promise<void>;}
 
 const itemDoc = (listId: string, itemId: string) => {
-  if (!db) throw new Error('Firestore not initialized');
+  if (!db) throw new Error('Firestore nao inicializado');
   return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
@@ -515,7 +515,7 @@ const redefinirTudo = useCallback(async () => {
       dados: batchOps,
       escritaDireta: () => {
         const dbOps = items.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala!, it.id), dados: { status: STATUS_DO_ITEM.PENDENTE } }));
-        if (!db) throw new Error('Firestore not initialized');
+        if (!db) throw new Error('Firestore nao inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'medium' },
@@ -550,7 +550,7 @@ const redefinirTudo = useCallback(async () => {
       dados: batchOps,
       escritaDireta: () => {
         const dbOps = items.map((it) => ({ tipo: 'delete' as const, referencia: itemDoc(idDaSala!, it.id) }));
-        if (!db) throw new Error('Firestore not initialized');
+        if (!db) throw new Error('Firestore nao inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'medium' },
@@ -585,7 +585,7 @@ const redefinirTudo = useCallback(async () => {
       dados: batchOps,
       escritaDireta: () => {
         const dbOps = pendingItems.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala!, it.id), dados: { status: STATUS_DO_ITEM.COMPRADO, updatedAt: serverTimestamp() } }));
-        if (!db) throw new Error('Firestore not initialized');
+        if (!db) throw new Error('Firestore nao inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'medium' },

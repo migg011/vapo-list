@@ -4,24 +4,24 @@ import { formatarMes } from '@/utilitarios/formatacao/mes';
 import type { HistoryRecord, Item } from '@/types';
 
 interface PropsDaAplicacaoDeComprasModais {
-  // Reset (uncheck all)
+  // Redefinir (desmarcar tudo)
   resetOpen: boolean;
   onResetClose: () => void;
   onResetConfirm: () => void;
 
-  // Clear All Items (destructive)
+  // Limpar todos os itens (acao destrutiva)
   clearAllItemsOpen: boolean;
   onClearAllItemsClose: () => void;
   onClearAllItemsConfirm: () => void;
 
-  // New Category
+  // Nova categoria
   newCatOpen: boolean;
   newCatName: string;
   onNewCatClose: () => void;
   onNewCatNameChange: (name: string) => void;
   onNewCatConfirm: () => void;
 
-  // Remove Item
+  // Remover o item
   removeItemOpen: boolean;
   removerItem: Item | null;
   onRemoveItemClose: () => void;
@@ -37,7 +37,7 @@ interface PropsDaAplicacaoDeComprasModais {
   onOverwriteClose: () => void;
   onOverwriteConfirm: () => void;
 
-  // Clear After Finalize
+  // Limpar depois de finalizar
   clearAfterFinalizeOpen: boolean;
   clearAfterFinalizeMonth: string | null;
   onClearAfterFinalizeClose: () => void;

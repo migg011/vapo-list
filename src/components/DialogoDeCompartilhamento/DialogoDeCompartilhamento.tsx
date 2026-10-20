@@ -105,7 +105,7 @@ export function DialogoDeCompartilhamento({
    */
   const handleShare = useCallback(async () => {
     if (!inviteLink || !navigator.share) {
-      showToast("Não Suportado — Seu navegador não suporta compartilhamento direto", "success", 2000);
+      showToast("Não Suportado — Seu navegador não suporta compartilhamento direto", "warning", 2000);
       return;
     }
 
@@ -139,7 +139,7 @@ export function DialogoDeCompartilhamento({
     const whatsappUrl = `https://wa.me/?text=${text}`;
     window.open(whatsappUrl, "_blank");
 
-    showToast("✓ Redirecionando — Abrindo WhatsApp...", "success", 1500);
+    showToast("✓ Redirecionando — Abrindo WhatsApp...", "info", 1500);
 
     setIsOpen(false);
   }, [inviteLink, showToast]);

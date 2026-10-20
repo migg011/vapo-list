@@ -100,7 +100,7 @@ export default function AplicacaoDeCompras() {
   const pendingNFCeDataRef = useRef<DadosDaNfce | null>(null);
   const nfcProcessingRef = useRef(false);
 
-  // Stable refs for handleBulkImportItem — avoids stale closure
+  // Referencias estaveis para handleBulkImportItem: evita closure obsoleto
   const sharedListIdRef = useRef(list.idDaSala);
   sharedListIdRef.current = list.idDaSala;
   const itemsRef = useRef(list.itens);
@@ -149,7 +149,7 @@ export default function AplicacaoDeCompras() {
           itemCount: result.items.length,
         });
 
-        // Popular cache de normalização para cada item
+        // Popular o cache de normalizacao de cada item
         if (listId) {
           for (const item of result.items) {
             if (item.rawName) {
@@ -300,7 +300,7 @@ export default function AplicacaoDeCompras() {
               originId: causal.originId,
               updatedAt: serverTimestamp(),
             };
-            if (!db) throw new Error('Firestore not initialized');
+            if (!db) throw new Error('Firestore nao inicializado');
             return updateDoc(doc(db, ...segmentosDoItem(listId, existing.id)), directUpdate as DocumentData);
           },
           ...{ prioridade: 'critical', chaveDeDeduplicacao: `merge:${existing.id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
@@ -334,7 +334,7 @@ export default function AplicacaoDeCompras() {
             };
             if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
             if (item.rawName) directPayload.rawName = item.rawName;
-            if (!db) throw new Error('Firestore not initialized');
+            if (!db) throw new Error('Firestore nao inicializado');
             return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as DocumentData);
           },
           ...{ prioridade: 'critical', chaveDeDeduplicacao: `item:${itemId}` },
@@ -420,7 +420,7 @@ export default function AplicacaoDeCompras() {
     try {
       await adicionarItensDeImpulso(items, listId);
       setReconcileVersion(v => v + 1);
-      // Defer UI update to next frame to avoid jank with large lists
+      // Adia a atualizacao da interface para o proximo quadro: evita travadas com listas grandes
       requestAnimationFrame(() => {
         showToast(`${items.length} ${items.length === 1 ? "item adicionado" : "itens adicionados"} ao histórico`, "success", 3000);
         setImpulseItems(null);

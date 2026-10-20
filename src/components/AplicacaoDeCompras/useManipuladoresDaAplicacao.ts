@@ -84,7 +84,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     } else if (r.kind === 'overwritten') {
       onSetClear({ monthName: r.record.monthName });
     } else if (r.kind === 'error') {
-      // Error toast already shown by useGestaoDoHistorico
+      // O aviso de erro ja foi mostrado por useGestaoDoHistorico
     }
   };
 
@@ -93,7 +93,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     if (r.kind === 'overwritten') {
       showSuccess(`${r.record.monthName} sobrescrito`);
     } else if (r.kind === 'error') {
-      // Error toast already shown
+      // O aviso de erro ja foi mostrado
     }
   };
 

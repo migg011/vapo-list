@@ -84,7 +84,7 @@ async function applySilentUpdate(
         ...markerPayload,
         updatedAt: serverTimestamp(),
       };
-      if (!db) throw new Error('Firestore not initialized');
+      if (!db) throw new Error('Firestore nao inicializado');
       return updateDoc(doc(db, ...segmentosDoItem(listId, listItem.id)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
     },
     ...{ prioridade: "critical", chaveDeDeduplicacao: `reconcile:${listItem.id}` },
@@ -234,7 +234,7 @@ export async function adicionarItensDeImpulso(
               ...markerPayload,
               createdAt: serverTimestamp(),
             };
-            if (!db) throw new Error('Firestore not initialized');
+            if (!db) throw new Error('Firestore nao inicializado');
             return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
           },
           ...{ prioridade: "critical", chaveDeDeduplicacao: `impulse:${itemId}` },

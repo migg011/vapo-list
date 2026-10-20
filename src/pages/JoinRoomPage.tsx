@@ -126,7 +126,7 @@ export function JoinRoomPage() {
 
       // Sucesso → navega imediatamente (zero latência artificial)
       setState("success");
-      showToast("✓ Sala Encontrada — Conectando à sala...", "success", 2000);
+      showToast("✓ Sala Encontrada — Conectando à sala...", "info", 2000);
       navigate("/", { replace: true });
     } catch (err) {
       // Ignora se foi cancelado (desmonte)
@@ -173,12 +173,12 @@ export function JoinRoomPage() {
         setError(errorData);
         setState("error");
 
-        // Handle known error codes from our own throws
+        // Trata os codigos de erro conhecidos dos nossos proprios lançamentos
         if (errorData.code === "invalid_id") {
           showToast("errorData.message — errorData.details", "error", 4000);
           return;
         }
-        // For any other error code, show generic toast
+        // Para qualquer outro codigo de erro, mostra o aviso generico
         showToast("errorData.message ?? \"Erro desconhecido\" — errorData.details", "error", 4000);
         return;
       } else {

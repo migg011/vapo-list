@@ -267,7 +267,7 @@ function extrairQuantidade(tokens: string[]): { qty: number; remaining: string[]
         } else {
           toRemove.add(i);
         }
-        // Consome o proximo token se for uma unidade tecnica (ex.: "2,5kg" → "kg" after "2,5" removed)
+        // Consome o proximo token se for uma unidade tecnica (ex.: "2,5kg" -> "kg" depois de "2,5" removido)
         if (i + 1 < tokens.length && PALAVRAS_DE_UNIDADE_TECNICA.has(tokens[i + 1].toLowerCase())) {
           toRemove.add(i + 1);
         }

@@ -1,4 +1,4 @@
-// Global TypeScript interfaces for the shopping list application
+// Interfaces TypeScript globais do aplicativo de lista de compras
 
 export interface Item {
   id: string;
