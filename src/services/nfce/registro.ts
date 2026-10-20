@@ -1,5 +1,5 @@
 /**
- * NFC-e Document Registry
+ * Registro de NFC-e
  *
  * Registra cada NFC-e processada indexada pela chave de acesso de 44 dígitos.
  * Intercepta reimportação reativa no frontend, oferecendo opções de

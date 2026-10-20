@@ -31,7 +31,7 @@ vi.mock("firebase/firestore", () => ({
   writeBatch: mockWriteBatch,
 }));
 
-/* ────────────────────────── Helpers ──────────────────────── */
+/* ────────────────────────── Auxiliares ──────────────────────── */
 
 import { reconciliarListaComNfce, adicionarItensDeImpulso } from "../reconciliarListaComNfce";
 import type { ParsedItem } from "@/lib/parseSimpleList";
@@ -65,7 +65,7 @@ function makeListItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-/* ────────────────────────── Tests ────────────────────────── */
+/* ────────────────────────── Testes ────────────────────────── */
 
 describe("reconciliarListaComNfce — fluxo de reconciliação", () => {
   beforeEach(() => {

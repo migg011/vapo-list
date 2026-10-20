@@ -4,9 +4,9 @@
  * Cenário: usuário cria item (ID determinístico gerado no cliente), marca como
  * comprado, edita o preço e deleta — TUDO antes da reconexão. O replay deve
  * processar a cadeia em ordem estrita, sem falhas de "document not found" e
- * sem ressuscitar o item (deleteDoc coalesce as mutações anteriores).
+ * sem ressuscitar o item (o deleteDoc faz coalescer as mutações anteriores).
  *
- * Mocks restritos à fronteira Firestore; queue/writeThrough/reconciliation são REAIS.
+ * Mocks restritos à fronteira Firestore; fila/escreverNoFirestore/reconciliacao são REAIS.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -165,14 +165,14 @@ describe("Fluxo 2 — mutações encadeadas offline com ID determinístico", () 
       escritaDireta: () => Promise.resolve(),
     });
 
-    // Coalescência: deleteDoc remove as mutações anteriores no mesmo path.
+    // Coalescência: o deleteDoc remove as mutações anteriores no mesmo caminho.
     expect(await obterQuantidadeDePendentes()).toBe(1);
 
     // Reconexão + replay.
     setOnline();
     await flushReplay();
 
-    // Item deletado definitivamente — nenhuma mutação parcial ressuscitou o doc.
+    // Item deletado definitivamente — nenhuma mutação parcial ressuscitou o documento.
     expect(mockDocs.has(ITEM_PATH)).toBe(false);
     expect(await obterQuantidadeDePendentes()).toBe(0);
   });

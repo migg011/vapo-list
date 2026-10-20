@@ -8,9 +8,9 @@
  * - Toda mutação carrega originId (aba/processo) para rastreamento
  *
  * PONTOS DE GUARDA:
- * - writeThrough: valida a versão antes de gravar
+ * - escreverNoFirestore: valida a versão antes de gravar
  * - onSnapshot: descarta snapshot obsoleto por item
- * - Replay offline: valida a versão antes de reaplicar
+ * - Reprodução offline: valida a versão antes de reaplicar
  * - Hydratação: valida a versão antes de aplicar
  * - Fila offline: valida a versão antes de esvaziar a fila
  */
@@ -44,7 +44,7 @@ export type TipoDeMutacao =
 /**
  * Patch causal carregando autoridade de versão.
  * Nenhum campo financeiro (qty, price, totalPrice) pode estar
- * presente aqui — a derivação financeira é feita pelo reconciliator
+ * presente aqui — a derivação financeira é feita pelo reconciliador
  * no momento da aplicação.
  */
 export interface PatchCausal {

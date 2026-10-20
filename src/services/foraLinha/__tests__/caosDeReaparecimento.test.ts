@@ -2,23 +2,23 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { limparMetricasDeEscrita, registrarEventoDeEscrita, obterEventosDeEscritaRecentes } from '../metricas';
 import { reiniciarBandeirasOffline } from '../bandeirasDeFuncionalidade';
 
-/* ===== Chaos: Item Reappearance Scenarios =====
+/* ===== Caos: Cenários de reaparecimento de item =====
  *
- * 1. Stale cache snapshot: after clearAll + touchRoom, a cache-only snapshot
- *    must NOT overwrite the confirmed server state.
+ * 1. Snapshot de cache obsoleto: depois do clearAll + touchRoom, um snapshot
+ *    apenas do cache NÃO pode sobrescrever o estado confirmado pelo servidor.
  *
- * 2. Initial load cache snapshot: before any server confirmation, a cache
- *    snapshot MUST be accepted (perceived performance).
+ * 2. Snapshot do cache no carregamento inicial: antes de qualquer confirmação
+ *    do servidor, o snapshot do cache DEVE ser aceito (desempenho percebido).
  *
- * 3. Pending writes snapshot: a snapshot with hasPendingWrites=true MUST
- *    always be accepted (user wrote locally).
+ * 3. Snapshot de escritas pendentes: um snapshot com hasPendingWrites=true DEVE
+ *    ser sempre aceito (o usuário escreveu localmente).
  *
- * 4. Server snapshot after clearAll: must be accepted (items empty).
+ * 4. Snapshot do servidor depois do clearAll: deve ser aceito (itens vazios).
  *
- * 5. Replay amplification: stale addItem/updateDoc in the queue after a
- *    clearAll writeBatch MUST NOT recreate deleted items.
+ * 5. Amplificação na reprodução: um addItem/updateDoc obsoleto na fila depois de
+ *    um writeBatch de clearAll NÃO pode recriar itens deletados.
  *
- * 6. Dead letter TTL: stale operations that would amplify must be evicted.
+ * 6. TTL de carta morta: as operações obsoletas que amplificariam o problema devem ser despejadas.
  */
 
 function simulateSnapshotDecision(
@@ -49,7 +49,7 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
     });
 
     it('registra a métrica stale_cache_after_confirmed', () => {
-      // Simulate what the guard does when it discards a stale snapshot
+      // Simula o que a guarda faz ao descartar um snapshot obsoleto
       registrarEventoDeEscrita({
         operationId: `snapshot-items-stale-discard-test`,
         path: 'salas/test/items',
@@ -100,33 +100,33 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
 
   describe('scenario 5: acceptance window ordering', () => {
     it('simula a linha do tempo exata clearAll → touchRoom → instantâneo obsoleto', () => {
-      // Phase 1: Page load, accept cache snapshot
+      // Fase 1: carregamento da página, aceita o snapshot do cache
       expect(simulateSnapshotDecision(true, false, false)).toBe('accept');
 
-      // Phase 2: Server confirms items exist
+      // Fase 2: o servidor confirma que os itens existem
       expect(simulateSnapshotDecision(false, false, false)).toBe('accept');
 
-      // Phase 3: clearAll executes, server confirms empty
+      // Fase 3: o clearAll é executado, o servidor confirma o vazio
       // hasConfirmedFromServer is now true (from phase 2)
 
-      // Phase 4: Server confirms empty items (after delete batch)
+      // Fase 4: o servidor confirma os itens vazios (após o lote de delete)
       expect(simulateSnapshotDecision(false, false, true)).toBe('accept');
 
-      // Phase 5: touchRoom triggers stale cache snapshot
-      // This must be DISCARDED to prevent item reappearance
+      // Fase 5: o touchRoom dispara o snapshot de cache obsoleto
+      // Este DEVE ser DESCARTADO para impedir o reaparecimento do item
       expect(simulateSnapshotDecision(true, false, true)).toBe('discard');
     });
   });
 
   describe('cenário 6: o usuário adiciona item após o clearAll', () => {
     it('aceita instantâneos legítimos de item novo após o clearAll', () => {
-      // Server confirmed empty after clearAll
+      // O servidor confirmou o vazio após o clearAll
       expect(simulateSnapshotDecision(false, false, true)).toBe('accept');
 
-      // User adds new item -> pending write snapshot
+      // O usuário adiciona um item novo -> snapshot de escrita pendente
       expect(simulateSnapshotDecision(true, true, true)).toBe('accept');
 
-      // Server confirms new item
+      // O servidor confirma o novo item
       expect(simulateSnapshotDecision(false, false, true)).toBe('accept');
     });
   });

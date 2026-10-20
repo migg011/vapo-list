@@ -17,7 +17,7 @@ const listeners = new Set<Listener>();
 
 function notify(): void {
   for (const fn of listeners) {
-    try { fn({ ...state }); } catch { /* listener error */ }
+    try { fn({ ...state }); } catch { /* erro do listener */ }
   }
 }
 

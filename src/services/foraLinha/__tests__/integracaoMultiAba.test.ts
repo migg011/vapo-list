@@ -50,7 +50,7 @@ function replayTab(
   for (const write of tab.queuedWrites) {
     const serverDoc = server.documents.get(write.path);
 
-    // Mesma ordem de checks que detectAndReconcile
+    // Mesma ordem de verificações que detectarEReconciliar
     if (!serverDoc) {
       const nextAv = 1;
       server.documents.set(write.path, {
@@ -112,7 +112,7 @@ describe("multi-tab integration — broadcast + authorityVersion", () => {
   });
 
   it("2: tabB enfileira (doc existe), tabA commita, tabB skipa stale", () => {
-    commitWrite(server, tabA, "salas/list/items/item-1", "base"); // doc exists with av=1
+    commitWrite(server, tabA, "salas/list/items/item-1", "base"); // doc existe com av=1
 
     enfileirarEscrita(tabB, "salas/list/items/item-1", "item-B-pending");
     expect(tabB.queuedWrites).toHaveLength(1);
@@ -148,15 +148,15 @@ describe("multi-tab integration — broadcast + authorityVersion", () => {
     const resultsA = replayTab(tabA, server); // serverAv=2
     const resultsB = replayTab(tabB, server); // serverAv=2
 
-    expect(resultsA[0].action).toBe("skip");  // stale: 2<=2
-    expect(resultsB[0].action).toBe("commit"); // fresh: 3>2
+    expect(resultsA[0].action).toBe("skip");  // obsoleto: 2<=2
+    expect(resultsB[0].action).toBe("commit"); // novo: 3>2
   });
 
   it("5: múltiplas escritas obsoletas no mesmo doc são todas puladas", () => {
     commitWrite(server, tabA, "salas/list/items/item-1", "base"); // av=1
 
     enfileirarEscrita(tabB, "salas/list/items/item-1", "stale-1"); // av=0+1=1
-    enfileirarEscrita(tabB, "salas/list/items/item-1", "stale-2"); // av=0+1=1, still 0 since lastKnownServerAv not updated
+    enfileirarEscrita(tabB, "salas/list/items/item-1", "stale-2"); // av=0+1=1, continua 0 pois lastKnownServerAv não foi atualizado
 
     const results = replayTab(tabB, server); // serverAv=1
     expect(results).toHaveLength(2);
@@ -173,8 +173,8 @@ describe("multi-tab integration — broadcast + authorityVersion", () => {
 
     const results = replayTab(tabB, server); // serverAv=1
     expect(results).toHaveLength(2);
-    expect(results[0].action).toBe("skip");   // stale: 1<=1
-    expect(results[1].action).toBe("commit");  // fresh: 6>1
+    expect(results[0].action).toBe("skip");   // obsoleto: 1<=1
+    expect(results[1].action).toBe("commit");  // novo: 6>1
   });
 
   it("7: server state avanca apos cada commit", () => {

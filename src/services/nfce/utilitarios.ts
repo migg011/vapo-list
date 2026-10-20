@@ -58,14 +58,14 @@ export function acumularPorNome(
     const existing = mapa.get(chave);
     if (!existing) {
       const entry = { ...item };
-      // Initialize totalPrice from qty*price on first insert
+      // Inicializa o totalPrice a partir de quantidade*preço na primeira inserção
       if (entry.totalPrice === undefined && entry.price !== undefined) {
         entry.totalPrice = Math.round(entry.qty * entry.price * 100) / 100;
       }
       mapa.set(chave, entry);
       continue;
     }
-    // Accumulate: qty increment + sum of line totals
+    // Acumula: incremento da quantidade + soma dos totais das linhas
     const lineTotal = item.qty * (item.price ?? 0);
     existing.qty += item.qty;
     existing.totalPrice = (existing.totalPrice ?? 0) + lineTotal;

@@ -20,7 +20,7 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
       try {
         parsed = JSON.parse(rawText);
       } catch {
-        // Server returned non-JSON error (e.g. Vercel 500/504 HTML page)
+        // O servidor retornou um erro fora do JSON (ex.: página HTML 500/504 do Vercel)
         if (rawText.startsWith("<!DOCTYPE") || rawText.startsWith("<html")) {
           const statusText = resposta.status === 504
             ? "Servidor não respondeu a tempo (timeout)."

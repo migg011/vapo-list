@@ -1,5 +1,5 @@
 /**
- * NFC-e Document Registry — Types
+ * Registro de NFC-e — Tipos
  *
  * Registra cada nota fiscal processada indexada pela chave de acesso
  * de 44 dígitos, impedindo reimportação duplicada e preservando

@@ -1,9 +1,9 @@
 /**
- * Fluxo 6 — Convergência multi-usuário no replay offline (authorityVersion).
+ * Fluxo 6 — Convergência multi-usuário na reprodução offline (authorityVersion).
  *
  * Dois participantes escrevem no MESMO documento enquanto um deles está
  * offline. A reconciliação usa authorityVersion como autoridade de última
- * escrita: mutações stale são puladas, mutações mais novas vencem, e
+ * escrita: mutações obsoletas são puladas, mutações mais novas vencem, e
  * campos disjuntos convergem sem conflito.
  */
 
@@ -76,7 +76,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
 
     expect(result.action).toBe("skip");
     expect(result.reason).toContain("authorityVersion_stale");
-    // O documento NÃO foi tocado pelo replay de B.
+    // O documento NÃO foi tocado pela reprodução de B.
     expect(mockDocs.get(ITEM_PATH)!.qty).toBe(2);
     expect(mockDocs.get(ITEM_PATH)!.authorityVersion).toBe(7);
   });
@@ -87,7 +87,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     const result = await detectarEReconciliar(ITEM_PATH, T.queuedBefore, ["qty", "price", "totalPrice"], false, 8);
 
     // A última escrita (B) tem autoridade sobre os campos que A alterou depois
-    // do agendamento de B: o replay prossegue (LWW) e aplica o payload de B.
+    // do agendamento de B: a reprodução prossegue (LWW) e aplica o payload de B.
     expect(result.action).toBe("write");
     expect(result.reason).toContain("lww_conflict");
 

@@ -1,5 +1,5 @@
 /**
- * Semantic Normalization Cache
+ * Cache de Normalização Semântica
  *
  * Tabela de mapeamento local que associa permanentemente o nome bruto
  * fiscal (rawName) ao nome canônico humano simplificado gerado pelo
@@ -24,7 +24,7 @@ export interface EntradaDoCacheDeNormalizacao {
   categoryId: string;
   /** Label amigável da categoria. */
   categoryLabel: string;
-  /** Fingerprint canônico para matching. */
+  /** Fingerprint canônico para correspondência. */
   fingerprint: string;
   /** Timestamp do registro. */
   cachedAt: number;
@@ -90,7 +90,7 @@ export function buscarNormalizacao(
 
   if (!entry) return null;
 
-  // Incrementa hit count
+  // Incrementa o contador de acertos
   entry.hitCount++;
   cache[chave] = entry;
   saveCache(roomId, cache);

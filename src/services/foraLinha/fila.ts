@@ -54,7 +54,7 @@ function sumIncrementDeltas(dataA: unknown, dataB: unknown): unknown {
 
 /**
  * Merge de payloads de updateDoc: campos de AMBOS os updates são preservados
- * (last-write-wins por campo), e incrementos (markIncrement) são SOMADOS.
+ * (last-write-wins por campo), e incrementos (marcarIncremento) são SOMADOS.
  * Diferente de sumIncrementDeltas, campos presentes APENAS no payload anterior
  * não são descartados.
  */
@@ -145,7 +145,7 @@ export async function enfileirarEscrita(
         // Coalescência por MERGE de campos — NUNCA descarta campos de updates
         // anteriores. Ex.: update #1 {status:'bought'} + update #2 {price} devem
         // resultar em UM update {status, price}; descartar o anterior perderia
-        // o status. Incrementos (markIncrement) são SOMADOS entre si.
+        // o status. Incrementos (marcarIncremento) são SOMADOS entre si.
         // (Anteriormente: keep-latest-drop-earlier → regressão.)
         op.data = mergeUpdatePayloads(existing.data, op.data);
         const mergedData = op.data as Record<string, unknown> | undefined;

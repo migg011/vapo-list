@@ -1,18 +1,18 @@
 /**
  * CHAOS: Regressão Temporal — audit completo de monotonicidade de estado.
  *
- * Cobre todos os cenários onde um snapshot ou dado STALE pode
+ * Cobre todos os cenários onde um snapshot ou dado OBSOLETO pode
  * sobrescrever um estado mais novo já confirmado.
  *
  * Cenários:
- *   1. Items: stale cache após clearAll (já corrigido — regressão)
- *   2. Historico: stale cache após clearHistory
- *   3. Reconnect: cache snapshot após server confirmation
- *   4. Refresh durante write: stale no bootstrap
- *   5. Replay após delete: stale queue revive itens deletados
- *   6. Multi-tab contention: listener A → delete, listener B → stale snapshot
- *   7. Delayed snapshot: out-of-order arrival
- *   8. Persistence restore: recovery restaura fingerprints obsoletos
+ *   1. Itens: cache obsoleto após clearAll (já corrigido — regressão)
+ *   2. Histórico: cache obsoleto após clearHistory
+ *   3. Reconexão: snapshot do cache após a confirmação do servidor
+ *   4. Recarregamento durante a escrita: cache obsoleto na inicialização
+ *   5. Reprodução após delete: fila obsoleta revive itens deletados
+ *   6. Contenção multi-aba: listener A → delete, listener B → snapshot obsoleto
+ *   7. Snapshot atrasado: chegada fora de ordem
+ *   8. Restauração da persistência: a recuperação restaura fingerprints obsoletos
  *
  * Cada teste valida: nenhum snapshot mais velho sobrescreve estado mais novo.
  */
@@ -20,7 +20,7 @@
 import { describe, it, expect } from 'vitest';
 
 // ============================================================
-// Helpers: simula listeners e estado
+// Auxiliares: simula listeners e estado
 // ============================================================
 
 type SnapMeta = { fromCache: boolean; hasPendingWrites: boolean };
@@ -31,7 +31,7 @@ interface GuardState {
 }
 
 /**
- * Simula o handler CORRIGIDO (com stale snapshot guard) para items.
+ * Simula o manipulador CORRIGIDO (com guarda de snapshot obsoleto) para itens.
  * Igual ao useFirebaseSync.ts:125-165.
  */
 function handleItemsSnap(
@@ -43,7 +43,7 @@ function handleItemsSnap(
     guard.hasConfirmedFromServer = true;
   }
   if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && guard.hasConfirmedFromServer) {
-    return false; // discarded
+    return false; // descartado
   }
   state.items = snap.docs.map(d => d.id);
   return true;
@@ -95,7 +95,7 @@ describe('1. Itens: cache obsoleto após o clearAll (regressão)', () => {
     handleUnsafe({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, s);
     expect(s.items).toEqual([]);
 
-    // Stale cache restaura itens
+    // Cache obsoleto restaura itens
     handleUnsafe({ docs: [{ id: 'A' }, { id: 'B' }, { id: 'C' }], metadata: { fromCache: true, hasPendingWrites: false } }, s);
     expect(s.items).toEqual(['A', 'B', 'C']); // BUG
   });
@@ -148,7 +148,7 @@ describe('2. Historico: stale cache após clearHistory', () => {
 
 describe('4. Reconexão: instantâneo de cache após a confirmação do servidor', () => {
   it('cache snapshot no reconnect é descartado (servidor corrige)', () => {
-    // Timeline: servidor confirmou vazio → reconnect → cache tem itens antigos
+    // Linha do tempo: servidor confirmou vazio → reconexão → cache tem itens antigos
     const s = { items: [] as string[] };
     const g: GuardState = { hasConfirmedFromServer: true };
 
@@ -171,14 +171,14 @@ describe('4. Reconexão: instantâneo de cache após a confirmação do servidor
 
 describe('5. Refresh durante uma escrita', () => {
   it('stale cache no bootstrap não sobrescreve estado recém-carregado', () => {
-    // Simula: página recarregou → cache IndexedDB tem itens antigos
-    // → snapshot fromCache=true chega PRIMEIRO (aceito, bootstrap)
+    // Simula: página recarregou → cache do IndexedDB tem itens antigos
+    // → snapshot fromCache=true chega PRIMEIRO (aceito, na inicialização)
     // → snapshot fromCache=false chega DEPOIS (confirma estado real)
 
     const s = { items: [] as string[] };
     const g: GuardState = { hasConfirmedFromServer: false };
 
-    // Bootstrap: cache tem itens antigos (deletados antes do refresh)
+    // Inicialização: cache tem itens antigos (deletados antes do recarregamento)
     handleItemsSnap({ docs: [{ id: 'A' }], metadata: { fromCache: true, hasPendingWrites: false } }, s, g);
     expect(s.items).toEqual(['A']); // aceito no bootstrap
     expect(g.hasConfirmedFromServer).toBe(false);
@@ -188,7 +188,7 @@ describe('5. Refresh durante uma escrita', () => {
     expect(g.hasConfirmedFromServer).toBe(true);
     expect(s.items).toEqual([]); // estado correto
 
-    // Stale cache não consegue mais restaurar
+    // Cache obsoleto não consegue mais restaurar
     const accepted = handleItemsSnap(
       { docs: [{ id: 'A' }], metadata: { fromCache: true, hasPendingWrites: false } },
       s, g,
@@ -200,32 +200,32 @@ describe('5. Refresh durante uma escrita', () => {
 
 describe('6. Replay após delete', () => {
   it('addItem replayed após clearAll não revive itens (simulado)', () => {
-    // Nota: replay scheduler está DISABLED (HABILITAR_AGENDADOR_DE_REPRODUCAO=false).
-    // Este teste simula o comportamento FUTURO quando replay for ativado.
-    // O replay usa reconciliation que verifica getDoc() antes de escrever.
+    // Nota: o agendador da reprodução está DESABILITADO (HABILITAR_AGENDADOR_DE_REPRODUCAO=false).
+    // Este teste simula o comportamento FUTURO quando a reprodução for ativada.
+    // A reprodução usa a reconciliação, que verifica getDoc() antes de escrever.
     // Se o documento não existe e a operação NÃO é delete, reconciliation
     // retorna action='write' (reconciliação entende que foi criado offline).
     //
-    // Mas com o stale snapshot guard nos items, mesmo que replay crie
+    // Mas com a guarda de snapshot obsoleto nos itens, mesmo que a reprodução crie
     // o documento no Firestore, o onSnapshot vai receber o evento do servidor
-    // (fromCache=false), que é aceito. O stale cache guard não bloqueia
+    // (fromCache=false), que é aceito. A guarda de cache obsoleto não bloqueia
     // eventos legítimos do servidor.
     //
-    // Risco real: se replay cria documento e o onSnapshot recebe
+    // Risco real: se a reprodução cria o documento e o onSnapshot recebe
     // fromCache=true com pendingWrites=false antes do servidor confirmar...
-    // Mas com HABILITAR_RECONCILIACAO=true + replay writeBatch, a reconciliação
-    // verifica o documento atual no servidor via getDoc(), então o replay
+    // Mas com HABILITAR_RECONCILIACAO=true + writeBatch da reprodução, a reconciliação
+    // verifica o documento atual no servidor via getDoc(), então a reprodução
     // só cria o documento se ele não existir (offline creation).
     //
-    // Portanto: replay seguro desde que onSnapshot trate corretamente.
+    // Portanto: a reprodução é segura desde que o onSnapshot trate corretamente.
     const s = { items: [] as string[] };
     const g: GuardState = { hasConfirmedFromServer: true };
 
-    // Replay cria documento no servidor (firebase write)
+    // A reprodução cria o documento no servidor (escrita no Firestore)
     // onSnapshot recebe evento de servidor: fromCache=false
     handleItemsSnap({ docs: [{ id: 'replay-item' }], metadata: { fromCache: false, hasPendingWrites: false } }, s, g);
     expect(s.items).toEqual(['replay-item']); // item replay aparece
-    // Correto — replay foi uma operação legítima
+    // Correto — a reprodução foi uma operação legítima
   });
 });
 
@@ -235,7 +235,7 @@ describe('7. Multi-tab contention', () => {
     // Aba A: clearAll → onSnapshot fromCache=false vazio
     // Aba B: onSnapshot fromCache=true com itens (stale)
     //
-    // Com o guard, a Aba B descarta o stale snapshot e espera o servidor.
+    // Com a guarda, a Aba B descarta o snapshot obsoleto e espera o servidor.
 
     const stateA = { items: ['A', 'B'] as string[] };
     const stateB = { items: ['A', 'B'] as string[] };
@@ -247,7 +247,7 @@ describe('7. Multi-tab contention', () => {
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, stateA, guardA);
     expect(stateA.items).toEqual([]);
 
-    // Aba B: ainda não recebeu server confirmation — cache snapshot aceito
+    // Aba B: ainda não recebeu a confirmação do servidor — snapshot do cache aceito
     handleItemsSnap({ docs: [{ id: 'A' }, { id: 'B' }], metadata: { fromCache: true, hasPendingWrites: false } }, stateB, guardB);
     expect(stateB.items).toEqual(['A', 'B']); // ainda vê itens (pré-sincronização)
 
@@ -255,7 +255,7 @@ describe('7. Multi-tab contention', () => {
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, stateB, guardB);
     expect(stateB.items).toEqual([]); // sincronizou
 
-    // Aba B: cache stale tenta restaurar — DESCARTADO
+    // Aba B: cache obsoleto tenta restaurar — DESCARTADO
     const accepted = handleItemsSnap(
       { docs: [{ id: 'A' }, { id: 'B' }], metadata: { fromCache: true, hasPendingWrites: false } },
       stateB, guardB,
@@ -304,12 +304,12 @@ describe('9. Persistence restore', () => {
   it('recoverRuntimeState não restaura os itens (apenas metadados)', () => {
     // Este teste verifica a assinatura do recoverRuntimeState:
     // Ele restaura cooldowns, resolvedFingerprints, dedupHistory, overflow, metrics.
-    // NÃO restaura items ou history.
+    // NÃO restaura itens nem histórico.
     //
-    // items vêm exclusivamente do onSnapshot → Firestore.
+    // os itens vêm exclusivamente do onSnapshot → Firestore.
     // persistence NÃO tem setItems ou setHistory.
     //
-    // Monotonicidade dos items depende APENAS do guard no onSnapshot.
+    // A monotonicidade dos itens depende APENAS da guarda no onSnapshot.
 
     // O guard no onSnapshot é a ÚNICA barreira necessária para items.
     // Persistence opera em namespace separado (runtime/semantic).
@@ -325,14 +325,14 @@ describe('10. Sequência completa: todas as rotas simultâneas', () => {
     const itemsG: GuardState = { hasConfirmedFromServer: false };
     const histG: GuardState = { hasConfirmedFromServer: false };
 
-    // Bootstrap: todos recebem dados do cache
+    // Inicialização: todos recebem os dados do cache
     handleItemsSnap({ docs: [{ id: 'A' }], metadata: { fromCache: true, hasPendingWrites: false } }, itemsState, itemsG);
     handleHistoricoSnap({ docs: [{ id: 'mes-01' }], metadata: { fromCache: true, hasPendingWrites: false } }, histState, histG);
 
     expect(itemsState.items).toEqual(['A']);
     expect(histState.records).toEqual(['mes-01']);
 
-    // clearAll: servidor confirma vazio nos items
+    // clearAll: o servidor confirma o vazio nos itens
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, itemsState, itemsG);
     expect(itemsState.items).toEqual([]);
 
@@ -340,7 +340,7 @@ describe('10. Sequência completa: todas as rotas simultâneas', () => {
     handleHistoricoSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, histState, histG);
     expect(histState.records).toEqual([]);
 
-    // stale cache tenta restaurar items e historico simultaneamente
+    // cache obsoleto tenta restaurar itens e histórico simultaneamente
     const accepted1 = handleItemsSnap(
       { docs: [{ id: 'A' }], metadata: { fromCache: true, hasPendingWrites: false } },
       itemsState, itemsG,
@@ -358,7 +358,7 @@ describe('10. Sequência completa: todas as rotas simultâneas', () => {
 });
 
 // ============================================================
-// SalaDoc listener
+// listener da SalaDoc
 // ============================================================
 
 type SalaSnap = {
@@ -403,7 +403,7 @@ function handleSalaSnap(
   }
 
   if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && guard.hasConfirmedFromServer) {
-    return false; // discarded
+    return false; // descartado
   }
 
   state.bootstrapConfirmed = true;

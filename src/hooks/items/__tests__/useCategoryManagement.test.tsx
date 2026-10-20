@@ -2,7 +2,7 @@
  * Fluxo 3 — useCategoryManagement: reassign atômico no removeCategory,
  * addCategory case-insensitive e setItemCategory com updater funcional.
  *
- * Mocks na fronteira (firebase/firestore, writeThrough, toasts, prefs);
+ * Mocks na fronteira (firebase/firestore, escreverNoFirestore, toasts, prefs);
  * lógica de derivação (categoryKey, CATEGORIAS_PADRAO) é REAL.
  */
 
@@ -199,7 +199,7 @@ describe("Fluxo 3 — useCategoryManagement", () => {
     expect(next["outro"]).toBe("bebidas");
     expect(getCustomCategories()[key]).toBe("padaria");
 
-    // writeThrough carrega categoryId + editVersion incrementado.
+    // escreverNoFirestore carrega categoryId + editVersion incrementado.
     const { operacao, dados } = writeThroughSpy.mock.calls[0][0] as {
       operacao: string;
       dados: Array<{ data: Record<string, unknown> }>;

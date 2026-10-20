@@ -74,7 +74,7 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
       qtyIdx = i;
       continue;
     }
-    // Also detect fractional quantities like 0,970 (kg items)
+    // Também detecta quantidades fracionárias como 0,970 (itens por kg)
     if (
       numero !== null &&
       numero > 0 &&
@@ -231,7 +231,7 @@ function extractRowWithSpanSelectors(row: Element): ProdutoDaNfce | null {
       }
     }
 
-    // Extract totalPrice separately from TOTAL_SELECTORS
+    // Extrai o totalPrice separadamente de TOTAL_SELECTORS
     let totalPrice: number | undefined;
     const totalEl = row.querySelector(TOTAL_SELECTORS);
     if (totalEl) {
@@ -331,7 +331,7 @@ function extractFromTable(table: Element): ResultadoDaAnalise {
         totalPrice: totalPrice ?? undefined,
       });
     } catch {
-      // Skip malformed row, continue processing remaining items
+      // Ignora a linha malformada e segue processando os demais itens
       continue;
     }
   }
@@ -531,7 +531,7 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
 
   for (const linha of linhas) {
     try {
-      // Try qty x price format first (e.g., "0,970x20,99")
+      // Tenta primeiro o formato quantidade x preço (ex.: "0,970x20,99")
       const m = LINE_PRODUCT_RE.exec(linha);
       if (m) {
         const name = m[2].trim();
@@ -549,7 +549,7 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
         continue;
       }
 
-      // Try simple format (e.g., "1. | Product  2 UN R$ 12,99")
+      // Tenta o formato simples (ex.: "1. | Produto  2 UN R$ 12,99")
       const correspondenciaSimples = LINE_PRODUCT_SIMPLE_RE.exec(linha);
       if (correspondenciaSimples) {
         const name = correspondenciaSimples[2].trim();
@@ -565,7 +565,7 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
         continue;
       }
 
-      // Fallback: name + qty + price without unit
+      // Alternativa: nome + quantidade + preço sem unidade
       const correspondenciaFormatada = SIMPLE_PRODUCT_RE.exec(linha);
       if (correspondenciaFormatada) {
         const name = correspondenciaFormatada[1].trim();
@@ -583,7 +583,7 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
         }
       }
     } catch {
-      // Skip malformed line, continue processing
+      // Ignora a linha malformada e segue processando
       continue;
     }
   }

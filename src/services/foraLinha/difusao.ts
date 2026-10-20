@@ -24,7 +24,7 @@ function openChannel(): void {
       const msg = event.data;
       if (msg.tabId === TAB_ID) return;
       for (const fn of listeners) {
-        try { fn(msg); } catch { /* listener error */ }
+        try { fn(msg); } catch { /* erro do listener */ }
       }
     };
   } catch {
@@ -38,7 +38,7 @@ export function difundirEscrita(msg: Omit<MensagemDeDifusao, 'tabId'>): void {
   if (!channel) return;
   try {
     channel.postMessage({ ...msg, tabId: TAB_ID });
-  } catch { /* broadcast silently fails */ }
+  } catch { /* a difusao falha silenciosamente */ }
 }
 
 export function aoReceberDifusao(fn: BroadcastListener): () => void {

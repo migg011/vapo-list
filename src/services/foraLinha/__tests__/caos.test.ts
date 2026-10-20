@@ -4,17 +4,17 @@ import { limparMetricasDeEscrita, registrarEventoDeEscrita, obterMetricasDeEscri
 import { limparEstadoDeSincronizacao, obterEstadoDeSincronizacao, obterMetricasDeConflito } from '../reconciliacao';
 import { marcarIncremento, marcarInstante, extrairDeltaDeIncremento } from '../serializador';
 
-/* ===== Chaos Scenarios =====
+/* ===== Cenários de caos =====
  *
- * 1. Replay interruption: scheduler para no meio do drain
- * 2. Replay duplicado: mesma operacao processada 2x
- * 3. High-frequency writes: muitas submissoes em curto intervalo
- * 4. Conflict injection: forcando LWW
- * 5. Queue overflow: exceder maxQueueSize
- * 6. Reorder async: writes fora de ordem
+ * 1. Interrupção do replay: o agendador para no meio do drain
+ * 2. Replay duplicado: mesma operação processada 2x
+ * 3. Escritas de alta frequência: muitas submissões em curto intervalo
+ * 4. Injeção de conflito: forçando LWW
+ * 5. Excesso na fila: exceder maxQueueSize
+ * 6. Reordenação assíncrona: escritas fora de ordem
  * 7. Toggle duplicado: mesmo toggle executado 2x
- * 8. Delete apos update: delete remove pending updates
- * 9. Refresh no meio do replay: processing orphan cleanup
+ * 8. Delete após update: o delete remove as updates pendentes
+ * 9. Refresh no meio do replay: limpeza dos órfãos do processamento
  */
 
 describe('chaos — offline queue resilience', () => {

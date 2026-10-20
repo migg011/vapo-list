@@ -1,12 +1,12 @@
 /**
  * ÚNICO teste que percorre simultaneamente os 8 módulos do pipeline causal:
  *
- *   writeThrough → Offline Queue → Replay → Reconciliation
- *   → Dictionary Observer → Semantic Write-back → Authority Guard → Firestore Sync
+ *   escreverNoFirestore → Fila Offline → Reprodução → Reconciliação
+ *   → Observador do Dicionário → Retorno Semântico → Guarda de Autoridade → Sincronização com o Firestore
  *
  * NENHUM outro teste na base cobre todos simultaneamente.
- * Mocks restritos à fronteira Firestore (firebase/firestore + @/lib/firebase + connection);
- * TODO o resto (writeThrough, queue, replay, reconciliation, dictionary,
+ * Mocks restritos à fronteira Firestore (firebase/firestore + @/lib/firebase + conexao);
+ * TODO o resto (escreverNoFirestore, fila, reproducao, reconciliacao, dicionario,
  * writeback, semanticGuard, causalPatch) é implementação real.
  */
 
@@ -14,7 +14,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Item } from "@/types";
 import type { EntradaDoDicionarioSemantico } from "@/services/semantico/tipos";
 
-// ===== Mocks — APENAS na fronteira Firestore + Connection =====
+// ===== Mocks — APENAS na fronteira Firestore + Conexão =====
 
 const mockConnectionState = vi.hoisted(() => ({
   isOnline: false,
@@ -89,7 +89,7 @@ vi.mock("@/services/foraLinha/conexao", () => ({
   verificarConexao: vi.fn(),
 }));
 
-// ===== Imports REAIS (tudo que não é Firebase) =====
+// ===== Importações REAIS (tudo que não é Firebase) =====
 
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { enfileirarEscrita, desenfileirarProxima, concluirEscrita, obterQuantidadeDePendentes } from "@/services/foraLinha/fila";
@@ -105,7 +105,7 @@ import {
 import { enriquecerItemDoDicionario } from "@/services/semantico/gravacaoDeRetorno";
 import { aplicarEnriquecimentoSemanticoSeguro, criarContextoSemantico } from "@/services/financeiro/guardaSemantica";
 
-// ===== Helpers =====
+// ===== Auxiliares =====
 
 const LIST_ID = "e2e-list";
 const ITEM_PATH = `salas/${LIST_ID}/items/item-1`;
@@ -154,7 +154,7 @@ function setOffline(): void {
   mockConnectionState.lastOfflineAt = Date.now();
 }
 
-/** Simula o que replayOperation faz: dequeue → reconciliar → write → complete */
+/** Simula o que a reprodução faz: desenfileirar → reconciliar → gravar → concluir */
 async function flushReplay(): Promise<void> {
   while (true) {
     const op = await desenfileirarProxima();
@@ -207,11 +207,11 @@ describe("semantic-runtime-e2e", () => {
   });
 
   // ================================================================
-  // 1 — Pipeline completo: writeThrough → Queue → Replay → Reconciliation
-  //     → Dictionary Observer → Write-back → Authority Guard → Firestore
+  // 1 — Pipeline completo: escreverNoFirestore → Fila → Reprodução → Reconciliação
+  //     → Observador do Dicionário → Retorno → Guarda de Autoridade → Firestore
   // ================================================================
   it("1: pipeline completo — item offline, replay, enriquecimento, campos financeiros protegidos", async () => {
-    // Evita write coalescing (updateDoc removeria o item write da fila)
+    // Evita a coalescência de escritas (o updateDoc removeria a escrita do item da fila)
     definirBandeiraOffline("HABILITAR_COALESCING_DE_ESCRITAS", false);
 
     // totalPrice divergente de qty x price (NAO financeiramente resolvido):
@@ -239,7 +239,7 @@ describe("semantic-runtime-e2e", () => {
     expect(writeResult.kind).toBe("queued");
     expect(await obterQuantidadeDePendentes()).toBe(1);
 
-    // -- (6+7) Item entra no Dictionary + Observer dispara + (8) Write-back --
+    // -- (6+7) Item entra no Dicionário + Observador dispara + (8) Retorno --
     let enrichmentApplied = false;
     const unsubObs = aoAtualizarDicionario((entry) => {
       enriquecerItemDoDicionario(item, entry, LIST_ID).then((r) => {
@@ -258,7 +258,7 @@ describe("semantic-runtime-e2e", () => {
     setOnline();
     await flushReplay();
 
-    // -- (5+9+10) Reconciliation + Authority Guard + Snapshot persistido --
+    // -- (5+9+10) Reconciliação + Guarda de Autoridade + Snapshot persistido --
     const doc = mockDocs.get(ITEM_PATH);
     expect(doc).toBeDefined();
 
@@ -365,7 +365,7 @@ describe("semantic-runtime-e2e", () => {
   // 6 — aplicarEnriquecimentoSemanticoSeguro bloqueia campos financeiros
   // ================================================================
   it("6: aplicarEnriquecimentoSemanticoSeguro rejeita enrichment que contém qty/price", () => {
-    // Item financeiramente NAO resolvido: o bloqueio ocorre na checagem
+    // Item financeiramente NÃO resolvido: o bloqueio ocorre na checagem
     // de campos financeiros (não na regra de monotonia)
     const item = makeItem({ totalPrice: 15.5 });
     const context = criarContextoSemantico(item);
@@ -387,7 +387,7 @@ describe("semantic-runtime-e2e", () => {
   });
 
   // ================================================================
-  // 7 — registerFromRaw → observer → enrichItemFromDictionary em cadeia
+  // 7 — registrarAPartirDoBruto → observador → enriquecerItemDoDicionario em cadeia
   // ================================================================
   it("7: registerFromRaw → onDictionaryUpdate → enrichItemFromDictionary → aplicarEnriquecimentoSemanticoSeguro", async () => {
     // totalPrice divergente de qty x price: enrichment semântico pode aplicar
@@ -419,7 +419,7 @@ describe("semantic-runtime-e2e", () => {
   });
 
   // ================================================================
-  // 9 — enrichItemFromDictionary offline + replay = campos financeiros intactos
+  // 9 — enriquecerItemDoDicionario offline + reprodução = campos financeiros intactos
   // ================================================================
   it.skip("9: enrichItemFromDictionary online → qty/price/totalPrice intactos após writeThrough", async () => {
     definirBandeiraOffline("HABILITAR_COALESCING_DE_ESCRITAS", false);

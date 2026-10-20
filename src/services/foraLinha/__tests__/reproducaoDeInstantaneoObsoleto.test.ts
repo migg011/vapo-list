@@ -1,16 +1,16 @@
 /**
- * REPRODUÇÃO + VALIDAÇÃO: Stale cache snapshot guard.
+ * REPRODUÇÃO + VALIDAÇÃO: guarda de snapshot obsoleto do cache.
  *
  * O bug: após clearAll (writeBatch confirmado → onSnapshot vazio),
  * o Firestore SDK com persistentLocalCache pode reler do IndexedDB
  * e disparar um onSnapshot com itens OBSOLETOS.
  *
- * O handler ORIGINAL em useFirebaseSync.ts aceitava TODO snapshot
+ * O manipulador ORIGINAL em useFirebaseSync.ts aceitava TODO snapshot
  * incondicionalmente via setItems(remote). O FIX adicionou um guard
  * que descarta snapshots fromCache=true sem pendingWrites após a
  * primeira confirmação do servidor.
  *
- * FIX implementado em useFirebaseSync.ts (stale snapshot guard):
+ * CORREÇÃO implementada em useFirebaseSync.ts (guarda de snapshot obsoleto):
  *   let hasConfirmedFromServer = false;
  *   ...
  *   if (!snap.metadata.fromCache) { hasConfirmedFromServer = true; }
@@ -33,7 +33,7 @@ function simulateOriginalHandler(
 }
 
 /**
- * Simula o handler CORRIGIDO (com stale snapshot guard) — igual ao useFirebaseSync.ts.
+ * Simula o manipulador CORRIGIDO (com guarda de snapshot obsoleto) — igual ao useFirebaseSync.ts.
  */
 function simulateFixedHandler(
   snap: SimulatedSnapshot,
@@ -74,7 +74,7 @@ describe('repro: handler ORIGINAL aceita stale cache (BUG)', () => {
     );
     expect(state.items).toEqual([]); // clearAll confirmado
 
-    // BUG: stale cache sobrescreve estado vazio
+    // DEFEITO: cache obsoleto sobrescreve o estado vazio
     simulateOriginalHandler(
       { docs: [{ id: 'A' }, { id: 'B' }, { id: 'C' }], metadata: { fromCache: true, hasPendingWrites: false } },
       state,
@@ -159,7 +159,7 @@ describe('validação: handler CORRIGIDO (com guard)', () => {
     const state = { items: [] as string[] };
     const ctx = { hasConfirmedFromServer: false };
 
-    // Bootstrap via cache
+    // Inicialização via cache
     expect(simulateFixedHandler(
       { docs: [{ id: 'A' }, { id: 'B' }], metadata: { fromCache: true, hasPendingWrites: false } },
       state, ctx,
@@ -179,7 +179,7 @@ describe('validação: handler CORRIGIDO (com guard)', () => {
     )).toBe(true);
     expect(state.items).toEqual([]);
 
-    // Stale cache: DESCARTADO — items não voltam
+    // Cache obsoleto: DESCARTADO — os itens não voltam
     expect(simulateFixedHandler(
       { docs: [{ id: 'A' }, { id: 'B' }], metadata: { fromCache: true, hasPendingWrites: false } },
       state, ctx,
@@ -198,14 +198,14 @@ describe('validação: handler CORRIGIDO (com guard)', () => {
     const state = { items: ['A'] as string[] };
     const ctx = { hasConfirmedFromServer: true };
 
-    // Reconnect: primeiro snapshot pode vir do cache (antes do servidor responder)
-    // Este snapshot é LEGÍTIMO se não tem server confirmation MAIS RECENTE
+    // Reconexão: o primeiro snapshot pode vir do cache (antes de o servidor responder)
+    // Este snapshot é LEGÍTIMO se não tem confirmação do servidor MAIS RECENTE
     // Como hasConfirmedFromServer=true e fromCache=true mas sem pendingWrites,
-    // este snapshot seria descartado pelo guard... o que é INCORRETO para reconnect.
+    // este snapshot seria descartado pela guarda... o que é INCORRETO para a reconexão.
     //
     // Mas este caso é aceitável porque:
     // 1. O servidor vai enviar o snapshot correto logo em seguida
-    // 2. Descartar o cache snapshot no reconnect é seguro (eventual consistency)
+    // 2. Descartar o snapshot do cache na reconexão é seguro (consistência eventual)
     // 3. O servidor sempre tem a verdade final
     //
     // Se o usuário adicionou itens em outra aba, o servidor vai enviar esses itens.

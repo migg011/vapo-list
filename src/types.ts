@@ -131,7 +131,7 @@ export interface HistoryRecord {
 
 /**
  * Payload estruturado de mutação para Firestore.
- * Substitui Record<string, unknown> em toda a cadeia writeThrough/reconciliator.
+ * Substitui Record<string, unknown> em toda a cadeia escreverNoFirestore/reconciliador.
  */
 export interface WritePayload {
   /** Identificador do item (usado em setDoc). */

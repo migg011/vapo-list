@@ -17,7 +17,7 @@ export function aoAtualizarDicionario(cb: DictionaryObserver): () => void {
 
 function notifyObservers(entrada: EntradaDoDicionarioSemantico): void {
   for (const cb of observers) {
-    try { cb(entrada); } catch { /* observer isolation */ }
+    try { cb(entrada); } catch { /* isolamento do observador */ }
   }
 }
 

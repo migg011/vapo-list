@@ -295,12 +295,55 @@ domínio semântico inteiro.
 - **Código morto removido:** o histórico de revisões do dicionário e a hidratação L2
   dependiam de `ENABLE_REVISION_HISTORY`/`ENABLE_HYDRATION_ON_BOOT`, bandeiras que
   não existiam em nenhum registro (morreram na fase 4 com a IA) — as guardas sempre
-  retornavam `false`.
+  retornavam `false`. **Correção (auditoria de 20/10/2026):** foram removidas **as
+  guardas**, não o código inteiro. `hidratarEntradasPrincipais` sobrevive e passou a
+  funcionar de fato (antes devolvia `[]` sempre), e `EntradaDoDicionarioSemantico.revision`
+  / `InstantaneaDaRevisao` continuam declarados em `semantico/tipos.ts` — mas nada
+  os escreve ou lê. Registrado em §11 do AGENTS.md como pendência da fase 13.
 - **Lição:** converter 30+ chamadas de assinatura posicional para objeto não é
   seguro por regex — o casamento de parênteses precisa respeitar strings e templates,
   e a busca da próxima ocorrência não pode recair na chamada já convertida. O
   compilador é o oráculo: `Expected 1 arguments, but got 5` apontando cada chamada
   que sobrou.
+
+### Auditoria das fases 0–6 (✅ 20/10/2026)
+
+- **Escopo:** revisão das 9 fases concluídas, buscando erro de lógica introduzido
+  por codemod e requisito do AGENTS.md não cumprido.
+- **Achado 1 — cobertura perdida:** a remoção da IA (fase 4, `9ada95e`) apagou
+  `fase5/6/7/8.test.ts` (1.716 linhas, 174 testes). Parte deles cobria código que
+  **sobreviveu** — 15 funções em produção ficaram sem nenhum teste
+  (`removerAcentos`, `removerCaracteresInvisiveis`, `recolherEspacosEmBranco`,
+  `ehEan`, `buscarNoFirestore`, `buscarNoFirestorePorEan`,
+  `atualizarOuInserirNoFirestore`, `obterRelatorioSemantico`,
+  `obterFingerprintsPrincipais`, `obterCategoriasDeReservaPrincipais`,
+  `obterTempoMedioDeBusca`, `obterContagemDeEscaladasDeConfianca`,
+  `obterContagemDeDivergencias`, `obterTaxaDeAcertoDaCamada1`,
+  `obterCrescimentoDoDicionario`).
+  **Restaurado** em 5 arquivos novos, sem trazer de volta nada da IA:
+  `semantico/__tests__/utilitariosDeTexto.test.ts` (11),
+  `semantico/__tests__/dicionario.test.ts` (15),
+  `semantico/__tests__/repositorio.test.ts` (16),
+  `semantico/__tests__/metricas.test.ts` (14),
+  `semantico/__tests__/deduplicacao.test.ts` (7) — 63 testes.
+- **Achado 2 — comentários em inglês:** a regra contínua §1.8 (comentários, JSDoc e
+  descrições de teste em PT-BR) **não fora cumprida nas fases 5 e 6**. 61 comentários
+  e JSDoc ainda em inglês nos domínios `foraLinha` e `nfce` foram traducidos
+  (`Chaos Scenarios` → `Cenários de caos`, `Helpers` → `Auxiliares`,
+  `Semantic Normalization Cache` → `Cache de Normalização Semântica`, etc.).
+- **Achado 3 — documentação imprecisa:** o AGENTS.md afirmava que o código morto da
+  fase 6 havia sido removido; na verdade só as guardas foram removidas. Corrigido
+  em §11 e §5.
+- **Verificado e sem ação:** o mock de `escreverNoFirestore` que devolve `undefined`
+  em `nfce/__tests__/fluxoDeReconciliacao.test.ts` é **pré-existente** (verificado no
+  commit da fase 3) — o `TypeError` é engolido pelo `Promise.allSettled` e
+  `touchRoom` nunca roda; registrado como pendência. A guarda semântica
+  (`financeiro/guardaSemantica.ts`), invariante financeira crítica, está bem coberta
+  por `caosDaGuardaSemantica.test.ts`, `edicaoManualFinanceira.test.ts` e
+  `runtimeSemanticoPontaAPonta.test.ts`.
+- **Lição:** quando um codemod apaga um arquivo de teste junto com o código, a
+  mensagem do commit precisa dizer **o que o teste cobria além do código removido** —
+  a auditoria de fases passa a ser a única forma de recuperar a cobertura.
 
 ## 6. Como propor um nome novo
 

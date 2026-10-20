@@ -67,7 +67,7 @@ describe("Isolamento da fila por sala (Fluxo 1)", () => {
     const roomB = await obterEscritasPendentesPorSala("ROOM-B");
     expect(roomB).toHaveLength(0);
 
-    // Após reconexão, o replay drena para os documentos da ROOM-A — nunca ROOM-B.
+    // Após reconexão, a reprodução drena para os documentos da ROOM-A — nunca ROOM-B.
     const pending = await obterEscritasPendentesPorSala("ROOM-A");
     expect(pending.every((w) => w.path.startsWith("salas/ROOM-A/items/"))).toBe(true);
   });

@@ -16,7 +16,7 @@ let running = false;
 let pollingTimer: ReturnType<typeof setTimeout> | null = null;
 const POLL_INTERVAL_MS = 3000;
 const MAX_CONCURRENT = 5;
-const DEAD_LETTER_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const DEAD_LETTER_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
 const BATCH_CHUNK_SIZE = 500;
 
 type BatchEntry = { type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> };
@@ -78,7 +78,7 @@ function poll(): void {
     try {
       await drainQueue();
     } catch {
-      // scheduler loop continues regardless
+      // o laço do agendador continua de qualquer forma
     }
     poll();
   }, POLL_INTERVAL_MS);
@@ -129,7 +129,7 @@ async function drainQueue(): Promise<void> {
 
 async function replayOperation(op: OperacaoDeEscrita): Promise<void> {
   try {
-    // Integrity check: verify SHA-256 hash before processing
+    // Verificação de integridade: verifica o hash SHA-256 antes de processar
     if (op.dataIntegrityHash) {
       const rawData = op.data as Record<string, unknown> | undefined;
       const av = rawData?.authorityVersion as number | undefined;

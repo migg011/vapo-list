@@ -76,7 +76,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
         }
       }
     } catch {
-      // non-critical
+      // não crítico
     }
   }
 
@@ -90,8 +90,8 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
       registerEanMapping(ean, item.name);
     }
 
-    // Negative prices (discounts, taxes, service charges): pass through directly
-    // without validation, so they contribute correctly to the receipt total.
+    // Preços negativos (descontos, impostos, taxas de serviço): passam direto
+    // sem validação, para que contribuam corretamente com o total da nota.
     if (
       (item.price !== undefined && item.price !== null && Number.isFinite(item.price) && item.price < 0) ||
       (item.totalPrice !== undefined && item.totalPrice !== null && Number.isFinite(item.totalPrice) && item.totalPrice < 0 &&
