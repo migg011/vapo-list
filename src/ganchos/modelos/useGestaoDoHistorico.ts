@@ -52,11 +52,11 @@ class ErroDeRegistroExistente extends Error {
 }
 
 const historicoDoc = (id: string, hid: string) => {
-  if (!db) throw new Error('Firestore nao inicializado');
+  if (!db) throw new Error('Firestore não inicializado');
   return doc(db, ...segmentosDoHistorico(id, hid));
 };
 const itemDoc = (listId: string, itemId: string) => {
-  if (!db) throw new Error('Firestore nao inicializado');
+  if (!db) throw new Error('Firestore não inicializado');
   return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
@@ -158,7 +158,7 @@ export function useGestaoDoHistorico(
         dados: batchOps,
         escritaDireta: () => {
           const dbOps = currentItems.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala, it.id), dados: { status: STATUS_DO_ITEM.PENDENTE } }));
-          if (!db) throw new Error('Firestore nao inicializado');
+          if (!db) throw new Error('Firestore não inicializado');
           return executarLoteEmPartes(db, dbOps);
         },
         ...{ prioridade: 'low' },
@@ -188,7 +188,7 @@ export function useGestaoDoHistorico(
 
     setIsFinalizing(true);
     try {
-      if (!db) throw new Error('Firestore nao inicializado');
+      if (!db) throw new Error('Firestore não inicializado');
       await runTransaction(db, async (tx) => {
         const ref = historicoDoc(idDaSala, monthKey);
         const existingInTxn = await tx.get(ref);
@@ -237,7 +237,7 @@ export function useGestaoDoHistorico(
       dados: historyOps,
       escritaDireta: () => {
         const dbOps = currentHistory.map((h) => ({ tipo: 'delete' as const, referencia: historicoDoc(idDaSala, h.id) }));
-        if (!db) throw new Error('Firestore nao inicializado');
+        if (!db) throw new Error('Firestore não inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'low' },

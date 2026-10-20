@@ -195,21 +195,21 @@ async function replayOperation(op: OperacaoDeEscrita): Promise<void> {
 
     switch (op.operation) {
       case 'setDoc': {
-        if (!db) throw new Error('Firestore nao inicializado');
+        if (!db) throw new Error('Firestore não inicializado');
         const segments = parsePath(op.path);
         const ref = doc(db, segments[0], ...segments.slice(1));
         await setDoc(ref, data as Record<string, unknown>, { merge: true });
         break;
       }
       case 'updateDoc': {
-        if (!db) throw new Error('Firestore nao inicializado');
+        if (!db) throw new Error('Firestore não inicializado');
         const segments = parsePath(op.path);
         const ref = doc(db, segments[0], ...segments.slice(1));
         await updateDoc(ref, data as Record<string, import('firebase/firestore').FieldValue>);
         break;
       }
       case 'deleteDoc': {
-        if (!db) throw new Error('Firestore nao inicializado');
+        if (!db) throw new Error('Firestore não inicializado');
         const segments = parsePath(op.path);
         const ref = doc(db, segments[0], ...segments.slice(1));
         await deleteDoc(ref);

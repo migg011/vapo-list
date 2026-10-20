@@ -13,7 +13,7 @@ import {
 import type { PreferenciasDoUsuario, EntradaDePreferenciaDoUsuario } from '@/services/categorizacao/tipos';
 
 const ROOM_DOC = (roomId: string) => {
-  if (!db) throw new Error('Firestore nao inicializado');
+  if (!db) throw new Error('Firestore não inicializado');
   return doc(db, COLECAO_SALAS, roomId);
 };
 

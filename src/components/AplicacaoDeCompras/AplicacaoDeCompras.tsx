@@ -300,7 +300,7 @@ export default function AplicacaoDeCompras() {
               originId: causal.originId,
               updatedAt: serverTimestamp(),
             };
-            if (!db) throw new Error('Firestore nao inicializado');
+            if (!db) throw new Error('Firestore não inicializado');
             return updateDoc(doc(db, ...segmentosDoItem(listId, existing.id)), directUpdate as DocumentData);
           },
           ...{ prioridade: 'critical', chaveDeDeduplicacao: `merge:${existing.id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
@@ -334,7 +334,7 @@ export default function AplicacaoDeCompras() {
             };
             if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
             if (item.rawName) directPayload.rawName = item.rawName;
-            if (!db) throw new Error('Firestore nao inicializado');
+            if (!db) throw new Error('Firestore não inicializado');
             return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as DocumentData);
           },
           ...{ prioridade: 'critical', chaveDeDeduplicacao: `item:${itemId}` },

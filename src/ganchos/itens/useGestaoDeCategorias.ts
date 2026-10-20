@@ -30,11 +30,11 @@ type AtualizadorDeCategoriasCustomizadas =
   | ((prev: Record<string, string>) => Record<string, string>);
 
 const salaDoc = (id: string) => {
-  if (!db) throw new Error('Firestore nao inicializado');
+  if (!db) throw new Error('Firestore não inicializado');
   return doc(db, COLECAO_SALAS, id);
 };
 const itemDoc = (listId: string, itemId: string) => {
-  if (!db) throw new Error('Firestore nao inicializado');
+  if (!db) throw new Error('Firestore não inicializado');
   return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
@@ -98,7 +98,7 @@ export function useGestaoDeCategorias(
           { tipo: 'update' as const, referencia: itemDoc(idDaSala!, id), dados: { categoryId, updatedAt: serverTimestamp() } as Record<string, unknown> },
         ];
         const { executarLoteEmPartes } = await import('@/biblioteca/utilitariosDeLote');
-        if (!db) throw new Error('Firestore nao inicializado');
+        if (!db) throw new Error('Firestore não inicializado');
         await executarLoteEmPartes(db, batch);
       },
       ...{ prioridade: 'medium' },
@@ -165,7 +165,7 @@ export function useGestaoDeCategorias(
           })),
         ];
         const { executarLoteEmPartes } = await import('@/biblioteca/utilitariosDeLote');
-        if (!db) throw new Error('Firestore nao inicializado');
+        if (!db) throw new Error('Firestore não inicializado');
         await executarLoteEmPartes(db, batch);
       },
       ...{ prioridade: 'low' },
