@@ -1,27 +1,27 @@
 import { doc, setDoc, getDoc, updateDoc, serverTimestamp, writeBatch } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import {
   COLECAO_MAPEAMENTOS_DE_PRODUTO,
   caminhoDoItem,
   segmentosDoItem,
 } from "@/services/persistencia/caminhos";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
-import { touchRoom } from "@/lib/firebaseUtils";
+import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
-import { normalizeForDedupSorted } from "@/lib/textUtils";
+import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import type { Item, WritePayload } from "@/types";
-import type { ParsedItem } from "@/lib/parseSimpleList";
-import { getDb } from "@/lib/firebase";
+import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
+import { obterFirestore } from "@/biblioteca/firebase";
 import { gerarChave } from "@/services/semantico/mapeamentosDeProduto";
 
 export interface CorrespondenciaDaNfce {
-  nfceItem: ParsedItem;
+  nfceItem: ItemAnalisado;
   listItem: Item;
 }
 
 export interface ResultadoDaReconciliacao {
   matched: CorrespondenciaDaNfce[];
-  impulses: ParsedItem[];
+  impulses: ItemAnalisado[];
 }
 
 const UNIT_NUM_RE = /\b\d+(?:[.,]\d+)?\s*(?:kg|g|mg|ml|l|lt|lts|un|und|unid|unidade|cx|pct|pc)\b/gi;
@@ -61,7 +61,7 @@ function safeContainmentMatch(nfceName: string, listItem: Item): boolean {
 async function applySilentUpdate(
   listId: string,
   listItem: Item,
-  nfceItem: ParsedItem,
+  nfceItem: ItemAnalisado,
 ): Promise<void> {
   const newVersion = (listItem.authorityVersion ?? 0) + 1;
   const originId = `reconcile-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -94,16 +94,16 @@ async function applySilentUpdate(
     console.warn("[reconcileListWithNFCe] Falha ao atualizar", listItem.name, result.error);
   }
 
-  touchRoom(listId);
+  marcarSalaAtiva(listId);
 }
 
 export async function reconciliarListaComNfce(
-  nfceItems: ParsedItem[],
+  nfceItems: ItemAnalisado[],
   activeList: Item[],
   listId: string,
 ): Promise<ResultadoDaReconciliacao> {
   const matched: CorrespondenciaDaNfce[] = [];
-  const impulses: ParsedItem[] = [];
+  const impulses: ItemAnalisado[] = [];
 
   const fingerprintMap = new Map<string, Item>();
   const matchedListIds = new Set<string>();
@@ -120,8 +120,8 @@ export async function reconciliarListaComNfce(
     if (match && matchedListIds.has(match.id)) match = undefined;
 
     if (!match) {
-      const dedupKey = normalizeForDedupSorted(nfceItem.name);
-      match = activeList.find((li) => !matchedListIds.has(li.id) && normalizeForDedupSorted(li.name) === dedupKey);
+      const dedupKey = normalizarOrdenadoParaDeduplicar(nfceItem.name);
+      match = activeList.find((li) => !matchedListIds.has(li.id) && normalizarOrdenadoParaDeduplicar(li.name) === dedupKey);
     }
 
     if (!match) {
@@ -147,7 +147,7 @@ export async function reconciliarListaComNfce(
 
 async function ensureProductMapping(rawName: string): Promise<void> {
   try {
-    const db = getDb();
+    const db = obterFirestore();
     const chave = gerarChave(rawName);
     const docRef = doc(db, COLECAO_MAPEAMENTOS_DE_PRODUTO, chave);
     const docSnap = await getDoc(docRef);
@@ -165,7 +165,7 @@ async function ensureProductMapping(rawName: string): Promise<void> {
 }
 
 export async function adicionarItensDeImpulso(
-  items: ParsedItem[],
+  items: ItemAnalisado[],
   listId: string,
 ): Promise<void> {
   if (!db) throw new Error('Firestore não inicializado');
@@ -244,5 +244,5 @@ export async function adicionarItensDeImpulso(
     }
   }
 
-  touchRoom(listId);
+  marcarSalaAtiva(listId);
 }

@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2, AlertCircle } from 'lucide-react';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
 import { exportarHistoricoEmPdf } from '@/services/analises/exportacao';
@@ -241,7 +241,7 @@ export default function FinalizeMonthView({
                       </div>
                       <div className={styles.historyCardRight}>
                         <span className={styles.historyCardSpend}>
-                          {formatBRL(rec.totalSpent)}
+                          {formatarMoeda(rec.totalSpent)}
                         </span>
                         <span className={styles.historyCardSpendLabel}>gasto total</span>
                         <span className={styles.historyCardArrow}>

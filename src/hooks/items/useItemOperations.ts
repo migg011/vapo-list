@@ -8,29 +8,29 @@ import {
   increment,
   collection,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import {
   caminhoDoItem,
   caminhoDaColecaoDeItens,
   segmentosDoItem,
   segmentosDaColecaoDeItens,
 } from "@/services/persistencia/caminhos";
-import { executeChunkedBatch } from "@/lib/batchUtils";
+import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { marcarInstante } from "@/services/foraLinha/serializador";
 import { categorizar } from "@/services/categorizacao/categorizador";
 import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
-import { validateItemName, sanitizePrice, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utils/validation/validateItemName";
-import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
+import { validarNomeDoItem, sanitizarPreco, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utilitarios/validacao/nomeDoItem";
+import { criarPayloadDoItem } from "@/utilitarios/validacao/payloadDoItem";
 import { STATUS_DO_ITEM } from "@/constants/categories";
-import { touchRoom } from "@/lib/firebaseUtils";
+import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { normalizarNomeDeProdutoSincrono } from "@/services/semantico/normalizador";
 import { salvarMapeamentoDeProduto } from "@/services/semantico/mapeamentosDeProduto";
 import { reconciliarPatchCausal } from "@/services/financeiro/reconciliador";
 import { criarPatchCausal } from "@/services/financeiro/patchCausal";
 import type { Item, AddItemResult, WritePayload } from "@/types";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
-import { normalizeForDedupSorted } from "@/lib/textUtils";
+import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import type { ResultadoDaConsultaDaNfce } from "@/services/nfce/tipos";
 
 interface UseItemOperationsOptions {
@@ -171,7 +171,7 @@ export function useItemOperations(
 
   const addItem = useCallback(
     async (name: string, fallbackCategoryId: string, suggestedQty?: number): Promise<AddItemResult> => {
-      const validation = validateItemName(name);
+      const validation = validarNomeDoItem(name);
       if (!validation.valid) return { kind: "error", error: validation.error ?? "Nome inválido" };
       if (!ready) return { kind: "error", error: "Lista não disponível" };
 
@@ -188,11 +188,11 @@ export function useItemOperations(
       const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const categoryId = rawCategoryId.toLowerCase();
       const canonicalName = normalized.nomeCanonico || displayName;
-      const canonicalKey = normalizeForDedupSorted(canonicalName);
+      const canonicalKey = normalizarOrdenadoParaDeduplicar(canonicalName);
 
       const existing = itemsRef.current.find((it) => {
         const itCanonical = it.canonicalName || it.name;
-        const itKey = normalizeForDedupSorted(itCanonical);
+        const itKey = normalizarOrdenadoParaDeduplicar(itCanonical);
         return itKey === canonicalKey && it.categoryId.toLowerCase() === categoryId;
       });
 
@@ -238,7 +238,7 @@ export function useItemOperations(
             }
             return;
           }
-          touchRoom(sharedListId!);
+          marcarSalaAtiva(sharedListId!);
           setHighlightedId(existing.id);
           setTimeout(() => setHighlightedId(null), 1200);
           successToast(`+1 ${displayName}`);
@@ -258,7 +258,7 @@ export function useItemOperations(
       const itemId = newItemRef.id;
 
       const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
-      const payload = createItemPayload(itemId, displayName, categoryId ?? "outros", finalQty, STATUS_DO_ITEM.PENDENTE, undefined);
+      const payload = criarPayloadDoItem(itemId, displayName, categoryId ?? "outros", finalQty, STATUS_DO_ITEM.PENDENTE, undefined);
       if (!payload) {
         errorToast("Falha ao normalizar item");
         return { kind: "error", error: "Falha ao normalizar dados" };
@@ -291,7 +291,7 @@ export function useItemOperations(
           }
           return;
         }
-        touchRoom(sharedListId!);
+        marcarSalaAtiva(sharedListId!);
         setHighlightedId(itemId);
         setTimeout(() => setHighlightedId(null), 1200);
         successToast(`${displayName} adicionado`);
@@ -328,7 +328,7 @@ export function useItemOperations(
         }
         return;
       }
-      touchRoom(sharedListId!);
+      marcarSalaAtiva(sharedListId!);
       successToast(`${item.name} removido`);
     });
   }, [sharedListId, ready, errorToast, successToast, removeOptimistically, restoreItem]);
@@ -367,7 +367,7 @@ export function useItemOperations(
         }
         return;
       }
-      successToast("Quantidade atualizada"); touchRoom(sharedListId!);
+      successToast("Quantidade atualizada"); marcarSalaAtiva(sharedListId!);
     });
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
@@ -400,13 +400,13 @@ export function useItemOperations(
       } catch {
         successToast("Nome atualizado");
       }
-      touchRoom(sharedListId!);
+      marcarSalaAtiva(sharedListId!);
     });
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const updatePrice = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
-    const safe = sanitizePrice(price);
+    const safe = sanitizarPreco(price);
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
     const causal = criarPatchCausal(item, 'price_change', { price: safe });
@@ -439,7 +439,7 @@ export function useItemOperations(
         }
         return;
       }
-      if (reconciled.payloadDeEscrita.price !== null) { successToast("Preço atualizado"); touchRoom(sharedListId!); }
+      if (reconciled.payloadDeEscrita.price !== null) { successToast("Preço atualizado"); marcarSalaAtiva(sharedListId!); }
     });
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
@@ -465,7 +465,7 @@ export function useItemOperations(
         }
         return;
       }
-      successToast("Item atualizado"); touchRoom(sharedListId!);
+      successToast("Item atualizado"); marcarSalaAtiva(sharedListId!);
     });
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
@@ -491,7 +491,7 @@ export function useItemOperations(
         }
         return;
       }
-      successToast("Item atualizado"); touchRoom(sharedListId!);
+      successToast("Item atualizado"); marcarSalaAtiva(sharedListId!);
     });
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
@@ -517,9 +517,9 @@ const resetAll = useCallback(async () => {
       operacao: 'writeBatch',
       dados: batchOps,
       escritaDireta: () => {
-        const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: STATUS_DO_ITEM.PENDENTE } }));
+        const dbOps = items.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(sharedListId!, it.id), dados: { status: STATUS_DO_ITEM.PENDENTE } }));
         if (!db) throw new Error('Firestore not initialized');
-        return executeChunkedBatch(db, dbOps);
+        return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'medium' },
     });
@@ -531,7 +531,7 @@ const resetAll = useCallback(async () => {
       return;
     }
     successToast("Lista resetada");
-    touchRoom(sharedListId!);
+    marcarSalaAtiva(sharedListId!);
   }, [sharedListId, ready, errorToast, successToast, items, applyPatch, revertPatch, nextEditVersion]);
 
   const clearAll = useCallback(async () => {
@@ -552,9 +552,9 @@ const resetAll = useCallback(async () => {
       operacao: 'writeBatch',
       dados: batchOps,
       escritaDireta: () => {
-        const dbOps = items.map((it) => ({ type: 'delete' as const, ref: itemDoc(sharedListId!, it.id) }));
+        const dbOps = items.map((it) => ({ tipo: 'delete' as const, referencia: itemDoc(sharedListId!, it.id) }));
         if (!db) throw new Error('Firestore not initialized');
-        return executeChunkedBatch(db, dbOps);
+        return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'medium' },
     });
@@ -563,7 +563,7 @@ const resetAll = useCallback(async () => {
       return;
     }
     successToast("Lista limpa");
-    touchRoom(sharedListId!);
+    marcarSalaAtiva(sharedListId!);
   }, [sharedListId, ready, errorToast, successToast, items, removeOptimistically]);
 
   const markAllBought = useCallback(async () => {
@@ -587,9 +587,9 @@ const resetAll = useCallback(async () => {
       operacao: 'writeBatch',
       dados: batchOps,
       escritaDireta: () => {
-        const dbOps = pendingItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: STATUS_DO_ITEM.COMPRADO, updatedAt: serverTimestamp() } }));
+        const dbOps = pendingItems.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(sharedListId!, it.id), dados: { status: STATUS_DO_ITEM.COMPRADO, updatedAt: serverTimestamp() } }));
         if (!db) throw new Error('Firestore not initialized');
-        return executeChunkedBatch(db, dbOps);
+        return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'medium' },
     });
@@ -601,7 +601,7 @@ const resetAll = useCallback(async () => {
       return;
     }
     successToast(`${pendingItems.length} ${pendingItems.length === 1 ? 'item marcado' : 'itens marcados'} como comprados`);
-    touchRoom(sharedListId!);
+    marcarSalaAtiva(sharedListId!);
   }, [sharedListId, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const ingestNFCe = useCallback(
@@ -627,16 +627,16 @@ const resetAll = useCallback(async () => {
         const nfceItem = nfceItems[itemIdx];
         if (!nfceItem || !nfceItem.name || nfceItem.name.trim().length < 1) continue;
 
-        const safePrice = sanitizePrice(nfceItem.price);
+        const safePrice = sanitizarPreco(nfceItem.price);
         if (safePrice !== null && (safePrice < 0 || safePrice > PRECO_MAXIMO)) continue;
 
         const cleanQty = Math.max(1, Math.min(Math.round(nfceItem.qty ?? 1), QUANTIDADE_MAXIMA));
         const cleanName = nfceItem.name.trim();
-        const canonicalKey = normalizeForDedupSorted(cleanName);
+        const canonicalKey = normalizarOrdenadoParaDeduplicar(cleanName);
 
         const existing = itemsRef.current.find((it) => {
           const itCanonical = it.canonicalName || it.name;
-          const itKey = normalizeForDedupSorted(itCanonical);
+          const itKey = normalizarOrdenadoParaDeduplicar(itCanonical);
           return itKey === canonicalKey && it.categoryId.toLowerCase() === (nfceItem.categoryId ?? "outros").toLowerCase();
         });
 
@@ -704,13 +704,13 @@ const resetAll = useCallback(async () => {
           const chunk = ops.slice(i, i + CHUNK_SIZE);
           try {
             const dbOps = chunk.map((op) => {
-              const ref = doc(db!, op.path);
+              const referencia = doc(db!, op.path);
               if (op.type === "set") {
-                return { type: "set" as const, ref, data: { ...op.data, createdAt: serverTimestamp() } };
+                return { tipo: "set" as const, referencia, dados: { ...op.data, createdAt: serverTimestamp() } };
               }
-              return { type: "update" as const, ref, data: op.data };
+              return { tipo: "update" as const, referencia, dados: op.data };
             });
-            await executeChunkedBatch(db!, dbOps);
+            await executarLoteEmPartes(db!, dbOps);
           } catch (err) {
             console.error(`[ingestNFCe] Chunk ${Math.floor(i / CHUNK_SIZE)} failed:`, err);
             const failedChunkIds = chunk
@@ -730,7 +730,7 @@ const resetAll = useCallback(async () => {
         return { merged: 0, added: 0 };
       }
 
-      touchRoom(sharedListId!);
+      marcarSalaAtiva(sharedListId!);
       const total = merged + added;
       if (total > 0) {
         successToast(`${added > 0 ? `${added} novo${added > 1 ? "s" : ""}` : ""}${added > 0 && merged > 0 ? ", " : ""}${merged > 0 ? `${merged} atualizado${merged > 1 ? "s" : ""}` : ""} com sucesso`);

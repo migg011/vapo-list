@@ -3,17 +3,17 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Plus } from 'lucide-react';
 import styles from './AddForm.module.css';
 import type { Category, HistoryRecord } from '@/types';
-import { detectItemSegments, type ItemSegment } from '@/lib/detectItemSegments';
-import type { ParsedItem } from '@/lib/parseSimpleList';
-import { validateFinancialItem } from '@/utils/validation/validateItemName';
+import { detectarSegmentosDeItem, type SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
+import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
+import { validarItemFinanceiro } from '@/utilitarios/validacao/nomeDoItem';
 import { useQtySuggestion } from '@/hooks/ui/useQtySuggestion';
 
 interface AddFormProps {
   categories: Category[];
   onAdd: (name: string, categoryId: string, qty?: number) => unknown;
-  onAddParsed?: (item: ParsedItem) => void;
+  onAddParsed?: (item: ItemAnalisado) => void;
   onAddCategory: () => void;
-  onMultiDetect?: (segments: ItemSegment[]) => void;
+  onMultiDetect?: (segments: SegmentoDeItem[]) => void;
   isAdding?: boolean;
   history?: HistoryRecord[];
   sharedListId?: string | null;
@@ -107,7 +107,7 @@ export default function AddForm({
       return;
     }
 
-    const segmentation = detectItemSegments(sanitizedName);
+    const segmentation = detectarSegmentosDeItem(sanitizedName);
 
     if (segmentation.isMulti && onMultiDetect) {
       onMultiDetect(segmentation.items);
@@ -122,7 +122,7 @@ export default function AddForm({
       const parsed = segmentation.items[0].parsed;
       const effectiveQty = parsed.qty > 1 ? parsed.qty : qty;
       if (parsed.price !== undefined || effectiveQty > 1) {
-        const validation = validateFinancialItem(parsed.price, effectiveQty);
+        const validation = validarItemFinanceiro(parsed.price, effectiveQty);
         if (!validation.valid) {
           setError(validation.error ?? 'Valor inválido');
           return;

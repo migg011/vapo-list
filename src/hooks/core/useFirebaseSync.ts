@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import { registrarEventoDeEscrita } from "@/services/foraLinha";
 import {
   COLECAO_SALAS,
@@ -24,11 +24,11 @@ import { itemDoDocumento } from "@/services/persistencia/documentosItem";
 import type { Item, Category, HistoryRecord } from "@/types";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
-export type SessionEndReason = "owner_deleted" | "not_found";
+export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
 
 export function useFirebaseSync(
   sharedListId: string | null,
-  onSessionEnd?: (reason: SessionEndReason) => void,
+  onSessionEnd?: (reason: MotivoDeFimDeSessao) => void,
 ): {
   items: Item[];
   categories: Category[];
@@ -100,7 +100,7 @@ export function useFirebaseSync(
     setIsLoading(true);
     setCategorizationPreferences(null);
 
-    const triggerSessionEnd = (reason: SessionEndReason) => {
+    const triggerSessionEnd = (reason: MotivoDeFimDeSessao) => {
       if (isMounted && !sessionEnded && sharedListIdRef.current) {
         sessionEnded = true;
         onSessionEndRef.current?.(reason);

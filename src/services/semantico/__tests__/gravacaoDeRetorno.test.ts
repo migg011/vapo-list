@@ -10,8 +10,8 @@ vi.mock("@/services/foraLinha/escritaNoFirestore", () => ({
   escreverNoFirestore: mockEscreverNoFirestore,
 }));
 
-vi.mock("@/lib/firebase", () => ({
-  getDb: () => ({ mock: "db" }),
+vi.mock("@/biblioteca/firebase", () => ({
+  obterFirestore: () => ({ mock: "db" }),
 }));
 
 vi.mock("firebase/firestore", () => ({

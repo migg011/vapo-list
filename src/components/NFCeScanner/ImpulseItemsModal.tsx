@@ -8,14 +8,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { formatBRL } from "@/utils/formatting/formatCurrency";
-import type { ParsedItem } from "@/lib/parseSimpleList";
+import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 
 interface ImpulseItemsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  items: ParsedItem[];
-  onAddToHistory: (items: ParsedItem[]) => Promise<void>;
+  items: ItemAnalisado[];
+  onAddToHistory: (items: ItemAnalisado[]) => Promise<void>;
   onDiscard: () => void;
 }
 
@@ -72,7 +72,7 @@ export function ImpulseItemsModal({
                 </div>
                 <div className="shrink-0 text-xs text-muted-foreground">qtd {item.qty}</div>
                 <div className="shrink-0 font-mono tabular-nums text-xs">
-                  {item.price ? formatBRL(item.price) : "—"}
+                  {item.price ? formatarMoeda(item.price) : "—"}
                 </div>
               </div>
             ))}

@@ -1,11 +1,11 @@
 //BACKEND + INTEGRAÇÃO COM BANCO DE DADOS
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAuth } from "@/lib/useAuth";
+import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { useDisplayName } from "./core/useDisplayName";
 import { useRoomOwnership } from "./core/useRoomOwnership";
 import { useRoomManagement } from "./core/useRoomManagement";
-import { useFirebaseSync, type SessionEndReason } from "./core/useFirebaseSync";
+import { useFirebaseSync, type MotivoDeFimDeSessao } from "./core/useFirebaseSync";
 import { useItemOperations } from "./items/useItemOperations";
 import { useCategoryManagement } from "./items/useCategoryManagement";
 import { useHistoryManagement } from "./templates/useHistoryManagement";
@@ -24,13 +24,13 @@ import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 interface UseShoppingListOptions {
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
-  onSessionEnd?: (reason: SessionEndReason) => void;
+  onSessionEnd?: (reason: MotivoDeFimDeSessao) => void;
 }
 
 export function useShoppingList(options?: UseShoppingListOptions) {
   const { onError, onSuccess, onSessionEnd } = options || {};
   const { isOnline, isSyncing } = useFeedback();
-  const { uid } = useAuth();
+  const { uid } = useAutenticacao();
   const { displayName, setDisplayName } = useDisplayName();
 
   const roomMgmt = useRoomManagement(uid, displayName, { onError, onSuccess });

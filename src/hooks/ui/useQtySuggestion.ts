@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { computeQtySuggestion } from '@/lib/qtySuggestion';
+import { calcularSugestaoDeQuantidade } from '@/biblioteca/sugestaoDeQuantidade';
 import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
 import type { HistoryRecord } from '@/types';
 
@@ -29,7 +29,7 @@ export function useQtySuggestion(
       return cacheRef.current.get(fingerprint)!;
     }
 
-    const suggestion = computeQtySuggestion(fingerprint, historyRef.current);
+    const suggestion = calcularSugestaoDeQuantidade(fingerprint, historyRef.current);
     cacheRef.current.set(fingerprint, suggestion);
 
     return suggestion;

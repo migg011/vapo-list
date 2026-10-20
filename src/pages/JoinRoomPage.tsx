@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AlertCircle, Loader2, CheckCircle2, Home } from "lucide-react";
 import { useShoppingList } from "@/hooks/useShoppingList";
-import { useAuth } from "@/lib/useAuth";
+import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export function JoinRoomPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const list = useShoppingList();
-  const { loading: authLoading } = useAuth();
+  const { loading: authLoading } = useAutenticacao();
 
   const [state, setState] = useState<JoinState>("firebase_loading");
   const [error, setError] = useState<JoinError | null>(null);

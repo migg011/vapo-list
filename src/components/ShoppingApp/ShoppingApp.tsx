@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState, Component, type ReactNode, type ErrorInfo } from 'react';
 import { Copy } from 'lucide-react';
-import { useTopToast } from '@/contexts/TopToastContext';
-import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
+import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
+import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessao';
 import { SessionEndedModal } from '@/components/SessionEndedModal';
 import { BatchPreviewModal } from '@/components/BatchPreviewModal';
 import { reconciliarListaComNfce, adicionarItensDeImpulso } from '@/services/nfce/reconciliarListaComNfce';
@@ -34,34 +34,34 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/ui/alert-dialog';
-import type { ParsedItem } from '@/lib/parseSimpleList';
-import type { ItemSegment } from '@/lib/detectItemSegments';
+import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
+import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import { buscarHtmlDaNfce } from '@/services/nfce/consultaDaNfce';
 import type { DadosDaNfce } from '@/services/nfce/tipos';
 import type { WritePayload } from '@/types';
-import { db } from '@/lib/firebase';
+import { db } from '@/biblioteca/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
 import { escreverNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
 import { marcarIncremento, marcarInstante } from '@/services/foraLinha/serializador';
 import styles from './ShoppingApp.module.css';
-import { touchRoom } from '@/lib/firebaseUtils';
-import { validateFinancialItem } from '@/utils/validation/validateItemName';
+import { marcarSalaAtiva } from '@/biblioteca/utilitariosDoFirebase';
+import { validarItemFinanceiro } from '@/utilitarios/validacao/nomeDoItem';
 import { inferirValoresFinanceiros } from '@/services/financeiro/invariantes';
 import { reconciliar, reconciliarPatchCausal } from '@/services/financeiro/reconciliador';
 import { criarPatchCausal } from '@/services/financeiro/patchCausal';
 
-import { normalizeForDedupSorted } from "@/lib/textUtils";
+import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import { aoAtualizarDicionario } from "@/services/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
 import { enriquecerItemDoDicionario } from "@/services/semantico/gravacaoDeRetorno";
 import { definirItensAtivos } from "@/services/semantico/listaAtiva";
-import { lazyWithRetry } from "@/utils/lazyWithRetry";
+import { carregarPreguiçosamente } from "@/utilitarios/carregarPreguiçosamente";
 
-const ImpulseItemsModal = lazyWithRetry(async () => {
+const ImpulseItemsModal = carregarPreguiçosamente(async () => {
   const modulo = await import('@/components/NFCeScanner/ImpulseItemsModal');
   return { default: modulo.ImpulseItemsModal };
 });
-const NFCeScannerModal = lazyWithRetry(async () => {
+const NFCeScannerModal = carregarPreguiçosamente(async () => {
   const modulo = await import('@/components/NFCeScanner/NFCeScannerModal');
   return { default: modulo.NFCeScannerModal };
 });
@@ -78,8 +78,8 @@ class LazyModalBoundary extends Component<{ children: ReactNode; name: string },
 }
 
 export default function ShoppingApp() {
-  const { showToast } = useTopToast();
-  const { endSession } = useSessionIntegrity();
+  const { showToast } = useAvisoSuperior();
+  const { endSession } = useIntegridadeDeSessao();
   const state = useShoppingAppState();
   const list = useShoppingList({ onSessionEnd: endSession });
   const importLockRef = useRef(false);
@@ -88,8 +88,8 @@ export default function ShoppingApp() {
   const [clearAllItemsOpen, setClearAllItemsOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
-  const [batchSegments, setBatchSegments] = useState<ItemSegment[] | null>(null);
-  const [impulseItems, setImpulseItems] = useState<ParsedItem[] | null>(null);
+  const [batchSegments, setBatchSegments] = useState<SegmentoDeItem[] | null>(null);
+  const [impulseItems, setImpulseItems] = useState<ItemAnalisado[] | null>(null);
   const [isImportingImpulses, setIsImportingImpulses] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<{ accessKey: string; existingDate?: string; existingStore?: string; itemCount: number } | null>(null);
@@ -222,12 +222,12 @@ export default function ShoppingApp() {
     return unsub;
   }, []);
 
-  const handleBulkImportItem = useCallback(async (item: ParsedItem): Promise<void> => {
+  const handleBulkImportItem = useCallback(async (item: ItemAnalisado): Promise<void> => {
     const listId = sharedListIdRef.current;
     if (!listId || importLockRef.current) return;
     importLockRef.current = true;
     try {
-      const validation = validateFinancialItem(item.price, item.qty);
+      const validation = validarItemFinanceiro(item.price, item.qty);
       if (!validation.valid) {
         console.warn(`[handleBulkImportItem] Rejeitado: ${validation.error}`, item);
         return;
@@ -249,8 +249,8 @@ export default function ShoppingApp() {
         totalPrice = inferred.totalPrice;
       }
 
-      const key = normalizeForDedupSorted(item.name);
-      const existing = itemsRef.current.find((it) => normalizeForDedupSorted(it.name) === key);
+      const key = normalizarOrdenadoParaDeduplicar(item.name);
+      const existing = itemsRef.current.find((it) => normalizarOrdenadoParaDeduplicar(it.name) === key);
 
       if (
         totalPrice !== null &&
@@ -343,7 +343,7 @@ export default function ShoppingApp() {
           console.warn(`[handleBulkImportItem] Erro ao adicionar "${item.name}"`, result.error);
         }
       }
-      touchRoom(listId);
+      marcarSalaAtiva(listId);
     } finally {
       importLockRef.current = false;
     }
@@ -392,11 +392,11 @@ export default function ShoppingApp() {
     }
   };
 
-  const handleMultiDetect = useCallback((segments: ItemSegment[]) => {
+  const handleMultiDetect = useCallback((segments: SegmentoDeItem[]) => {
     setBatchSegments(segments);
   }, []);
 
-  const handleBatchConfirm = useCallback(async (items: ParsedItem[]) => {
+  const handleBatchConfirm = useCallback(async (items: ItemAnalisado[]) => {
     let successCount = 0;
     let errorCount = 0;
     for (const item of items) {
@@ -413,7 +413,7 @@ export default function ShoppingApp() {
     setBatchSegments(null);
   }, [handleBulkImportItem, showToast]);
 
-  const handleAddImpulses = useCallback(async (items: ParsedItem[]) => {
+  const handleAddImpulses = useCallback(async (items: ItemAnalisado[]) => {
     const listId = sharedListIdRef.current;
     if (!listId || isImportingImpulses) return;
     setIsImportingImpulses(true);

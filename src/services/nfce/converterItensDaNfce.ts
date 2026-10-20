@@ -1,8 +1,8 @@
 import { categorizarParaId, CATEGORIA_DE_RESERVA } from "../categorizacao/categorizador";
-import { validateFinancialItem } from "@/utils/validation/validateItemName";
+import { validarItemFinanceiro } from "@/utilitarios/validacao/nomeDoItem";
 import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
 import type { ProdutoDaNfce } from "./tipos";
-import type { ParsedItem } from "@/lib/parseSimpleList";
+import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 import { deduplicarPorChave, removerHtml } from "./utilitarios";
 import { chaveDeDeduplicacaoDaNfce } from "./normalizarNomeDaNfce";
 import { sanitizarNomeDeProduto } from "@/services/ean/sanitizacaoDeNome";
@@ -41,7 +41,7 @@ function montarPrecosBrutos(precoUnitario: unknown, precoTotal: unknown): number
   return precos;
 }
 
-export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<ParsedItem[]> {
+export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<ItemAnalisado[]> {
   const normalizados = items.map((item) => ({
     ...item,
     rawName: sanitizarNomeBruto(item.name),
@@ -73,7 +73,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
     }
   }
 
-  const resultado: ParsedItem[] = [];
+  const resultado: ItemAnalisado[] = [];
 
   for (const item of semDuplicatas) {
     const nomeBruto = (item as ProdutoDaNfce & { rawName: string }).rawName;
@@ -104,7 +104,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
       continue;
     }
 
-    const validacao = validateFinancialItem(
+    const validacao = validarItemFinanceiro(
       item.price ?? undefined,
       item.qty
     );
@@ -126,7 +126,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
     let nomeDeExibicao = item.name;
     let idDaCategoriaResolvido = idDaCategoria;
     let rotuloDaCategoriaResolvido = CATEGORIAS_PADRAO.find((c) => c.id === idDaCategoria)?.name ?? CATEGORIA_DE_RESERVA;
-    let semantico: ParsedItem["semantic"] | undefined = undefined;
+    let semantico: ItemAnalisado["semantic"] | undefined = undefined;
 
     if (usarSemantico) {
       try {

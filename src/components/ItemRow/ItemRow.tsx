@@ -2,8 +2,8 @@ import { memo, useState } from 'react';
 import { CircleCheckBig, Circle, Trash2, Pause, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from './ItemRow.module.css';
 import { STATUS_DO_ITEM } from '@/constants/categories';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
-import { PRECO_MAXIMO } from '@/utils/validation/validateItemName';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
+import { PRECO_MAXIMO } from '@/utilitarios/validacao/nomeDoItem';
 import { categoriesEqual, type ItemRowProps } from './categoriesEqual';
 
 
@@ -139,7 +139,7 @@ function ItemRowComponent({
             <span className={styles.metaLine}>
               {isSkip && <span className={styles.skipBadge}>Pausado</span>}
               {safeTotalPrice && (
-                <span className={styles.priceTag}>{formatBRL(safeTotalPrice)}</span>
+                <span className={styles.priceTag}>{formatarMoeda(safeTotalPrice)}</span>
               )}
             </span>
           )}

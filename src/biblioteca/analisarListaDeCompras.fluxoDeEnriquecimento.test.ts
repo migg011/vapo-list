@@ -9,19 +9,19 @@ import {
   obterTamanhoDaCamada1,
 } from '@/services/semantico/dicionario';
 import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
-import { parseList } from './parseSimpleList';
+import { analisarLista } from './analisarListaDeCompras';
 import { enriquecerItemDoDicionario } from '@/services/semantico/gravacaoDeRetorno';
 import type { Item } from '@/types';
 import type { ResultadoDaEscritaNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
 import type { EntradaDoDicionarioSemantico } from '@/services/semantico/tipos';
 import type { DadosDeEnriquecimento } from '@/services/financeiro/guardaSemantica';
 
-const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<ResultadoDaEscritaNoFirestore>>());
+const mockEscreverNoFirestore = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<ResultadoDaEscritaNoFirestore>>());
 vi.mock('@/services/foraLinha/escritaNoFirestore', () => ({
-  escreverNoFirestore: mockWriteThrough,
+  escreverNoFirestore: mockEscreverNoFirestore,
 }));
 
-const TEST_ENTRIES: Array<{ name: string; categoryId: string; categoryLabel: string }> = [
+const ENTRADAS_DE_TESTE: Array<{ name: string; categoryId: string; categoryLabel: string }> = [
   { name: 'arroz',      categoryId: 'mercearia', categoryLabel: 'Mercearia' },
   { name: 'feijão',     categoryId: 'mercearia', categoryLabel: 'Mercearia' },
   { name: 'coca',       categoryId: 'bebidas',   categoryLabel: 'Bebidas'   },
@@ -30,7 +30,7 @@ const TEST_ENTRIES: Array<{ name: string; categoryId: string; categoryLabel: str
   { name: 'sabão',      categoryId: 'limpeza',   categoryLabel: 'Limpeza'   },
 ];
 
-function makeItem(name: string, overrides: Partial<Item> = {}): Item {
+function criarItem(name: string, overrides: Partial<Item> = {}): Item {
   return {
     id: `item-${name}`,
     name,
@@ -44,8 +44,8 @@ function makeItem(name: string, overrides: Partial<Item> = {}): Item {
   };
 }
 
-function makeEntry(name: string, overrides: Partial<EntradaDoDicionarioSemantico> = {}): EntradaDoDicionarioSemantico {
-  const entry = TEST_ENTRIES.find(e => e.name === name)!;
+function criarEntrada(name: string, overrides: Partial<EntradaDoDicionarioSemantico> = {}): EntradaDoDicionarioSemantico {
+  const entry = ENTRADAS_DE_TESTE.find(e => e.name === name)!;
   return {
     canonicalFingerprint: gerarFingerprintComoTexto(name),
     canonicalName: name.toUpperCase(),
@@ -70,23 +70,23 @@ describe('Enrichment flow — local pipeline', () => {
   });
 
   describe('1. Parser → collectSemanticCandidates → hydrateAllCandidates', () => {
-    it('parseList retorna semanticCandidates com a pipeline ativa', () => {
-      const result = parseList('arroz 5kg\nfeijão 1kg\ncoca\nrefrigerante\ndetergente\nsabão\n');
-      expect(result.semanticCandidates.length).toBeGreaterThan(0);
-      const names = result.semanticCandidates.map(c => c.rawName);
+    it('analisarLista retorna candidatosSemanticos com a pipeline ativa', () => {
+      const result = analisarLista('arroz 5kg\nfeijão 1kg\ncoca\nrefrigerante\ndetergente\nsabão\n');
+      expect(result.candidatosSemanticos.length).toBeGreaterThan(0);
+      const names = result.candidatosSemanticos.map(c => c.rawName);
       expect(names).toContain('arroz');
       expect(names).toContain('feijão');
       expect(names).toContain('coca');
     });
 
-    it('semanticCandidates vazio quando pipeline está desligada', () => {
+    it('candidatosSemanticos vazio quando pipeline está desligada', () => {
       definirBandeira('HABILITAR_PIPELINE_SEMANTICO', false);
-      const result = parseList('arroz 5kg\nfeijão 1kg\n');
-      expect(result.semanticCandidates).toEqual([]);
+      const result = analisarLista('arroz 5kg\nfeijão 1kg\n');
+      expect(result.candidatosSemanticos).toEqual([]);
     });
 
     it('anexarSituacaoSemantica preenche campo semantic nos items', () => {
-      const result = parseList('arroz 5kg');
+      const result = analisarLista('arroz 5kg');
       expect(result.items[0].semantic).toBeDefined();
       expect(result.items[0].semantic!.status).toBe('local');
       expect(result.items[0].semantic!.source).toBe('manual_parse');
@@ -112,11 +112,11 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('múltiplas entries no L1', () => {
-      for (const e of TEST_ENTRIES) {
+      for (const e of ENTRADAS_DE_TESTE) {
         registrarAPartirDoBruto(e.name, e.categoryId, e.categoryLabel);
       }
-      expect(obterTamanhoDaCamada1()).toBe(TEST_ENTRIES.length);
-      for (const e of TEST_ENTRIES) {
+      expect(obterTamanhoDaCamada1()).toBe(ENTRADAS_DE_TESTE.length);
+      for (const e of ENTRADAS_DE_TESTE) {
         const fp = gerarFingerprintComoTexto(e.name);
         const entry = obterEntradaDaCamada1(fp);
         expect(entry).toBeDefined();
@@ -135,13 +135,13 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('enrichItemFromDictionary chama writeThrough com campos semânticos', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
+      mockEscreverNoFirestore.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       // totalPrice divergente de qty x price (item NAO financeiramente resolvido):
       // a regra de monotonia financeira nao bloqueia, mas campos financeiros
       // permanecem intactos
-      const item = makeItem('arroz', { qty: 3, price: 10.50, totalPrice: 30.00 });
-      makeEntry('arroz'); // efeito colateral: cadastra no dicionário para o listener acima
+      const item = criarItem('arroz', { qty: 3, price: 10.50, totalPrice: 30.00 });
+      criarEntrada('arroz'); // efeito colateral: cadastra no dicionário para o listener acima
 
       const unsub = aoAtualizarDicionario((e) => {
         const fp = gerarFingerprintComoTexto(item.name);
@@ -153,10 +153,10 @@ describe('Enrichment flow — local pipeline', () => {
       registrarAPartirDoBruto('arroz', 'mercearia', 'Mercearia');
 
       await vi.waitFor(() => {
-        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+        expect(mockEscreverNoFirestore).toHaveBeenCalledTimes(1);
       });
 
-      const payload = (mockWriteThrough.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
+      const payload = (mockEscreverNoFirestore.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
 
       expect(payload).toHaveProperty('canonicalFingerprint');
       expect(payload).toHaveProperty('canonicalName');
@@ -182,9 +182,9 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('todas as entries de teste disparam enrichment', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
+      mockEscreverNoFirestore.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
-      const items: Item[] = TEST_ENTRIES.map(e => makeItem(e.name));
+      const items: Item[] = ENTRADAS_DE_TESTE.map(e => criarItem(e.name));
 
       const unsub = aoAtualizarDicionario((entry) => {
         for (const item of items) {
@@ -195,15 +195,15 @@ describe('Enrichment flow — local pipeline', () => {
         }
       });
 
-      for (const e of TEST_ENTRIES) {
+      for (const e of ENTRADAS_DE_TESTE) {
         registrarAPartirDoBruto(e.name, e.categoryId, e.categoryLabel);
       }
 
       await vi.waitFor(() => {
-        expect(mockWriteThrough).toHaveBeenCalledTimes(TEST_ENTRIES.length);
+        expect(mockEscreverNoFirestore).toHaveBeenCalledTimes(ENTRADAS_DE_TESTE.length);
       });
 
-      for (const call of mockWriteThrough.mock.calls) {
+      for (const call of mockEscreverNoFirestore.mock.calls) {
         const payload = (call[0] as { dados: Record<string, unknown> }).dados;
         expect(payload).not.toHaveProperty('qty');
         expect(payload).not.toHaveProperty('price');
@@ -215,9 +215,9 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('aplicarEnriquecimentoSemanticoSeguro permite enrichment quando item não mudou', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
+      mockEscreverNoFirestore.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
-      const item = makeItem('feijão', { semanticVersion: 0 });
+      const item = criarItem('feijão', { semanticVersion: 0 });
 
       const unsub = aoAtualizarDicionario((entry) => {
         const fp = gerarFingerprintComoTexto(item.name);
@@ -229,10 +229,10 @@ describe('Enrichment flow — local pipeline', () => {
       registrarAPartirDoBruto('feijão', 'mercearia', 'Mercearia');
 
       await vi.waitFor(() => {
-        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+        expect(mockEscreverNoFirestore).toHaveBeenCalledTimes(1);
       });
 
-      const payload = (mockWriteThrough.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
+      const payload = (mockEscreverNoFirestore.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
       expect(payload.categoryId).toBe('mercearia');
       expect(payload).not.toHaveProperty('qty');
       expect(payload).not.toHaveProperty('price');
@@ -244,11 +244,11 @@ describe('Enrichment flow — local pipeline', () => {
 
   describe('4. Proteção financeira — aplicarEnriquecimentoSemanticoSeguro', () => {
     it('campos financeiros permanecem idênticos após enrichment do dicionário', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
+      mockEscreverNoFirestore.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       // totalPrice divergente de qty x price: enrichment aplica campos
       // semânticos sem tocar nos financeiros
-      const item = makeItem('detergente', { qty: 2, price: 4.50, totalPrice: 8.50 });
+      const item = criarItem('detergente', { qty: 2, price: 4.50, totalPrice: 8.50 });
 
       const original = { qty: item.qty, price: item.price, totalPrice: item.totalPrice };
 
@@ -262,7 +262,7 @@ describe('Enrichment flow — local pipeline', () => {
       registrarAPartirDoBruto('detergente', 'limpeza', 'Limpeza');
 
       await vi.waitFor(() => {
-        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+        expect(mockEscreverNoFirestore).toHaveBeenCalledTimes(1);
       });
 
       expect(item.qty).toBe(original.qty);
@@ -273,7 +273,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('writeThrough payload contém apenas campos de CAMPOS_SEMANTICOS_PERMITIDOS', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
+      mockEscreverNoFirestore.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       const allowedFields = [
         'canonicalFingerprint',
@@ -288,7 +288,7 @@ describe('Enrichment flow — local pipeline', () => {
         'semanticVersion',
       ] as const;
 
-      const item = makeItem('sabão');
+      const item = criarItem('sabão');
 
       const unsub = aoAtualizarDicionario((entry) => {
         const fp = gerarFingerprintComoTexto(item.name);
@@ -300,10 +300,10 @@ describe('Enrichment flow — local pipeline', () => {
       registrarAPartirDoBruto('sabão', 'limpeza', 'Limpeza');
 
       await vi.waitFor(() => {
-        expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+        expect(mockEscreverNoFirestore).toHaveBeenCalledTimes(1);
       });
 
-      const payload = (mockWriteThrough.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
+      const payload = (mockEscreverNoFirestore.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
       const payloadKeys = Object.keys(payload);
 
       for (const key of payloadKeys) {
@@ -318,14 +318,14 @@ describe('Enrichment flow — local pipeline', () => {
   describe('5. Filtro de invariância — isolamento de gatilho', () => {
     it('coletarCandidatosSemanticos exclui items já registrados no L1', () => {
       registrarAPartirDoBruto('arroz', 'mercearia', 'Mercearia');
-      const result = parseList('arroz 5kg');
-      const names = result.semanticCandidates.map(c => c.rawName);
+      const result = analisarLista('arroz 5kg');
+      const names = result.candidatosSemanticos.map(c => c.rawName);
       expect(names).not.toContain('arroz');
     });
 
     it('aplicarEnriquecimentoSemanticoSeguro rejeita item com semanticVersion > 0', async () => {
-      const item = makeItem('arroz', { semanticVersion: 1 });
-      const entry = makeEntry('arroz');
+      const item = criarItem('arroz', { semanticVersion: 1 });
+      const entry = criarEntrada('arroz');
       const { criarContextoSemantico, aplicarEnriquecimentoSemanticoSeguro } = await import('@/services/financeiro/guardaSemantica');
       const context = criarContextoSemantico(item);
       const enrichment = {

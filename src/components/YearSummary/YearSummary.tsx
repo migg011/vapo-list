@@ -1,5 +1,5 @@
 import { TrendingUp, Trophy, Flame } from 'lucide-react';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { YearSummary } from '@/types';
 import styles from './YearSummary.module.css';
 
@@ -26,7 +26,7 @@ export default function YearSummaryView({
                 <TrendingUp className="h-4 w-4" />
                 <span>Total gasto em {summary.year}</span>
               </div>
-              <span className={styles.totalValue}>{formatBRL(summary.totalSpent)}</span>
+              <span className={styles.totalValue}>{formatarMoeda(summary.totalSpent)}</span>
               <span className={styles.totalMeta}>
                 {summary.monthCount} {summary.monthCount === 1 ? 'mês' : 'meses'} registrado{summary.monthCount === 1 ? '' : 's'}
               </span>
@@ -40,7 +40,7 @@ export default function YearSummaryView({
               {summary.peakMonth ? (
                 <>
                   <span className={styles.peakMonth}>{summary.peakMonth.monthName}</span>
-                  <span className={styles.peakSpend}>{formatBRL(summary.peakMonth.totalSpent)}</span>
+                  <span className={styles.peakSpend}>{formatarMoeda(summary.peakMonth.totalSpent)}</span>
                 </>
               ) : (
                 <span className={styles.noData}>Sem dados</span>
@@ -68,7 +68,7 @@ export default function YearSummaryView({
                       aria-hidden
                     />
                     <span className={styles.topName}>{c.name}</span>
-                    <span className={styles.topSpend}>{formatBRL(c.spent)}</span>
+                    <span className={styles.topSpend}>{formatarMoeda(c.spent)}</span>
                   </li>
                 ))}
               </ul>

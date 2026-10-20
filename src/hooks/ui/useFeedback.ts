@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { useTopToast, type ToastType } from "@/contexts/TopToastContext";
+import { useAvisoSuperior, type TipoDeAviso } from "@/contextos/ContextoDeAvisoSuperior";
 
-export type FeedbackType = ToastType;
+export type FeedbackType = TipoDeAviso;
 
 interface FeedbackOptions {
   duration?: number;
@@ -54,7 +54,7 @@ const MESSAGES = {
 };
 
 export function useFeedback() {
-  const { showToast, dismissToast } = useTopToast();
+  const { showToast, dismissToast } = useAvisoSuperior();
   const [isOnline, setIsOnline] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
 

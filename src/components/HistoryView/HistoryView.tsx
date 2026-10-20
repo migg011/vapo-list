@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Trophy, Eye } from 'lucide-react';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from './MonthDetailModal';
 import { exportarHistoricoEmPdf } from '@/services/analises/exportacao';
@@ -80,7 +80,7 @@ export default function HistoryView({ history, onRemoveRecord }: HistoryViewProp
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right">
                           <div className="text-lg font-bold tabular-nums text-emerald-700">
-                            {formatBRL(rec.totalSpent)}
+                            {formatarMoeda(rec.totalSpent)}
                           </div>
                           <div className="text-[10px] uppercase text-muted-foreground tracking-wide">
                             gasto
@@ -110,7 +110,7 @@ export default function HistoryView({ history, onRemoveRecord }: HistoryViewProp
                         {rec.itemsCount} {rec.itemsCount === 1 ? 'item' : 'itens'}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Estimado: {formatBRL(rec.totalProjected)}
+                        Estimado: {formatarMoeda(rec.totalProjected)}
                       </span>
                     </div>
 

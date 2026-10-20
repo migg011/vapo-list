@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { db, auth } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDoParticipante } from "@/services/persistencia/caminhos";
 
 interface UseRoomManagementOptions {

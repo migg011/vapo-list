@@ -3,8 +3,8 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 // A fronteira do Firestore é mockada: sem isso o teste dependia de rede
 // real (AGENTS §10 — "nunca depender de ambiente online") e podia estourar
 // o tempo limite quando a máquina estava carregada.
-vi.mock("@/lib/firebase", () => ({
-  getDb: () => ({}),
+vi.mock("@/biblioteca/firebase", () => ({
+  obterFirestore: () => ({}),
   db: {},
 }));
 

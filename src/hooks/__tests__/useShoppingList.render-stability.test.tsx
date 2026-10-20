@@ -32,7 +32,7 @@ const { syncState, roomMgmt, mocks } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/useAuth", () => ({ useAuth: () => ({ uid: "u1" }) }));
+vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => ({ uid: "u1" }) }));
 vi.mock("@/hooks/core/useDisplayName", () => ({
   useDisplayName: () => ({ displayName: "User", setDisplayName: mocks.setDisplayName }),
 }));

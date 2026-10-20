@@ -1,5 +1,5 @@
 import { collection, doc, getDoc, setDoc } from "firebase/firestore";
-import { getDb } from "@/lib/firebase";
+import { obterFirestore } from "@/biblioteca/firebase";
 import { removerAcentos } from "./utilitariosDeTexto";
 import { PALAVRAS_DE_PARADA, TOKENS_DE_RUIDO, MAPEAMENTO_DE_UNIDADES } from "./constantes";
 import { COLECAO_MAPEAMENTOS_DE_PRODUTO } from "@/services/persistencia/caminhos";
@@ -23,7 +23,7 @@ export function gerarChaveOrdenada(rawName: string): string {
 }
 
 function mappingRef(chave: string) {
-  const db = getDb();
+  const db = obterFirestore();
   return doc(collection(db, COLECAO_MAPEAMENTOS_DE_PRODUTO), chave);
 }
 

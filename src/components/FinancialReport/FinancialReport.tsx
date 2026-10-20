@@ -1,4 +1,4 @@
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { CategoryReport, ShoppingStats } from '@/types';
 import styles from './FinancialReport.module.css';
 
@@ -12,7 +12,7 @@ export default function FinancialReport({ stats, categoryReports }: FinancialRep
     <section className={styles.section}>
       <div className={styles.highlightCard}>
         <span className={styles.highlightLabel}>Total Gasto Real</span>
-        <span className={styles.highlightValue}>{formatBRL(stats.spent)}</span>
+        <span className={styles.highlightValue}>{formatarMoeda(stats.spent)}</span>
         <span className={styles.highlightMeta}>
           {stats.bought} {stats.bought === 1 ? 'item comprado' : 'itens comprados'}
         </span>
@@ -39,12 +39,12 @@ export default function FinancialReport({ stats, categoryReports }: FinancialRep
                     <span className={styles.categoryName}>{r.categoryName}</span>
                     <span className={styles.categoryMeta}>
                       {r.itemCount} {r.itemCount === 1 ? 'item' : 'itens'}
-                      {r.spent > 0 && ` • Gasto: ${formatBRL(r.spent)}`}
+                      {r.spent > 0 && ` • Gasto: ${formatarMoeda(r.spent)}`}
                     </span>
                   </div>
                 </div>
                 <div className={styles.categoryRight}>
-                  <span className={styles.categorySpend}>{formatBRL(r.spent)}</span>
+                  <span className={styles.categorySpend}>{formatarMoeda(r.spent)}</span>
                   <span className={styles.categorySpendLabel}>gasto</span>
                 </div>
               </li>

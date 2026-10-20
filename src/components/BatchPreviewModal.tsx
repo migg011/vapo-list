@@ -9,20 +9,20 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, Check, X } from "lucide-react";
-import { useTopToast } from "@/contexts/TopToastContext";
-import { formatBRL } from "@/utils/formatting/formatCurrency";
-import type { ParsedItem } from "@/lib/parseSimpleList";
+import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
+import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 
 interface BatchPreviewModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  items: Array<{ raw: string; parsed: ParsedItem }>;
-  onConfirm: (items: ParsedItem[]) => Promise<void>;
+  items: Array<{ raw: string; parsed: ItemAnalisado }>;
+  onConfirm: (items: ItemAnalisado[]) => Promise<void>;
   onCancel: () => void;
 }
 
 export function BatchPreviewModal({ open, onOpenChange, items, onConfirm, onCancel }: BatchPreviewModalProps) {
-  const { showToast } = useTopToast();
+  const { showToast } = useAvisoSuperior();
   const [isImporting, setIsImporting] = useState(false);
   const importingRef = useRef(false);
   const [selectedItems, setSelectedItems] = useState<Set<number>>(() => new Set(items.map((_, i) => i)));
@@ -111,7 +111,7 @@ export function BatchPreviewModal({ open, onOpenChange, items, onConfirm, onCanc
                   </div>
                   <div className="shrink-0 text-xs text-muted-foreground">qtd {item.parsed.qty}</div>
                   <div className={`shrink-0 font-mono tabular-nums text-xs ${item.parsed.price ? "text-foreground" : "text-muted-foreground/50"}`}>
-                    {item.parsed.price ? formatBRL(item.parsed.price) : "—"}
+                    {item.parsed.price ? formatarMoeda(item.parsed.price) : "—"}
                   </div>
                 </button>
               );
@@ -122,7 +122,7 @@ export function BatchPreviewModal({ open, onOpenChange, items, onConfirm, onCanc
         {totalPrice > 0 && (
           <div className="flex justify-between text-xs text-muted-foreground px-1">
             <span>Total estimado</span>
-            <span className="font-mono tabular-nums text-foreground">{formatBRL(totalPrice)}</span>
+            <span className="font-mono tabular-nums text-foreground">{formatarMoeda(totalPrice)}</span>
           </div>
         )}
 

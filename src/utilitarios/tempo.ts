@@ -24,7 +24,7 @@
  *    (deslocaria a ordenação para a época) nem quebrar.
  */
 
-export type TimestampLike =
+export type CarimboDeTempoCompativel =
   | { toMillis: () => number }
   | { getTime: () => number }
   | { seconds: number; nanoseconds?: number }
@@ -43,7 +43,7 @@ function finiteOrNull(n: number): number | null {
  * Converte qualquer representação de data para milissegundos epoch.
  * Retorna null quando o valor não é uma data (ausente, sentinela, inválido).
  */
-export function toEpochMillis(val: TimestampLike): number | null {
+export function paraMillisDeEpoch(val: CarimboDeTempoCompativel): number | null {
   if (val === null || val === undefined) return null;
   if (typeof val === "number") return finiteOrNull(val);
 

@@ -1,5 +1,5 @@
 import { doc, updateDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db } from '@/biblioteca/firebase';
 import { funcionalidadeOfflineEstaAtiva } from './bandeirasDeFuncionalidade';
 import { obterEstadoDaConexao } from './conexao';
 import { registrarEventoDeEscrita } from './metricas';

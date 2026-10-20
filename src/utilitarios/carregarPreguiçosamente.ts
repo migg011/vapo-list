@@ -11,7 +11,7 @@ function chunkError(msg: string): boolean {
   );
 }
 
-export function lazyWithRetry<TProps>(
+export function carregarPreguiçosamente<TProps>(
   importFn: () => Promise<{ default: (props: TProps) => React.ReactNode }>,
 ): React.LazyExoticComponent<(props: TProps) => React.ReactNode> {
   return lazy(async () => {

@@ -1,4 +1,4 @@
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useFeedbackToast } from '@/hooks/ui/useFeedbackToast';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
@@ -98,12 +98,12 @@ export default function FinalizePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Total Gasto</div>
-              <div className="text-3xl font-bold mt-2 text-foreground">{formatBRL(list.stats.spent)}</div>
+              <div className="text-3xl font-bold mt-2 text-foreground">{formatarMoeda(list.stats.spent)}</div>
             </div>
             
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Total Projetado</div>
-              <div className="text-3xl font-bold mt-2 text-emerald-600">{formatBRL(list.stats.projected)}</div>
+              <div className="text-3xl font-bold mt-2 text-emerald-600">{formatarMoeda(list.stats.projected)}</div>
             </div>
 
             <div className="rounded-xl border bg-card p-6 shadow-sm">
@@ -143,7 +143,7 @@ export default function FinalizePage() {
               <div className="flex items-center justify-between">
                 <div className="text-muted-foreground">
                   <span className="block text-sm">Gasto deste mês</span>
-                  <span className="block text-2xl font-semibold">{formatBRL(comparison.spent)}</span>
+                  <span className="block text-2xl font-semibold">{formatarMoeda(comparison.spent)}</span>
                 </div>
                 
                 <div className="text-center w-32">
@@ -160,7 +160,7 @@ export default function FinalizePage() {
                 
                 <div className="text-right">
                   <span className="block text-sm text-muted-foreground">Mês anterior</span>
-                  <span className="block text-xl font-semibold">{formatBRL(comparison.lastSpent)}</span>
+                  <span className="block text-xl font-semibold">{formatarMoeda(comparison.lastSpent)}</span>
                 </div>
               </div>
               

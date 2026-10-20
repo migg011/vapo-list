@@ -23,7 +23,7 @@ const mockConnectionState = vi.hoisted(() => ({
 
 const mockDocs = vi.hoisted(() => new Map<string, Record<string, unknown>>());
 
-vi.mock("@/lib/firebase", () => ({ db: "db-mock" }));
+vi.mock("@/biblioteca/firebase", () => ({ db: "db-mock" }));
 
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),

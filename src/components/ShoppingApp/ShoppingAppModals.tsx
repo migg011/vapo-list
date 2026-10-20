@@ -1,6 +1,6 @@
 import React from 'react';
 import Modal from '../Modal/Modal';
-import { formatMonth } from '@/utils/formatting/dateUtils';
+import { formatarMes } from '@/utilitarios/formatacao/mes';
 import type { HistoryRecord, Item } from '@/types';
 
 interface ShoppingAppModalsProps {
@@ -147,7 +147,7 @@ export function ShoppingAppModals({
           </>
         }
       >
-        Estamos em <strong>{formatMonth()}</strong>. Quer remover os itens já
+        Estamos em <strong>{formatarMes()}</strong>. Quer remover os itens já
         comprados para começar o mês fresco?
       </Modal>
 

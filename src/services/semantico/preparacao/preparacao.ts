@@ -2,7 +2,8 @@ import { gerarFingerprintComoTexto } from '../fingerprint';
 import { funcionalidadeEstaAtiva } from '../bandeirasDeFuncionalidade';
 import { deduplicarCandidatos } from './deduplicacao';
 import { obterEntradaDaCamada1 } from '../dicionario';
-import type { CandidatoSemantico, ItemParseadoComSituacao } from './tipos';
+import type { CandidatoSemantico } from './tipos';
+import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 
 const TAMANHO_MINIMO_DO_NOME = 2;
 
@@ -38,7 +39,7 @@ export function coletarCandidatosSemanticos(
 export function anexarSituacaoSemantica(
   rawName: string,
   _categoryId: string,
-): ItemParseadoComSituacao['semantic'] {
+): ItemAnalisado['semantic'] {
   if (!funcionalidadeEstaAtiva('HABILITAR_PIPELINE_SEMANTICO')) return undefined;
 
   const fingerprint = gerarFingerprintComoTexto(rawName);

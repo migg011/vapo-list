@@ -1,6 +1,6 @@
 import { useMemo, memo, useState } from 'react';
 import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download } from 'lucide-react';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { HistoryRecord } from '@/types';
 import {
   Dialog,
@@ -105,7 +105,7 @@ function MonthDetailModalComponent({
                     <span className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">Projetado</span>
                   </div>
                   <div className="text-2xl font-extrabold tabular-nums tracking-tight text-foreground leading-none">
-                    {formatBRL(record.totalProjected)}
+                    {formatarMoeda(record.totalProjected)}
                   </div>
                 </div>
               </div>
@@ -118,7 +118,7 @@ function MonthDetailModalComponent({
                     <span className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">Total Gasto</span>
                   </div>
                   <div className="text-2xl font-extrabold tabular-nums tracking-tight text-emerald-700 dark:text-emerald-400 leading-none">
-                    {formatBRL(record.totalSpent)}
+                    {formatarMoeda(record.totalSpent)}
                   </div>
                 </div>
               </div>
@@ -186,7 +186,7 @@ function MonthDetailModalComponent({
                           {cat.name}
                         </span>
                         <span className="font-extrabold text-foreground whitespace-nowrap tabular-nums text-sm">
-                          {formatBRL(cat.spent)}
+                          {formatarMoeda(cat.spent)}
                         </span>
                       </div>
                       <div className="mt-3 h-2.5 bg-muted rounded-full overflow-hidden">

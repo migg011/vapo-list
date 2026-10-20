@@ -1,10 +1,10 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO } from "@/services/persistencia/caminhos";
 
 const SUBCOLLECTIONS = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO] as const;
 
-const BATCH_LIMIT = 500;
+const LIMITE_DE_LOTE = 500;
 
 async function deleteSubcollectionInBatches(
   listId: string,
@@ -21,14 +21,14 @@ async function deleteSubcollectionInBatches(
     let count = 0;
 
     for (const docSnap of snap.docs) {
-      if (count >= BATCH_LIMIT) break;
+      if (count >= LIMITE_DE_LOTE) break;
       batch.delete(docSnap.ref);
       count++;
     }
 
     await batch.commit();
 
-    if (count < BATCH_LIMIT) return;
+    if (count < LIMITE_DE_LOTE) return;
   }
 }
 

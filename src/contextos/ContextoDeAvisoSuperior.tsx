@@ -3,17 +3,17 @@ import { createContext, useContext, useCallback, useReducer, useRef, useEffect }
 import { createPortal } from "react-dom";
 import styles from "@/components/TopToastContainer.module.css";
 
-export type ToastType = "success" | "error" | "warning" | "info";
+export type TipoDeAviso = "success" | "error" | "warning" | "info";
 
-interface ToastItem {
+interface AvisoSuperior {
   id: string;
   message: string;
-  type: ToastType;
+  type: TipoDeAviso;
   leaving: boolean;
 }
 
 interface TopToastContextValue {
-  showToast: (message: string, type?: ToastType, duration?: number) => string;
+  showToast: (message: string, type?: TipoDeAviso, duration?: number) => string;
   dismissToast: (id?: string) => void;
 }
 
@@ -22,7 +22,7 @@ const TopToastContext = createContext<TopToastContextValue | null>(null);
 const MAX_VISIBLE = 3;
 const ANIMATION_DURATION = 250;
 
-function getDefaultDuration(type: ToastType): number {
+function getDefaultDuration(type: TipoDeAviso): number {
   switch (type) {
     case "error": return 4000;
     case "warning": return 3500;
@@ -36,10 +36,10 @@ function genId() {
   return `tt-${toastCounter}-${Date.now()}`;
 }
 
-type State = ToastItem[];
+type State = AvisoSuperior[];
 
 type Action =
-  | { type: "ADD"; payload: ToastItem }
+  | { type: "ADD"; payload: AvisoSuperior }
   | { type: "DISMISS"; payload: string }
   | { type: "REMOVE"; payload: string };
 
@@ -60,7 +60,7 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-export function TopToastProvider({ children }: { children: React.ReactNode }) {
+export function ProvedorDeAvisoSuperior({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, []);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -107,7 +107,7 @@ export function TopToastProvider({ children }: { children: React.ReactNode }) {
   }, [clearTimers, scheduleRemoval]);
 
   const showToast = useCallback(
-    (message: string, type: ToastType = "success", duration?: number): string => {
+    (message: string, type: TipoDeAviso = "success", duration?: number): string => {
       const current = stateRef.current;
       const existing = current.find((t) => t.message === message && t.type === type && !t.leaving);
       if (existing) {
@@ -146,7 +146,7 @@ function TopToastPortal({
   toasts,
   dismissToast,
 }: {
-  toasts: ToastItem[];
+  toasts: AvisoSuperior[];
   dismissToast: (id?: string) => void;
 }) {
   return createPortal(
@@ -165,8 +165,8 @@ function TopToastPortal({
   );
 }
 
-export function useTopToast(): TopToastContextValue {
+export function useAvisoSuperior(): TopToastContextValue {
   const ctx = useContext(TopToastContext);
-  if (!ctx) throw new Error("useTopToast must be used within a TopToastProvider");
+  if (!ctx) throw new Error("useAvisoSuperior must be used within a ProvedorDeAvisoSuperior");
   return ctx;
 }

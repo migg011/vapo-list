@@ -9,24 +9,24 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, Edit3, FileText, Mic, Construction } from 'lucide-react';
-import { useTopToast } from '@/contexts/TopToastContext';
-import { parseList, type ParsedItem } from '@/lib/parseSimpleList';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
+import { analisarLista, type ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 
 type ModalStep = 'choose' | 'text-input' | 'voice-warning' | 'preview';
 
 interface ImportListModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddItem: (item: ParsedItem) => Promise<void>;
+  onAddItem: (item: ItemAnalisado) => Promise<void>;
 }
 
 export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListModalProps) {
-  const { showToast } = useTopToast();
+  const { showToast } = useAvisoSuperior();
   const [step, setStep] = useState<ModalStep>('choose');
   const [textInput, setTextInput] = useState('');
   const [isImporting, setIsImporting] = useState(false);
-  const [parsedItems, setParsedItems] = useState<ParsedItem[]>([]);
+  const [parsedItems, setParsedItems] = useState<ItemAnalisado[]>([]);
   const importingRef = useRef(false);
 
   const incompleteCount = parsedItems.filter((i) => !i.price).length;
@@ -40,7 +40,7 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
   }, [onOpenChange]);
 
   const handleParse = useCallback(() => {
-    const items = parseList(textInput).items;
+    const items = analisarLista(textInput).items;
     setParsedItems(items);
     if (items.length > 0) {
       setStep('preview');
@@ -241,7 +241,7 @@ export function ImportListModal({ isOpen, onOpenChange, onAddItem }: ImportListM
                       <td className="px-3 py-2 capitalize truncate max-w-0 min-w-0">{item.name}</td>
                       <td className="px-3 py-2 text-center whitespace-nowrap">{item.qty}</td>
                       <td className={`px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap ${item.price ? '' : 'text-muted-foreground/50'}`}>
-                        {item.price ? formatBRL(item.price) : '\u2014'}
+                        {item.price ? formatarMoeda(item.price) : '\u2014'}
                       </td>
                     </tr>
                   ))}

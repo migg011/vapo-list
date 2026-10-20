@@ -35,20 +35,20 @@ export default tseslint.config(
       "no-restricted-imports": ["error", {
         paths: [
           {
-            name: "@/lib/firebase",
-            message: "UI components must not import Firebase directly. Use hooks layer.",
+            name: "@/biblioteca/firebase",
+            message: "Componentes de UI não devem importar o Firebase direto. Use a camada de ganchos.",
           },
           {
-            name: "@/lib/firebaseUtils",
-            message: "UI components must not import Firebase utils directly. Use hooks layer.",
+            name: "@/biblioteca/utilitariosDoFirebase",
+            message: "Componentes de UI não devem importar os utilitários do Firebase direto. Use a camada de ganchos.",
           },
           {
             name: "firebase/firestore",
-            message: "UI components must not import Firestore directly. Use hooks layer.",
+            message: "Componentes de UI não devem importar o Firestore direto. Use a camada de ganchos.",
           },
           {
             name: "firebase/auth",
-            message: "UI components must not import Firebase Auth directly. Use hooks layer.",
+            message: "Componentes de UI não devem importar o Auth do Firebase direto. Use a camada de ganchos.",
           },
         ],
       }],
@@ -60,16 +60,16 @@ export default tseslint.config(
       "no-restricted-imports": ["warn", {
         paths: [
           {
-            name: "@/lib/firebase",
-            message: "TODO: Move Firestore writes to hooks layer. ShoppingApp.tsx has handleBulkImportItem with direct Firestore calls.",
+            name: "@/biblioteca/firebase",
+            message: "PENDENTE: mover as escritas no Firestore para a camada de ganchos. ShoppingApp.tsx tem handleBulkImportItem chamando o Firestore direto.",
           },
           {
-            name: "@/lib/firebaseUtils",
-            message: "TODO: Move touchRoom calls to hooks layer.",
+            name: "@/biblioteca/utilitariosDoFirebase",
+            message: "PENDENTE: mover as chamadas de marcarSalaAtiva para a camada de ganchos.",
           },
           {
             name: "firebase/firestore",
-            message: "TODO: Move Firestore operations to hooks layer.",
+            message: "PENDENTE: mover as operações no Firestore para a camada de ganchos.",
           },
         ],
       }],

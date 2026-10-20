@@ -1,24 +1,24 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useCallback, useRef, useState } from "react";
 
-export type SessionEndReason = "owner_deleted" | "not_found";
+export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
 
 interface SessionState {
   status: "active" | "ending" | "ended";
-  reason: SessionEndReason | null;
+  reason: MotivoDeFimDeSessao | null;
 }
 
 interface SessionIntegrityValue {
   session: SessionState;
   sessionKey: number;
-  endSession: (reason: SessionEndReason) => void;
+  endSession: (reason: MotivoDeFimDeSessao) => void;
   resetSession: () => void;
   clearSessionData: () => void;
 }
 
 const SessionIntegrityContext = createContext<SessionIntegrityValue | null>(null);
 
-export function SessionIntegrityProvider({ children }: { children: React.ReactNode }) {
+export function ProvedorDeIntegridadeDeSessao({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<SessionState>({ status: "active", reason: null });
   const [sessionKey, setSessionKey] = useState(0);
   const cancelledRef = useRef<{ current: boolean } | null>(null);
@@ -27,7 +27,7 @@ export function SessionIntegrityProvider({ children }: { children: React.ReactNo
     localStorage.removeItem("sharedListId");
   }, []);
 
-  const endSession = useCallback((reason: SessionEndReason) => {
+  const endSession = useCallback((reason: MotivoDeFimDeSessao) => {
     clearSessionData();
     const cancelled = { current: false };
     cancelledRef.current = cancelled;
@@ -52,8 +52,8 @@ export function SessionIntegrityProvider({ children }: { children: React.ReactNo
   );
 }
 
-export function useSessionIntegrity(): SessionIntegrityValue {
+export function useIntegridadeDeSessao(): SessionIntegrityValue {
   const ctx = useContext(SessionIntegrityContext);
-  if (!ctx) throw new Error("useSessionIntegrity must be used within SessionIntegrityProvider");
+  if (!ctx) throw new Error("useIntegridadeDeSessao must be used within ProvedorDeIntegridadeDeSessao");
   return ctx;
 }

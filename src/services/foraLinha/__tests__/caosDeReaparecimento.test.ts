@@ -4,7 +4,7 @@ import { reiniciarBandeirasOffline } from '../bandeirasDeFuncionalidade';
 
 /* ===== Caos: Cenários de reaparecimento de item =====
  *
- * 1. Snapshot de cache obsoleto: depois do clearAll + touchRoom, um snapshot
+ * 1. Snapshot de cache obsoleto: depois do clearAll + marcarSalaAtiva, um snapshot
  *    apenas do cache NÃO pode sobrescrever o estado confirmado pelo servidor.
  *
  * 2. Snapshot do cache no carregamento inicial: antes de qualquer confirmação
@@ -99,7 +99,7 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
   });
 
   describe('scenario 5: acceptance window ordering', () => {
-    it('simula a linha do tempo exata clearAll → touchRoom → instantâneo obsoleto', () => {
+    it('simula a linha do tempo exata clearAll → marcarSalaAtiva → instantâneo obsoleto', () => {
       // Fase 1: carregamento da página, aceita o snapshot do cache
       expect(simulateSnapshotDecision(true, false, false)).toBe('accept');
 
@@ -112,7 +112,7 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
       // Fase 4: o servidor confirma os itens vazios (após o lote de delete)
       expect(simulateSnapshotDecision(false, false, true)).toBe('accept');
 
-      // Fase 5: o touchRoom dispara o snapshot de cache obsoleto
+      // Fase 5: o marcarSalaAtiva dispara o snapshot de cache obsoleto
       // Este DEVE ser DESCARTADO para impedir o reaparecimento do item
       expect(simulateSnapshotDecision(true, false, true)).toBe('discard');
     });

@@ -1,6 +1,6 @@
 import { doc, getDoc, type DocumentData } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { toEpochMillis, type TimestampLike } from '@/utils/date';
+import { db } from '@/biblioteca/firebase';
+import { paraMillisDeEpoch, type CarimboDeTempoCompativel } from '@/utilitarios/tempo';
 import { registrarEventoDeEscrita } from './metricas';
 
 export type EstadoDeSincronizacao = 'synced' | 'pending' | 'divergent' | 'reconciled';
@@ -81,8 +81,8 @@ export async function detectarEReconciliar(
 
     // Leitura de DOCUMENTO do servidor: heterogeneidade inerente (Timestamp,
     // number, Date, POJO {seconds,nanoseconds}) → normalização única via
-    // toEpochMillis, com precisão total e sem exceções.
-    const serverUpdatedAt = toEpochMillis(serverData.updatedAt as TimestampLike) ?? 0;
+    // paraMillisDeEpoch, com precisão total e sem exceções.
+    const serverUpdatedAt = paraMillisDeEpoch(serverData.updatedAt as CarimboDeTempoCompativel) ?? 0;
     const timeDiff = serverUpdatedAt > queuedAt;
 
     if (!timeDiff) {

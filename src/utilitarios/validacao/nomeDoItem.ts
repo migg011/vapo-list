@@ -15,7 +15,7 @@ interface FinancialValidationResult {
   qty: number;
 }
 
-export function validateItemName(raw: unknown): ValidationResult {
+export function validarNomeDoItem(raw: unknown): ValidationResult {
   const value = (typeof raw === 'string' ? raw : '').trim().replace(/\s+/g, ' ');
 
   if (!value) {
@@ -42,7 +42,7 @@ export function validateItemName(raw: unknown): ValidationResult {
   return { valid: true, value: truncated };
 }
 
-export function validateFinancialItem(price: number | undefined, qty: number): FinancialValidationResult {
+export function validarItemFinanceiro(price: number | undefined, qty: number): FinancialValidationResult {
   // Validate price
   let safePrice: number | null = null;
   if (price !== undefined && price !== null) {
@@ -73,7 +73,7 @@ export function validateFinancialItem(price: number | undefined, qty: number): F
   return { valid: true, price: safePrice, qty: safeQty };
 }
 
-export function validateQuantity(raw: unknown): number {
+export function validarQuantidade(raw: unknown): number {
   if (raw === undefined || raw === null) return 1;
   const num = Number(raw);
   if (!Number.isFinite(num) || Number.isNaN(num)) return 1;
@@ -81,7 +81,7 @@ export function validateQuantity(raw: unknown): number {
   return Math.max(1, Math.min(QUANTIDADE_MAXIMA, rounded));
 }
 
-export function sanitizePrice(raw: unknown): number | null {
+export function sanitizarPreco(raw: unknown): number | null {
   if (raw === undefined || raw === null) return null;
   const num = Number(raw);
   if (!Number.isFinite(num) || Number.isNaN(num) || num < 0 || num > PRECO_MAXIMO) return null;

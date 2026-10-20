@@ -1,79 +1,79 @@
 import { describe, it, expect } from "vitest";
-import { detectItemSegments } from "./detectItemSegments";
+import { detectarSegmentosDeItem } from "./detectarSegmentosDeItem";
 
-describe("detectItemSegments - Empty/Invalid Input", () => {
-  it("returns none for empty string", () => {
-    const result = detectItemSegments("");
+describe("detectarSegmentosDeItem - entrada vazia ou invalida", () => {
+  it("nao devolve nada para string vazia", () => {
+    const result = detectarSegmentosDeItem("");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
     expect(result.items).toEqual([]);
   });
 
-  it("returns none for whitespace-only", () => {
-    const result = detectItemSegments("   ");
+  it("nao devolve nada para apenas espacos", () => {
+    const result = detectarSegmentosDeItem("   ");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("returns none for null/undefined", () => {
-    expect(detectItemSegments(null as unknown as string).isMulti).toBe(false);
-    expect(detectItemSegments(undefined as unknown as string).isMulti).toBe(false);
+  it("nao devolve nada para nulo ou indefinido", () => {
+    expect(detectarSegmentosDeItem(null as unknown as string).isMulti).toBe(false);
+    expect(detectarSegmentosDeItem(undefined as unknown as string).isMulti).toBe(false);
   });
 });
 
-describe("detectItemSegments - Single Item (no false positives)", () => {
-  it("treats simple item as single", () => {
-    const result = detectItemSegments("tomate");
+describe("detectarSegmentosDeItem - item unico (sem falso positivo)", () => {
+  it("trata item simples como unico", () => {
+    const result = detectarSegmentosDeItem("tomate");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats item with quantity as single", () => {
-    const result = detectItemSegments("tomate 3");
+  it("trata item com quantidade como unico", () => {
+    const result = detectarSegmentosDeItem("tomate 3");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats item with price as single", () => {
-    const result = detectItemSegments("arroz 4,99");
+  it("trata item com preco como unico", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats item with technical unit as single", () => {
-    const result = detectItemSegments("leite 1L");
+  it("trata item com unidade tecnica como unico", () => {
+    const result = detectarSegmentosDeItem("leite 1L");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats brand name with number as single (Café 3 Corações)", () => {
-    const result = detectItemSegments("café 3 corações");
+  it("trata nome de marca com numero como unico (Café 3 Corações)", () => {
+    const result = detectarSegmentosDeItem("café 3 corações");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats '2 em 1' pattern as single", () => {
-    const result = detectItemSegments("shampoo 2 em 1");
+  it("trata o padrao '2 em 1' como unico", () => {
+    const result = detectarSegmentosDeItem("shampoo 2 em 1");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats item with weight as single", () => {
-    const result = detectItemSegments("sabão em pó 500g");
+  it("trata item com peso como unico", () => {
+    const result = detectarSegmentosDeItem("sabão em pó 500g");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 
-  it("treats 'xbox 360' as single (number > 200)", () => {
-    const result = detectItemSegments("xbox 360");
+  it("trata 'xbox 360' como unico (numero maior que 200)", () => {
+    const result = detectarSegmentosDeItem("xbox 360");
     expect(result.isMulti).toBe(false);
     expect(result.confidence).toBe("none");
   });
 });
 
-describe("detectItemSegments - Multi-line input", () => {
-  it("detects multi-item from newline-separated list", () => {
-    const result = detectItemSegments("arroz\nfeijão\nóleo");
+describe("detectarSegmentosDeItem - entrada de varias linhas", () => {
+  it("detecta varios itens em lista separada por linha", () => {
+    const result = detectarSegmentosDeItem("arroz\nfeijão\nóleo");
     expect(result.isMulti).toBe(true);
     expect(result.items.length).toBe(3);
     expect(result.items[0].parsed.name).toBe("arroz");
@@ -81,8 +81,8 @@ describe("detectItemSegments - Multi-line input", () => {
     expect(result.items[2].parsed.name).toBe("óleo");
   });
 
-  it("detects multi-item with quantities from newlines", () => {
-    const result = detectItemSegments("arroz 2\nfeijão 3\nóleo 1");
+  it("detecta varios itens com quantidades separadas por linha", () => {
+    const result = detectarSegmentosDeItem("arroz 2\nfeijão 3\nóleo 1");
     expect(result.isMulti).toBe(true);
     expect(result.items.length).toBe(3);
     expect(result.items[0].parsed.qty).toBe(2);
@@ -90,8 +90,8 @@ describe("detectItemSegments - Multi-line input", () => {
     expect(result.items[2].parsed.qty).toBe(1);
   });
 
-  it("detects multi-item with prices from newlines", () => {
-    const result = detectItemSegments("arroz 4,99\nfeijão 6,50\nóleo 8,90");
+  it("detecta varios itens com precos separados por linha", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99\nfeijão 6,50\nóleo 8,90");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items[0].parsed.price).toBe(4.99);
@@ -100,9 +100,9 @@ describe("detectItemSegments - Multi-line input", () => {
   });
 });
 
-describe("detectItemSegments - Price-based segmentation (single line)", () => {
-  it("splits two items with prices on same line", () => {
-    const result = detectItemSegments("arroz 3 4,99 macarrão 2 5,50");
+describe("detectarSegmentosDeItem - segmentacao por preco (linha unica)", () => {
+  it("separa dois itens com precos na mesma linha", () => {
+    const result = detectarSegmentosDeItem("arroz 3 4,99 macarrão 2 5,50");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(2);
@@ -114,15 +114,15 @@ describe("detectItemSegments - Price-based segmentation (single line)", () => {
     expect(result.items[1].parsed.price).toBe(5.50);
   });
 
-  it("splits three items with prices on same line", () => {
-    const result = detectItemSegments("arroz 4,99 feijão 6,50 óleo 8,90");
+  it("separa tres itens com precos na mesma linha", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99 feijão 6,50 óleo 8,90");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(3);
   });
 
-  it("handles R$ prefix in prices", () => {
-    const result = detectItemSegments("arroz R$4,99 macarrão R$5,50");
+  it("trata o prefixo R$ nos precos", () => {
+    const result = detectarSegmentosDeItem("arroz R$4,99 macarrão R$5,50");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(2);
@@ -130,8 +130,8 @@ describe("detectItemSegments - Price-based segmentation (single line)", () => {
     expect(result.items[1].parsed.price).toBe(5.50);
   });
 
-  it("handles dot decimal separator in prices", () => {
-    const result = detectItemSegments("arroz 4.99 macarrão 5.50");
+  it("trata ponto como separador decimal nos precos", () => {
+    const result = detectarSegmentosDeItem("arroz 4.99 macarrão 5.50");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(2);
@@ -139,17 +139,17 @@ describe("detectItemSegments - Price-based segmentation (single line)", () => {
     expect(result.items[1].parsed.price).toBe(5.50);
   });
 
-  it("handles mixed price formats", () => {
-    const result = detectItemSegments("arroz 4,99 macarrão R$5.50");
+  it("trata formatos de preco misturados", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99 macarrão R$5.50");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(2);
   });
 });
 
-describe("detectItemSegments - Semicolon-based segmentation", () => {
-  it("sitems separated by semicolons", () => {
-    const result = detectItemSegments("arroz 3; feijão 2; óleo 1");
+describe("detectarSegmentosDeItem - segmentacao por ponto e virgula", () => {
+  it("separa itens separados por ponto e virgula", () => {
+    const result = detectarSegmentosDeItem("arroz 3; feijão 2; óleo 1");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("medium");
     expect(result.items.length).toBe(3);
@@ -158,30 +158,30 @@ describe("detectItemSegments - Semicolon-based segmentation", () => {
     expect(result.items[2].parsed.name).toBe("óleo");
   });
 
-  it("splits items with pipe delimiter", () => {
-    const result = detectItemSegments("arroz 3 | feijão 2 | óleo 1");
+  it("separa itens com barra como delimitador", () => {
+    const result = detectarSegmentosDeItem("arroz 3 | feijão 2 | óleo 1");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("medium");
     expect(result.items.length).toBe(3);
   });
 
-  it("handles semicolons with prices", () => {
-    const result = detectItemSegments("arroz 4,99; feijão 6,50; óleo 8,90");
+  it("trata ponto e virgula com precos", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99; feijão 6,50; óleo 8,90");
     expect(result.isMulti).toBe(true);
     expect(result.items.length).toBe(3);
   });
 });
 
-describe("detectItemSegments - WhatsApp-style realistic lists", () => {
-  it("handles typical WhatsApp shopping list", () => {
-    const result = detectItemSegments("arroz 2 12,90 feijão 1 8,50 óleo de soja 3 7,99");
+describe("detectarSegmentosDeItem - listas reais no estilo WhatsApp", () => {
+  it("trata lista de compras tipica do WhatsApp", () => {
+    const result = detectarSegmentosDeItem("arroz 2 12,90 feijão 1 8,50 óleo de soja 3 7,99");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(3);
   });
 
-  it("handles mixed WhatsApp list with and without prices", () => {
-    const result = detectItemSegments("arroz 3 4,99 feijão 2 6,50 leite");
+  it("trata lista do WhatsApp misturada, com e sem precos", () => {
+    const result = detectarSegmentosDeItem("arroz 3 4,99 feijão 2 6,50 leite");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(3);
@@ -190,16 +190,16 @@ describe("detectItemSegments - WhatsApp-style realistic lists", () => {
     expect(result.items[2].parsed.name).toBe("leite");
   });
 
-  it("preserves last item after final price (no remainder loss)", () => {
-    const result = detectItemSegments("arroz 4,99 feijão 6,50 leite 2");
+  it("preserva o ultimo item depois do preco final (sem perder resto)", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99 feijão 6,50 leite 2");
     expect(result.isMulti).toBe(true);
     expect(result.items.length).toBe(3);
     expect(result.items[2].parsed.name).toBe("leite");
     expect(result.items[2].parsed.qty).toBe(2);
   });
 
-  it("handles composed glued tokens: arroz3 4,99 feijão5und 6,50", () => {
-    const result = detectItemSegments("arroz3 4,99 feijão5und 6,50");
+  it("trata tokens colados: arroz3 4,99 feijão5und 6,50", () => {
+    const result = detectarSegmentosDeItem("arroz3 4,99 feijão5und 6,50");
     expect(result.isMulti).toBe(true);
     expect(result.items.length).toBe(2);
     expect(result.items[0].parsed.name).toBe("arroz");
@@ -208,46 +208,46 @@ describe("detectItemSegments - WhatsApp-style realistic lists", () => {
     expect(result.items[1].parsed.qty).toBe(5);
   });
 
-  it("handles list with checkboxes stripped", () => {
-    const result = detectItemSegments("[x] arroz 4,99 [ ] feijão 6,50");
+  it("trata lista com caixas de selecao removidas", () => {
+    const result = detectarSegmentosDeItem("[x] arroz 4,99 [ ] feijão 6,50");
     expect(result.isMulti).toBe(true);
     expect(result.confidence).toBe("high");
     expect(result.items.length).toBe(2);
   });
 });
 
-describe("detectItemSegments - Edge cases", () => {
-  it("does not split on single price", () => {
-    const result = detectItemSegments("arroz premium 4,99");
+describe("detectarSegmentosDeItem - casos de borda", () => {
+  it("nao separa com um unico preco", () => {
+    const result = detectarSegmentosDeItem("arroz premium 4,99");
     expect(result.isMulti).toBe(false);
   });
 
-  it("does not split when only one segment parses", () => {
-    const result = detectItemSegments("arroz 4,99 123");
+  it("nao separa quando apenas um segmento é interpretavel", () => {
+    const result = detectarSegmentosDeItem("arroz 4,99 123");
     expect(result.isMulti).toBe(false);
   });
 
-  it("handles very long single item name", () => {
-    const result = detectItemSegments("detergente ype neutro concentrado 500ml");
+  it("trata nome de item muito longo", () => {
+    const result = detectarSegmentosDeItem("detergente ype neutro concentrado 500ml");
     expect(result.isMulti).toBe(false);
   });
 
-  it("handles percentage in name", () => {
-    const result = detectItemSegments("água oxigenada 10 volumes");
+  it("trata porcentagem no nome", () => {
+    const result = detectarSegmentosDeItem("água oxigenada 10 volumes");
     expect(result.isMulti).toBe(false);
   });
 });
 
-describe("detectItemSegments - Performance", () => {
+describe("detectarSegmentosDeItem - desempenho", () => {
   // Limite generoso (250ms) + aquecimento: o objetivo é pegar regressão de
   // complexidade (segundos), não variância de máquina em CI (flaky histórico).
   const LIMITE_MS = 250;
 
-  it("processes long multi-line list quickly", () => {
+  it("processa lista longa de varias linhas rapido", () => {
     const lines = Array(50).fill(0).map((_, i) => `arroz${i} ${i + 1}`).join("\n");
-    detectItemSegments(lines); // aquecimento (JIT)
+    detectarSegmentosDeItem(lines); // aquecimento (JIT)
     const start = performance.now();
-    const result = detectItemSegments(lines);
+    const result = detectarSegmentosDeItem(lines);
     const end = performance.now();
 
     expect(result.isMulti).toBe(true);
@@ -255,11 +255,11 @@ describe("detectItemSegments - Performance", () => {
     expect(end - start).toBeLessThan(LIMITE_MS);
   });
 
-  it("processes long single-line price list quickly", () => {
+  it("processa lista longa de precos em linha unica rapido", () => {
     const items = Array(20).fill(0).map((_, i) => `item${i} ${(i + 1) * 1.50}`).join(" ");
-    detectItemSegments(items); // aquecimento (JIT)
+    detectarSegmentosDeItem(items); // aquecimento (JIT)
     const start = performance.now();
-    const result = detectItemSegments(items);
+    const result = detectarSegmentosDeItem(items);
     const end = performance.now();
 
     expect(result.isMulti).toBe(true);

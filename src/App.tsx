@@ -5,9 +5,9 @@ import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/lib/authProvider";
-import { TopToastProvider } from "@/contexts/TopToastContext";
-import { SessionIntegrityProvider } from "@/contexts/SessionIntegrityContext";
+import { ProvedorDeAutenticacao } from "@/biblioteca/provedorDeAutenticacao";
+import { ProvedorDeAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
+import { ProvedorDeIntegridadeDeSessao } from "@/contextos/ContextoDeIntegridadeDeSessao";
 import { UpdateManager } from "@/components/UpdateManager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -35,11 +35,11 @@ function HydrationSafe({ children }: { children: React.ReactNode }) {
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+      <ProvedorDeAutenticacao>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>
-            <TopToastProvider>
-              <SessionIntegrityProvider>
+            <ProvedorDeAvisoSuperior>
+              <ProvedorDeIntegridadeDeSessao>
                 <UpdateManager />
                 <Toaster />
                 <Sonner />
@@ -65,11 +65,11 @@ const App = () => {
                     </ErrorBoundary>
                   </HydrationSafe>
                 </BrowserRouter>
-              </SessionIntegrityProvider>
-            </TopToastProvider>
+              </ProvedorDeIntegridadeDeSessao>
+            </ProvedorDeAvisoSuperior>
           </TooltipProvider>
         </ThemeProvider>
-      </AuthProvider>
+      </ProvedorDeAutenticacao>
     </QueryClientProvider>
   );
 };

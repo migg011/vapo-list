@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import ShoppingApp from '@/components/ShoppingApp/ShoppingApp';
-import { useSessionIntegrity } from '@/contexts/SessionIntegrityContext';
+import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessao';
 import '@/styles/global.css';
 
 const Index = () => {
-  const { sessionKey } = useSessionIntegrity();
+  const { sessionKey } = useIntegridadeDeSessao();
 
   useEffect(() => {
     const isInIframe = (() => {

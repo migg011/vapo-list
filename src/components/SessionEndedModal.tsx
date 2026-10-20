@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowLeft, LifeBuoy } from "lucide-react";
-import { useSessionIntegrity } from "@/contexts/SessionIntegrityContext";
-import { useTopToast } from "@/contexts/TopToastContext";
+import { useIntegridadeDeSessao } from "@/contextos/ContextoDeIntegridadeDeSessao";
+import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 import styles from "./SessionEndedModal.module.css";
 
 const MESSAGES: Record<string, { title: string; body: string }> = {
@@ -17,8 +17,8 @@ const MESSAGES: Record<string, { title: string; body: string }> = {
 };
 
 export function SessionEndedModal() {
-  const { session, resetSession } = useSessionIntegrity();
-  const { showToast } = useTopToast();
+  const { session, resetSession } = useIntegridadeDeSessao();
+  const { showToast } = useAvisoSuperior();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

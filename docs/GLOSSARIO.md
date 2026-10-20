@@ -416,6 +416,63 @@ domínio semântico inteiro.
   (`chaveDeCategoria` e `normalizarChave`) só podem ser unificadas com janela de
   migração — a chave do mapa de preferências já gravado no Firestore mudaria.
 
+### Fase 8 — biblioteca / contextos (✅ 20/10/2026)
+
+- **Pastas:** `src/lib/` → `src/biblioteca/` (init do Firebase, auth, parser,
+  utilitários de lote) · `src/contexts/` → `src/contextos/` (avisos,
+  integridade de sessão) · `src/utils/` → `src/utilitarios/` (datas,
+  armazenamento, formatação, validação).
+- **Arquivos renomeados:** `firebase.ts` · `firebaseUtils.ts` →
+  `utilitariosDoFirebase.ts` · `authContext.ts` → `contextoDeAutenticacao.ts` ·
+  `authProvider.tsx` → `provedorDeAutenticacao.tsx` · `useAuth.ts` →
+  `useAutenticacao.ts` · `batchUtils.ts` → `utilitariosDeLote.ts` ·
+  `detectItemSegments.ts` → `detectarSegmentosDeItem.ts` · `parseSimpleList.ts`
+  → `analisarListaDeCompras.ts` · `qtySuggestion.ts` →
+  `sugestaoDeQuantidade.ts` · `textUtils.ts` → `utilitariosDeTexto.ts` ·
+  `utils.ts` → `utilitarios/classes.ts` · `TopToastContext.tsx` →
+  `ContextoDeAvisoSuperior.tsx` · `SessionIntegrityContext.tsx` →
+  `ContextoDeIntegridadeDeSessao.tsx` · `date.ts` → `utilitarios/tempo.ts` ·
+  `lazyWithRetry.ts` → `carregarPreguiçosamente.ts` · `storage.ts` →
+  `utilitarios/armazenamento.ts` · `formatting/dateUtils.ts` →
+  `formatacao/mes.ts` · `formatting/formatCurrency.ts` → `formatacao/moeda.ts` ·
+  `validation/validateItemName.ts` → `validacao/nomeDoItem.ts` ·
+  `validation/firestorePayloadValidator.ts` → `validacao/payloadDoItem.ts`.
+- **Símbolos em PT-BR (40+):** `parseList` → `analisarLista` · `ParsedItem` →
+  `ItemAnalisado` · `detectItemSegments` → `detectarSegmentosDeItem` ·
+  `ItemSegment` → `SegmentoDeItem` · `executeChunkedBatch` →
+  `executarLoteEmPartes` · `touchRoom` → `marcarSalaAtiva` · `getDb` →
+  `obterFirestore` · `isFirebaseConfigured` → `firebaseEstaConfigurado` ·
+  `normalizeForDedup` → `normalizarParaDeduplicar` · `toEpochMillis` →
+  `paraMillisDeEpoch` · `getCurrentMonthKey` → `obterChaveDoMesAtual` ·
+  `formatBRL` → `formatarMoeda` · `createItemPayload` → `criarPayloadDoItem` ·
+  `validateFinancialItem` → `validarItemFinanceiro` · `storage` →
+  `armazenamento` · `TopToastProvider` → `ProvedorDeAvisoSuperior` ·
+  `SessionIntegrityProvider` → `ProvedorDeIntegridadeDeSessao` · e mais.
+- **Hooks mantêm o prefixo `use`** (`useAutenticacao`, `useAvisoSuperior`,
+  `useIntegridadeDeSessao`): o AGENTS §2 define "camelCase com `use`" e a regra
+  `react-hooks/rules-of-hooks` do ESLint exige o prefixo — renomear para `usar*`
+  quebra a regra.
+- **Armadilha do `eslint.config.js`:** 4 regras de `no-restricted-imports`
+  apontavam para `@/lib/firebase` e `@/lib/firebaseUtils` por **caminho literal**.
+  Renomear a pasta sem atualizar o config faria a proteção do §3.1 sumir em
+  silêncio — o ESLint não acusa erro para caminho inexistente. As mensagens
+  (em inglês) também foram traduzidas.
+- **Código morto removido:** `updateItemPayload`, `migrateItemPayload` e
+  `ItemUpdatePayload` (~95 linhas de `payloadDoItem.ts`) · `app`,
+  `getAuthInstance`, `isFirebaseReady` (`firebase.ts`) · `clearTouchCache` ·
+  `invalidarIndiceDeQuantidade` · o mapa `KEYS` do armazenamento (4 chaves nunca
+  usadas e a quinta — `MONTH` — era consumida com a chave errada, gravando em
+  `localStorage["MONTH"]` em vez de `localStorage["shopping:lastMonth"]`).
+- **Tipo duplicado unificado (§11):** `ItemParseadoComSituacao`
+  (`servicos/semantico/preparacao/tipos.ts`) e `ItemAnalisado`
+  (`biblioteca/analisarListaDeCompras.ts`) eram a mesma forma — o canônico
+  passou a ser `ItemAnalisado`, e a preparação semântica o reusa.
+- **Testes em PT-BR:** as 41 descrições de `it()`/`describe()` do detetor de
+  segmentos estavam 100% em inglês; traduzidas (AGENTS §10).
+- **Lição:** um replace por string troca só a **primeira** ocorrência — num
+  codemod de renome é preciso replace global. E `ref:` é substring de `Pref:`:
+  um replace cego renomeia campos que nada têm a ver.
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.

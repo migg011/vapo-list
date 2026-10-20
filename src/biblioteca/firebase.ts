@@ -11,18 +11,18 @@ const ENV_FIREBASE_MESSAGING_SENDER_ID = import.meta.env.VITE_FIREBASE_MESSAGING
 const ENV_FIREBASE_APP_ID = import.meta.env.VITE_FIREBASE_APP_ID;
 const ENV_RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 
-function validateFirebaseConfig(): { valid: boolean; missingKeys: string[] } {
-  const missingKeys: string[] = [];
-  if (!ENV_FIREBASE_API_KEY || ENV_FIREBASE_API_KEY.trim() === "") missingKeys.push("VITE_FIREBASE_API_KEY");
-  if (!ENV_FIREBASE_AUTH_DOMAIN || ENV_FIREBASE_AUTH_DOMAIN.trim() === "") missingKeys.push("VITE_FIREBASE_AUTH_DOMAIN");
-  if (!ENV_FIREBASE_PROJECT_ID || ENV_FIREBASE_PROJECT_ID.trim() === "") missingKeys.push("VITE_FIREBASE_PROJECT_ID");
-  if (!ENV_FIREBASE_STORAGE_BUCKET || ENV_FIREBASE_STORAGE_BUCKET.trim() === "") missingKeys.push("VITE_FIREBASE_STORAGE_BUCKET");
-  if (!ENV_FIREBASE_MESSAGING_SENDER_ID || ENV_FIREBASE_MESSAGING_SENDER_ID.trim() === "") missingKeys.push("VITE_FIREBASE_MESSAGING_SENDER_ID");
-  if (!ENV_FIREBASE_APP_ID || ENV_FIREBASE_APP_ID.trim() === "") missingKeys.push("VITE_FIREBASE_APP_ID");
-  return { valid: missingKeys.length === 0, missingKeys };
+function validarConfiguracaoDoFirebase(): { valid: boolean; chavesAusentes: string[] } {
+  const chavesAusentes: string[] = [];
+  if (!ENV_FIREBASE_API_KEY || ENV_FIREBASE_API_KEY.trim() === "") chavesAusentes.push("VITE_FIREBASE_API_KEY");
+  if (!ENV_FIREBASE_AUTH_DOMAIN || ENV_FIREBASE_AUTH_DOMAIN.trim() === "") chavesAusentes.push("VITE_FIREBASE_AUTH_DOMAIN");
+  if (!ENV_FIREBASE_PROJECT_ID || ENV_FIREBASE_PROJECT_ID.trim() === "") chavesAusentes.push("VITE_FIREBASE_PROJECT_ID");
+  if (!ENV_FIREBASE_STORAGE_BUCKET || ENV_FIREBASE_STORAGE_BUCKET.trim() === "") chavesAusentes.push("VITE_FIREBASE_STORAGE_BUCKET");
+  if (!ENV_FIREBASE_MESSAGING_SENDER_ID || ENV_FIREBASE_MESSAGING_SENDER_ID.trim() === "") chavesAusentes.push("VITE_FIREBASE_MESSAGING_SENDER_ID");
+  if (!ENV_FIREBASE_APP_ID || ENV_FIREBASE_APP_ID.trim() === "") chavesAusentes.push("VITE_FIREBASE_APP_ID");
+  return { valid: chavesAusentes.length === 0, chavesAusentes };
 }
 
-function getFirebaseConfig() {
+function obterConfiguracaoDoFirebase() {
   return {
     apiKey: ENV_FIREBASE_API_KEY || "",
     authDomain: ENV_FIREBASE_AUTH_DOMAIN || "",
@@ -33,27 +33,27 @@ function getFirebaseConfig() {
   };
 }
 
-const firebaseValidation = validateFirebaseConfig();
-export const isFirebaseConfigured = firebaseValidation.valid;
+const validacaoDoFirebase = validarConfiguracaoDoFirebase();
+export const firebaseEstaConfigurado = validacaoDoFirebase.valid;
 
-let app: FirebaseApp | null = null;
+let aplicativo: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
 
 // Initialize eagerly at module level
-if (isFirebaseConfigured && typeof window !== "undefined") {
+if (firebaseEstaConfigurado && typeof window !== "undefined") {
   try {
     if (getApps().length === 0) {
-      app = initializeApp(getFirebaseConfig());
+      aplicativo = initializeApp(obterConfiguracaoDoFirebase());
     } else {
-      app = getApps()[0];
+      aplicativo = getApps()[0];
     }
 
-    auth = getAuth(app);
+    auth = getAuth(aplicativo);
 
-    // Firestore with offline persistence
+    // Firestore com persistencia offline
     try {
-      db = initializeFirestore(app, {
+      db = initializeFirestore(aplicativo, {
         localCache: persistentLocalCache({
           tabManager: persistentSingleTabManager(undefined),
           cacheSizeBytes: 100 * 1024 * 1024, // 100 MB limit
@@ -62,9 +62,9 @@ if (isFirebaseConfigured && typeof window !== "undefined") {
       });
     } catch {
       try {
-        db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+        db = initializeFirestore(aplicativo, { experimentalAutoDetectLongPolling: true });
       } catch {
-        db = initializeFirestore(app, {});
+        db = initializeFirestore(aplicativo, {});
       }
     }
 
@@ -73,7 +73,7 @@ if (isFirebaseConfigured && typeof window !== "undefined") {
     // Desenvolvimento: não inicializar — App Check exige chave real ou token registrado
     try {
       if (ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
-        initializeAppCheck(app, {
+        initializeAppCheck(aplicativo, {
           provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
           isTokenAutoRefreshEnabled: true,
         });
@@ -95,18 +95,14 @@ if (isFirebaseConfigured && typeof window !== "undefined") {
   }
 }
 
-export { app, db, auth };
+export { db, auth };
 
-export function getDb(): Firestore {
-  if (!db) throw new Error("Firestore not initialized. Check Firebase configuration.");
+export function obterFirestore(): Firestore {
+  if (!db) throw new Error("Firestore não inicializado. Verifique a configuração do Firebase.");
   return db;
 }
 
-export function getAuthInstance(): Auth {
-  if (!auth) throw new Error("Firebase Auth not initialized. Check Firebase configuration.");
-  return auth;
-}
 
-export function isFirebaseReady(): boolean {
+export function firebaseEstaPronto(): boolean {
   return db !== null && auth !== null;
 }

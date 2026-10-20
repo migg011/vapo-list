@@ -17,7 +17,7 @@ const mockOnSnapshot = vi.hoisted(() => vi.fn(
   },
 ));
 
-vi.mock("@/lib/firebase", () => ({
+vi.mock("@/biblioteca/firebase", () => ({
   db: "db-mock",
 }));
 

@@ -15,12 +15,12 @@ vi.mock("@/services/foraLinha/escritaNoFirestore", () => ({
   escreverNoFirestore: mockWriteThrough,
 }));
 
-vi.mock("@/lib/firebase", () => ({
+vi.mock("@/biblioteca/firebase", () => ({
   db: "db-mock",
 }));
 
-vi.mock("@/lib/firebaseUtils", () => ({
-  touchRoom: mockTouchRoom,
+vi.mock("@/biblioteca/utilitariosDoFirebase", () => ({
+  marcarSalaAtiva: mockTouchRoom,
 }));
 
 vi.mock("firebase/firestore", () => ({
@@ -34,10 +34,10 @@ vi.mock("firebase/firestore", () => ({
 /* ────────────────────────── Auxiliares ──────────────────────── */
 
 import { reconciliarListaComNfce, adicionarItensDeImpulso } from "../reconciliarListaComNfce";
-import type { ParsedItem } from "@/lib/parseSimpleList";
+import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 import type { Item } from "@/types";
 
-function makeParsedItem(overrides: Partial<ParsedItem> = {}): ParsedItem {
+function makeParsedItem(overrides: Partial<ItemAnalisado> = {}): ItemAnalisado {
   return {
     name: "Leite Integral 1L",
     qty: 1,
@@ -102,8 +102,8 @@ describe("reconciliarListaComNfce — fluxo de reconciliação", () => {
     });
   });
 
-  describe("Camada 2 — casamento exato por normalizeForDedup", () => {
-    it("match quando normalizeForDedup coincide", async () => {
+  describe("Camada 2 — casamento exato por normalizarParaDeduplicar", () => {
+    it("match quando normalizarParaDeduplicar coincide", async () => {
       const nfceItems = [makeParsedItem({ name: "Coca Cola 2L" })];
       const listItems = [makeListItem({ name: "Coca-Cola 2L" })];
 

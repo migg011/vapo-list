@@ -1,4 +1,4 @@
-import type { ParsedItem } from "@/lib/parseSimpleList";
+import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 
 export interface DadosDaNfce {
   accessKey: string;
@@ -25,7 +25,7 @@ export interface ResultadoDaAnalise {
 }
 
 export type ResultadoDaConsultaDaNfce =
-  | { kind: "success"; items: ParsedItem[]; totalValue?: number; accessKey: string }
+  | { kind: "success"; items: ItemAnalisado[]; totalValue?: number; accessKey: string }
   | { kind: "error"; error: string }
   | { kind: "unavailable"; error?: string };
 

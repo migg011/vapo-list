@@ -6,8 +6,8 @@ import EmptyState from '../EmptyState/EmptyState';
 import { HomeDashboard } from '../HomeDashboard/HomeDashboard';
 import type { UseShoppingListResult, ItemHandlers } from './types';
 import type { AddItemResult, Item, Category } from '@/types';
-import type { ParsedItem } from '@/lib/parseSimpleList';
-import type { ItemSegment } from '@/lib/detectItemSegments';
+import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
+import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import styles from './ShoppingApp.module.css';
 
 interface ShoppingAppListViewProps {
@@ -19,8 +19,8 @@ interface ShoppingAppListViewProps {
   onRequestClearAll: () => void;
   onRequestRemove: (item: Item) => void;
   itemHandlers: ItemHandlers;
-  onAddItem?: (item: ParsedItem) => Promise<void>;
-  onMultiDetect?: (segments: ItemSegment[]) => void;
+  onAddItem?: (item: ItemAnalisado) => Promise<void>;
+  onMultiDetect?: (segments: SegmentoDeItem[]) => void;
   onFinalizeClick?: () => void;
   onReportClick: () => void;
   onHistoryClick: () => void;

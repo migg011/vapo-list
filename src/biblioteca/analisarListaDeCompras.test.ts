@@ -9,22 +9,22 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { parseList } from "./parseSimpleList";
+import { analisarLista } from "./analisarListaDeCompras";
 
 // ============================================================================
 // TESTES BÁSICOS
 // ============================================================================
 
-describe("parseList - Básicos", () => {
+describe("analisarLista - Básicos", () => {
   it("deve retornar array vazio para entrada vazia", () => {
-    expect(parseList("").items).toEqual([]);
-    expect(parseList("   ").items).toEqual([]);
-    expect(parseList("\n\n\n").items).toEqual([]);
+    expect(analisarLista("").items).toEqual([]);
+    expect(analisarLista("   ").items).toEqual([]);
+    expect(analisarLista("\n\n\n").items).toEqual([]);
   });
 
   it("deve retornar array vazio para entrada inválida", () => {
-    expect(parseList(null as unknown as string).items).toEqual([]);
-    expect(parseList(undefined as unknown as string).items).toEqual([]);
+    expect(analisarLista(null as unknown as string).items).toEqual([]);
+    expect(analisarLista(undefined as unknown as string).items).toEqual([]);
   });
 
   it("deve ignorar linhas vazias", () => {
@@ -34,12 +34,12 @@ describe("parseList - Básicos", () => {
 
     batata
     `;
-    const result = parseList(input);
+    const result = analisarLista(input);
     expect(result.items).toHaveLength(2);
   });
 
   it("deve processar uma linha simples", () => {
-    const result = parseList("tomate");
+    const result = analisarLista("tomate");
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({
       name: "tomate",
@@ -53,45 +53,45 @@ describe("parseList - Básicos", () => {
 // TESTES DE LIMPEZA (Símbolos Visuais)
 // ============================================================================
 
-describe("parseList - Limpeza de Símbolos", () => {
+describe("analisarLista - Limpeza de Símbolos", () => {
   it("deve remover checkboxes [ ]", () => {
-    const result = parseList("[ ] tomate");
+    const result = analisarLista("[ ] tomate");
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve remover checkboxes [x]", () => {
-    const result = parseList("[x] tomate");
+    const result = analisarLista("[x] tomate");
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve remover checkboxes [X]", () => {
-    const result = parseList("[X] tomate");
+    const result = analisarLista("[X] tomate");
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve remover bullet points •", () => {
-    const result = parseList("• tomate");
+    const result = analisarLista("• tomate");
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve remover bullet points -", () => {
-    const result = parseList("- tomate");
+    const result = analisarLista("- tomate");
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve remover emojis", () => {
-    const result = parseList("🍅 tomate");
+    const result = analisarLista("🍅 tomate");
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve remover múltiplos emojis", () => {
-    const result = parseList("🍎🍊🍋 frutas mistas");
+    const result = analisarLista("🍎🍊🍋 frutas mistas");
     expect(result.items).toHaveLength(1);
     expect(result.items[0].name).toContain("frutas");
   });
 
   it("deve remover espaços extras", () => {
-    const result = parseList("   tomate   ");
+    const result = analisarLista("   tomate   ");
     expect(result.items[0].name).toBe("tomate");
   });
 });
@@ -100,124 +100,124 @@ describe("parseList - Limpeza de Símbolos", () => {
 // TESTES DE QUANTIDADE
 // ============================================================================
 
-describe("parseList - Extração de Quantidade", () => {
+describe("analisarLista - Extração de Quantidade", () => {
   it("deve usar qty padrão de 1 quando sem número", () => {
-    const result = parseList("tomate");
+    const result = analisarLista("tomate");
     expect(result.items[0].qty).toBe(1);
   });
 
   it("deve extrair quantidade no final (sem espaço)", () => {
-    const result = parseList("tomate2");
+    const result = analisarLista("tomate2");
     expect(result.items[0].qty).toBe(2);
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve extrair quantidade no final (com espaço)", () => {
-    const result = parseList("tomate 2");
+    const result = analisarLista("tomate 2");
     expect(result.items[0].qty).toBe(2);
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve ignorar unidades após número (g)", () => {
-    const result = parseList("tomate 500g");
+    const result = analisarLista("tomate 500g");
     expect(result.items[0].qty).toBe(1);
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve ignorar unidades após número (kg)", () => {
-    const result = parseList("tomate 1kg");
+    const result = analisarLista("tomate 1kg");
     expect(result.items[0].qty).toBe(1);
     expect(result.items[0].name).toBe("tomate");
   });
 
   it("deve ignorar unidades após número (ml)", () => {
-    const result = parseList("leite 1000ml");
+    const result = analisarLista("leite 1000ml");
     expect(result.items[0].qty).toBe(1);
     expect(result.items[0].name).toBe("leite");
   });
 
   it("deve ignorar unidades após número (%)", () => {
-    const result = parseList("álcool 70%");
+    const result = analisarLista("álcool 70%");
     expect(result.items[0].qty).toBe(1);
     expect(result.items[0].name).toBe("álcool");
   });
 
   it("deve extrair quantidade com número grande", () => {
-    const result = parseList("ovos 144");
+    const result = analisarLista("ovos 144");
     expect(result.items[0].qty).toBe(144);
   });
 
   it("deve extrair qty de token aglutinado '3unid'", () => {
-    const result = parseList("arroz 3unid 5,99");
+    const result = analisarLista("arroz 3unid 5,99");
     expect(result.items[0].name).toBe("arroz");
     expect(result.items[0].qty).toBe(3);
     expect(result.items[0].price).toBe(5.99);
   });
 
   it("deve extrair qty de token aglutinado '12x'", () => {
-    const result = parseList("biscoito 12x");
+    const result = analisarLista("biscoito 12x");
     expect(result.items[0].name).toBe("biscoito");
     expect(result.items[0].qty).toBe(12);
   });
 
   it("deve extrair qty de token aglutinado '4pct'", () => {
-    const result = parseList("farinha 4pct");
+    const result = analisarLista("farinha 4pct");
     expect(result.items[0].name).toBe("farinha");
     expect(result.items[0].qty).toBe(4);
   });
 
   it("deve extrair qty de token aglutinado '5und'", () => {
-    const result = parseList("sabão 5und");
+    const result = analisarLista("sabão 5und");
     expect(result.items[0].name).toBe("sabão");
     expect(result.items[0].qty).toBe(5);
   });
 
   it("deve tratar '500ml' como especificação técnica, não qty", () => {
-    const result = parseList("leite 500ml");
+    const result = analisarLista("leite 500ml");
     expect(result.items[0].name).toBe("leite");
     expect(result.items[0].qty).toBe(1);
   });
 
   it("deve tratar '2kg' como especificação técnica, não qty", () => {
-    const result = parseList("açúcar 2kg");
+    const result = analisarLista("açúcar 2kg");
     expect(result.items[0].name).toBe("açúcar");
     expect(result.items[0].qty).toBe(1);
   });
 
   it("deve tratar '1l' como especificação técnica, não qty", () => {
-    const result = parseList("água 1l");
+    const result = analisarLista("água 1l");
     expect(result.items[0].name).toBe("água");
     expect(result.items[0].qty).toBe(1);
   });
 
   it("deve extrair qty de token aglutinado '8uni' com preço", () => {
-    const result = parseList("detergente 8uni 9,99");
+    const result = analisarLista("detergente 8uni 9,99");
     expect(result.items[0].name).toBe("detergente");
     expect(result.items[0].qty).toBe(8);
     expect(result.items[0].price).toBe(9.99);
   });
 
   it("deve extrair preço de token aglutinado 'arroz3kg12,90'", () => {
-    const result = parseList("arroz3kg12,90");
+    const result = analisarLista("arroz3kg12,90");
     expect(result.items[0].name).toBe("arroz");
     expect(result.items[0].price).toBe(12.90);
   });
 
   it("deve extrair qty e preço de 'sabão5und14,50'", () => {
-    const result = parseList("sabão5und14,50");
+    const result = analisarLista("sabão5und14,50");
     expect(result.items[0].name).toBe("sabão");
     expect(result.items[0].qty).toBe(5);
     expect(result.items[0].price).toBe(14.50);
   });
 
   it("deve preservar preço com separador de milhar '2.500,99'", () => {
-    const result = parseList("queijo 1 2.500,99");
+    const result = analisarLista("queijo 1 2.500,99");
     expect(result.items[0].name).toBe("queijo");
     expect(result.items[0].price).toBe(2500.99);
   });
 
   it("não deve tratar 'belo' como sufixo de qty em '7 belo'", () => {
-    const result = parseList("7 belo");
+    const result = analisarLista("7 belo");
     expect(result.items[0].name).toBe("7 belo");
     expect(result.items[0].qty).toBe(1);
   });
@@ -227,9 +227,9 @@ describe("parseList - Extração de Quantidade", () => {
 // TESTES DE CATEGORIZAÇÃO
 // ============================================================================
 
-describe("parseList - Categorização", () => {
+describe("analisarLista - Categorização", () => {
   it("deve categorizar frutas", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       maçã
       banana
       laranja
@@ -242,7 +242,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve categorizar verduras", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       alface
       repolho
       brócolis
@@ -255,7 +255,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve categorizar raízes", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       cenoura
       batata
       beterraba
@@ -267,7 +267,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve categorizar proteínas", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       carne
       frango
       peixe
@@ -280,7 +280,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve categorizar laticínios", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       leite
       queijo
       iogurte
@@ -293,7 +293,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve categorizar limpeza", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       detergente
       sabão
       álcool
@@ -306,7 +306,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve categorizar higiene", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       shampoo
       sabonete
       pasta de dente
@@ -319,7 +319,7 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve ser case-insensitive", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       TOMATE
       ToMaTe
       tomate
@@ -332,17 +332,17 @@ describe("parseList - Categorização", () => {
   });
 
   it("deve fazer match por substring (parcial)", () => {
-    const result = parseList("batata doce");
+    const result = analisarLista("batata doce");
     expect(result.items[0].categoryId).toBe("hortifruti");
   });
 
   it("deve usar fallback outros para item desconhecido", () => {
-    const result = parseList("quirera");
+    const result = analisarLista("quirera");
     expect(result.items[0].categoryId).toBe("outros");
   });
 
   it("deve usar fallback mercearia para apenas número", () => {
-    const result = parseList("123");
+    const result = analisarLista("123");
     expect(result.items).toHaveLength(0); // Linha vazia após limpeza
   });
 });
@@ -351,7 +351,7 @@ describe("parseList - Categorização", () => {
 // TESTES DE CASOS COMPLEXOS
 // ============================================================================
 
-describe("parseList - Casos Complexos", () => {
+describe("analisarLista - Casos Complexos", () => {
   it("deve processar lista do WhatsApp típica", () => {
     const input = `
       [x] Maçã 2
@@ -360,7 +360,7 @@ describe("parseList - Casos Complexos", () => {
       • Detergente
     `;
 
-    const result = parseList(input);
+    const result = analisarLista(input);
 
     expect(result.items).toHaveLength(4);
     expect(result.items[0]).toMatchObject({
@@ -396,7 +396,7 @@ describe("parseList - Casos Complexos", () => {
       peixe 500g
     `;
 
-    const result = parseList(input);
+    const result = analisarLista(input);
 
     // "FRUTAS:" é processado como item (será categorizado como frutas)
     // "PROTEÍNA:" será processado mas não encontra palavra-chave, cai em mercearia
@@ -424,7 +424,7 @@ describe("parseList - Casos Complexos", () => {
 
     `;
 
-    const result = parseList(input);
+    const result = analisarLista(input);
 
     expect(result.items).toHaveLength(2);
     expect(result.items[0].name).toBe("tomate");
@@ -441,7 +441,7 @@ describe("parseList - Casos Complexos", () => {
       ☒ espinafre
     `;
 
-    const result = parseList(input);
+    const result = analisarLista(input);
 
     expect(result.items).toHaveLength(6);
     for (const item of result.items) {
@@ -450,10 +450,10 @@ describe("parseList - Casos Complexos", () => {
   });
 
   it("deve normalizar nomes para lowercase", () => {
-    const result = parseList("TOMATE");
+    const result = analisarLista("TOMATE");
     expect(result.items[0].name).toBe("tomate");
 
-    const result2 = parseList("ToMaTe");
+    const result2 = analisarLista("ToMaTe");
     expect(result2.items[0].name).toBe("tomate");
   });
 });
@@ -462,19 +462,19 @@ describe("parseList - Casos Complexos", () => {
 // TESTES DE CATEGORIZAÇÃO SEMÂNTICA
 // ============================================================================
 
-describe("parseList - Categorização Semântica", () => {
+describe("analisarLista - Categorização Semântica", () => {
   it("deve categorizar laticínios corretamente", () => {
-    const result = parseList("leite em po");
+    const result = analisarLista("leite em po");
     expect(result.items[0].categoryId).toBe("laticinios");
   });
 
   it("deve categorizar hortifrúti corretamente", () => {
-    const result = parseList("banana");
+    const result = analisarLista("banana");
     expect(result.items[0].categoryId).toBe("hortifruti");
   });
 
   it("deve categorizar achocolatado como bebida por padrão", () => {
-    const result = parseList("nescau");
+    const result = analisarLista("nescau");
     expect(result.items[0].categoryId).toBe("bebidas");
   });
 });
@@ -483,9 +483,9 @@ describe("parseList - Categorização Semântica", () => {
 // TESTES DE ESTRUTURA DE RETORNO
 // ============================================================================
 
-describe("parseList - Estrutura de Retorno", () => {
-  it("deve retornar array de ParsedItem", () => {
-    const result = parseList("tomate 2");
+describe("analisarLista - Estrutura de Retorno", () => {
+  it("deve retornar array de ItemAnalisado", () => {
+    const result = analisarLista("tomate 2");
 
     expect(Array.isArray(result.items)).toBe(true);
     expect(result.items[0]).toHaveProperty("name");
@@ -494,7 +494,7 @@ describe("parseList - Estrutura de Retorno", () => {
   });
 
   it("deve ter tipos corretos", () => {
-    const result = parseList("tomate 2");
+    const result = analisarLista("tomate 2");
     const item = result.items[0];
 
     expect(typeof item.name).toBe("string");
@@ -503,7 +503,7 @@ describe("parseList - Estrutura de Retorno", () => {
   });
 
   it("deve ter qty sempre >= 1", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       tomate
       batata 0
       cenoura 1
@@ -516,7 +516,7 @@ describe("parseList - Estrutura de Retorno", () => {
   });
 
   it("deve ter name nunca vazio", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       tomate
       batata 2
     `);
@@ -527,7 +527,7 @@ describe("parseList - Estrutura de Retorno", () => {
   });
 
   it("deve ter categoryId definido", () => {
-    const { items } = parseList(`
+    const { items } = analisarLista(`
       tomate
       quirera
       desconhecido
@@ -543,7 +543,7 @@ describe("parseList - Estrutura de Retorno", () => {
 // TESTES DE PERFORMANCE
 // ============================================================================
 
-describe("parseList - Performance", () => {
+describe("analisarLista - Performance", () => {
   it("deve processar 1000 items rapidamente", () => {
     const largeList = Array(1000)
       .fill(0)
@@ -556,12 +556,12 @@ describe("parseList - Performance", () => {
     // (máquina livre) e mais de 2s (suíte completa carregada) — flaky de CI.
     // 1500ms é ~7x o tempo estável isolado (≈210ms): ainda reprova uma
     // regressão de ordem de grandeza, sem variar com a máquina.
-    parseList(largeList); // aquecimento (JIT)
+    analisarLista(largeList); // aquecimento (JIT)
     const duracoes: number[] = [];
-    let result = parseList(largeList);
+    let result = analisarLista(largeList);
     for (let i = 0; i < 3; i++) {
       const inicio = performance.now();
-      result = parseList(largeList);
+      result = analisarLista(largeList);
       duracoes.push(performance.now() - inicio);
     }
     // A menor amostra é a menos afetada pela contenção de CPU da máquina.
@@ -575,7 +575,7 @@ describe("parseList - Performance", () => {
     const inputLines = 100;
     const list = Array(inputLines).fill("tomate").join("\n");
 
-    const result = parseList(list);
+    const result = analisarLista(list);
 
     // No máximo inputLines items (linear)
     expect(result.items.length).toBeLessThanOrEqual(inputLines);

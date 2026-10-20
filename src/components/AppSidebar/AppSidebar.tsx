@@ -1,6 +1,6 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser, CheckSquare } from 'lucide-react';
-import { formatMonth } from '@/utils/formatting/dateUtils';
+import { formatarMes } from '@/utilitarios/formatacao/mes';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
 
@@ -73,7 +73,7 @@ export default function AppSidebar({ open, onOpenChange, current, onNavigate, on
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground capitalize">
               <CalendarDays className="h-3.5 w-3.5" />
-              <span>{formatMonth()}</span>
+              <span>{formatarMes()}</span>
             </div>
           </div>
         )}

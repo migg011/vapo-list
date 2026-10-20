@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS } from "@/services/persistencia/caminhos";
 import { cascadeDeleteRoom } from "@/services/roomCleanup.service";
 

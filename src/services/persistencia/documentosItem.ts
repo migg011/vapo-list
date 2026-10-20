@@ -1,5 +1,5 @@
 import { STATUS_DO_ITEM, MAPEAMENTO_DE_CATEGORIAS_LEGADO } from "@/constants/categories";
-import { toEpochMillis } from "@/utils/date";
+import { paraMillisDeEpoch } from "@/utilitarios/tempo";
 import type { Item } from "@/types";
 
 /**
@@ -24,7 +24,7 @@ export function itemDoDocumento(
     categoryId: MAPEAMENTO_DE_CATEGORIAS_LEGADO[rawCategoryId] ?? rawCategoryId,
     qty: data.qty ?? 1,
     status: (data.status as Item["status"]) ?? STATUS_DO_ITEM.PENDENTE,
-    createdAt: toEpochMillis(data.createdAt) ?? Date.now(),
+    createdAt: paraMillisDeEpoch(data.createdAt) ?? Date.now(),
     price: data.price === null ? undefined : data.price,
     totalPrice:
       data.totalPrice === null || data.totalPrice === undefined

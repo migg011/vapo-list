@@ -5,8 +5,8 @@ const { mockGetDoc, mockGetDocs } = vi.hoisted(() => ({
   mockGetDocs: vi.fn(),
 }));
 
-vi.mock("@/lib/firebase", () => ({
-  getDb: () => ({}),
+vi.mock("@/biblioteca/firebase", () => ({
+  obterFirestore: () => ({}),
 }));
 
 vi.mock("firebase/firestore", () => ({

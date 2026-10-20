@@ -1,7 +1,7 @@
-import { normalizeForDedup } from "@/lib/textUtils";
+import { normalizarParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 
 export function normalizarNome(nome: string): string {
-  return normalizeForDedup(nome);
+  return normalizarParaDeduplicar(nome);
 }
 
 export function tokenizar(nome: string): string[] {

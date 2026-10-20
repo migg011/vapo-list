@@ -11,7 +11,7 @@ const mockGetDoc = vi.hoisted(() => vi.fn());
 const mockServerTimestamp = vi.hoisted(() => vi.fn(() => "server-ts"));
 const mockAuth = vi.hoisted(() => ({ currentUser: null }));
 
-vi.mock("@/lib/firebase", () => ({
+vi.mock("@/biblioteca/firebase", () => ({
   db: "db-mock",
   auth: mockAuth,
 }));

@@ -1,7 +1,7 @@
 import { Upload, BarChart3, CalendarCheck, History, ScanLine } from 'lucide-react';
-import { formatBRL } from '@/utils/formatting/formatCurrency';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { ShoppingStats } from '@/types';
-import type { ParsedItem } from '@/lib/parseSimpleList';
+import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import { ImportListModal } from '@/components/ImportListModal';
 import { useState } from 'react';
 
@@ -15,7 +15,7 @@ interface QuickAction {
 
 interface HomeDashboardProps {
   stats: ShoppingStats;
-  onAddItem?: (item: ParsedItem) => Promise<void>;
+  onAddItem?: (item: ItemAnalisado) => Promise<void>;
   onReportClick: () => void;
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
@@ -54,7 +54,7 @@ export function HomeDashboard({
               No carrinho
             </p>
             <p className="text-xl font-extrabold text-foreground tracking-tight tabular-nums leading-none mt-1">
-              {formatBRL(stats.spent)}
+              {formatarMoeda(stats.spent)}
             </p>
           </div>
           <div className="text-right min-w-0">
@@ -62,7 +62,7 @@ export function HomeDashboard({
               Projetado
             </p>
             <p className="text-sm font-bold text-muted-foreground tabular-nums leading-none mt-1">
-              {formatBRL(stats.projected)}
+              {formatarMoeda(stats.projected)}
             </p>
           </div>
         </div>

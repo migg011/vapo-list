@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, getDocs, collection, query, where, orderBy, limit as fbLimit } from "firebase/firestore";
-import { getDb } from "@/lib/firebase";
+import { obterFirestore } from "@/biblioteca/firebase";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
 import { registrarMetricaSemantica } from "./metricas";
@@ -11,7 +11,7 @@ const WRITE_COOLDOWN_MS = 300_000;
 const lastWriteTime = new Map<string, number>();
 
 function entryDoc(fingerprint: string) {
-  return doc(getDb(), COLECAO_DICIONARIO_SEMANTICO, fingerprint);
+  return doc(obterFirestore(), COLECAO_DICIONARIO_SEMANTICO, fingerprint);
 }
 
 function canWrite(fingerprint: string, _newConfidence: { level: string; score: number }): boolean {
@@ -38,7 +38,7 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
 export async function buscarNoFirestorePorEan(ean: string): Promise<EntradaDoDicionarioSemantico | null> {
   if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return null;
   try {
-    const q = query(collection(getDb(), COLECAO_DICIONARIO_SEMANTICO), where("eans", "array-contains", ean), fbLimit(1));
+    const q = query(collection(obterFirestore(), COLECAO_DICIONARIO_SEMANTICO), where("eans", "array-contains", ean), fbLimit(1));
     const snap = await getDocs(q);
     if (snap.empty) return null;
     return snap.docs[0].data() as EntradaDoDicionarioSemantico;
@@ -78,7 +78,7 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
 export async function hidratarEntradasPrincipais(count: number = HYDRATION_LIMIT): Promise<EntradaDoDicionarioSemantico[]> {
   try {
     const q = query(
-      collection(getDb(), COLECAO_DICIONARIO_SEMANTICO),
+      collection(obterFirestore(), COLECAO_DICIONARIO_SEMANTICO),
       orderBy("updatedAt", "desc"),
       fbLimit(count)
     );

@@ -8,7 +8,7 @@ vi.mock("firebase/firestore", () => ({
   updateDoc: vi.fn(),
   type: { DocumentData: Object },
 }));
-vi.mock("@/lib/firebase", () => ({
+vi.mock("@/biblioteca/firebase", () => ({
   db: "db-mock",
 }));
 

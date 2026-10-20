@@ -1,20 +1,20 @@
 import { useCallback, useState } from "react";
-import { storage } from "@/utils/storage";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 export function useDisplayName() {
   const [displayName, setDisplayNameState] = useState<string | null>(
-    () => storage.get<string | null>("shopping:displayName", null),
+    () => armazenamento.get<string | null>("shopping:displayName", null),
   );
 
   const setDisplayName = useCallback((name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    storage.set("shopping:displayName", trimmed);
+    armazenamento.set("shopping:displayName", trimmed);
     setDisplayNameState(trimmed);
   }, []);
 
   const clearDisplayName = useCallback(() => {
-    storage.remove("shopping:displayName");
+    armazenamento.remove("shopping:displayName");
     setDisplayNameState(null);
   }, []);
 

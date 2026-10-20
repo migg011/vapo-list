@@ -19,8 +19,8 @@ vi.mock("@/components/ui/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-vi.mock("@/lib/useAuth", () => ({
-  useAuth: () => mockUseAuth(),
+vi.mock("@/biblioteca/useAutenticacao", () => ({
+  useAutenticacao: () => mockUseAuth(),
 }));
 
 vi.mock("@/hooks/useShoppingList", () => ({

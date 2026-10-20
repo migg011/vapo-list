@@ -1,5 +1,5 @@
 import { doc, updateDoc } from "firebase/firestore";
-import { getDb } from "@/lib/firebase";
+import { obterFirestore } from "@/biblioteca/firebase";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import type { Item, WritePayload } from "@/types";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
@@ -63,7 +63,7 @@ export async function enriquecerItemDoDicionario(
       caminho: caminhoDoItem(listId, item.id),
       operacao: "updateDoc",
       dados: payloadDeEscrita,
-      escritaDireta: () => updateDoc(doc(getDb(), ...segmentosDoItem(listId, item.id)), payloadDeEscrita as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
+      escritaDireta: () => updateDoc(doc(obterFirestore(), ...segmentosDoItem(listId, item.id)), payloadDeEscrita as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
       ...{ prioridade: "low", chaveDeDeduplicacao: `enrich:${item.id}` },
     });
     return { applied: wResult.kind !== "error" };

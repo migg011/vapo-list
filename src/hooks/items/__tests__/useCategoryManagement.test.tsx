@@ -15,7 +15,7 @@ const touchRoomSpy = vi.hoisted(() => vi.fn());
 const batchOps = vi.hoisted(() => ({ committed: [] as unknown[] }));
 const recordPreferenceSpy = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/firebase", () => ({ db: "db-mock" }));
+vi.mock("@/biblioteca/firebase", () => ({ db: "db-mock" }));
 
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),
@@ -37,10 +37,10 @@ vi.mock("@/services/foraLinha/escritaNoFirestore", () => ({
   },
 }));
 
-vi.mock("@/lib/firebaseUtils", () => ({ touchRoom: touchRoomSpy }));
+vi.mock("@/biblioteca/utilitariosDoFirebase", () => ({ marcarSalaAtiva: touchRoomSpy }));
 
-vi.mock("@/lib/batchUtils", () => ({
-  executeChunkedBatch: vi.fn(async (_db: unknown, batch: unknown[]) => {
+vi.mock("@/biblioteca/utilitariosDeLote", () => ({
+  executarLoteEmPartes: vi.fn(async (_db: unknown, batch: unknown[]) => {
     batchOps.committed.push(...batch);
   }),
 }));

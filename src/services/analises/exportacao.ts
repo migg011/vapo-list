@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Category, HistoryRecord } from "@/types";
-import { formatBRL } from "@/utils/formatting/formatCurrency";
+import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import { calcularSubtotalDoItem } from "./calculos";
 import type { ItemParaRelatorio } from "./tipos";
 
@@ -37,8 +37,8 @@ function linhaDoItem(item: ItemParaRelatorio, categories: Category[]): string[] 
     item.name,
     String(quantidade),
     nomeDaCategoria(categories, item.categoryId),
-    preco > 0 ? formatBRL(preco) : "—",
-    preco > 0 ? formatBRL(subtotal) : "—",
+    preco > 0 ? formatarMoeda(preco) : "—",
+    preco > 0 ? formatarMoeda(subtotal) : "—",
     ROTULO_DE_STATUS[item.status] ?? item.status,
   ];
 }
@@ -76,8 +76,8 @@ export function exportarListaDeComprasEmPdf(
   doc.setFontSize(10);
   doc.setTextColor(100);
   doc.text(`Data: ${hoje}`, MARGEM, Y_DA_DATA);
-  doc.text(`Total gasto: ${formatBRL(spent)}`, MARGEM, Y_DO_TOTAL_GASTO);
-  doc.text(`Total projetado: ${formatBRL(projected)}`, MARGEM, Y_DO_TOTAL_PROJETADO);
+  doc.text(`Total gasto: ${formatarMoeda(spent)}`, MARGEM, Y_DO_TOTAL_GASTO);
+  doc.text(`Total projetado: ${formatarMoeda(projected)}`, MARGEM, Y_DO_TOTAL_PROJETADO);
   doc.setTextColor(0);
 
   autoTable(doc, {
@@ -135,8 +135,8 @@ export function exportarHistoricoEmPdf(
   doc.setFontSize(10);
   doc.setTextColor(100);
   doc.text(`Fechado em: ${dataDeFechamento}`, MARGEM, Y_DA_DATA);
-  doc.text(`Total gasto: ${formatBRL(record.totalSpent)}`, MARGEM, Y_DO_TOTAL_GASTO);
-  doc.text(`Total projetado: ${formatBRL(record.totalProjected)}`, MARGEM, Y_DO_TOTAL_PROJETADO);
+  doc.text(`Total gasto: ${formatarMoeda(record.totalSpent)}`, MARGEM, Y_DO_TOTAL_GASTO);
+  doc.text(`Total projetado: ${formatarMoeda(record.totalProjected)}`, MARGEM, Y_DO_TOTAL_PROJETADO);
   doc.text(`Itens: ${record.itemsCount}`, MARGEM, Y_DA_CONTAGEM_DE_ITENS);
   doc.setTextColor(0);
 
@@ -160,8 +160,8 @@ export function exportarHistoricoEmPdf(
       head: [["Categoria", "Gasto", "Projetado"]],
       body: categoriasDoHistorico.map((categoria) => [
         categoria.name,
-        formatBRL(categoria.spent),
-        formatBRL(categoria.projected),
+        formatarMoeda(categoria.spent),
+        formatarMoeda(categoria.projected),
       ]),
       styles: { font: "helvetica", fontSize: 10, cellPadding: 6 },
       headStyles: {

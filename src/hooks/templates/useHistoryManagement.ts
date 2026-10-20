@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { doc, deleteDoc, runTransaction } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import {
   caminhoDoItem,
   caminhoDaColecaoDeItens,
@@ -9,11 +9,11 @@ import {
   segmentosDoItem,
   segmentosDoHistorico,
 } from "@/services/persistencia/caminhos";
-import { executeChunkedBatch } from "@/lib/batchUtils";
-import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatting/dateUtils";
-import { storage } from "@/utils/storage";
+import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
+import { obterChaveDoMesAtual, formatarMes, ehMesFuturo } from "@/utilitarios/formatacao/mes";
+import { armazenamento } from "@/utilitarios/armazenamento";
 import { STATUS_DO_ITEM } from "@/constants/categories";
-import { touchRoom } from "@/lib/firebaseUtils";
+import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "@/types";
 
@@ -113,7 +113,7 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
     if (b.spent > topSpent) { topSpent = b.spent; topCategoryId = id; topCategoryName = b.name; }
   });
 
-  return { id: monthKey, monthName: formatMonth(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== STATUS_DO_ITEM.IGNORADO).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
+  return { id: monthKey, monthName: formatarMes(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== STATUS_DO_ITEM.IGNORADO).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
 }
 
 export function useHistoryManagement(
@@ -135,9 +135,9 @@ export function useHistoryManagement(
   historyRef.current = history;
 
   useEffect(() => {
-    const current = getCurrentMonthKey();
-    const saved = storage.get<string | null>("MONTH", null);
-    if (!saved) { storage.set("MONTH", current); return; }
+    const current = obterChaveDoMesAtual();
+    const saved = armazenamento.get<string | null>("MONTH", null);
+    if (!saved) { armazenamento.set("MONTH", current); return; }
     if (saved !== current) setMonthChanged(true);
   }, []);
 
@@ -157,15 +157,15 @@ export function useHistoryManagement(
         operacao: 'writeBatch',
         dados: batchOps,
         escritaDireta: () => {
-          const dbOps = currentItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: STATUS_DO_ITEM.PENDENTE } }));
+          const dbOps = currentItems.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(sharedListId, it.id), dados: { status: STATUS_DO_ITEM.PENDENTE } }));
           if (!db) throw new Error('Firestore not initialized');
-          return executeChunkedBatch(db, dbOps);
+          return executarLoteEmPartes(db, dbOps);
         },
         ...{ prioridade: 'low' },
       }).catch(() => errorToast("Erro ao resetar status do mês"));
-      touchRoom(sharedListId);
+      marcarSalaAtiva(sharedListId);
     }
-    storage.set("MONTH", getCurrentMonthKey());
+    armazenamento.set("MONTH", obterChaveDoMesAtual());
     setMonthChanged(false);
   }, [sharedListId, ready, errorToast]);
 
@@ -173,9 +173,9 @@ export function useHistoryManagement(
     if (isFinalizing) return { kind: "error", error: "Fechamento em andamento" };
     if (!ready || !sharedListId) return { kind: "empty" };
 
-    const monthKey = options?.monthKey ?? getCurrentMonthKey();
+    const monthKey = options?.monthKey ?? obterChaveDoMesAtual();
 
-    if (isFutureMonth(monthKey)) return { kind: "future" };
+    if (ehMesFuturo(monthKey)) return { kind: "future" };
 
     const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
     if (pendingItems.length > 0) return { kind: "pending_items", pendingCount: pendingItems.length };
@@ -197,7 +197,7 @@ export function useHistoryManagement(
         }
         tx.set(ref, snapshot);
       });
-      touchRoom(sharedListId);
+      marcarSalaAtiva(sharedListId);
       successToast(`${snapshot.monthName} registrado no histórico`);
       return existing ? { kind: "overwritten", record: snapshot } : { kind: "saved", record: snapshot };
     } catch (err) {
@@ -221,7 +221,7 @@ export function useHistoryManagement(
       escritaDireta: () => deleteDoc(historicoDoc(sharedListId, id)),
       ...{ prioridade: 'low' },
     }).catch(() => errorToast("Erro ao remover histórico"));
-    touchRoom(sharedListId);
+    marcarSalaAtiva(sharedListId);
   }, [sharedListId, ready, errorToast]);
 
   const clearHistory = useCallback(() => {
@@ -236,13 +236,13 @@ export function useHistoryManagement(
       operacao: 'writeBatch',
       dados: historyOps,
       escritaDireta: () => {
-        const dbOps = currentHistory.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
+        const dbOps = currentHistory.map((h) => ({ tipo: 'delete' as const, referencia: historicoDoc(sharedListId, h.id) }));
         if (!db) throw new Error('Firestore not initialized');
-        return executeChunkedBatch(db, dbOps);
+        return executarLoteEmPartes(db, dbOps);
       },
       ...{ prioridade: 'low' },
     }).catch(() => errorToast("Erro ao limpar histórico"));
-    touchRoom(sharedListId);
+    marcarSalaAtiva(sharedListId);
   }, [sharedListId, ready, errorToast]);
 
   const getYearSummary = useCallback((year: number = new Date().getFullYear()): YearSummary => {

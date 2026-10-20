@@ -1,11 +1,11 @@
 import { useCallback, useRef } from "react";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
 import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { useUserPreferences } from "../firebase/useUserPreferences";
-import { touchRoom } from "@/lib/firebaseUtils";
+import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { marcarInstante } from "@/services/foraLinha/serializador";
 import type { Category, Item } from "@/types";
@@ -94,17 +94,17 @@ export function useCategoryManagement(
       ],
       escritaDireta: async () => {
         const batch = [
-          { type: 'update' as const, ref: salaDoc(sharedListId!), data: { [`customCategories.${k}`]: categoryId } as Record<string, unknown> },
-          { type: 'update' as const, ref: itemDoc(sharedListId!, id), data: { categoryId, updatedAt: serverTimestamp() } as Record<string, unknown> },
+          { tipo: 'update' as const, referencia: salaDoc(sharedListId!), dados: { [`customCategories.${k}`]: categoryId } as Record<string, unknown> },
+          { tipo: 'update' as const, referencia: itemDoc(sharedListId!, id), dados: { categoryId, updatedAt: serverTimestamp() } as Record<string, unknown> },
         ];
-        const { executeChunkedBatch } = await import('@/lib/batchUtils');
+        const { executarLoteEmPartes } = await import('@/biblioteca/utilitariosDeLote');
         if (!db) throw new Error('Firestore not initialized');
-        await executeChunkedBatch(db, batch);
+        await executarLoteEmPartes(db, batch);
       },
       ...{ prioridade: 'medium' },
     }).then(() => {
       successToast("Categoria atualizada");
-      touchRoom(sharedListId!);
+      marcarSalaAtiva(sharedListId!);
       recordPreference(item.name, categoryId);
     }).catch((err) => {
       if (!err.message.includes("not found")) errorToast("Erro ao atualizar categoria");
@@ -124,7 +124,7 @@ export function useCategoryManagement(
       escritaDireta: () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
       ...{ prioridade: 'low' },
     }).catch((err) => console.error("Erro ao criar categoria", err));
-    touchRoom(sharedListId!);
+    marcarSalaAtiva(sharedListId!);
     return id;
   }, [sharedListId, ready]);
 
@@ -157,20 +157,20 @@ export function useCategoryManagement(
       ],
       escritaDireta: async () => {
         const batch = [
-          { type: 'update' as const, ref: salaDoc(sharedListId!), data: { categories: next } as Record<string, unknown> },
+          { tipo: 'update' as const, referencia: salaDoc(sharedListId!), dados: { categories: next } as Record<string, unknown> },
           ...orphans.map((it) => ({
-            type: 'update' as const,
-            ref: itemDoc(sharedListId!, it.id),
-            data: { categoryId: 'outros', updatedAt: serverTimestamp() } as Record<string, unknown>,
+            tipo: 'update' as const,
+            referencia: itemDoc(sharedListId!, it.id),
+            dados: { categoryId: 'outros', updatedAt: serverTimestamp() } as Record<string, unknown>,
           })),
         ];
-        const { executeChunkedBatch } = await import('@/lib/batchUtils');
+        const { executarLoteEmPartes } = await import('@/biblioteca/utilitariosDeLote');
         if (!db) throw new Error('Firestore not initialized');
-        await executeChunkedBatch(db, batch);
+        await executarLoteEmPartes(db, batch);
       },
       ...{ prioridade: 'low' },
     }).catch((err) => console.error("Erro ao remover categoria", err));
-    touchRoom(sharedListId!);
+    marcarSalaAtiva(sharedListId!);
   }, [sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
@@ -183,7 +183,7 @@ export function useCategoryManagement(
       escritaDireta: () => setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true }),
       ...{ prioridade: 'low' },
     }).catch((err) => console.error("Erro ao resetar categorias", err));
-    touchRoom(sharedListId!);
+    marcarSalaAtiva(sharedListId!);
   }, [sharedListId, ready, onSetCustomCategories]);
 
   return { setItemCategory, addCategory, removeCategory, resetCustomCategories, resetPreferences };

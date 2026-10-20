@@ -1,25 +1,25 @@
-import { parseList, PRICE_RE, type ParsedItem } from "./parseSimpleList";
+import { analisarLista, PADRAO_DE_PRECO, type ItemAnalisado } from "./analisarListaDeCompras";
 
-export interface ItemSegment {
+export interface SegmentoDeItem {
   raw: string;
-  parsed: ParsedItem;
+  parsed: ItemAnalisado;
 }
 
-interface SegmentationResult {
-  items: ItemSegment[];
+interface ResultadoDaSegmentacao {
+  items: SegmentoDeItem[];
   isMulti: boolean;
   confidence: "high" | "medium" | "none";
 }
 
-const BRIDGE_WORDS = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou", "para", "por", "com", "sem"]);
+const PALAVRAS_DE_PONTE = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou", "para", "por", "com", "sem"]);
 
-const TECHNICAL_UNITS = new Set(["g", "kg", "mg", "ml", "l", "lt", "lts", "%"]);
+const UNIDADES_TECNICAS = new Set(["g", "kg", "mg", "ml", "l", "lt", "lts", "%"]);
 
-function findPrices(text: string): Array<{ value: number; index: number; end: number; raw: string }> {
+function encontrarPrecos(text: string): Array<{ value: number; index: number; end: number; raw: string }> {
   const results: Array<{ value: number; index: number; end: number; raw: string }> = [];
   let match: RegExpExecArray | null;
-  PRICE_RE.lastIndex = 0;
-  while ((match = PRICE_RE.exec(text)) !== null) {
+  PADRAO_DE_PRECO.lastIndex = 0;
+  while ((match = PADRAO_DE_PRECO.exec(text)) !== null) {
     const raw = match[1];
     const normalized = raw.replace(",", ".");
     const value = parseFloat(normalized);
@@ -30,25 +30,25 @@ function findPrices(text: string): Array<{ value: number; index: number; end: nu
   return results;
 }
 
-function isTechnicalContext(tokens: string[], numIndex: number): boolean {
+function ehContextoTecnico(tokens: string[], numIndex: number): boolean {
   const token = tokens[numIndex] || "";
   const afterDigit = token.replace(/\d+/, "").trim().toLowerCase();
-  if (afterDigit && TECHNICAL_UNITS.has(afterDigit)) return true;
+  if (afterDigit && UNIDADES_TECNICAS.has(afterDigit)) return true;
   const nextToken = tokens[numIndex + 1]?.toLowerCase();
-  if (nextToken && TECHNICAL_UNITS.has(nextToken)) return true;
+  if (nextToken && UNIDADES_TECNICAS.has(nextToken)) return true;
   return false;
 }
 
-function isBrandNumberContext(tokens: string[], numIndex: number): boolean {
+function ehContextoDeNumeroDeMarca(tokens: string[], numIndex: number): boolean {
   const nextToken = tokens[numIndex + 1];
   if (!nextToken) return false;
-  if (BRIDGE_WORDS.has(nextToken.toLowerCase())) return true;
+  if (PALAVRAS_DE_PONTE.has(nextToken.toLowerCase())) return true;
   if (/[A-ZÀ-Ý]/.test(nextToken[0]) && nextToken.length > 1) return true;
   return false;
 }
 
-function segmentByPrices(text: string): string[] {
-  const prices = findPrices(text);
+function segmentarPorPrecos(text: string): string[] {
+  const prices = encontrarPrecos(text);
   if (prices.length < 2) return [];
 
   const segments: string[] = [];
@@ -71,7 +71,7 @@ function segmentByPrices(text: string): string[] {
   return segments;
 }
 
-function segmentBySemicolons(text: string): string[] {
+function segmentarPorPontoEVirgula(text: string): string[] {
   if (!text.includes(";") && !text.includes("|")) return [];
   const delimiter = text.includes(";") ? ";" : "|";
   return text
@@ -80,7 +80,7 @@ function segmentBySemicolons(text: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-function hasRepeatedStructure(segments: string[]): boolean {
+function temEstruturaRepetida(segments: string[]): boolean {
   if (segments.length < 2) return false;
   let structuredCount = 0;
   for (const segment of segments) {
@@ -94,28 +94,28 @@ function hasRepeatedStructure(segments: string[]): boolean {
   return structuredCount >= 2;
 }
 
-function validateSegment(s: string): boolean {
+function validarSegmento(s: string): boolean {
   if (s.length < 2) return false;
   if (!/[a-záàâãéèêíïóôõöúç]/i.test(s)) return false;
   return true;
 }
 
-export function detectItemSegments(rawText: string): SegmentationResult {
-  if (!rawText || typeof rawText !== "string") {
+export function detectarSegmentosDeItem(textoBruto: string): ResultadoDaSegmentacao {
+  if (!textoBruto || typeof textoBruto !== "string") {
     return { items: [], isMulti: false, confidence: "none" };
   }
 
-  const trimmed = rawText.trim();
+  const trimmed = textoBruto.trim();
   if (trimmed.length === 0) {
     return { items: [], isMulti: false, confidence: "none" };
   }
 
   if (!trimmed.includes("\n")) {
-    const prices = findPrices(trimmed);
+    const prices = encontrarPrecos(trimmed);
 
-    // SINGLE PRICE = SINGLE ITEM. Always parse it properly.
+    // PRECO UNICO = ITEM UNICO. Sempre interpreta-lo corretamente.
     if (prices.length === 1) {
-      const parsed = parseList(trimmed);
+      const parsed = analisarLista(trimmed);
       if (parsed.items.length > 0) {
         return { items: [{ raw: trimmed, parsed: parsed.items[0] }], isMulti: false, confidence: "none" };
       }
@@ -123,13 +123,13 @@ export function detectItemSegments(rawText: string): SegmentationResult {
     }
 
     if (prices.length >= 2) {
-      const segments = segmentByPrices(trimmed);
-      const validSegments = segments.filter(validateSegment);
+      const segments = segmentarPorPrecos(trimmed);
+      const validSegments = segments.filter(validarSegmento);
 
       if (validSegments.length >= 2) {
-        const parsedItems: ItemSegment[] = [];
+        const parsedItems: SegmentoDeItem[] = [];
         for (const segment of validSegments) {
-          const parsed = parseList(segment);
+          const parsed = analisarLista(segment);
           if (parsed.items.length > 0) {
             parsedItems.push({ raw: segment, parsed: parsed.items[0] });
           }
@@ -141,11 +141,11 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       }
     }
 
-    const semiSegments = segmentBySemicolons(trimmed);
-    if (semiSegments.length >= 2 && hasRepeatedStructure(semiSegments)) {
-      const parsedItems: ItemSegment[] = [];
+    const semiSegments = segmentarPorPontoEVirgula(trimmed);
+    if (semiSegments.length >= 2 && temEstruturaRepetida(semiSegments)) {
+      const parsedItems: SegmentoDeItem[] = [];
       for (const segment of semiSegments) {
-        const parsed = parseList(segment);
+        const parsed = analisarLista(segment);
         if (parsed.items.length > 0) {
           parsedItems.push({ raw: segment, parsed: parsed.items[0] });
         }
@@ -156,7 +156,7 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       }
     }
 
-    // Standalone numbers path: only trigger with 3+ numbers and strong repeated structure.
+    // Caminho dos numeros soltos: so dispara com 3+ numeros e estrutura repetida forte.
     const tokens = trimmed.split(/\s+/);
     let standaloneNumbers = 0;
     for (let i = 0; i < tokens.length; i++) {
@@ -164,8 +164,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       if (!match) continue;
       const num = parseInt(match[1], 10);
       if (num < 1 || num > 999) continue;
-      if (isTechnicalContext(tokens, i)) continue;
-      if (isBrandNumberContext(tokens, i)) continue;
+      if (ehContextoTecnico(tokens, i)) continue;
+      if (ehContextoDeNumeroDeMarca(tokens, i)) continue;
       standaloneNumbers++;
     }
 
@@ -175,7 +175,7 @@ export function detectItemSegments(rawText: string): SegmentationResult {
 
       for (let i = 0; i < tokens.length; i++) {
         const match = tokens[i].match(/^(\d+)$/);
-        const isStandaloneNum = match && !isTechnicalContext(tokens, i) && !isBrandNumberContext(tokens, i);
+        const isStandaloneNum = match && !ehContextoTecnico(tokens, i) && !ehContextoDeNumeroDeMarca(tokens, i);
 
         if (isStandaloneNum && currentSegment.trim().length > 0) {
           segments.push(currentSegment.trim() + " " + tokens[i]);
@@ -194,10 +194,10 @@ export function detectItemSegments(rawText: string): SegmentationResult {
         }
       }
 
-      if (segments.length >= 2 && hasRepeatedStructure(segments)) {
-        const parsedItems: ItemSegment[] = [];
+      if (segments.length >= 2 && temEstruturaRepetida(segments)) {
+        const parsedItems: SegmentoDeItem[] = [];
         for (const segment of segments) {
-          const parsed = parseList(segment);
+          const parsed = analisarLista(segment);
           if (parsed.items.length > 0) {
             parsedItems.push({ raw: segment, parsed: parsed.items[0] });
           }
@@ -209,8 +209,8 @@ export function detectItemSegments(rawText: string): SegmentationResult {
       }
     }
 
-    // Fallback: try parsing as single item even without prices
-    const parsed = parseList(trimmed);
+    // Alternativa: tenta interpretar como item unico mesmo sem precos
+    const parsed = analisarLista(trimmed);
     if (parsed.items.length > 0) {
       return { items: [{ raw: trimmed, parsed: parsed.items[0] }], isMulti: false, confidence: "none" };
     }
@@ -218,9 +218,9 @@ export function detectItemSegments(rawText: string): SegmentationResult {
 
   const lines = trimmed.split("\n").filter((l) => l.trim().length > 0);
   if (lines.length >= 2) {
-    const parsedItems: ItemSegment[] = [];
+    const parsedItems: SegmentoDeItem[] = [];
     for (const line of lines) {
-      const parsed = parseList(line);
+      const parsed = analisarLista(line);
       if (parsed.items.length > 0) {
         parsedItems.push({ raw: line.trim(), parsed: parsed.items[0] });
       }

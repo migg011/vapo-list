@@ -5,7 +5,7 @@
  *   → Observador do Dicionário → Retorno Semântico → Guarda de Autoridade → Sincronização com o Firestore
  *
  * NENHUM outro teste na base cobre todos simultaneamente.
- * Mocks restritos à fronteira Firestore (firebase/firestore + @/lib/firebase + conexao);
+ * Mocks restritos à fronteira Firestore (firebase/firestore + @/biblioteca/firebase + conexao);
  * TODO o resto (escreverNoFirestore, fila, reproducao, reconciliacao, dicionario,
  * writeback, semanticGuard, causalPatch) é implementação real.
  */
@@ -27,7 +27,7 @@ const mockConnectionState = vi.hoisted(() => ({
 
 const mockDocs = vi.hoisted(() => new Map<string, Record<string, unknown>>());
 
-vi.mock("@/lib/firebase", () => ({ db: "db-mock" }));
+vi.mock("@/biblioteca/firebase", () => ({ db: "db-mock" }));
 
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),
