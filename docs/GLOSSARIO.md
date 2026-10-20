@@ -326,6 +326,26 @@ domínio semântico inteiro.
   `semantico/__tests__/repositorio.test.ts` (16),
   `semantico/__tests__/metricas.test.ts` (14),
   `semantico/__tests__/deduplicacao.test.ts` (7) — 63 testes.
+- **Achado 4 — gravador sem teste unitário:** `enriquecerItemDoDicionario`
+  (`semantico/gravacaoDeRetorno.ts`) sobreviveu à remoção da IA sem teste próprio —
+  só havia cobertura de integração. Como a fase 6 mudou justamente o contrato de
+  escrita que ele consome, o teste foi reescrito no formato novo
+  (`semantico/__tests__/gravacaoDeRetorno.test.ts`, 14 testes): caminho do item,
+  operação, prioridade, chave de deduplicação, payload só com campos semânticos,
+  incremento de `semanticVersion`, e as três recusas (sem mudanças, item já
+  enriquecido, item resolvido financeiramente). O teste deletado em 2026 tinha
+  `it.skip` para o caso `semanticVersion` já existente — esse caminho é hoje
+  **rejeitado pela guarda** ("item already enriched"), e o teste novo afirma o
+  comportamento real em vez de reintroduzir o `skip`.
+- **Achado 5 — flaky de performance de `parseList`:** a asserção de tempo de parede
+  media a **compilação do JIT** (≈320ms do custo total) numa única amostra,
+  oscilando entre ≈210ms (máquina livre) e mais de 2s (suíte completa carregada) —
+  reprovava de forma intermitente. Corrigido no mesmo espírito do limite de 250ms
+  adotado na fase 0 para `detectItemSegments`: **aquecimento (JIT) + menor de 3
+  amostras**, com limite de 1500ms (~7x o tempo estável isolado de ≈210ms). O teste
+  continua reprovando uma regressão de ordem de grandeza e deixou de variar com a
+  máquina — validado em 3 suítes completas consecutivas, inclusive uma com a CPU a
+  93% de uso.
 - **Achado 2 — comentários em inglês:** a regra contínua §1.8 (comentários, JSDoc e
   descrições de teste em PT-BR) **não fora cumprida nas fases 5 e 6**. 61 comentários
   e JSDoc ainda em inglês nos domínios `foraLinha` e `nfce` foram traducidos
