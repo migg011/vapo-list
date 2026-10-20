@@ -33,6 +33,7 @@ Extensão desta lista só por decisão registrada durante a revisão da fase.
 | `Firebase, Firestore, Gemini, Vercel, React, Vite, Tailwind, Node, npm` | nomes próprios de ferramenta |
 | `QR, NFC-e, ID, URL, JSON, API, HTTP, HTML, CSS` | siglas/tecnologia universais |
 | `token, cache, hook, snapshot, batch, mock, fingerprint, ean, uid, patch, parser, payload` | termos consagrados no domínio/detalhamento técnico |
+| `item` | grafia correta em português (a mesma da inglesa) |
 | `dark mode, build, dev/prod` | convenção universal de UI/entrega |
 
 ## 3. Contratos que **nunca** mudam de nome
