@@ -1,4 +1,4 @@
-import type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary } from '@/types';
+import type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno } from '@/tipos';
 import type { PreferenciasDoUsuario } from '@/services/categorizacao/tipos';
 
 export interface ResultadoDaListaDeCompras {
@@ -18,21 +18,21 @@ export interface ResultadoDaListaDeCompras {
   nomeDoDonoDaSala: string | null;
 
   itens: Item[];
-  categorias: Category[];
+  categorias: Categoria[];
   categoriasCustomizadas: Record<string, string>;
   preferenciasDeCategorizacao: PreferenciasDoUsuario | null;
-  estatisticas: ShoppingStats;
-  itensPorCategoria: Array<{ category: Category; items: Item[] }>;
-  relatoriosPorCategoria: CategoryReport[];
-  historico: HistoryRecord[];
-  obterResumoDoAno: (year?: number) => YearSummary;
+  estatisticas: EstatisticasDaLista;
+  itensPorCategoria: Array<{ category: Categoria; items: Item[] }>;
+  relatoriosPorCategoria: RelatorioDeCategoria[];
+  historico: RegistroDoHistorico[];
+  obterResumoDoAno: (year?: number) => ResumoDoAno;
   finalizarMesAtual: (options?: { force?: boolean; monthKey?: string }) => Promise<
     | { kind: 'future' }
     | { kind: 'empty' }
     | { kind: 'pending_items'; pendingCount: number }
-    | { kind: 'exists'; record: HistoryRecord }
-    | { kind: 'saved'; record: HistoryRecord }
-    | { kind: 'overwritten'; record: HistoryRecord }
+    | { kind: 'exists'; record: RegistroDoHistorico }
+    | { kind: 'saved'; record: RegistroDoHistorico }
+    | { kind: 'overwritten'; record: RegistroDoHistorico }
     | { kind: 'error'; error: string }
   >;
   estaFinalizando: boolean;
@@ -42,7 +42,7 @@ export interface ResultadoDaListaDeCompras {
   idDestacado: string | null;
   confirmarAlteracaoDoMes: (clear: boolean) => void;
 
-  adicionarItem: (name: string, fallbackCategoryId: string, qty?: number) => Promise<AddItemResult>;
+  adicionarItem: (name: string, fallbackCategoryId: string, qty?: number) => Promise<ResultadoDaAdicao>;
   removerItem: (id: string) => Promise<void>;
   atualizarQuantidade: (id: string, delta: number) => void;
   atualizarPreco: (id: string, price: number | undefined) => void;
@@ -74,4 +74,4 @@ export interface ManipuladoresDoItem {
   onUpdateName: (id: string, newName: string) => void;
 }
 
-export type { Item, Category, ShoppingStats, AddItemResult, CategoryReport, HistoryRecord, YearSummary };
+export type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno };

@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import type { Item, Category } from "@/types";
+import type { Item, Categoria } from "@/tipos";
 
 const writeThroughSpy = vi.hoisted(() => vi.fn());
 const touchRoomSpy = vi.hoisted(() => vi.fn());
@@ -59,7 +59,7 @@ const SALA = "LISTA-1";
 
 // "padaria" é uma categoria CUSTOM (não está em CATEGORIAS_PADRAO);
 // "hortifruti" é uma categoria DEFAULT de verdade.
-const CATEGORIES: Category[] = [
+const CATEGORIES: Categoria[] = [
   { id: "mercado", name: "Mercado", color: "#f00" },
   { id: "padaria", name: "Padaria", color: "#0f0" },
 ];
@@ -77,7 +77,7 @@ function makeItem(id: string, categoryId: string, overrides: Partial<Item> = {})
   };
 }
 
-const setup = (items: Item[], categories: Category[], categoriasCustomizadas: Record<string, string> = {}) => {
+const setup = (items: Item[], categories: Categoria[], categoriasCustomizadas: Record<string, string> = {}) => {
   const onSetCustomCategories = vi.fn((updater) => {
     if (typeof updater === "function") {
       categoriasCustomizadas = updater(categoriasCustomizadas);
@@ -173,7 +173,7 @@ describe("Fluxo 3 — useGestaoDeCategorias", () => {
     const { caminho, operacao, dados } = writeThroughSpy.mock.calls[0][0] as {
       caminho: string;
       operacao: string;
-      dados: { categories: Category[] };
+      dados: { categories: Categoria[] };
     };
     expect(caminho).toBe(`salas/${SALA}`);
     expect(operacao).toBe("setDoc");

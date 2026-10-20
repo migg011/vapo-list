@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
 import { ChevronLeft, Calendar, History } from 'lucide-react';
-import type { HistoryRecord } from '@/types';
+import type { RegistroDoHistorico } from '@/tipos';
 import styles from './DialogoDeMes.module.css';
 
 interface PropsDoDialogoDeMes {
-  history: HistoryRecord[];
+  history: RegistroDoHistorico[];
   onSelect: (monthKey: string) => void;
   onCancel: () => void;
   open: boolean;

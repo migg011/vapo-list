@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { CircleCheckBig, Circle, Trash2, Pause, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from '@/components/LinhaDeItem/LinhaDeItem.module.css';
-import { STATUS_DO_ITEM } from '@/constants/categories';
+import { STATUS_DO_ITEM } from '@/constantes/categorias';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { PRECO_MAXIMO } from '@/utilitarios/validacao/nomeDoItem';
 import { compararCategorias, type PropsDaLinhaDeItem } from '@/services/analises/comparacaoDeCategorias';

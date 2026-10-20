@@ -1,7 +1,7 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { obterFirestore } from "@/biblioteca/firebase";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
-import type { Item, WritePayload } from "@/types";
+import type { Item, PayloadDeEscrita } from "@/tipos";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import {
@@ -43,7 +43,7 @@ export async function enriquecerItemDoDicionario(
   }
 
   const enriched = result.item;
-  const payloadDeEscrita: WritePayload = {};
+  const payloadDeEscrita: PayloadDeEscrita = {};
   for (const chave of CAMPOS_SEMANTICOS_PERMITIDOS) {
     const newVal = (enriched as unknown as Record<string, unknown>)[chave];
     const oldVal = (item as unknown as Record<string, unknown>)[chave];

@@ -1,11 +1,11 @@
-import type { Category, Item } from "@/types";
+import type { Categoria, Item } from "@/tipos";
 
 export interface GrupoDeItensPorCategoria {
-  category: Category;
+  category: Categoria;
   items: Item[];
 }
 
-// Serve ao `Item` da lista ativa e ao `HistoryItem` do mês congelado, que
+// Serve ao `Item` da lista ativa e ao `ItemDoHistorico` do mês congelado, que
 // carregam os mesmos campos monetários.
 export type ItemParaRelatorio = Pick<
   Item,

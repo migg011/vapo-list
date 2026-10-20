@@ -1,10 +1,10 @@
 import { TrendingUp, Trophy, Flame } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { YearSummary } from '@/types';
-import styles from './YearSummary.module.css';
+import type { ResumoDoAno } from '@/tipos';
+import styles from './ResumoDoAno.module.css';
 
 interface PropsDoResumoDoAno {
-  summary: YearSummary;
+  summary: ResumoDoAno;
   onChangeYear?: (year: number) => void;
   availableYears: number[];
 }

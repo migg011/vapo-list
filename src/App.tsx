@@ -10,10 +10,10 @@ import { GerenciadorDeAtualizacao } from "@/components/GerenciadorDeAtualizacao/
 import { LimiteDeErro } from "@/components/LimiteDeErro/LimiteDeErro";
 
 
-const Index = lazy(() => import("./pages/Index"));
-const JoinRoomPage = lazy(() => import("./pages/JoinRoomPage"));
-const FinalizePage = lazy(() => import("./pages/FinalizePage"));
-const NotFound = lazy(() => import("./pages/NotFound"));
+const PaginaDeEntrada = lazy(() => import("./paginas/PaginaDeEntrada"));
+const PaginaDeEntradaNaSala = lazy(() => import("./paginas/PaginaDeEntradaNaSala"));
+const PaginaDeFinalizarMes = lazy(() => import("./paginas/PaginaDeFinalizarMes"));
+const PaginaNaoEncontrada = lazy(() => import("./paginas/PaginaNaoEncontrada"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,7 +21,7 @@ const queryClient = new QueryClient({
   },
 });
 
-function HydrationSafe({ children }: { children: React.ReactNode }) {
+function HidratacaoSegura({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -44,21 +44,21 @@ const App = () => {
                     v7_relativeSplatPath: true,
                   }}
                 >
-                  <HydrationSafe>
+                  <HidratacaoSegura>
                     <LimiteDeErro>
                       <Suspense fallback={<div className="min-h-screen bg-background" />}>
                         <Routes>
-                          <Route path="/" element={<Index />} />
-                          <Route path="/join/:id" element={<JoinRoomPage />} />
+                          <Route path="/" element={<PaginaDeEntrada />} />
+                          <Route path="/join/:id" element={<PaginaDeEntradaNaSala />} />
                           <Route
                             path="/room/:roomId/finalize"
-                            element={<FinalizePage />}
+                            element={<PaginaDeFinalizarMes />}
                           />
-                          <Route path="*" element={<NotFound />} />
+                          <Route path="*" element={<PaginaNaoEncontrada />} />
                         </Routes>
                       </Suspense>
                     </LimiteDeErro>
-                  </HydrationSafe>
+                  </HidratacaoSegura>
                 </BrowserRouter>
               </ProvedorDeIntegridadeDeSessao>
             </ProvedorDeAvisoSuperior>

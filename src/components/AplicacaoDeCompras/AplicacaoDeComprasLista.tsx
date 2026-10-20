@@ -5,7 +5,7 @@ import CategorySection from '@/components/SecaoDeCategorias/SecaoDeCategorias';
 import EstadoVazio from '@/components/EstadoVazio/EstadoVazio';
 import { PainelInicial } from '@/components/PainelInicial/PainelInicial';
 import type { ResultadoDaListaDeCompras, ManipuladoresDoItem } from '@/components/AplicacaoDeCompras/tipos';
-import type { AddItemResult, Item, Category } from '@/types';
+import type { ResultadoDaAdicao, Item, Categoria } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import styles from '@/components/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
@@ -14,7 +14,7 @@ interface PropsDaAplicacaoDeComprasLista {
   list: ResultadoDaListaDeCompras;
   onMenuClick: () => void;
   onAddCategory: () => void;
-  onAdd: (name: string, fallback: string) => Promise<AddItemResult>;
+  onAdd: (name: string, fallback: string) => Promise<ResultadoDaAdicao>;
   onRequestReset: () => void;
   onRequestClearAll: () => void;
   onRequestRemove: (item: Item) => void;
@@ -94,7 +94,7 @@ export function AplicacaoDeComprasLista({
             {list.itensPorCategoria.length === 0 ? (
               <EstadoVazio hasRecurring={hasRecurring} recurringCount={recurringCount} onShowRecurring={onShowRecurring} />
             ) : (
-              list.itensPorCategoria.map(({ category, items }: { category: Category; items: Item[] }) => (
+              list.itensPorCategoria.map(({ category, items }: { category: Categoria; items: Item[] }) => (
                 <CategorySection
                   key={category.id}
                   category={category}

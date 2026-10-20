@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useListaDeCompras } from "@/ganchos/nucleo/useListaDeCompras";
-import type { Item, Category, HistoryRecord } from "@/types";
+import type { Item, Categoria, RegistroDoHistorico } from "@/tipos";
 
 const { syncState, roomMgmt, mocks } = vi.hoisted(() => ({
   syncState: {
     itens: [] as Item[],
-    categorias: [] as Category[],
+    categorias: [] as Categoria[],
     categoriasCustomizadas: {} as Record<string, string>,
     preferenciasDeCategorizacao: null,
-    historico: [] as HistoryRecord[],
+    historico: [] as RegistroDoHistorico[],
     estaPronto: true,
     estaCarregando: false,
     idDoDonoDaSala: "u1",
@@ -49,7 +49,7 @@ vi.mock("@/services/foraLinha/reproducao", () => ({
 }));
 vi.mock("@/ganchos/nucleo/useSincronizacaoFirebase", () => ({ useSincronizacaoFirebase: () => syncState }));
 
-const CATEGORY: Category = { id: "mercado", name: "Mercado", color: "#f00" };
+const CATEGORY: Categoria = { id: "mercado", name: "Mercado", color: "#f00" };
 
 function makeItem(id: string, overrides: Partial<Item> = {}): Item {
   return {
@@ -65,7 +65,7 @@ function makeItem(id: string, overrides: Partial<Item> = {}): Item {
 
 const FIXED_CREATED_AT = 1786308078805;
 
-function makeHistory(id: string): HistoryRecord {
+function makeHistory(id: string): RegistroDoHistorico {
   return {
     id,
     monthName: `Mês ${id}`,

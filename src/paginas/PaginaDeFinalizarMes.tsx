@@ -5,7 +5,7 @@ import { CheckCircle, ChevronLeft } from 'lucide-react';
 import TelaDeHistorico from '@/components/TelaDeHistorico/TelaDeHistorico';
 
 /**
- * FinalizePage - Tela dedicada ao fechamento mensal.
+ * PaginaDeFinalizarMes - Tela dedicada ao fechamento mensal.
  * 
  * Responsabilidade:
  * - Renderizar resumo financeiro atual (via list.estatisticas)
@@ -15,7 +15,7 @@ import TelaDeHistorico from '@/components/TelaDeHistorico/TelaDeHistorico';
  * 
  * Rota: /room/:roomId/finalize (ou acessível via navegação)
  */
-export default function FinalizePage() {
+export default function PaginaDeFinalizarMes() {
   const { showToast } = useAvisoSuperior();
   
   // Hook usado diretamente (não dentro de useEffect)

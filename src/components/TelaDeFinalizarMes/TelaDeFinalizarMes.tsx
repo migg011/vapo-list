@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2, AlertCircle } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { HistoryRecord } from '@/types';
+import type { RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '@/components/ModalDeDetalheDoMes/ModalDeDetalheDoMes';
 import { exportarHistoricoEmPdf } from '@/services/analises/exportacao';
 import DialogoDeMes from '@/components/DialogoDeMes/DialogoDeMes';
@@ -20,7 +20,7 @@ import {
 import styles from './TelaDeFinalizarMes.module.css';
 
 interface PropsDaTelaDeFinalizarMes {
-  history: HistoryRecord[];
+  history: RegistroDoHistorico[];
   onFinalizeCurrentMonth: (monthKey?: string) => void;
   onRemoveRecord: (id: string) => void;
   onInfoClick?: () => void;
@@ -36,7 +36,7 @@ export default function TelaDeFinalizarMes({
   estaFinalizando = false,
   pendingCount = 0,
 }: PropsDaTelaDeFinalizarMes) {
-  const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [selectedYear, setSelectedYear] = useState<string>('all');
@@ -60,12 +60,12 @@ export default function TelaDeFinalizarMes({
     return sortedHistory.filter(rec => rec.id.startsWith(selectedYear));
   }, [sortedHistory, selectedYear]);
 
-  const handleViewDetails = (record: HistoryRecord) => {
+  const handleViewDetails = (record: RegistroDoHistorico) => {
     setSelectedRecord(record);
     setIsModalOpen(true);
   };
 
-  const handleExport = (record: HistoryRecord) => {
+  const handleExport = (record: RegistroDoHistorico) => {
     exportarHistoricoEmPdf(record, []);
   };
 
@@ -76,7 +76,7 @@ export default function TelaDeFinalizarMes({
     return sortedHistory[index - 1];
   }, [selectedRecord, sortedHistory]);
 
-  const getTopCategoryColors = (record: HistoryRecord) => {
+  const getTopCategoryColors = (record: RegistroDoHistorico) => {
     if (!record.categoryTotals) return [];
     return Object.entries(record.categoryTotals)
       .sort(([, a], [, b]) => b.spent - a.spent)

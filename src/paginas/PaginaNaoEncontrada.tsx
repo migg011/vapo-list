@@ -1,7 +1,7 @@
 import { useLocation, Link } from "react-router-dom";
 import { useEffect } from "react";
 
-const NotFound = () => {
+const PaginaNaoEncontrada = () => {
   const location = useLocation();
 
   useEffect(() => {
@@ -21,4 +21,4 @@ const NotFound = () => {
   );
 };
 
-export default NotFound;
+export default PaginaNaoEncontrada;

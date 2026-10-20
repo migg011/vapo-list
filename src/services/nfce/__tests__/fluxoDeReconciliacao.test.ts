@@ -35,7 +35,7 @@ vi.mock("firebase/firestore", () => ({
 
 import { reconciliarListaComNfce, adicionarItensDeImpulso } from "../reconciliarListaComNfce";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
-import type { Item } from "@/types";
+import type { Item } from "@/tipos";
 
 function makeParsedItem(overrides: Partial<ItemAnalisado> = {}): ItemAnalisado {
   return {

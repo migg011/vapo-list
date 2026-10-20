@@ -9,7 +9,7 @@ import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaN
 import { cachearNormalizacao } from '@/services/nfce/cacheDeNormalizacao';
 import { caminhoDoItem, segmentosDoItem } from '@/services/persistencia/caminhos';
 
-import { CATEGORIAS_PADRAO } from '@/constants/categories';
+import { CATEGORIAS_PADRAO } from '@/constantes/categorias';
 import BarraLateral from '@/components/BarraLateral/BarraLateral';
 import { ModalDeNomeDeExibicao } from '@/components/ModalDeNomeDeExibicao/ModalDeNomeDeExibicao';
 import { TelaDeIniciacao } from '@/components/TelaDeIniciacao/TelaDeIniciacao';
@@ -38,7 +38,7 @@ import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import { buscarHtmlDaNfce } from '@/services/nfce/consultaDaNfce';
 import type { DadosDaNfce } from '@/services/nfce/tipos';
-import type { WritePayload } from '@/types';
+import type { PayloadDeEscrita } from '@/tipos';
 import { db } from '@/biblioteca/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
 import { escreverNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
@@ -276,7 +276,7 @@ export default function AplicacaoDeCompras() {
           console.warn(`[handleBulkImportItem] Merge descartado para "${item.name}": ${reconciled.motivo}`);
           return;
         }
-        const markerData: WritePayload = {
+        const markerData: PayloadDeEscrita = {
           ...reconciled.payloadDeEscrita,
           qty: marcarIncremento(finalQty) as unknown as number,
           status: 'pending',
@@ -291,7 +291,7 @@ export default function AplicacaoDeCompras() {
           operacao: 'updateDoc',
           dados: markerData,
           escritaDireta: () => {
-            const directUpdate: WritePayload = {
+            const directUpdate: PayloadDeEscrita = {
               qty: increment(finalQty) as unknown as number,
               price: reconciled.payloadDeEscrita.price as number | null ?? null,
               totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null ?? null,
@@ -314,7 +314,7 @@ export default function AplicacaoDeCompras() {
           { qty: 1, price: null, totalPrice: null },
           { qty: finalQty, price: finalPrice ?? null },
         );
-        const markerPayload: WritePayload = {
+        const markerPayload: PayloadDeEscrita = {
           id: itemId, name: item.name, categoryId: item.categoryId,
           qty: finalQty, price: finalPrice,
           status: 'pending', createdAt: marcarInstante(),
@@ -327,7 +327,7 @@ export default function AplicacaoDeCompras() {
           operacao: 'setDoc',
           dados: markerPayload,
           escritaDireta: () => {
-            const directPayload: WritePayload = {
+            const directPayload: PayloadDeEscrita = {
               id: itemId, name: item.name, categoryId: item.categoryId,
               qty: finalQty, price: finalPrice,
               status: 'pending', createdAt: serverTimestamp(),

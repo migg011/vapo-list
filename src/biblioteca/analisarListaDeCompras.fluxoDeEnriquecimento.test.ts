@@ -11,7 +11,7 @@ import {
 import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
 import { analisarLista } from './analisarListaDeCompras';
 import { enriquecerItemDoDicionario } from '@/services/semantico/gravacaoDeRetorno';
-import type { Item } from '@/types';
+import type { Item } from '@/tipos';
 import type { ResultadoDaEscritaNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
 import type { EntradaDoDicionarioSemantico } from '@/services/semantico/tipos';
 import type { DadosDeEnriquecimento } from '@/services/financeiro/guardaSemantica';

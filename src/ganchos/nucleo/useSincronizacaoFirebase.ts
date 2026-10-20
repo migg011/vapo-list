@@ -21,7 +21,7 @@ import {
   stabilizeIdentical,
 } from "@/ganchos/nucleo/comparacaoDeItens";
 import { itemDoDocumento } from "@/services/persistencia/documentosItem";
-import type { Item, Category, HistoryRecord } from "@/types";
+import type { Item, Categoria, RegistroDoHistorico } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
 export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
@@ -31,20 +31,20 @@ export function useSincronizacaoFirebase(
   onSessionEnd?: (reason: MotivoDeFimDeSessao) => void,
 ): {
   itens: Item[];
-  categorias: Category[];
+  categorias: Categoria[];
   categoriasCustomizadas: Record<string, string>;
   preferenciasDeCategorizacao: PreferenciasDoUsuario | null;
-  historico: HistoryRecord[];
+  historico: RegistroDoHistorico[];
   estaCarregando: boolean;
   estaPronto: boolean;
   idDoDonoDaSala: string | null;
   nomeDoDonoDaSala: string | null;
 } {
   const [itens, setItens] = useState<Item[]>([]);
-  const [categorias, setCategorias] = useState<Category[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [categoriasCustomizadas, setCustomCategories] = useState<Record<string, string>>({});
   const [preferenciasDeCategorizacao, setCategorizationPreferences] = useState<PreferenciasDoUsuario | null>(null);
-  const [historico, setHistorico] = useState<HistoryRecord[]>([]);
+  const [historico, setHistorico] = useState<RegistroDoHistorico[]>([]);
   const [estaPronto, setEstaPronto] = useState(false);
   const [estaCarregando, setIsLoading] = useState(true);
   const [idDoDonoDaSala, setIdDoDonoDaSala] = useState<string | null>(null);
@@ -53,13 +53,13 @@ export function useSincronizacaoFirebase(
   // Referencias estaveis: evita reassinar o onSnapshot quando os itens mudam
   const refDeItens = useRef(itens);
   refDeItens.current = itens;
-  const refDeCategorias = useRef<Category[]>(categorias);
+  const refDeCategorias = useRef<Categoria[]>(categorias);
   refDeCategorias.current = categorias;
   const customCategoriesRef = useRef<Record<string, string>>(categoriasCustomizadas);
   customCategoriesRef.current = categoriasCustomizadas;
   const preferencesRef = useRef<PreferenciasDoUsuario | null>(preferenciasDeCategorizacao);
   preferencesRef.current = preferenciasDeCategorizacao;
-  const refDoHistorico = useRef<HistoryRecord[]>(historico);
+  const refDoHistorico = useRef<RegistroDoHistorico[]>(historico);
   refDoHistorico.current = historico;
   const refDoDonoDaSala = useRef(idDoDonoDaSala);
   refDoDonoDaSala.current = idDoDonoDaSala;
@@ -148,7 +148,7 @@ export function useSincronizacaoFirebase(
       bootstrapConfirmed = true;
 
       if (Array.isArray(data.categories) && data.categories.length > 0) {
-        const candidates = data.categories as Category[];
+        const candidates = data.categories as Categoria[];
         const stabilized = stabilizeIdentical(refDeCategorias.current, candidates, areCategoriesEqual);
         if (stabilized.changed) {
           startTransition(() => setCategorias(stabilized.items));
@@ -246,7 +246,7 @@ export function useSincronizacaoFirebase(
         return;
       }
 
-      const candidates: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
+      const candidates: RegistroDoHistorico[] = snap.docs.map((d) => d.data() as RegistroDoHistorico);
       candidates.sort((a, b) => a.id.localeCompare(b.id));
       const stabilized = stabilizeIdentical(refDoHistorico.current, candidates, areHistoryRecordsEqual);
       if (stabilized.changed) {

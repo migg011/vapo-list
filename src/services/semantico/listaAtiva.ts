@@ -1,4 +1,4 @@
-import type { Item } from "@/types";
+import type { Item } from "@/tipos";
 
 let activeItems: Item[] = [];
 

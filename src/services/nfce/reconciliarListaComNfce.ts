@@ -9,7 +9,7 @@ import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
-import type { Item, WritePayload } from "@/types";
+import type { Item, PayloadDeEscrita } from "@/tipos";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 import { obterFirestore } from "@/biblioteca/firebase";
 import { gerarChave } from "@/services/semantico/mapeamentosDeProduto";
@@ -66,7 +66,7 @@ async function applySilentUpdate(
   const newVersion = (listItem.authorityVersion ?? 0) + 1;
   const originId = `reconcile-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-  const markerPayload: WritePayload = {
+  const markerPayload: PayloadDeEscrita = {
     price: nfceItem.price,
     totalPrice: nfceItem.totalPrice,
     status: "bought",
@@ -80,7 +80,7 @@ async function applySilentUpdate(
     operacao: "updateDoc",
     dados: markerPayload,
     escritaDireta: () => {
-      const directPayload: WritePayload = {
+      const directPayload: PayloadDeEscrita = {
         ...markerPayload,
         updatedAt: serverTimestamp(),
       };
@@ -211,7 +211,7 @@ export async function adicionarItensDeImpulso(
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-        const markerPayload: WritePayload = {
+        const markerPayload: PayloadDeEscrita = {
           id: itemId,
           name: item.name,
           categoryId: item.categoryId,
@@ -230,7 +230,7 @@ export async function adicionarItensDeImpulso(
           operacao: "setDoc",
           dados: markerPayload,
           escritaDireta: () => {
-            const directPayload: WritePayload = {
+            const directPayload: PayloadDeEscrita = {
               ...markerPayload,
               createdAt: serverTimestamp(),
             };

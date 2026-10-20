@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { Item, Category } from '@/types';
+import type { Item, Categoria } from '@/tipos';
 import type { ResultadoDaListaDeCompras } from '@/components/AplicacaoDeCompras/tipos';
 import { exportarListaDeComprasEmPdf } from '@/services/analises/exportacao';
 import { useFeedback } from '@/ganchos/ui/useFeedback';
@@ -14,7 +14,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     if (r.kind === 'merged') {
       showSuccess(`+1 ${r.item.name}`);
     } else if (r.kind === 'added') {
-      const cat = list.categorias.find((c: Category) => c.id === r.categoryId);
+      const cat = list.categorias.find((c: Categoria) => c.id === r.categoryId);
       const catName = cat?.name ?? r.categoryId;
       showSuccess(`${r.item.name} adicionado em ${catName}`);
     }
@@ -66,7 +66,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
   };
 
   const handleFinalizeMonth = async (
-    onOverwrite: (record: import('@/types').HistoryRecord) => void,
+    onOverwrite: (record: import('@/tipos').RegistroDoHistorico) => void,
     onSetClear: (data: { monthName: string }) => void,
     monthKey?: string,
   ) => {

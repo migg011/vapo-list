@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { calcularSugestaoDeQuantidade } from '@/biblioteca/sugestaoDeQuantidade';
 import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
-import type { HistoryRecord } from '@/types';
+import type { RegistroDoHistorico } from '@/tipos';
 
 export function useSugestaoDeQuantidade(
-  history: HistoryRecord[],
+  history: RegistroDoHistorico[],
   idDaSala: string | null,
 ) {
   const historyRef = useRef(history);

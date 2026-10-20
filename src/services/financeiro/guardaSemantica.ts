@@ -1,4 +1,4 @@
-import type { Item, WritePayload } from "@/types";
+import type { Item, PayloadDeEscrita } from "@/tipos";
 import { registrarMetricaFinanceira } from "./metricas";
 
 /**
@@ -213,9 +213,9 @@ export function aplicarEnriquecimentoSemanticoSeguro(
  * Usado como rede de segurança antes de qualquer escrita.
  */
 export function removerCamposFinanceiros(
-  payload: WritePayload,
-): WritePayload {
-  const limpo: WritePayload = {};
+  payload: PayloadDeEscrita,
+): PayloadDeEscrita {
+  const limpo: PayloadDeEscrita = {};
   for (const [chave, valor] of Object.entries(payload)) {
     if (!CAMPOS_FINANCEIROS.has(chave)) {
       (limpo as Record<string, unknown>)[chave] = valor;

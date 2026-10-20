@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 import LinhaDeItem from "@/components/LinhaDeItem/LinhaDeItem";
 import { compararCategorias, type PropsDaLinhaDeItem } from "@/services/analises/comparacaoDeCategorias";
-import type { Item, Category } from "@/types";
+import type { Item, Categoria } from "@/tipos";
 
-const CATEGORY: Category = { id: "mercado", name: "Mercado", color: "#f00" };
+const CATEGORY: Categoria = { id: "mercado", name: "Mercado", color: "#f00" };
 
 function makeItem(id: string, overrides: Partial<Item> = {}): Item {
   return {

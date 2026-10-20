@@ -5,7 +5,7 @@ import PainelDeConfiguracoes from '@/components/PainelDeConfiguracoes/PainelDeCo
 import CabecalhoSecundario from '@/components/CabecalhoSecundario/CabecalhoSecundario';
 import type { ResultadoDaListaDeCompras } from '@/components/AplicacaoDeCompras/tipos';
 import styles from '@/components/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
-import { STATUS_DO_ITEM } from '@/constants/categories';
+import { STATUS_DO_ITEM } from '@/constantes/categorias';
 
 interface PropsDaAplicacaoDeComprasFinalizacao {
   list: ResultadoDaListaDeCompras;

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
 import { Profiler } from "react";
 import { useSincronizacaoFirebase } from "../useSincronizacaoFirebase";
-import type { Item } from "@/types";
+import type { Item } from "@/tipos";
 
 /* ────────────────────────── Mocks ────────────────────────── */
 

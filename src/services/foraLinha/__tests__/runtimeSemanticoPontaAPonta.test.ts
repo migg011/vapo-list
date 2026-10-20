@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { Item } from "@/types";
+import type { Item } from "@/tipos";
 import type { EntradaDoDicionarioSemantico } from "@/services/semantico/tipos";
 
 // ===== Mocks — APENAS na fronteira Firestore + Conexão =====

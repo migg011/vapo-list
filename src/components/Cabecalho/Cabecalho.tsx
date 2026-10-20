@@ -1,12 +1,12 @@
 import { Menu } from 'lucide-react';
 import styles from '@/components/Cabecalho/Cabecalho.module.css';
-import type { ShoppingStats } from '@/types';
+import type { EstatisticasDaLista } from '@/tipos';
 import type { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import AcoesDoCabecalho from '@/components/AcoesDoCabecalho/AcoesDoCabecalho';
 import IndicadorDeSincronizacao from '@/components/IndicadorDeSincronizacao/IndicadorDeSincronizacao';
 
 interface PropsDoCabecalho {
-  stats: ShoppingStats;
+  stats: EstatisticasDaLista;
   onMenuClick: () => void;
   list: ReturnType<typeof useListaDeCompras>;
 }

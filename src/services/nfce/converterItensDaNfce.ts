@@ -12,7 +12,7 @@ import { normalizarNomeDeProduto } from "../semantico/normalizador";
 import { buscarSemantica, registrarAPartirDoBruto } from "../semantico/dicionario";
 
 import { registrarMetricaSemantica } from "../semantico/metricas";
-import { CATEGORIAS_PADRAO } from "@/constants/categories";
+import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
 import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 

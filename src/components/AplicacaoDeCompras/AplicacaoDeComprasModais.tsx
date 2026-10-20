@@ -1,7 +1,7 @@
 import React from 'react';
 import Modal from '../Modal/Modal';
 import { formatarMes } from '@/utilitarios/formatacao/mes';
-import type { HistoryRecord, Item } from '@/types';
+import type { RegistroDoHistorico, Item } from '@/tipos';
 
 interface PropsDaAplicacaoDeComprasModais {
   // Redefinir (desmarcar tudo)
@@ -33,7 +33,7 @@ interface PropsDaAplicacaoDeComprasModais {
 
   // Overwrite Month
   overwriteOpen: boolean;
-  overwriteRecord: HistoryRecord | null;
+  overwriteRecord: RegistroDoHistorico | null;
   onOverwriteClose: () => void;
   onOverwriteConfirm: () => void;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
-import { JoinRoomPage } from "../JoinRoomPage";
+import { PaginaDeEntradaNaSala } from "../PaginaDeEntradaNaSala";
 
 /* ────────────────────────── Mocks ────────────────────────── */
 
@@ -51,7 +51,7 @@ afterEach(() => {
 
 /* ────────────────────────── Tests ────────────────────────── */
 
-describe("JoinRoomPage — fluxo determinístico sem timers", () => {
+describe("PaginaDeEntradaNaSala — fluxo determinístico sem timers", () => {
   it("espera auth + hidratação via sinais reais (ZERO timers) e dispara o join quando ambos ficam prontos", async () => {
     vi.useFakeTimers();
 
@@ -59,7 +59,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
     mockUseAuth.mockReturnValue({ loading: true, uid: null, user: null, isAuthenticated: false });
     mockUseShoppingList.mockReturnValue(listValue({ estaInicializando: true }));
 
-    const { rerender } = render(<JoinRoomPage />);
+    const { rerender } = render(<PaginaDeEntradaNaSala />);
     expect(screen.getByText("Preparando Conexão")).toBeInTheDocument();
     expect(mockJoinRoom).not.toHaveBeenCalled();
     // Nenhum setTimeout/setInterval de polling foi agendado
@@ -67,13 +67,13 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
 
     // Auth resolveu, mas a hidratação da sessão ainda não
     mockUseAuth.mockReturnValue({ loading: false, uid: "user-1", user: null, isAuthenticated: false });
-    rerender(<JoinRoomPage />);
+    rerender(<PaginaDeEntradaNaSala />);
     expect(mockJoinRoom).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
 
     // Hidratação concluiu → join dispara imediatamente, sem espera cega
     mockUseShoppingList.mockReturnValue(listValue({ estaInicializando: false }));
-    rerender(<JoinRoomPage />);
+    rerender(<PaginaDeEntradaNaSala />);
     await act(async () => {});
 
     expect(mockJoinRoom).toHaveBeenCalledTimes(1);
@@ -82,7 +82,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
   });
 
   it("navega imediatamente após a confirmação do participante — sem a espera de 1.5s", async () => {
-    render(<JoinRoomPage />);
+    render(<PaginaDeEntradaNaSala />);
 
     await waitFor(() => expect(mockJoinRoom).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/", { replace: true }));
@@ -96,7 +96,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
     // idDaSala já persistido e idêntico ao da URL
     mockUseShoppingList.mockReturnValue(listValue({ idDaSala: "ABCD-EFGH" }));
 
-    render(<JoinRoomPage />);
+    render(<PaginaDeEntradaNaSala />);
     await act(async () => {});
 
     expect(mockJoinRoom).not.toHaveBeenCalled();
@@ -108,10 +108,10 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
     mockUseShoppingList.mockReturnValue(listValue());
     mockUseAuth.mockReturnValue({ loading: false, uid: "user-1", user: null, isAuthenticated: false });
 
-    const { rerender } = render(<JoinRoomPage />);
-    // Re-renders com estados intermediários (objeto list recriado etc.)
-    rerender(<JoinRoomPage />);
-    rerender(<JoinRoomPage />);
+    const { rerender } = render(<PaginaDeEntradaNaSala />);
+    // Re-render com estados intermediarios (objeto list recriado etc.)
+    rerender(<PaginaDeEntradaNaSala />);
+    rerender(<PaginaDeEntradaNaSala />);
     await act(async () => {});
 
     expect(mockJoinRoom).toHaveBeenCalledTimes(1);
@@ -121,7 +121,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
   it("sala inexistente → erro de 'Sala não encontrada' e volta para home", async () => {
     mockJoinRoom.mockRejectedValue(new Error("Lista não encontrada"));
 
-    render(<JoinRoomPage />);
+    render(<PaginaDeEntradaNaSala />);
 
     await waitFor(() =>
       expect(screen.getByText("Sala não encontrada")).toBeInTheDocument(),
@@ -135,7 +135,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
       Object.assign(new Error("Failed to get document because the client is offline."), { code: "unavailable" }),
     );
 
-    render(<JoinRoomPage />);
+    render(<PaginaDeEntradaNaSala />);
 
     await waitFor(() =>
       expect(screen.getByText("Erro de conexão")).toBeInTheDocument(),
@@ -146,7 +146,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
   it("falha de permissão na gravação do participante → erro genérico, sem sessão", async () => {
     mockJoinRoom.mockRejectedValue(new Error("Missing or insufficient permissions"));
 
-    render(<JoinRoomPage />);
+    render(<PaginaDeEntradaNaSala />);
 
     await waitFor(() =>
       expect(screen.getByText("Erro ao conectar")).toBeInTheDocument(),
@@ -160,7 +160,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
       .mockRejectedValueOnce(new Error("Lista não encontrada"))
       .mockResolvedValueOnce("ABCD-EFGH");
 
-    render(<JoinRoomPage />);
+    render(<PaginaDeEntradaNaSala />);
 
     await waitFor(() =>
       expect(screen.getByText("Sala não encontrada")).toBeInTheDocument(),

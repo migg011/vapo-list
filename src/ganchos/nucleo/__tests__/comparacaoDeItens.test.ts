@@ -6,7 +6,7 @@ import {
   arePreferencesEqual,
   stabilizeIdentical,
 } from "../comparacaoDeItens";
-import type { Item, HistoryRecord } from "@/types";
+import type { Item, RegistroDoHistorico } from "@/tipos";
 
 function makeItem(overrides: Partial<Item> = {}): Item {
   return {
@@ -111,7 +111,7 @@ describe("stabilizeIdentical", () => {
 });
 
 describe("areHistoryRecordsEqual", () => {
-  function makeRecord(overrides: Partial<HistoryRecord> = {}): HistoryRecord {
+  function makeRecord(overrides: Partial<RegistroDoHistorico> = {}): RegistroDoHistorico {
     return {
       id: "2026-01",
       monthName: "janeiro de 2026",

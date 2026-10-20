@@ -11,7 +11,7 @@
  */
 
 import { useMemo } from "react";
-import type { Item, Category, ShoppingStats } from "@/types";
+import type { Item, Categoria, EstatisticasDaLista } from "@/tipos";
 import {
   calcularEstatisticasDaLista,
   agruparItensPorCategoria,
@@ -20,16 +20,16 @@ import {
 import type { GrupoDeItensPorCategoria } from "@/services/analises/tipos";
 
 interface ResultadoDasEstatisticasDaLista {
-  estatisticas: ShoppingStats;
+  estatisticas: EstatisticasDaLista;
   itensPorCategoria: GrupoDeItensPorCategoria[];
   relatoriosPorCategoria: ReturnType<typeof gerarRelatorioPorCategoria>;
 }
 
 export function useEstatisticasDaLista(
   items: Item[],
-  categories: Category[],
+  categories: Categoria[],
 ): ResultadoDasEstatisticasDaLista {
-  const estatisticas = useMemo<ShoppingStats>(
+  const estatisticas = useMemo<EstatisticasDaLista>(
     () => calcularEstatisticasDaLista(items),
     [items],
   );

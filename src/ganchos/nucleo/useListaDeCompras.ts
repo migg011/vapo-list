@@ -11,14 +11,14 @@ import { useGestaoDeCategorias } from "../itens/useGestaoDeCategorias";
 import { useGestaoDoHistorico } from "../modelos/useGestaoDoHistorico";
 import { useEstatisticasDaLista } from "../calculados/useEstatisticasDaLista";
 import { useFeedback } from "../ui/useFeedback";
-import { CATEGORIAS_PADRAO } from "@/constants/categories";
+import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/services/foraLinha/reproducao";
 import {
   areCategoriesEqual,
   areHistoryRecordsEqual,
   areItemFieldsEqual,
 } from "./comparacaoDeItens";
-import type { Category, HistoryRecord, Item } from "@/types";
+import type { Categoria, RegistroDoHistorico, Item } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
 interface OpcoesDaListaDeCompras {
@@ -89,10 +89,10 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const preferenciasDeCategorizacao =
     firebaseSync.preferenciasDeCategorizacao ?? localPreferences ?? null;
 
-  const categories: Category[] =
+  const categories: Categoria[] =
     firebaseSync.categorias.length > 0
       ? firebaseSync.categorias
-      : (CATEGORIAS_PADRAO as Category[]);
+      : (CATEGORIAS_PADRAO as Categoria[]);
 
   const ready = Boolean(roomMgmt.idDaSala) && firebaseSync.estaPronto;
 
@@ -251,10 +251,10 @@ function useStableItems(items: Item[]): Item[] {
   return useStableArray(items, areItemFieldsEqual);
 }
 
-function useStableCategories(cats: Category[]): Category[] {
+function useStableCategories(cats: Categoria[]): Categoria[] {
   return useStableArray(cats, areCategoriesEqual);
 }
 
-function useStableHistory(hist: HistoryRecord[]): HistoryRecord[] {
+function useStableHistory(hist: RegistroDoHistorico[]): RegistroDoHistorico[] {
   return useStableArray(hist, areHistoryRecordsEqual);
 }

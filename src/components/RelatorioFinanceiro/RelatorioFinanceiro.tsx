@@ -1,10 +1,10 @@
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { CategoryReport, ShoppingStats } from '@/types';
+import type { RelatorioDeCategoria, EstatisticasDaLista } from '@/tipos';
 import styles from './RelatorioFinanceiro.module.css';
 
 interface PropsDoRelatorioFinanceiro {
-  stats: ShoppingStats;
-  relatoriosPorCategoria: CategoryReport[];
+  stats: EstatisticasDaLista;
+  relatoriosPorCategoria: RelatorioDeCategoria[];
 }
 
 export default function RelatorioFinanceiro({ stats, relatoriosPorCategoria }: PropsDoRelatorioFinanceiro) {

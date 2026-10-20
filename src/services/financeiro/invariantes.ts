@@ -1,4 +1,4 @@
-import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constants/financeiro";
+import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constantes/financeiro";
 import { registrarMetricaFinanceira } from "./metricas";
 import type {
   MotivoDoAjuste,

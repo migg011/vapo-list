@@ -11,7 +11,7 @@ import { describe, it, expect } from "vitest";
 import { reconciliarEstadoFinanceiro, reconciliar, reconciliarPatchCausal, criarSnapshotDoItem, reconciliacaoParaEstado } from "../reconciliador";
 import { criarPatchCausal } from "../patchCausal";
 import { criarContextoSemantico, aplicarEnriquecimentoSemanticoSeguro, enriquecimentoContemCamposFinanceiros } from "../guardaSemantica";
-import type { Item } from "@/types";
+import type { Item } from "@/tipos";
 import type { DadosDeEnriquecimento } from "../guardaSemantica";
 
 const baseItem = (overrides: Partial<Item> = {}): Item => ({

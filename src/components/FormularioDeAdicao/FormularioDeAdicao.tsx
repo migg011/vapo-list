@@ -2,20 +2,20 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Plus } from 'lucide-react';
 import styles from './FormularioDeAdicao.module.css';
-import type { Category, HistoryRecord } from '@/types';
+import type { Categoria, RegistroDoHistorico } from '@/tipos';
 import { detectarSegmentosDeItem, type SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import { validarItemFinanceiro } from '@/utilitarios/validacao/nomeDoItem';
 import { useSugestaoDeQuantidade } from '@/ganchos/ui/useSugestaoDeQuantidade';
 
 interface PropsDoFormularioDeAdicao {
-  categories: Category[];
+  categories: Categoria[];
   onAdd: (name: string, categoryId: string, qty?: number) => unknown;
   onAddParsed?: (item: ItemAnalisado) => void;
   onAddCategory: () => void;
   onMultiDetect?: (segments: SegmentoDeItem[]) => void;
   isAdding?: boolean;
-  history?: HistoryRecord[];
+  history?: RegistroDoHistorico[];
   idDaSala?: string | null;
 }
 

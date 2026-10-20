@@ -15,7 +15,7 @@
  * - Fila offline: valida a versão antes de esvaziar a fila
  */
 
-import type { Item } from '@/types';
+import type { Item } from '@/tipos';
 
 let sequencia = 0;
 

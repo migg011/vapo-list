@@ -1,12 +1,12 @@
 import { memo, useMemo } from 'react';
 import styles from './SecaoDeCategorias.module.css';
 import LinhaDeItem from '@/components/LinhaDeItem/LinhaDeItem';
-import type { Item, Category } from '@/types';
+import type { Item, Categoria } from '@/tipos';
 
 interface PropsDaSecaoDeCategorias {
-  category: Category;
+  category: Categoria;
   items: Item[];
-  categories: Category[];
+  categories: Categoria[];
   idDestacado: string | null;
   handlers: {
     onToggleBought: (id: string) => void;

@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import AplicacaoDeCompras from '@/components/AplicacaoDeCompras/AplicacaoDeCompras';
 import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessao';
-import '@/styles/global.css';
+import '@/estilos/reposicao.css';
 
-const Index = () => {
+const PaginaDeEntrada = () => {
   const { sessionKey } = useIntegridadeDeSessao();
 
   useEffect(() => {
@@ -29,4 +29,4 @@ const Index = () => {
   return <AplicacaoDeCompras key={sessionKey} />;
 };
 
-export default Index;
+export default PaginaDeEntrada;

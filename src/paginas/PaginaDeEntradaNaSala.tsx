@@ -12,19 +12,19 @@ import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 /**
  * Estados possíveis da página de convite
  */
-type JoinState = "firebase_loading" | "loading" | "success" | "error" | "idle";
+type EstadoDeEntradaNaSala = "carregandoFirebase" | "carregando" | "sucesso" | "erro" | "ocioso";
 
 /**
  * Estrutura de erro com detalhes
  */
-interface JoinError {
+interface ErroDeEntradaNaSala {
   code: "invalid_id" | "room_not_found" | "network_error" | "unknown" | "firebase_not_ready";
   message: string;
   details?: string;
 }
 
 /**
- * Página JoinRoomPage
+ * Página PaginaDeEntradaNaSala
  *
  * Processa convites de link (ex: /join/ABCD-EFGH) SEM latência artificial:
  *
@@ -41,19 +41,19 @@ interface JoinError {
  * - AbortController cancela o fluxo ao desmontar / ao reiniciar
  * - Re-validação da sala pós-escrita do participante (no hook)
  */
-export function JoinRoomPage() {
+export function PaginaDeEntradaNaSala() {
   const { id: roomIdParam } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showToast } = useAvisoSuperior();
   const list = useListaDeCompras();
   const { loading: authLoading } = useAutenticacao();
 
-  const [state, setState] = useState<JoinState>("firebase_loading");
-  const [error, setError] = useState<JoinError | null>(null);
+  const [state, setState] = useState<EstadoDeEntradaNaSala>("carregandoFirebase");
+  const [error, setError] = useState<ErroDeEntradaNaSala | null>(null);
 
   // Ref para cancelar operações ao desmontar
   const abortControllerRef = useRef<AbortController | null>(null);
-  // Ref estável para o objeto list — evita recriar runJoin a cada render
+  // Referencia estavel do objeto list: evita recriar runJoin a cada render
   const listRef = useRef(list);
   listRef.current = list;
 
@@ -88,7 +88,7 @@ export function JoinRoomPage() {
     abortControllerRef.current = controller;
 
     try {
-      setState("loading");
+      setState("carregando");
       setError(null);
 
       // Valida parâmetro da URL
@@ -97,7 +97,7 @@ export function JoinRoomPage() {
           code: "invalid_id",
           message: "ID de sala não fornecido",
           details: "A URL deve conter um ID válido de sala",
-        } as JoinError;
+        } as ErroDeEntradaNaSala;
       }
 
       const trimmedId = id.trim().toUpperCase();
@@ -108,13 +108,13 @@ export function JoinRoomPage() {
           code: "invalid_id",
           message: "Formato de ID inválido",
           details: `"${id}" não é um ID válido. Use o formato: ABCD-EFGH`,
-        } as JoinError;
+        } as ErroDeEntradaNaSala;
       }
 
       // Já conectado a essa sala (ex.: recarga após a confirmação)
       // → navega imediatamente, sem re-escrever o participante.
       if (listRef.current.idDaSala === trimmedId) {
-        setState("success");
+        setState("sucesso");
         navigate("/", { replace: true });
         return;
       }
@@ -125,7 +125,7 @@ export function JoinRoomPage() {
       if (controller.signal.aborted) return;
 
       // Sucesso → navega imediatamente (zero latência artificial)
-      setState("success");
+      setState("sucesso");
       showToast("✓ Sala Encontrada — Conectando à sala...", "info", 2000);
       navigate("/", { replace: true });
     } catch (err) {
@@ -141,7 +141,7 @@ export function JoinRoomPage() {
             message: "Erro de conexão",
             details: "Verifique sua conexão com a internet e tente novamente",
           });
-          setState("error");
+          setState("erro");
           showToast("Erro de conexão — Verifique sua conexão com a internet e tente novamente", "error", 4000);
           return;
         }
@@ -152,7 +152,7 @@ export function JoinRoomPage() {
             message: "Sala não encontrada",
             details: "Esta sala não existe ou foi deletada",
           });
-          setState("error");
+          setState("erro");
           showToast("Sala não encontrada — Esta sala não existe ou foi deletada", "error", 4000);
           navigate("/");
           return;
@@ -164,14 +164,14 @@ export function JoinRoomPage() {
             message: "Erro ao conectar",
             details: "Tente novamente mais tarde.",
           });
-          setState("error");
+          setState("erro");
           showToast("Erro ao conectar — Tente novamente mais tarde.", "error", 4000);
           return;
         }
       } else if (typeof err === "object" && err !== null && "code" in err) {
-        const errorData = err as JoinError;
+        const errorData = err as ErroDeEntradaNaSala;
         setError(errorData);
-        setState("error");
+        setState("erro");
 
         // Trata os codigos de erro conhecidos dos nossos proprios lançamentos
         if (errorData.code === "invalid_id") {
@@ -187,7 +187,7 @@ export function JoinRoomPage() {
           message: "Erro desconhecido",
           details: "Ocorreu um erro ao processar seu convite",
         });
-        setState("error");
+        setState("erro");
         showToast("Erro desconhecido — Ocorreu um erro ao processar seu convite", "error", 4000);
         return;
       }
@@ -201,7 +201,7 @@ export function JoinRoomPage() {
    */
   useEffect(() => {
     if (authLoading || list.estaInicializando) {
-      setState("firebase_loading");
+      setState("carregandoFirebase");
       return;
     }
     runJoin(roomIdParam ?? "");
@@ -230,7 +230,7 @@ export function JoinRoomPage() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
       <Card className="w-full max-w-md shadow-lg">
         {/* FIREBASE LOADING STATE - Aguardando inicialização do Firebase */}
-        {state === "firebase_loading" && (
+        {state === "carregandoFirebase" && (
           <>
             <CardHeader className="text-center">
               <CardTitle>Preparando Conexão</CardTitle>
@@ -255,7 +255,7 @@ export function JoinRoomPage() {
         )}
 
         {/* LOADING STATE - Processando convite */}
-        {state === "loading" && (
+        {state === "carregando" && (
           <>
             <CardHeader className="text-center">
               <CardTitle>Conectando à Sala</CardTitle>
@@ -280,7 +280,7 @@ export function JoinRoomPage() {
         )}
 
         {/* SUCCESS STATE */}
-        {state === "success" && (
+        {state === "sucesso" && (
           <>
             <CardHeader className="text-center">
               <CardTitle className="text-green-600">Sala Encontrada</CardTitle>
@@ -305,8 +305,8 @@ export function JoinRoomPage() {
           </>
         )}
 
-        {/* ERROR STATE */}
-        {state === "error" && error && (
+        {/* ESTADO DE ERRO */}
+        {state === "erro" && error && (
           <>
             <CardHeader className="text-center">
               <CardTitle className="text-red-600">Erro ao Conectar</CardTitle>
@@ -316,7 +316,7 @@ export function JoinRoomPage() {
             </CardHeader>
 
             <CardContent className="space-y-4 py-6">
-              {/* Error Alert */}
+              {/* Alerta de erro */}
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
@@ -387,7 +387,7 @@ export function JoinRoomPage() {
         )}
 
         {/* IDLE STATE (fallback) */}
-        {state === "idle" && (
+        {state === "ocioso" && (
           <>
             <CardHeader className="text-center">
               <CardTitle>Convite de Sala</CardTitle>
@@ -425,4 +425,4 @@ export function JoinRoomPage() {
   );
 }
 
-export default JoinRoomPage;
+export default PaginaDeEntradaNaSala;

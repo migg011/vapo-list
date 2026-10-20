@@ -510,6 +510,38 @@ domínio semântico inteiro.
 - **Duplicata NFC-e:** resolvida na fase 9 (remoção da implementação morta
   `ingestNFCe`); a fonte única é `services/nfce/reconciliarListaComNfce.ts`.
 
+### Fase 11 — páginas / app (✅ 20/10/2026)
+
+- **Pastas e arquivos:** `src/pages/` → `src/paginas/` (`Index.tsx` →
+  `PaginaDeEntrada.tsx`, `JoinRoomPage.tsx` → `PaginaDeEntradaNaSala.tsx`,
+  `FinalizePage.tsx` → `PaginaDeFinalizarMes.tsx`, `NotFound.tsx` →
+  `PaginaNaoEncontrada.tsx`, teste em `paginas/__tests__/`) ·
+  `src/types.ts` → `src/tipos.ts` · `src/constants/` → `src/constantes/`
+  (`categories.ts` → `categorias.ts`) · `src/styles/` → `src/estilos/` ·
+  `src/test/setup.ts` → `src/test/configuracao.ts` (com o `vitest.config.ts`
+  atualizado).
+- **CSS globais consolidados:** os 3 arquivos soltos viraram `src/estilos/`:
+  `tema.css` (a entrada do Tailwind, antes `src/index.css`), `reposicao.css`
+  (o reset, antes `src/styles/global.css`) e o `src/App.css` — que só tinha um
+  comentário — foi apagado.
+- **Tipos globais renomeados:** `Category` → `Categoria` · `ShoppingStats` →
+  `EstatisticasDaLista` · `HistoryRecord` → `RegistroDoHistorico` ·
+  `AddItemResult` → `ResultadoDaAdicao` · `CategoryReport` →
+  `RelatorioDeCategoria` · `HistoryItem` → `ItemDoHistorico` · `YearSummary` →
+  `ResumoDoAno` · `WritePayload` → `PayloadDeEscrita` · `EnrichmentPayload` →
+  `PayloadDeEnriquecimento` · `ItemStatus` → `StatusDoItem`.
+- **`Item` foi mantido:** é a grafia correta em português ("um item de
+  cozinha"), apesar de ser uma palavra inglesa em origem. Registrado como
+  decisão na lista fechada do §2.
+- **Valores de enum não persistidos traduzidos:** o estado da entrada na sala
+  (`firebase_loading | loading | success | error | idle` →
+  `carregandoFirebase | carregando | sucesso | erro | ocioso`).
+- **Não renomeados de propósito:** os valores persistidos (`pending`,
+  `bought`, `skip`, `kind: 'added' | 'merged'`) e os campos dos tipos
+  computados que usam os mesmos nomes dos persistidos (`spent`, `projected`,
+  `name`, `color`) — renomear só um lado criaria dois vocabulários para o
+  mesmo conceito. Vão na fase 14, junto com o adaptador e a migração.
+
 ### Fase 9 — ganchos (✅ 20/10/2026)
 
 - **Pastas:** `src/hooks/` → `src/ganchos/`; `core/` → `nucleo/`, `items/` →

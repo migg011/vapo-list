@@ -3,12 +3,12 @@ import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
 import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
-import { CATEGORIAS_PADRAO } from "@/constants/categories";
+import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { usePreferenciasDoUsuario } from "./usePreferenciasDoUsuario";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { marcarInstante } from "@/services/foraLinha/serializador";
-import type { Category, Item } from "@/types";
+import type { Categoria, Item } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
 interface OpcoesDaGestaoDeCategorias {
@@ -40,7 +40,7 @@ const itemDoc = (listId: string, itemId: string) => {
 
 export function useGestaoDeCategorias(
   items: Item[],
-  categories: Category[],
+  categories: Categoria[],
   categoriasCustomizadas: Record<string, string>,
   preferenciasDeCategorizacao: PreferenciasDoUsuario | null,
   idDaSala: string | null,

@@ -26,7 +26,7 @@ import {
   ID_DE_ORIGEM,
 } from '../patchCausal';
 import { reconciliarPatchCausal } from '../reconciliador';
-import type { Item } from '@/types';
+import type { Item } from '@/tipos';
 import type { PatchCausal } from '../patchCausal';
 
 function criarItem(overrides: Partial<Item> = {}): Item {

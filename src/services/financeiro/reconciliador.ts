@@ -21,7 +21,7 @@
 
 import type { PatchCausal } from './patchCausal';
 import { validarPatchCausal } from './patchCausal';
-import type { Item, WritePayload } from '@/types';
+import type { Item, PayloadDeEscrita } from '@/tipos';
 
 export interface SnapshotFinanceiroDoItem {
   qty: number;
@@ -157,7 +157,7 @@ export function reconciliacaoParaEstado(reconciliacao: ReconciliacaoFinanceira):
 export function reconciliarPatchCausal(
   itemAtual: Item | undefined,
   causalPatch: PatchCausal,
-): { payloadDeEscrita: WritePayload } | { descartado: true; motivo: string } {
+): { payloadDeEscrita: PayloadDeEscrita } | { descartado: true; motivo: string } {
   const checagemDeVersao = validarPatchCausal(causalPatch, itemAtual);
   if (!checagemDeVersao.valido) {
     return { descartado: true, motivo: checagemDeVersao.motivo };
@@ -171,7 +171,7 @@ export function reconciliarPatchCausal(
     camposFinanceiros,
   );
 
-  const payloadDeEscrita: WritePayload = {
+  const payloadDeEscrita: PayloadDeEscrita = {
     qty: causalPatch.fields.qty !== undefined ? reconciliacao.qty : undefined,
     price: causalPatch.fields.price !== undefined ? reconciliacao.price : undefined,
     totalPrice: reconciliacao.totalPrice,
@@ -185,7 +185,7 @@ export function reconciliarPatchCausal(
     }
   }
 
-  const limpo: WritePayload = {};
+  const limpo: PayloadDeEscrita = {};
   for (const [chave, valor] of Object.entries(payloadDeEscrita)) {
     if (valor !== undefined) {
       (limpo as Record<string, unknown>)[chave] = valor;

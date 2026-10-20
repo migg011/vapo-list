@@ -22,13 +22,13 @@ import { categorizar } from "@/services/categorizacao/categorizador";
 import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
 import { validarNomeDoItem, sanitizarPreco } from "@/utilitarios/validacao/nomeDoItem";
 import { criarPayloadDoItem } from "@/utilitarios/validacao/payloadDoItem";
-import { STATUS_DO_ITEM } from "@/constants/categories";
+import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { normalizarNomeDeProdutoSincrono } from "@/services/semantico/normalizador";
 import { salvarMapeamentoDeProduto } from "@/services/semantico/mapeamentosDeProduto";
 import { reconciliarPatchCausal } from "@/services/financeiro/reconciliador";
 import { criarPatchCausal } from "@/services/financeiro/patchCausal";
-import type { Item, AddItemResult, WritePayload } from "@/types";
+import type { Item, ResultadoDaAdicao, PayloadDeEscrita } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 
@@ -40,7 +40,7 @@ interface OpcoesDasOperacoesDoItem {
 interface ResultadoDasOperacoesDoItem {
   idDestacado: string | null;
   optimisticItems: Item[];
-  adicionarItem: (name: string, fallbackCategoryId: string, suggestedQty?: number) => Promise<AddItemResult>;
+  adicionarItem: (name: string, fallbackCategoryId: string, suggestedQty?: number) => Promise<ResultadoDaAdicao>;
   removerItem: (id: string) => Promise<void>;
   atualizarQuantidade: (id: string, delta: number) => void;
   atualizarPreco: (id: string, price: number | undefined) => void;
@@ -167,7 +167,7 @@ export function useOperacoesDoItem(
   }, [onError]);
 
   const adicionarItem = useCallback(
-    async (name: string, fallbackCategoryId: string, suggestedQty?: number): Promise<AddItemResult> => {
+    async (name: string, fallbackCategoryId: string, suggestedQty?: number): Promise<ResultadoDaAdicao> => {
       const validation = validarNomeDoItem(name);
       if (!validation.valid) return { kind: "error", error: validation.error ?? "Nome inválido" };
       if (!ready) return { kind: "error", error: "Lista não disponível" };
@@ -216,7 +216,7 @@ export function useOperacoesDoItem(
           operacao: 'updateDoc',
           dados: mergedPayload,
           escritaDireta: () => {
-            const payload: WritePayload = {
+            const payload: PayloadDeEscrita = {
               ...mergedPayload,
               qty: increment(mergeQty) as unknown as number,
             };

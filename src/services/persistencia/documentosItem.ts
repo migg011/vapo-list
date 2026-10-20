@@ -1,6 +1,6 @@
-import { STATUS_DO_ITEM, MAPEAMENTO_DE_CATEGORIAS_LEGADO } from "@/constants/categories";
+import { STATUS_DO_ITEM, MAPEAMENTO_DE_CATEGORIAS_LEGADO } from "@/constantes/categorias";
 import { paraMillisDeEpoch } from "@/utilitarios/tempo";
-import type { Item } from "@/types";
+import type { Item } from "@/tipos";
 
 /**
  * Fronteira documento -> domínio do item (AGENTS §3.4): único ponto que

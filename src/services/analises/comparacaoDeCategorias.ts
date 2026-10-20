@@ -1,9 +1,9 @@
-import type { Item, Category } from '@/types';
+import type { Item, Categoria } from '@/tipos';
 
 export interface PropsDaLinhaDeItem {
   item: Item;
   highlighted?: boolean;
-  categories: Category[];
+  categories: Categoria[];
   onToggleBought: (id: string) => void;
   onToggleSkip: (id: string) => void;
   onUpdateQty: (id: string, delta: number) => void;

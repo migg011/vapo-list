@@ -1,5 +1,5 @@
-import { STATUS_DO_ITEM } from "@/constants/categories";
-import type { Category, CategoryReport, Item, ShoppingStats } from "@/types";
+import { STATUS_DO_ITEM } from "@/constantes/categorias";
+import type { Categoria, RelatorioDeCategoria, Item, EstatisticasDaLista } from "@/tipos";
 import type { GrupoDeItensPorCategoria, ItemParaRelatorio } from "./tipos";
 
 function avisarDivergenciaDeSubtotal(item: ItemParaRelatorio): void {
@@ -43,7 +43,7 @@ export function calcularSubtotalDoItem(item: ItemParaRelatorio): number {
   return total;
 }
 
-export function calcularEstatisticasDaLista(items: Item[]): ShoppingStats {
+export function calcularEstatisticasDaLista(items: Item[]): EstatisticasDaLista {
   const pending = items.filter((i) => i.status === STATUS_DO_ITEM.PENDENTE).length;
   const bought = items.filter((i) => i.status === STATUS_DO_ITEM.COMPRADO).length;
   const skip = items.filter((i) => i.status === STATUS_DO_ITEM.IGNORADO).length;
@@ -87,7 +87,7 @@ function ordenarItens(a: Item, b: Item): number {
 
 export function agruparItensPorCategoria(
   items: Item[],
-  categories: Category[],
+  categories: Categoria[],
 ): GrupoDeItensPorCategoria[] {
   const mapa = new Map<string, GrupoDeItensPorCategoria>(
     categories.map((c) => [c.id, { category: c, items: [] as Item[] }]),
@@ -109,10 +109,10 @@ export function agruparItensPorCategoria(
 
 export function gerarRelatorioPorCategoria(
   items: Item[],
-  categories: Category[],
-): CategoryReport[] {
-  const mapa = new Map<string, CategoryReport>();
-  const garantir = (categoryId: string): CategoryReport => {
+  categories: Categoria[],
+): RelatorioDeCategoria[] {
+  const mapa = new Map<string, RelatorioDeCategoria>();
+  const garantir = (categoryId: string): RelatorioDeCategoria => {
     let relatorio = mapa.get(categoryId);
     if (!relatorio) {
       const categoria = categories.find((c) => c.id === categoryId);

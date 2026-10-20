@@ -1,4 +1,4 @@
-import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constants/financeiro";
+import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constantes/financeiro";
 
 export { PRECO_MAXIMO, QUANTIDADE_MAXIMA };
 export const TAMANHO_DA_CHAVE_DE_ACESSO = 44;

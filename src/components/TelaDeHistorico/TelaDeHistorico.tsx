@@ -1,29 +1,29 @@
 import { useState, useMemo } from 'react';
 import { Trophy, Eye } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { HistoryRecord } from '@/types';
+import type { RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
 import { exportarHistoricoEmPdf } from '@/services/analises/exportacao';
 
 interface PropsDaTelaDeHistorico {
-  history: HistoryRecord[];
+  history: RegistroDoHistorico[];
   onRemoveRecord: (id: string) => void;
 }
 
 export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTelaDeHistorico) {
-  const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const sortedHistory = useMemo(() => {
     return [...history].sort((a, b) => a.id.localeCompare(b.id));
   }, [history]);
 
-  const handleViewDetails = (record: HistoryRecord) => {
+  const handleViewDetails = (record: RegistroDoHistorico) => {
     setSelectedRecord(record);
     setIsModalOpen(true);
   };
 
-  const handleExport = (record: HistoryRecord) => {
+  const handleExport = (record: RegistroDoHistorico) => {
     exportarHistoricoEmPdf(record, []);
   };
 

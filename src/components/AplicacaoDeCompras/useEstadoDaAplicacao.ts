@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Item, HistoryRecord } from '@/types';
+import type { Item, RegistroDoHistorico } from '@/tipos';
 
 /**
  * Hook que centraliza TODO o estado de UI do AplicacaoDeCompras.
@@ -19,7 +19,7 @@ export function useShoppingAppState() {
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [removeTarget, setRemoveTarget] = useState<Item | null>(null);
-  const [overwriteTarget, setOverwriteTarget] = useState<HistoryRecord | null>(null);
+  const [overwriteTarget, setOverwriteTarget] = useState<RegistroDoHistorico | null>(null);
   const [confirmClearAfterFinalize, setConfirmClearAfterFinalize] = useState<{ monthName: string } | null>(null);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
   const [recurringOpen, setRecurringOpen] = useState(false);

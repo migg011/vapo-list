@@ -5,7 +5,7 @@ export interface Item {
   name: string;
   categoryId: string;
   qty: number;
-  status: ItemStatus;
+  status: StatusDoItem;
   createdAt: number;
   /** Preço unitário em BRL. Opcional — pode ser null/undefined se o usuário não informou. */
   price?: number;
@@ -51,15 +51,15 @@ export interface Item {
   normalizerVersion?: string;
 }
 
-export interface Category {
+export interface Categoria {
   id: string;
   name: string;
   color: string;
 }
 
-export type ItemStatus = 'pending' | 'bought' | 'skip';
+export type StatusDoItem = 'pending' | 'bought' | 'skip';
 
-export interface ShoppingStats {
+export interface EstatisticasDaLista {
   pending: number;
   bought: number;
   skip: number;
@@ -72,7 +72,7 @@ export interface ShoppingStats {
 }
 
 /** Resultado da operação de adicionar item — discriminated union via `kind`. */
-export type AddItemResult =
+export type ResultadoDaAdicao =
   | { kind: 'error'; error: string }
   | { kind: 'merged'; item: Item; categoryId: string }
   | {
@@ -84,7 +84,7 @@ export type AddItemResult =
     };
 
 /** Resumo financeiro por categoria. */
-export interface CategoryReport {
+export interface RelatorioDeCategoria {
   categoryId: string;
   categoryName: string;
   color: string;
@@ -94,18 +94,18 @@ export interface CategoryReport {
 }
 
 /** Item congelado dentro de um snapshot histórico. */
-export interface HistoryItem {
+export interface ItemDoHistorico {
   id: string;
   name: string;
   categoryId: string;
   qty: number;
-  status: ItemStatus;
+  status: StatusDoItem;
   price?: number;
   totalPrice?: number;
 }
 
 /** Registro histórico de um mês finalizado. */
-export interface HistoryRecord {
+export interface RegistroDoHistorico {
   /** Chave no formato YYYY-MM (ex: "2026-04"). */
   id: string;
   /** Nome amigável do mês (ex: "abril de 2026"). */
@@ -116,7 +116,7 @@ export interface HistoryRecord {
   totalProjected: number;
   itemsCount: number;
   /** Itens individuais congelados no momento do fechamento. */
-  items: HistoryItem[];
+  items: ItemDoHistorico[];
   /** Mapa categoryId -> total gasto/estimado na categoria naquele mês. */
   categoryTotals: Record<
     string,
@@ -133,7 +133,7 @@ export interface HistoryRecord {
  * Payload estruturado de mutação para Firestore.
  * Substitui Record<string, unknown> em toda a cadeia escreverNoFirestore/reconciliador.
  */
-export interface WritePayload {
+export interface PayloadDeEscrita {
   /** Identificador do item (usado em setDoc). */
   id?: string;
   qty?: number;
@@ -164,7 +164,7 @@ export interface WritePayload {
 /**
  * Payload de enrichment semântico com campos tipados.
  */
-export interface EnrichmentPayload {
+export interface PayloadDeEnriquecimento {
   canonicalFingerprint?: string;
   canonicalName?: string;
   displayName?: string;
@@ -178,7 +178,7 @@ export interface EnrichmentPayload {
 }
 
 /** Resumo anual agregado a partir do histórico. */
-export interface YearSummary {
+export interface ResumoDoAno {
   year: number;
   totalSpent: number;
   totalProjected: number;

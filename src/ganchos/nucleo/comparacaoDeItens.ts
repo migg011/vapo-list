@@ -1,4 +1,4 @@
-import type { Item, Category, HistoryRecord } from "@/types";
+import type { Item, Categoria, RegistroDoHistorico } from "@/tipos";
 
 /**
  * Módulo puro de difffing estrutural para o caminho do onSnapshot.
@@ -70,7 +70,7 @@ export function stabilizeIdentical<T extends { id: string }>(
   return { items, changed: true };
 }
 
-export function areHistoryRecordsEqual(a: HistoryRecord, b: HistoryRecord): boolean {
+export function areHistoryRecordsEqual(a: RegistroDoHistorico, b: RegistroDoHistorico): boolean {
   if (a.id !== b.id) return false;
   if (a.monthName !== b.monthName) return false;
   if (a.finalizedAt !== b.finalizedAt) return false;
@@ -82,7 +82,7 @@ export function areHistoryRecordsEqual(a: HistoryRecord, b: HistoryRecord): bool
   return a.items === b.items || JSON.stringify(a.items) === JSON.stringify(b.items);
 }
 
-export function areCategoriesEqual(a: Category, b: Category): boolean {
+export function areCategoriesEqual(a: Categoria, b: Categoria): boolean {
   return a.id === b.id && a.name === b.name && a.color === b.color;
 }
 

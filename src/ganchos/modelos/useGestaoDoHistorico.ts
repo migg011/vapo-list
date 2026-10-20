@@ -12,10 +12,10 @@ import {
 import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
 import { obterChaveDoMesAtual, formatarMes, ehMesFuturo } from "@/utilitarios/formatacao/mes";
 import { armazenamento } from "@/utilitarios/armazenamento";
-import { STATUS_DO_ITEM } from "@/constants/categories";
+import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
-import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "@/types";
+import type { Item, Categoria, RegistroDoHistorico, ItemDoHistorico, ResumoDoAno } from "@/tipos";
 
 interface OpcoesDaGestaoDoHistorico {
   onError?: (error: string) => void;
@@ -25,26 +25,26 @@ interface OpcoesDaGestaoDoHistorico {
 type ResultadoDaFinalizacao =
   | { kind: "future" }
   | { kind: "empty" }
-  | { kind: "exists"; record: HistoryRecord }
-  | { kind: "saved"; record: HistoryRecord }
-  | { kind: "overwritten"; record: HistoryRecord }
+  | { kind: "exists"; record: RegistroDoHistorico }
+  | { kind: "saved"; record: RegistroDoHistorico }
+  | { kind: "overwritten"; record: RegistroDoHistorico }
   | { kind: "error"; error: string }
   | { kind: "pending_items"; pendingCount: number };
 
 interface ResultadoDaGestaoDoHistorico {
-  history: HistoryRecord[];
+  history: RegistroDoHistorico[];
   mesAlterado: boolean;
   confirmarAlteracaoDoMes: (shouldClearBought: boolean) => void;
   finalizarMesAtual: (options?: { force?: boolean; monthKey?: string }) => Promise<ResultadoDaFinalizacao>;
   estaFinalizando: boolean;
   removerRegistroDoHistorico: (id: string) => void;
   limparHistorico: () => void;
-  obterResumoDoAno: (year?: number) => YearSummary;
+  obterResumoDoAno: (year?: number) => ResumoDoAno;
 }
 
 class ErroDeRegistroExistente extends Error {
-  record: HistoryRecord;
-  constructor(record: HistoryRecord) {
+  record: RegistroDoHistorico;
+  constructor(record: RegistroDoHistorico) {
     super("History record already exists");
     this.record = record;
     this.name = "ErroDeRegistroExistente";
@@ -60,13 +60,13 @@ const itemDoc = (listId: string, itemId: string) => {
   return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
-function buildMonthSnapshot(monthKey: string, items: Item[], categories: Category[]): HistoryRecord {
-  const categoryTotals: HistoryRecord["categoryTotals"] = {};
+function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categoria[]): RegistroDoHistorico {
+  const categoryTotals: RegistroDoHistorico["categoryTotals"] = {};
   let totalSpent = 0, totalProjected = 0;
-  const frozenItems: HistoryItem[] = [];
+  const frozenItems: ItemDoHistorico[] = [];
 
   items.forEach((it) => {
-    const frozen: HistoryItem = {
+    const frozen: ItemDoHistorico = {
       id: it.id, name: it.name, categoryId: it.categoryId,
       qty: it.qty, status: it.status, price: it.price,
       totalPrice: it.totalPrice,
@@ -118,8 +118,8 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
 
 export function useGestaoDoHistorico(
   items: Item[],
-  categories: Category[],
-  history: HistoryRecord[],
+  categories: Categoria[],
+  history: RegistroDoHistorico[],
   idDaSala: string | null,
   ready: boolean,
   options?: OpcoesDaGestaoDoHistorico,
@@ -193,7 +193,7 @@ export function useGestaoDoHistorico(
         const ref = historicoDoc(idDaSala, monthKey);
         const existingInTxn = await tx.get(ref);
         if (existingInTxn.exists() && !options?.force) {
-          throw new ErroDeRegistroExistente(existingInTxn.data() as HistoryRecord);
+          throw new ErroDeRegistroExistente(existingInTxn.data() as RegistroDoHistorico);
         }
         tx.set(ref, snapshot);
       });
@@ -245,12 +245,12 @@ export function useGestaoDoHistorico(
     marcarSalaAtiva(idDaSala);
   }, [idDaSala, ready, errorToast]);
 
-  const obterResumoDoAno = useCallback((year: number = new Date().getFullYear()): YearSummary => {
+  const obterResumoDoAno = useCallback((year: number = new Date().getFullYear()): ResumoDoAno => {
     const yearPrefix = `${year}-`;
     const ofYear = historyRef.current.filter((h) => h.id.startsWith(yearPrefix));
     let totalSpent = 0, totalProjected = 0;
     const catAgg = new Map<string, { categoryId: string; name: string; color: string; spent: number }>();
-    let peak: YearSummary["peakMonth"];
+    let peak: ResumoDoAno["peakMonth"];
 
     ofYear.forEach((h) => {
       totalSpent += h.totalSpent;

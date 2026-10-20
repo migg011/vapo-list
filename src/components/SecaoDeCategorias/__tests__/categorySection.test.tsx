@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 import SecaoDeCategorias from "@/components/SecaoDeCategorias/SecaoDeCategorias";
-import type { Item, Category } from "@/types";
+import type { Item, Categoria } from "@/tipos";
 import type { PropsDaLinhaDeItem } from "@/services/analises/comparacaoDeCategorias";
 
 const { rowRenderCalls } = vi.hoisted(() => ({ rowRenderCalls: [] as string[] }));
@@ -19,7 +19,7 @@ vi.mock("@/components/LinhaDeItem/LinhaDeItem", async (importOriginal) => {
   };
 });
 
-const CATEGORY: Category = { id: "mercado", name: "Mercado", color: "#f00" };
+const CATEGORY: Categoria = { id: "mercado", name: "Mercado", color: "#f00" };
 
 function makeItem(id: string, overrides: Partial<Item> = {}): Item {
   return {

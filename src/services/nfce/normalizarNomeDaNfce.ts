@@ -1,4 +1,4 @@
-import { PALAVRAS_DE_PARADA_DO_NOME_FISCAL } from "@/constants/nomesDeProduto";
+import { PALAVRAS_DE_PARADA_DO_NOME_FISCAL } from "@/constantes/nomesDeProduto";
 import { removerEanDoInicio } from "@/services/ean/extracao";
 
 const SIGLAS = new Set([

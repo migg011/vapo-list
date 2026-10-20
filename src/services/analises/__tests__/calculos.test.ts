@@ -5,9 +5,9 @@ import {
   agruparItensPorCategoria,
   gerarRelatorioPorCategoria,
 } from "../calculos";
-import type { Category, Item } from "@/types";
+import type { Categoria, Item } from "@/tipos";
 
-const CATEGORIAS: Category[] = [
+const CATEGORIAS: Categoria[] = [
   { id: "mercearia", name: "Mercearia", color: "#111111" },
   { id: "bebidas", name: "Bebidas", color: "#222222" },
 ];

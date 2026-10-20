@@ -24,7 +24,7 @@ import {
   removerCamposFinanceiros,
   enriquecimentoContemCamposFinanceiros,
 } from '../guardaSemantica';
-import type { Item } from '@/types';
+import type { Item } from '@/tipos';
 import type { DadosDeEnriquecimento } from '../guardaSemantica';
 import { reiniciarMetricasFinanceiras, obterMetricasFinanceiras } from '../metricas';
 

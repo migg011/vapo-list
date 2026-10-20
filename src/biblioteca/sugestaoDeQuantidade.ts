@@ -1,11 +1,11 @@
-import type { HistoryRecord } from '@/types';
+import type { RegistroDoHistorico } from '@/tipos';
 
 const RETROSPECTIVA_PADRAO = 3;
 const OCORRENCIAS_MINIMAS = 2;
 const RAZAO_MAXIMA_DE_VARIACAO = 0.6;
 
 interface IndiceDeHistorico {
-  meses: HistoryRecord[];
+  meses: RegistroDoHistorico[];
   mapaDePalavras: Map<string, Ocorrencia[]>;
 }
 
@@ -17,7 +17,7 @@ interface Ocorrencia {
 
 let cacheDoIndice: { chave: string; indice: IndiceDeHistorico } | null = null;
 
-function construirIndice(historico: HistoryRecord[], retrospectiva: number): IndiceDeHistorico {
+function construirIndice(historico: RegistroDoHistorico[], retrospectiva: number): IndiceDeHistorico {
   const ordenados = [...historico].sort((a, b) => (a.id > b.id ? -1 : 1));
   const recentes = ordenados.slice(0, retrospectiva);
   const mapaDePalavras = new Map<string, Ocorrencia[]>();
@@ -50,7 +50,7 @@ function construirIndice(historico: HistoryRecord[], retrospectiva: number): Ind
   return { meses: recentes, mapaDePalavras };
 }
 
-function obterIndice(historico: HistoryRecord[], retrospectiva: number): IndiceDeHistorico {
+function obterIndice(historico: RegistroDoHistorico[], retrospectiva: number): IndiceDeHistorico {
   const chave = `${retrospectiva}:${historico.length}:${historico[0]?.id ?? ''}`;
   if (cacheDoIndice && cacheDoIndice.chave === chave) return cacheDoIndice.indice;
   const indice = construirIndice(historico, retrospectiva);
@@ -60,7 +60,7 @@ function obterIndice(historico: HistoryRecord[], retrospectiva: number): IndiceD
 
 function encontrarCoincidencias(
   fingerprint: string,
-  historico: HistoryRecord[],
+  historico: RegistroDoHistorico[],
   retrospectiva: number,
 ): Ocorrencia[] {
   if (!fingerprint || historico.length === 0) return [];
@@ -90,7 +90,7 @@ function encontrarCoincidencias(
 
 export function calcularSugestaoDeQuantidade(
   fingerprint: string,
-  historico: HistoryRecord[],
+  historico: RegistroDoHistorico[],
   retrospectiva: number = RETROSPECTIVA_PADRAO,
 ): number | null {
   if (!fingerprint || historico.length < OCORRENCIAS_MINIMAS) return null;

@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { Category, HistoryRecord } from "@/types";
+import type { Categoria, RegistroDoHistorico } from "@/tipos";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import { calcularSubtotalDoItem } from "./calculos";
 import type { ItemParaRelatorio } from "./tipos";
@@ -25,11 +25,11 @@ const Y_DA_CONTAGEM_DE_ITENS = 115;
 const Y_DA_TABELA_DE_ITENS = 120;
 const Y_DO_RESUMO_DO_HISTORICO = 140;
 
-function nomeDaCategoria(categories: Category[], id: string): string {
+function nomeDaCategoria(categories: Categoria[], id: string): string {
   return categories.find((c) => c.id === id)?.name ?? id;
 }
 
-function linhaDoItem(item: ItemParaRelatorio, categories: Category[]): string[] {
+function linhaDoItem(item: ItemParaRelatorio, categories: Categoria[]): string[] {
   const preco = typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0 ? item.price : 0;
   const quantidade = typeof item.qty === "number" && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
   const subtotal = calcularSubtotalDoItem(item);
@@ -50,7 +50,7 @@ function linhaDoItem(item: ItemParaRelatorio, categories: Category[]): string[] 
  */
 export function exportarListaDeComprasEmPdf(
   items: ItemParaRelatorio[],
-  categories: Category[],
+  categories: Categoria[],
 ): void {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const hoje = new Date().toLocaleDateString("pt-BR", {
@@ -116,8 +116,8 @@ interface DadosDaCategoriaDoHistorico {
  * O documento reflete exatamente o snapshot do período, sem depender da lista ativa.
  */
 export function exportarHistoricoEmPdf(
-  record: HistoryRecord,
-  categories: Category[],
+  record: RegistroDoHistorico,
+  categories: Categoria[],
 ): void {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
 

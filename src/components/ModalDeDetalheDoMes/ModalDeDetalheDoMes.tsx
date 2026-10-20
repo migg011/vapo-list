@@ -1,7 +1,7 @@
 import { useMemo, memo, useState } from 'react';
 import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { HistoryRecord } from '@/types';
+import type { RegistroDoHistorico } from '@/tipos';
 import {
   Dialog,
   DialogContent,
@@ -22,10 +22,10 @@ import {
 interface PropsDoModalDeDetalheDoMes {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  record: HistoryRecord | null;
-  previousRecord?: HistoryRecord | null;
+  record: RegistroDoHistorico | null;
+  previousRecord?: RegistroDoHistorico | null;
   onDeleteRecord?: (id: string) => void;
-  onExportRecord?: (record: HistoryRecord) => void;
+  onExportRecord?: (record: RegistroDoHistorico) => void;
 }
 
 function MonthDetailModalComponent({
