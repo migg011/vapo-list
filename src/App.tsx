@@ -2,12 +2,12 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/componentes/ui/tooltip";
 import { ProvedorDeAutenticacao } from "@/biblioteca/provedorDeAutenticacao";
 import { ProvedorDeAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 import { ProvedorDeIntegridadeDeSessao } from "@/contextos/ContextoDeIntegridadeDeSessao";
-import { GerenciadorDeAtualizacao } from "@/components/GerenciadorDeAtualizacao/GerenciadorDeAtualizacao";
-import { LimiteDeErro } from "@/components/LimiteDeErro/LimiteDeErro";
+import { GerenciadorDeAtualizacao } from "@/componentes/GerenciadorDeAtualizacao/GerenciadorDeAtualizacao";
+import { LimiteDeErro } from "@/componentes/LimiteDeErro/LimiteDeErro";
 
 
 const PaginaDeEntrada = lazy(() => import("./paginas/PaginaDeEntrada"));

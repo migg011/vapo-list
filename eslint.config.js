@@ -29,8 +29,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/components/**/*.tsx"],
-    ignores: ["src/components/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
+    files: ["src/componentes/**/*.tsx"],
+    ignores: ["src/componentes/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
     rules: {
       "no-restricted-imports": ["error", {
         paths: [
@@ -55,7 +55,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/components/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
+    files: ["src/componentes/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
     rules: {
       "no-restricted-imports": ["warn", {
         paths: [

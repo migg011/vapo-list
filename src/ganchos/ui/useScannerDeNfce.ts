@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { validarQrCodeDaNfce } from "@/services/nfce/validarNfce";
-import type { DadosDaNfce } from "@/services/nfce/tipos";
+import { validarQrCodeDaNfce } from "@/servicos/nfce/validarNfce";
+import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 
 export type EstadoDoScanner = "idle" | "requesting" | "scanning" | "decoding" | "denied" | "error";
 

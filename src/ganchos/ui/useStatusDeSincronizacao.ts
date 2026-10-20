@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { aoMudarDeConexao, obterEstadoDaConexao } from '@/services/foraLinha/conexao';
-import { obterQuantidadeDePendentes } from '@/services/foraLinha/fila';
+import { aoMudarDeConexao, obterEstadoDaConexao } from '@/servicos/foraLinha/conexao';
+import { obterQuantidadeDePendentes } from '@/servicos/foraLinha/fila';
 
 export type SyncState = 'synced' | 'syncing' | 'pending';
 

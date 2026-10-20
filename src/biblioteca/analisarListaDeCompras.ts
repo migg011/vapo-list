@@ -1,8 +1,8 @@
-import { categorizarParaId } from "@/services/categorizacao/categorizador";
-import { inferirValoresFinanceiros } from "@/services/financeiro/invariantes";
-import { coletarCandidatosSemanticos, anexarSituacaoSemantica } from "@/services/semantico/preparacao";
-import type { CandidatoSemantico } from "@/services/semantico/preparacao";
-import type { SituacaoSemantica } from "@/services/semantico/preparacao";
+import { categorizarParaId } from "@/servicos/categorizacao/categorizador";
+import { inferirValoresFinanceiros } from "@/servicos/financeiro/invariantes";
+import { coletarCandidatosSemanticos, anexarSituacaoSemantica } from "@/servicos/semantico/preparacao";
+import type { CandidatoSemantico } from "@/servicos/semantico/preparacao";
+import type { SituacaoSemantica } from "@/servicos/semantico/preparacao";
 
 export interface ItemAnalisado {
   name: string;

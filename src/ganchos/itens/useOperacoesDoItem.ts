@@ -14,22 +14,22 @@ import {
   caminhoDaColecaoDeItens,
   segmentosDoItem,
   segmentosDaColecaoDeItens,
-} from "@/services/persistencia/caminhos";
+} from "@/servicos/persistencia/caminhos";
 import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
-import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
-import { marcarInstante } from "@/services/foraLinha/serializador";
-import { categorizar } from "@/services/categorizacao/categorizador";
-import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
+import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
+import { marcarInstante } from "@/servicos/foraLinha/serializador";
+import { categorizar } from "@/servicos/categorizacao/categorizador";
+import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
 import { validarNomeDoItem, sanitizarPreco } from "@/utilitarios/validacao/nomeDoItem";
 import { criarPayloadDoItem } from "@/utilitarios/validacao/payloadDoItem";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
-import { normalizarNomeDeProdutoSincrono } from "@/services/semantico/normalizador";
-import { salvarMapeamentoDeProduto } from "@/services/semantico/mapeamentosDeProduto";
-import { reconciliarPatchCausal } from "@/services/financeiro/reconciliador";
-import { criarPatchCausal } from "@/services/financeiro/patchCausal";
+import { normalizarNomeDeProdutoSincrono } from "@/servicos/semantico/normalizador";
+import { salvarMapeamentoDeProduto } from "@/servicos/semantico/mapeamentosDeProduto";
+import { reconciliarPatchCausal } from "@/servicos/financeiro/reconciliador";
+import { criarPatchCausal } from "@/servicos/financeiro/patchCausal";
 import type { Item, ResultadoDaAdicao, PayloadDeEscrita } from "@/tipos";
-import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
+import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 
 interface OpcoesDasOperacoesDoItem {

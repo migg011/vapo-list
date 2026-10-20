@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { calcularSugestaoDeQuantidade } from '@/biblioteca/sugestaoDeQuantidade';
-import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
+import { gerarFingerprintComoTexto } from '@/servicos/semantico/fingerprint';
 import type { RegistroDoHistorico } from '@/tipos';
 
 export function useSugestaoDeQuantidade(

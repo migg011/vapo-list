@@ -43,7 +43,7 @@ vi.mock("@/ganchos/nucleo/usePosseDaSala", () => ({
 vi.mock("@/ganchos/ui/useFeedback", () => ({
   useFeedback: () => ({ estaOnline: true }),
 }));
-vi.mock("@/services/foraLinha/reproducao", () => ({
+vi.mock("@/servicos/foraLinha/reproducao", () => ({
   iniciarAgendadorDeReproducao: mocks.iniciarAgendadorDeReproducao,
   pararAgendadorDeReproducao: mocks.pararAgendadorDeReproducao,
 }));

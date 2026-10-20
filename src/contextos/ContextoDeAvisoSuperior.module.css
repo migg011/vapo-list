@@ -37,19 +37,19 @@
   animation: toastExit 0.25s ease-in forwards;
 }
 
-.success {
+.sucesso {
   background: #10b981;
 }
 
-.error {
+.erro {
   background: #ef4444;
 }
 
-.warning {
+.aviso {
   background: #d97706;
 }
 
-.info {
+.informacao {
   background: #2563eb;
 }
 

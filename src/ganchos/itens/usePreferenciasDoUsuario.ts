@@ -1,16 +1,16 @@
 import { useCallback } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/biblioteca/firebase';
-import { COLECAO_SALAS, caminhoDaSala } from "@/services/persistencia/caminhos";
-import { normalizarChave } from '@/services/categorizacao/normalizador';
-import { registrarEventoDeEscrita } from '@/services/foraLinha';
-import { escreverNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
+import { COLECAO_SALAS, caminhoDaSala } from "@/servicos/persistencia/caminhos";
+import { normalizarChave } from '@/servicos/categorizacao/normalizador';
+import { registrarEventoDeEscrita } from '@/servicos/foraLinha';
+import { escreverNoFirestore } from '@/servicos/foraLinha/escritaNoFirestore';
 import {
   criarPreferencia,
   incrementarPreferencia,
   mesclarPreferencias,
-} from '@/services/categorizacao/preferenciasDoUsuario';
-import type { PreferenciasDoUsuario, EntradaDePreferenciaDoUsuario } from '@/services/categorizacao/tipos';
+} from '@/servicos/categorizacao/preferenciasDoUsuario';
+import type { PreferenciasDoUsuario, EntradaDePreferenciaDoUsuario } from '@/servicos/categorizacao/tipos';
 
 const ROOM_DOC = (roomId: string) => {
   if (!db) throw new Error('Firestore não inicializado');

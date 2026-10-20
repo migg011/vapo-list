@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
-import { COLECAO_SALAS } from "@/services/persistencia/caminhos";
-import { cascadeDeleteRoom } from "@/services/roomCleanup.service";
+import { COLECAO_SALAS } from "@/servicos/persistencia/caminhos";
+import { cascadeDeleteRoom } from "@/servicos/roomCleanup.service";
 
 export function usePosseDaSala(
   idDaSala: string | null,

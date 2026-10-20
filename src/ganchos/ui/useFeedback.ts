@@ -17,12 +17,12 @@ export function useFeedback() {
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      showToast(AVISO_DE_CONEXAO_RESTAURADA, "success", 2000);
+      showToast(AVISO_DE_CONEXAO_RESTAURADA, "sucesso", 2000);
     };
 
     const handleOffline = () => {
       setIsOnline(false);
-      showToast(AVISO_DE_CONEXAO_PERDIDA, "error", 4000);
+      showToast(AVISO_DE_CONEXAO_PERDIDA, "erro", 4000);
     };
 
     window.addEventListener("online", handleOnline);
@@ -38,14 +38,14 @@ export function useFeedback() {
 
   const showSuccess = useCallback(
     (message: string, options?: OpcoesDeFeedback) => {
-      showToast(message, "success", options?.duration);
+      showToast(message, "sucesso", options?.duration);
     },
     [showToast],
   );
 
   const showError = useCallback(
     (message: string, options?: OpcoesDeFeedback) => {
-      showToast(message, "error", options?.duration);
+      showToast(message, "erro", options?.duration);
     },
     [showToast],
   );
@@ -53,7 +53,7 @@ export function useFeedback() {
 
   const showInfo = useCallback(
     (message: string, options?: OpcoesDeFeedback) => {
-      showToast(message, "info", options?.duration);
+      showToast(message, "informacao", options?.duration);
     },
     [showToast],
   );

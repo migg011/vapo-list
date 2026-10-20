@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
-import { registrarEventoDeEscrita } from "@/services/foraLinha";
+import { registrarEventoDeEscrita } from "@/servicos/foraLinha";
 import {
   COLECAO_SALAS,
   caminhoDaSala,
@@ -10,7 +10,7 @@ import {
   caminhoDaColecaoDeHistorico,
   segmentosDaColecaoDeItens,
   segmentosDaColecaoDeHistorico,
-} from "@/services/persistencia/caminhos";
+} from "@/servicos/persistencia/caminhos";
 
 import {
   areCategoriesEqual,
@@ -20,9 +20,9 @@ import {
   areRecordsEqual,
   stabilizeIdentical,
 } from "@/ganchos/nucleo/comparacaoDeItens";
-import { itemDoDocumento } from "@/services/persistencia/documentosItem";
+import { itemDoDocumento } from "@/servicos/persistencia/documentosItem";
 import type { Item, Categoria, RegistroDoHistorico } from "@/tipos";
-import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
+import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 
 export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
 

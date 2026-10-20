@@ -1,15 +1,15 @@
 import { useCallback, useRef } from "react";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
-import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
-import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
+import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/servicos/persistencia/caminhos";
+import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
 import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { usePreferenciasDoUsuario } from "./usePreferenciasDoUsuario";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
-import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
-import { marcarInstante } from "@/services/foraLinha/serializador";
+import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
+import { marcarInstante } from "@/servicos/foraLinha/serializador";
 import type { Categoria, Item } from "@/tipos";
-import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
+import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 
 interface OpcoesDaGestaoDeCategorias {
   onError?: (error: string) => void;

@@ -8,13 +8,13 @@ import {
   caminhoDaColecaoDeHistorico,
   segmentosDoItem,
   segmentosDoHistorico,
-} from "@/services/persistencia/caminhos";
+} from "@/servicos/persistencia/caminhos";
 import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
 import { obterChaveDoMesAtual, formatarMes, ehMesFuturo } from "@/utilitarios/formatacao/mes";
 import { armazenamento } from "@/utilitarios/armazenamento";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
-import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
+import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
 import type { Item, Categoria, RegistroDoHistorico, ItemDoHistorico, ResumoDoAno } from "@/tipos";
 
 interface OpcoesDaGestaoDoHistorico {

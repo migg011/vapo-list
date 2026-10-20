@@ -3,10 +3,10 @@ import { useParams, useNavigate } from "react-router-dom";
 import { AlertCircle, Loader2, CheckCircle2, Home } from "lucide-react";
 import { useListaDeCompras } from "@/ganchos/nucleo/useListaDeCompras";
 import { useAutenticacao } from "@/biblioteca/useAutenticacao";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/componentes/ui/card";
+import { Alert, AlertDescription } from "@/componentes/ui/alert";
+import { Button } from "@/componentes/ui/button";
+import { Badge } from "@/componentes/ui/badge";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 
 /**
@@ -126,7 +126,7 @@ export function PaginaDeEntradaNaSala() {
 
       // Sucesso → navega imediatamente (zero latência artificial)
       setState("sucesso");
-      showToast("✓ Sala Encontrada — Conectando à sala...", "info", 2000);
+      showToast("✓ Sala Encontrada — Conectando à sala...", "informacao", 2000);
       navigate("/", { replace: true });
     } catch (err) {
       // Ignora se foi cancelado (desmonte)
@@ -142,7 +142,7 @@ export function PaginaDeEntradaNaSala() {
             details: "Verifique sua conexão com a internet e tente novamente",
           });
           setState("erro");
-          showToast("Erro de conexão — Verifique sua conexão com a internet e tente novamente", "error", 4000);
+          showToast("Erro de conexão — Verifique sua conexão com a internet e tente novamente", "erro", 4000);
           return;
         }
         // Sala não encontrada (inglês do SDK ou português do hook)
@@ -153,7 +153,7 @@ export function PaginaDeEntradaNaSala() {
             details: "Esta sala não existe ou foi deletada",
           });
           setState("erro");
-          showToast("Sala não encontrada — Esta sala não existe ou foi deletada", "error", 4000);
+          showToast("Sala não encontrada — Esta sala não existe ou foi deletada", "erro", 4000);
           navigate("/");
           return;
         }
@@ -165,7 +165,7 @@ export function PaginaDeEntradaNaSala() {
             details: "Tente novamente mais tarde.",
           });
           setState("erro");
-          showToast("Erro ao conectar — Tente novamente mais tarde.", "error", 4000);
+          showToast("Erro ao conectar — Tente novamente mais tarde.", "erro", 4000);
           return;
         }
       } else if (typeof err === "object" && err !== null && "code" in err) {
@@ -175,11 +175,11 @@ export function PaginaDeEntradaNaSala() {
 
         // Trata os codigos de erro conhecidos dos nossos proprios lançamentos
         if (errorData.code === "invalid_id") {
-          showToast("errorData.message — errorData.details", "error", 4000);
+          showToast("errorData.message — errorData.details", "erro", 4000);
           return;
         }
         // Para qualquer outro codigo de erro, mostra o aviso generico
-        showToast("errorData.message ?? \"Erro desconhecido\" — errorData.details", "error", 4000);
+        showToast("errorData.message ?? \"Erro desconhecido\" — errorData.details", "erro", 4000);
         return;
       } else {
         setError({
@@ -188,7 +188,7 @@ export function PaginaDeEntradaNaSala() {
           details: "Ocorreu um erro ao processar seu convite",
         });
         setState("erro");
-        showToast("Erro desconhecido — Ocorreu um erro ao processar seu convite", "error", 4000);
+        showToast("Erro desconhecido — Ocorreu um erro ao processar seu convite", "erro", 4000);
         return;
       }
     }

@@ -2,7 +2,7 @@ import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
-import TelaDeHistorico from '@/components/TelaDeHistorico/TelaDeHistorico';
+import TelaDeHistorico from '@/componentes/TelaDeHistorico/TelaDeHistorico';
 
 /**
  * PaginaDeFinalizarMes - Tela dedicada ao fechamento mensal.
@@ -20,7 +20,7 @@ export default function PaginaDeFinalizarMes() {
   
   // Hook usado diretamente (não dentro de useEffect)
   const list = useListaDeCompras({
-    onError: (error: string) => showToast(error, 'error'),
+    onError: (error: string) => showToast(error, 'erro'),
     onSuccess: (message: string) => showToast(message),
   });
 
@@ -212,9 +212,9 @@ export default function PaginaDeFinalizarMes() {
                   const result = await list.finalizarMesAtual();
                   if (result.kind === 'exists') {
                     // Permite sobrescrever ou mostra modal
-                    showToast('Mês já finalizado', 'info');
+                    showToast('Mês já finalizado', 'informacao');
                   } else {
-                    showToast('Mês finalizado com sucesso!', 'success');
+                    showToast('Mês finalizado com sucesso!', 'sucesso');
                   }
                 }}
                 className="flex-1 rounded-lg bg-primary px-6 py-3 text-primary-foreground hover:bg-primary/90 transition-colors font-medium shadow-sm"

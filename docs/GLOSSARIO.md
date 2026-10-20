@@ -402,7 +402,7 @@ domínio semântico inteiro.
 - **Código morto removido:** `guessCategory` + `CATEGORY_DICTIONARY` (~200 linhas
   de motor de categorização que nunca entrou em produção) · `ehEan` (só o teste
   consumia) · o campo `ParsedItem.ean` (gravado pelo conversor da NFC-e, lido por
-  ninguém) · `src/utils/data/` e `src/utils/sanitizeProductName.ts` (movidos).
+  ninguém) · `src/servicos/categorizacao/` e `src/servicos/ean/sanitizacaoDeNome.ts` (movidos).
 - **Dependência de rede removida dos testes:** 4 arquivos de teste usavam a
   fronteira real do Firestore, contra o AGENTS §10 ("nunca depender de ambiente
   online"). `semantico.test.ts` gastava 7,3s esperando a rede; com o mock,
@@ -478,7 +478,7 @@ domínio semântico inteiro.
 
 - **Estrutura (§3.5):** 32 pastas PascalCase em PT-BR, uma por componente, e o
   arquivo com o nome da pasta. 11 componentes que estavam soltos na raiz de
-  `src/components/` viraram pastas próprias.
+  `src/componentes/` viraram pastas próprias.
 - **Renomes de componente:** `ShoppingApp` → `AplicacaoDeCompras` (a raiz
   orquestradora, como o §3 pede) · `Header` → `Cabecalho` · `AppSidebar` →
   `BarraLateral` · `ItemRow` → `LinhaDeItem` · `EmptyState` → `EstadoVazio` ·
@@ -542,6 +542,20 @@ domínio semântico inteiro.
   computados que usam os mesmos nomes dos persistidos (`spent`, `projected`,
   `name`, `color`) — renomear só um lado criaria dois vocabulários para o
   mesmo conceito. Vão na fase 14, junto com o adaptador e a migração.
+- **Vocabulário do aviso traduzido** (`TipoDeAviso`): `success | error |
+  warning | info` → `sucesso | erro | aviso | informacao`. As classes do CSS
+  módulo (`ContextoDeAvisoSuperior.module.css`) accompanyam o tipo. Só o
+  conjunto do aviso foi tocado — os `"error"`/`"success"` de outras famílias
+  (`kind` da escrita, `kind` da adição) são vocabulários distintos e ficam
+  para a fase 14.
+- **Pastas raiz movidas** (§3): `src/services/` → `src/servicos/` e
+  `src/components/` → `src/componentes/` — 234 imports por alias reescritos,
+  sem nenhum import relativo quebrado. Os 16 primitivos shadcn mudaram só de
+  caminho, não de conteúdo (§8.12).
+- **`components.json` (config do CLI do shadcn) atualizado:** estava defasado
+  desde a fase 8 (`@/lib/utils`, `@/lib`, `@/hooks` e `src/index.css` não
+  existem mais). Agora aponta para `@/componentes`, `@/utilitarios/classes`,
+  `@/biblioteca`, `@/ganchos` e `src/estilos/tema.css`.
 
 ### Fase 9 — ganchos (✅ 20/10/2026)
 

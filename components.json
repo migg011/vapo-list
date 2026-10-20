@@ -5,16 +5,16 @@
   "tsx": true,
   "tailwind": {
     "config": "tailwind.config.ts",
-    "css": "src/index.css",
+    "css": "src/estilos/tema.css",
     "baseColor": "slate",
     "cssVariables": true,
     "prefix": ""
   },
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
-    "hooks": "@/hooks"
+    "components": "@/componentes",
+    "utils": "@/utilitarios/classes",
+    "ui": "@/componentes/ui",
+    "lib": "@/biblioteca",
+    "hooks": "@/ganchos"
   }
 }

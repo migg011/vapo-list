@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import AplicacaoDeCompras from '@/components/AplicacaoDeCompras/AplicacaoDeCompras';
+import AplicacaoDeCompras from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras';
 import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessao';
 import '@/estilos/reposicao.css';
 

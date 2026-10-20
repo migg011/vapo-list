@@ -24,7 +24,7 @@ vi.mock("firebase/firestore", () => ({
   serverTimestamp: () => "SERVER_TS",
 }));
 
-vi.mock("@/services/foraLinha/escritaNoFirestore", () => ({
+vi.mock("@/servicos/foraLinha/escritaNoFirestore", () => ({
   escreverNoFirestore: (configuracao: unknown) => {
     writeThroughSpy(configuracao);
     const { escritaDireta } = configuracao as {
@@ -53,7 +53,7 @@ vi.mock("@/ganchos/itens/usePreferenciasDoUsuario", () => ({
 }));
 
 import { useGestaoDeCategorias } from "../useGestaoDeCategorias";
-import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
+import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
 
 const SALA = "LISTA-1";
 

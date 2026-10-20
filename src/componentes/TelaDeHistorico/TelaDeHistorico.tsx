@@ -1,0 +1,135 @@
+import { useState, useMemo } from 'react';
+import { Trophy, Eye } from 'lucide-react';
+import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
+import type { RegistroDoHistorico } from '@/tipos';
+import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
+import { exportarHistoricoEmPdf } from '@/servicos/analises/exportacao';
+
+interface PropsDaTelaDeHistorico {
+  history: RegistroDoHistorico[];
+  onRemoveRecord: (id: string) => void;
+}
+
+export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTelaDeHistorico) {
+  const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const sortedHistory = useMemo(() => {
+    return [...history].sort((a, b) => a.id.localeCompare(b.id));
+  }, [history]);
+
+  const handleViewDetails = (record: RegistroDoHistorico) => {
+    setSelectedRecord(record);
+    setIsModalOpen(true);
+  };
+
+  const handleExport = (record: RegistroDoHistorico) => {
+    exportarHistoricoEmPdf(record, []);
+  };
+
+  const previousRecord = useMemo(() => {
+    if (!selectedRecord) return null;
+    const index = sortedHistory.findIndex(r => r.id === selectedRecord.id);
+    if (index <= 0) return null;
+    return sortedHistory[index - 1];
+  }, [selectedRecord, sortedHistory]);
+
+  return (
+    <section className="px-4 pb-24 pt-2 space-y-6">
+      <ModalDeDetalheDoMes
+        open={isModalOpen}
+        onOpenChange={setIsModalOpen}
+        record={selectedRecord}
+        previousRecord={previousRecord ?? undefined}
+        onDeleteRecord={onRemoveRecord}
+        onExportRecord={handleExport}
+      />
+      
+      {/* Container visualmente separado do restante da tela */}
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mt-8">
+        <header className="space-y-2">
+          <h2 className="text-xl font-semibold tracking-tight">Consultar Histórico de Meses Anteriores</h2>
+          <p className="text-sm text-muted-foreground">
+            Análise detalhada dos fechamentos mensais para controle financeiro.
+          </p>
+        </header>
+        
+        {history.length === 0 ? (
+          <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+            Nenhum mês finalizado ainda. Use "Finalizar mês atual" para registrar o primeiro.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Clique no ícone de visualização para analisar detalhadamente cada fechamento mensal.
+            </p>
+            <ol className="relative border-l-2 border-emerald-200 ml-3 space-y-4 pl-5">
+              {history.map((rec) => (
+                <li key={rec.id} className="relative">
+                  <span className="absolute -left-[27px] top-2 h-3 w-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+                  <article className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
+                    <header className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                          {rec.id}
+                        </div>
+                        <div className="font-semibold text-base capitalize truncate">
+                          {rec.monthName}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <div className="text-lg font-bold tabular-nums text-emerald-700">
+                            {formatarMoeda(rec.totalSpent)}
+                          </div>
+                          <div className="text-[10px] uppercase text-muted-foreground tracking-wide">
+                            gasto
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleViewDetails(rec)}
+                          className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                          title="Ver detalhes do mês"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </header>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {rec.topCategoryName ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-xs font-medium border border-emerald-200">
+                          <Trophy className="h-3 w-3" />
+                          Maior gasto: {rec.topCategoryName}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Sem categoria de destaque</span>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {rec.itemsCount} {rec.itemsCount === 1 ? 'item' : 'itens'}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        Estimado: {formatarMoeda(rec.totalProjected)}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => onRemoveRecord(rec.id)}
+                        className="text-xs text-destructive hover:underline"
+                      >
+                        Remover registro
+                      </button>
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

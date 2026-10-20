@@ -3,11 +3,11 @@
  *
  * RESPONSABILIDADE ÚNICA: expor os cálculos derivados da lista, memoizados.
  *
- * A regra de negócio vive em `@/services/analises/calculos` (domínio puro);
+ * A regra de negócio vive em `@/servicos/analises/calculos` (domínio puro);
  * este hook é só a casca que memoiza para não provocar re-renders desnecessários.
  *
- * Entrada: items[], categories[]
- * Saída: stats memoizados (não deve causar re-renders desnecessários)
+ * Entrada: itens[], categorias[]
+ * Saída: estatísticas memoizadas (não deve causar re-renders desnecessários)
  */
 
 import { useMemo } from "react";
@@ -16,8 +16,8 @@ import {
   calcularEstatisticasDaLista,
   agruparItensPorCategoria,
   gerarRelatorioPorCategoria,
-} from "@/services/analises/calculos";
-import type { GrupoDeItensPorCategoria } from "@/services/analises/tipos";
+} from "@/servicos/analises/calculos";
+import type { GrupoDeItensPorCategoria } from "@/servicos/analises/tipos";
 
 interface ResultadoDasEstatisticasDaLista {
   estatisticas: EstatisticasDaLista;

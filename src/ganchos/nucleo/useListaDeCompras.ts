@@ -12,14 +12,14 @@ import { useGestaoDoHistorico } from "../modelos/useGestaoDoHistorico";
 import { useEstatisticasDaLista } from "../calculados/useEstatisticasDaLista";
 import { useFeedback } from "../ui/useFeedback";
 import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
-import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/services/foraLinha/reproducao";
+import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/servicos/foraLinha/reproducao";
 import {
   areCategoriesEqual,
   areHistoryRecordsEqual,
   areItemFieldsEqual,
 } from "./comparacaoDeItens";
 import type { Categoria, RegistroDoHistorico, Item } from "@/tipos";
-import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
+import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 
 interface OpcoesDaListaDeCompras {
   onError?: (error: string) => void;

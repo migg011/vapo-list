@@ -3,7 +3,7 @@ import { createContext, useContext, useCallback, useReducer, useRef, useEffect }
 import { createPortal } from "react-dom";
 import styles from "@/contextos/ContextoDeAvisoSuperior.module.css";
 
-export type TipoDeAviso = "success" | "error" | "warning" | "info";
+export type TipoDeAviso = "sucesso" | "erro" | "aviso" | "informacao";
 
 interface AvisoSuperior {
   id: string;
@@ -24,8 +24,8 @@ const ANIMATION_DURATION = 250;
 
 function getDefaultDuration(type: TipoDeAviso): number {
   switch (type) {
-    case "error": return 4000;
-    case "warning": return 3500;
+    case "erro": return 4000;
+    case "aviso": return 3500;
     default: return 2500;
   }
 }
@@ -107,7 +107,7 @@ export function ProvedorDeAvisoSuperior({ children }: { children: React.ReactNod
   }, [clearTimers, scheduleRemoval]);
 
   const showToast = useCallback(
-    (message: string, type: TipoDeAviso = "success", duration?: number): string => {
+    (message: string, type: TipoDeAviso = "sucesso", duration?: number): string => {
       const current = stateRef.current;
       const existing = current.find((t) => t.message === message && t.type === type && !t.leaving);
       if (existing) {

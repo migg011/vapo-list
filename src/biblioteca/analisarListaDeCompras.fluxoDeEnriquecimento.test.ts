@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { definirBandeira } from '@/services/semantico/bandeirasDeFuncionalidade';
+import { definirBandeira } from '@/servicos/semantico/bandeirasDeFuncionalidade';
 import {
   aoAtualizarDicionario,
   registrarAPartirDoBruto,
@@ -7,17 +7,17 @@ import {
   limparObservadores,
   obterEntradaDaCamada1,
   obterTamanhoDaCamada1,
-} from '@/services/semantico/dicionario';
-import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
+} from '@/servicos/semantico/dicionario';
+import { gerarFingerprintComoTexto } from '@/servicos/semantico/fingerprint';
 import { analisarLista } from './analisarListaDeCompras';
-import { enriquecerItemDoDicionario } from '@/services/semantico/gravacaoDeRetorno';
+import { enriquecerItemDoDicionario } from '@/servicos/semantico/gravacaoDeRetorno';
 import type { Item } from '@/tipos';
-import type { ResultadoDaEscritaNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
-import type { EntradaDoDicionarioSemantico } from '@/services/semantico/tipos';
-import type { DadosDeEnriquecimento } from '@/services/financeiro/guardaSemantica';
+import type { ResultadoDaEscritaNoFirestore } from '@/servicos/foraLinha/escritaNoFirestore';
+import type { EntradaDoDicionarioSemantico } from '@/servicos/semantico/tipos';
+import type { DadosDeEnriquecimento } from '@/servicos/financeiro/guardaSemantica';
 
 const mockEscreverNoFirestore = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<ResultadoDaEscritaNoFirestore>>());
-vi.mock('@/services/foraLinha/escritaNoFirestore', () => ({
+vi.mock('@/servicos/foraLinha/escritaNoFirestore', () => ({
   escreverNoFirestore: mockEscreverNoFirestore,
 }));
 
@@ -104,7 +104,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('lookupSemantic encontra entries registradas', async () => {
-      const { buscarSemantica } = await import('@/services/semantico/dicionario');
+      const { buscarSemantica } = await import('@/servicos/semantico/dicionario');
       registrarAPartirDoBruto('detergente', 'limpeza', 'Limpeza');
       const result = await buscarSemantica('detergente');
       expect(result.acerto).toBe(true);
@@ -326,7 +326,7 @@ describe('Enrichment flow — local pipeline', () => {
     it('aplicarEnriquecimentoSemanticoSeguro rejeita item com semanticVersion > 0', async () => {
       const item = criarItem('arroz', { semanticVersion: 1 });
       const entry = criarEntrada('arroz');
-      const { criarContextoSemantico, aplicarEnriquecimentoSemanticoSeguro } = await import('@/services/financeiro/guardaSemantica');
+      const { criarContextoSemantico, aplicarEnriquecimentoSemanticoSeguro } = await import('@/servicos/financeiro/guardaSemantica');
       const context = criarContextoSemantico(item);
       const enrichment = {
         canonicalFingerprint: entry.canonicalFingerprint,
