@@ -12,13 +12,13 @@ import { gerarFingerprintComoTexto } from '@/services/semantico/fingerprint';
 import { parseList } from './parseSimpleList';
 import { enriquecerItemDoDicionario } from '@/services/semantico/gravacaoDeRetorno';
 import type { Item } from '@/types';
-import type { WriteThroughResult } from '@/services/offline/writeThrough';
+import type { ResultadoDaEscritaNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
 import type { EntradaDoDicionarioSemantico } from '@/services/semantico/tipos';
 import type { DadosDeEnriquecimento } from '@/services/financeiro/guardaSemantica';
 
-const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<WriteThroughResult>>());
-vi.mock('@/services/offline/writeThrough', () => ({
-  writeThrough: mockWriteThrough,
+const mockWriteThrough = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<ResultadoDaEscritaNoFirestore>>());
+vi.mock('@/services/foraLinha/escritaNoFirestore', () => ({
+  escreverNoFirestore: mockWriteThrough,
 }));
 
 const TEST_ENTRIES: Array<{ name: string; categoryId: string; categoryLabel: string }> = [
@@ -63,7 +63,7 @@ function makeEntry(name: string, overrides: Partial<EntradaDoDicionarioSemantico
 
 describe('Enrichment flow — local pipeline', () => {
   beforeEach(() => {
-    definirBandeira('ENABLE_SEMANTIC_PIPELINE', true);
+    definirBandeira('HABILITAR_PIPELINE_SEMANTICO', true);
     vi.clearAllMocks();
     limparDicionario();
     limparObservadores();
@@ -80,7 +80,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('semanticCandidates vazio quando pipeline está desligada', () => {
-      definirBandeira('ENABLE_SEMANTIC_PIPELINE', false);
+      definirBandeira('HABILITAR_PIPELINE_SEMANTICO', false);
       const result = parseList('arroz 5kg\nfeijão 1kg\n');
       expect(result.semanticCandidates).toEqual([]);
     });
@@ -135,7 +135,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('enrichItemFromDictionary chama writeThrough com campos semânticos', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       // totalPrice divergente de qty x price (item NAO financeiramente resolvido):
       // a regra de monotonia financeira nao bloqueia, mas campos financeiros
@@ -156,7 +156,7 @@ describe('Enrichment flow — local pipeline', () => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
       });
 
-      const payload = mockWriteThrough.mock.calls[0][2] as Record<string, unknown>;
+      const payload = (mockWriteThrough.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
 
       expect(payload).toHaveProperty('canonicalFingerprint');
       expect(payload).toHaveProperty('canonicalName');
@@ -182,7 +182,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('todas as entries de teste disparam enrichment', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       const items: Item[] = TEST_ENTRIES.map(e => makeItem(e.name));
 
@@ -204,7 +204,7 @@ describe('Enrichment flow — local pipeline', () => {
       });
 
       for (const call of mockWriteThrough.mock.calls) {
-        const payload = call[2] as Record<string, unknown>;
+        const payload = (call[0] as { dados: Record<string, unknown> }).dados;
         expect(payload).not.toHaveProperty('qty');
         expect(payload).not.toHaveProperty('price');
         expect(payload).not.toHaveProperty('totalPrice');
@@ -215,7 +215,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('aplicarEnriquecimentoSemanticoSeguro permite enrichment quando item não mudou', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       const item = makeItem('feijão', { semanticVersion: 0 });
 
@@ -232,7 +232,7 @@ describe('Enrichment flow — local pipeline', () => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
       });
 
-      const payload = mockWriteThrough.mock.calls[0][2] as Record<string, unknown>;
+      const payload = (mockWriteThrough.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
       expect(payload.categoryId).toBe('mercearia');
       expect(payload).not.toHaveProperty('qty');
       expect(payload).not.toHaveProperty('price');
@@ -244,7 +244,7 @@ describe('Enrichment flow — local pipeline', () => {
 
   describe('4. Proteção financeira — aplicarEnriquecimentoSemanticoSeguro', () => {
     it('campos financeiros permanecem idênticos após enrichment do dicionário', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       // totalPrice divergente de qty x price: enrichment aplica campos
       // semânticos sem tocar nos financeiros
@@ -273,7 +273,7 @@ describe('Enrichment flow — local pipeline', () => {
     });
 
     it('writeThrough payload contém apenas campos de CAMPOS_SEMANTICOS_PERMITIDOS', async () => {
-      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies WriteThroughResult);
+      mockWriteThrough.mockResolvedValue({ kind: 'direct' } satisfies ResultadoDaEscritaNoFirestore);
 
       const allowedFields = [
         'canonicalFingerprint',
@@ -303,7 +303,7 @@ describe('Enrichment flow — local pipeline', () => {
         expect(mockWriteThrough).toHaveBeenCalledTimes(1);
       });
 
-      const payload = mockWriteThrough.mock.calls[0][2] as Record<string, unknown>;
+      const payload = (mockWriteThrough.mock.calls[0][0] as { dados: Record<string, unknown> }).dados;
       const payloadKeys = Object.keys(payload);
 
       for (const key of payloadKeys) {

@@ -64,7 +64,7 @@ export async function buscarSemantica(rawName: string): Promise<ResultadoDaBusca
     return { acerto: true, entrada: l1.entrada, fingerprint: fp };
   }
 
-  if (funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) {
+  if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
     const l2 = await buscarNoFirestore(fp);
     if (l2) {
       promoteToL1(fp, l2);
@@ -104,7 +104,7 @@ export function registrarAPartirDoBruto(
   promoteToL1(fp, entrada);
   registrarMetricaSemantica("dictionary:register", { fingerprint: fp, source });
 
-  if (funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) {
+  if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
     atualizarOuInserirNoFirestore(entrada).catch((err) => {
       registrarMetricaSemantica("firestore:upsert:error", { fingerprint: fp, error: String(err) });
     });
@@ -123,7 +123,7 @@ export function atualizarOuInserirEntrada(entrada: EntradaDoDicionarioSemantico)
   promoteToL1(entrada.canonicalFingerprint, entrada);
   registrarMetricaSemantica("dictionary:upsert", { fingerprint: entrada.canonicalFingerprint });
 
-  if (funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) {
+  if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
     atualizarOuInserirNoFirestore(entrada).catch((err) => {
       registrarMetricaSemantica("firestore:upsert:error", { fingerprint: entrada.canonicalFingerprint, error: String(err) });
     });
@@ -166,7 +166,7 @@ export async function buscarPorEan(ean: string): Promise<EntradaDoDicionarioSema
     }
   }
 
-  if (funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) {
+  if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
     const l2 = await buscarNoFirestorePorEan(sanitized);
     if (l2) {
       promoteToL1(l2.canonicalFingerprint, l2);

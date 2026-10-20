@@ -1,7 +1,7 @@
 import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { COLECAO_SALAS, caminhoDaSala } from "@/services/persistencia/caminhos";
-import { recordWriteEvent } from "@/services/offline";
+import { registrarEventoDeEscrita } from "@/services/foraLinha";
 
 const TOUCH_THROTTLE_MS = 30_000;
 const lastTouch = new Map<string, number>();
@@ -17,10 +17,10 @@ export function touchRoom(listId: string): void {
   const start = performance.now();
   updateDoc(doc(db, COLECAO_SALAS, listId), { lastActivity: serverTimestamp() })
     .then(() => {
-      recordWriteEvent({ operationId: opId, path: caminhoDaSala(listId), operation: 'updateDoc', timestamp: Date.now(), status: 'succeeded', latencyMs: performance.now() - start });
+      registrarEventoDeEscrita({ operationId: opId, path: caminhoDaSala(listId), operation: 'updateDoc', timestamp: Date.now(), status: 'succeeded', latencyMs: performance.now() - start });
     })
     .catch((err) => {
-      recordWriteEvent({ operationId: opId, path: caminhoDaSala(listId), operation: 'updateDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+      registrarEventoDeEscrita({ operationId: opId, path: caminhoDaSala(listId), operation: 'updateDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
     });
 }
 

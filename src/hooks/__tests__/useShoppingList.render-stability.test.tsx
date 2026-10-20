@@ -27,8 +27,8 @@ const { syncState, roomMgmt, mocks } = vi.hoisted(() => ({
   mocks: {
     setDisplayName: vi.fn(),
     deleteRoom: vi.fn(),
-    startReplayScheduler: vi.fn(),
-    stopReplayScheduler: vi.fn(),
+    iniciarAgendadorDeReproducao: vi.fn(),
+    pararAgendadorDeReproducao: vi.fn(),
   },
 }));
 
@@ -43,9 +43,9 @@ vi.mock("@/hooks/core/useRoomOwnership", () => ({
 vi.mock("@/hooks/ui/useFeedback", () => ({
   useFeedback: () => ({ isOnline: true, isSyncing: false }),
 }));
-vi.mock("@/services/offline/replay", () => ({
-  startReplayScheduler: mocks.startReplayScheduler,
-  stopReplayScheduler: mocks.stopReplayScheduler,
+vi.mock("@/services/foraLinha/reproducao", () => ({
+  iniciarAgendadorDeReproducao: mocks.iniciarAgendadorDeReproducao,
+  pararAgendadorDeReproducao: mocks.pararAgendadorDeReproducao,
 }));
 vi.mock("@/hooks/core/useFirebaseSync", () => ({ useFirebaseSync: () => syncState }));
 

@@ -11,8 +11,8 @@ const mockWriteBatch = vi.hoisted(() => vi.fn(() => ({
 })));
 const mockDoc = vi.hoisted(() => vi.fn((...argumentos: unknown[]) => ({ _path: argumentos })));
 
-vi.mock("@/services/offline/writeThrough", () => ({
-  writeThrough: mockWriteThrough,
+vi.mock("@/services/foraLinha/escritaNoFirestore", () => ({
+  escreverNoFirestore: mockWriteThrough,
 }));
 
 vi.mock("@/lib/firebase", () => ({

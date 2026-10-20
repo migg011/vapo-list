@@ -24,7 +24,7 @@ function canWrite(fingerprint: string, _newConfidence: { level: string; score: n
 }
 
 export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoDicionarioSemantico | null> {
-  if (!funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) return null;
+  if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return null;
   try {
     const snap = await getDoc(entryDoc(fingerprint));
     if (!snap.exists()) return null;
@@ -36,7 +36,7 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
 }
 
 export async function buscarNoFirestorePorEan(ean: string): Promise<EntradaDoDicionarioSemantico | null> {
-  if (!funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) return null;
+  if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return null;
   try {
     const q = query(collection(getDb(), COLECAO_DICIONARIO_SEMANTICO), where("eans", "array-contains", ean), fbLimit(1));
     const snap = await getDocs(q);
@@ -49,7 +49,7 @@ export async function buscarNoFirestorePorEan(ean: string): Promise<EntradaDoDic
 }
 
 export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionarioSemantico): Promise<boolean> {
-  if (!funcionalidadeEstaAtiva("ENABLE_FIRESTORE_DICTIONARY")) return false;
+  if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return false;
   try {
     const existing = await getDoc(entryDoc(entrada.canonicalFingerprint));
     if (existing.exists()) {
@@ -63,27 +63,6 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
         return true;
       }
       if (!canWrite(entrada.canonicalFingerprint, entrada.confidence)) return false;
-      if (funcionalidadeEstaAtiva("ENABLE_REVISION_HISTORY")) {
-        const snapshot: Partial<Pick<typeof entrada, 'displayName' | 'categoryId' | 'confidence' | 'source'>> = {};
-        if (existingData.displayName !== entrada.displayName) snapshot.displayName = existingData.displayName;
-        if (existingData.categoryId !== entrada.categoryId) snapshot.categoryId = existingData.categoryId;
-        if (existingData.confidence.level !== entrada.confidence.level) snapshot.confidence = existingData.confidence;
-        if (existingData.source !== entrada.source) snapshot.source = existingData.source;
-        entrada.revision = {
-          previousSnapshot: Object.keys(snapshot).length > 0 ? snapshot : undefined,
-          changeReason: "auto-sync",
-          changedBy: "system",
-          version: (existingData.revision?.version ?? 0) + 1,
-        };
-      }
-    } else {
-      if (funcionalidadeEstaAtiva("ENABLE_REVISION_HISTORY")) {
-        entrada.revision = {
-          changeReason: "initial",
-          changedBy: "system",
-          version: 1,
-        };
-      }
     }
 
     lastWriteTime.set(entrada.canonicalFingerprint, Date.now());
@@ -97,7 +76,6 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
 }
 
 export async function hidratarEntradasPrincipais(count: number = HYDRATION_LIMIT): Promise<EntradaDoDicionarioSemantico[]> {
-  if (!funcionalidadeEstaAtiva("ENABLE_HYDRATION_ON_BOOT")) return [];
   try {
     const q = query(
       collection(getDb(), COLECAO_DICIONARIO_SEMANTICO),

@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
-import { onConnectionChange, getConnectionState } from '@/services/offline/connection';
-import { getPendingCount } from '@/services/offline/queue';
+import { aoMudarDeConexao, obterEstadoDaConexao } from '@/services/foraLinha/conexao';
+import { obterQuantidadeDePendentes } from '@/services/foraLinha/fila';
 
 export type SyncState = 'synced' | 'syncing' | 'pending';
 
 async function computeState(): Promise<{ state: SyncState; pendingCount: number }> {
-  const conn = getConnectionState();
+  const conn = obterEstadoDaConexao();
   const online = conn.isOnline && conn.firestoreReachable;
-  const count = await getPendingCount();
+  const count = await obterQuantidadeDePendentes();
   let state: SyncState;
   if (count > 0 && !online) state = 'pending';
   else if (count > 0) state = 'syncing';
@@ -32,7 +32,7 @@ export function useSyncStatus(): { state: SyncState; pendingCount: number } {
 
     check();
     const interval = setInterval(check, 3000);
-    const unsub = onConnectionChange(check);
+    const unsub = aoMudarDeConexao(check);
 
     return () => {
       mounted = false;

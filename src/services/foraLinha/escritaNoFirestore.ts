@@ -1,0 +1,91 @@
+import { funcionalidadeOfflineEstaAtiva } from './bandeirasDeFuncionalidade';
+import { enfileirarEscrita } from './fila';
+import { registrarEventoDeEscrita } from './metricas';
+import { obterEstadoDaConexao } from './conexao';
+import { difundirEscrita } from './difusao';
+import type { TipoDeOperacaoDeEscrita, PrioridadeDeOperacaoDeEscrita } from './tipos';
+
+export type ResultadoDaEscritaNoFirestore =
+  | { kind: 'direct' }
+  | { kind: 'queued'; id: string }
+  | { kind: 'error'; error: string };
+
+/**
+ * Ponto único de escrita no Firestore.
+ *
+ * Toda escrita passa por aqui: tenta direto quando online, enfileira quando
+ * offline, e a fila é reprocessada pelo agendador de reprodução.
+ */
+export interface ConfiguracaoDeEscritaNoFirestore {
+  caminho: string;
+  operacao: TipoDeOperacaoDeEscrita;
+  dados: unknown;
+  /** Escrita direta no Firestore; o callback recebe a fila como fallback. */
+  escritaDireta: () => Promise<void>;
+  prioridade?: PrioridadeDeOperacaoDeEscrita;
+  chaveDeDeduplicacao?: string;
+  grupoDeOrdenacao?: string;
+  /** Decide se o erro deve ser enfileirado em vez de propagado. */
+  deveEnfileirarNoErro?: (erro: unknown) => boolean;
+}
+
+export async function escreverNoFirestore(
+  configuracao: ConfiguracaoDeEscritaNoFirestore,
+): Promise<ResultadoDaEscritaNoFirestore> {
+  const {
+    caminho,
+    operacao,
+    dados,
+    escritaDireta,
+    prioridade,
+    chaveDeDeduplicacao,
+    grupoDeOrdenacao,
+    deveEnfileirarNoErro,
+  } = configuracao;
+
+  const inicio = performance.now();
+  const opcoesDaFila = { priority: prioridade, deduplicationKey: chaveDeDeduplicacao, orderingGroup: grupoDeOrdenacao };
+
+  if (!funcionalidadeOfflineEstaAtiva('HABILITAR_FILA_OFFLINE')) {
+    try {
+      await escritaDireta();
+      registrarEventoDeEscrita({ operationId: `direct-${Date.now()}`, path: caminho, operation: operacao, timestamp: Date.now(), status: 'succeeded', latencyMs: performance.now() - inicio });
+      difundirEscrita({ type: 'committed', path: caminho, deduplicationKey: chaveDeDeduplicacao, timestamp: Date.now() });
+      return { kind: 'direct' };
+    } catch (erro) {
+      registrarEventoDeEscrita({ operationId: `direct-${Date.now()}`, path: caminho, operation: operacao, timestamp: Date.now(), status: 'failed', error: String(erro), latencyMs: performance.now() - inicio });
+      return { kind: 'error', error: String(erro) };
+    }
+  }
+
+  const conexao = obterEstadoDaConexao();
+  const deveTentarDireto = conexao.isOnline && conexao.firestoreReachable;
+
+  if (deveTentarDireto) {
+    try {
+      await escritaDireta();
+      registrarEventoDeEscrita({ operationId: `direct-${Date.now()}`, path: caminho, operation: operacao, timestamp: Date.now(), status: 'succeeded', latencyMs: performance.now() - inicio });
+      difundirEscrita({ type: 'committed', path: caminho, deduplicationKey: chaveDeDeduplicacao, timestamp: Date.now() });
+
+      // Sempre enfileira depois de uma escrita direta bem-sucedida. A camada de
+      // reconciliação da reprodução compara a authorityVersion enfileirada com a do
+      // documento no servidor: se a escrita já chegou, as versões batem e a
+      // reprodução pula; se a escrita no servidor falhou (ex.: transição para
+      // offline), a reprodução aplica a escrita pendente.
+      const id = await enfileirarEscrita(caminho, operacao, dados, opcoesDaFila);
+      registrarEventoDeEscrita({ operationId: id, path: caminho, operation: operacao, timestamp: Date.now(), status: 'submitted' });
+
+      return { kind: 'direct' };
+    } catch (erro) {
+      if (deveEnfileirarNoErro && !deveEnfileirarNoErro(erro)) {
+        registrarEventoDeEscrita({ operationId: `direct-${Date.now()}`, path: caminho, operation: operacao, timestamp: Date.now(), status: 'failed', error: String(erro), latencyMs: performance.now() - inicio });
+        return { kind: 'error', error: String(erro) };
+      }
+    }
+  }
+
+  const id = await enfileirarEscrita(caminho, operacao, dados, opcoesDaFila);
+  registrarEventoDeEscrita({ operationId: id, path: caminho, operation: operacao, timestamp: Date.now(), status: 'submitted', latencyMs: performance.now() - inicio });
+  difundirEscrita({ type: 'enqueued', path: caminho, deduplicationKey: chaveDeDeduplicacao, timestamp: Date.now() });
+  return { kind: 'queued', id };
+}

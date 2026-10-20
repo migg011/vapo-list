@@ -24,12 +24,14 @@ vi.mock("firebase/firestore", () => ({
   serverTimestamp: () => "SERVER_TS",
 }));
 
-vi.mock("@/services/offline/writeThrough", () => ({
-  writeThrough: (...args: unknown[]) => {
-    writeThroughSpy(...args);
-    const directWrite = args[3] as (() => Promise<void>) | undefined;
-    if (typeof directWrite === "function") {
-      return directWrite().then(() => ({ kind: "direct" }));
+vi.mock("@/services/foraLinha/escritaNoFirestore", () => ({
+  escreverNoFirestore: (configuracao: unknown) => {
+    writeThroughSpy(configuracao);
+    const { escritaDireta } = configuracao as {
+      escritaDireta?: () => Promise<void>;
+    };
+    if (typeof escritaDireta === "function") {
+      return escritaDireta().then(() => ({ kind: "direct" }));
     }
     return Promise.resolve({ kind: "direct" });
   },
@@ -111,23 +113,23 @@ describe("Fluxo 3 — useCategoryManagement", () => {
     });
 
     expect(writeThroughSpy).toHaveBeenCalledTimes(1);
-    const [path, operation, data] = writeThroughSpy.mock.calls[0] as [
-      string,
-      string,
-      Array<{ type: string; path: string; data: Record<string, unknown> }>,
-    ];
-    expect(path).toBe(`salas/${SALA}`);
-    expect(operation).toBe("writeBatch");
+    const { caminho, operacao, dados } = writeThroughSpy.mock.calls[0][0] as {
+      caminho: string;
+      operacao: string;
+      dados: Array<{ type: string; path: string; data: Record<string, unknown> }>;
+    };
+    expect(caminho).toBe(`salas/${SALA}`);
+    expect(operacao).toBe("writeBatch");
 
     // Primeiro op: remoção da categoria do doc da sala.
-    expect(data[0]).toEqual({
+    expect(dados[0]).toEqual({
       type: "update",
       path: `salas/${SALA}`,
       data: { categories: CATEGORIES.filter((c) => c.id !== "padaria") },
     });
 
     // Reassign: TODOS os itens órfãos apontam para 'outros' com editVersion + 1.
-    const orphanOps = data.slice(1);
+    const orphanOps = dados.slice(1);
     expect(orphanOps).toHaveLength(2);
     const byPath = Object.fromEntries(orphanOps.map((op) => [op.path, op.data]));
     expect(byPath[`salas/${SALA}/items/itA`].categoryId).toBe("outros");
@@ -168,11 +170,15 @@ describe("Fluxo 3 — useCategoryManagement", () => {
 
     expect(id).toBe("adega-de-bebidas");
     expect(writeThroughSpy).toHaveBeenCalledTimes(1);
-    const [path, operation, data] = writeThroughSpy.mock.calls[0] as [string, string, { categories: Category[] }];
-    expect(path).toBe(`salas/${SALA}`);
-    expect(operation).toBe("setDoc");
-    expect(data.categories).toHaveLength(CATEGORIES.length + 1);
-    expect(data.categories.some((c) => c.id === "adega-de-bebidas")).toBe(true);
+    const { caminho, operacao, dados } = writeThroughSpy.mock.calls[0][0] as {
+      caminho: string;
+      operacao: string;
+      dados: { categories: Category[] };
+    };
+    expect(caminho).toBe(`salas/${SALA}`);
+    expect(operacao).toBe("setDoc");
+    expect(dados.categories).toHaveLength(CATEGORIES.length + 1);
+    expect(dados.categories.some((c) => c.id === "adega-de-bebidas")).toBe(true);
   });
 
   it("setItemCategory usa UPDATER FUNCIONAL (nunca lê estado stale do closure)", () => {
@@ -194,9 +200,12 @@ describe("Fluxo 3 — useCategoryManagement", () => {
     expect(getCustomCategories()[key]).toBe("padaria");
 
     // writeThrough carrega categoryId + editVersion incrementado.
-    const [, operation, data] = writeThroughSpy.mock.calls[0] as [string, string, Array<{ data: Record<string, unknown> }>];
-    expect(operation).toBe("writeBatch");
-    const itemOp = data.find((op) => op.data?.categoryId !== undefined)!;
+    const { operacao, dados } = writeThroughSpy.mock.calls[0][0] as {
+      operacao: string;
+      dados: Array<{ data: Record<string, unknown> }>;
+    };
+    expect(operacao).toBe("writeBatch");
+    const itemOp = dados.find((op) => op.data?.categoryId !== undefined)!;
     expect(itemOp.data.categoryId).toBe("padaria");
     expect(itemOp.data.editVersion).toBe(5);
   });

@@ -1,7 +1,7 @@
 const BANDEIRAS: Record<string, boolean> = {
-  ENABLE_SEMANTIC_PIPELINE: true,
-  ENABLE_FIRESTORE_DICTIONARY: true,
-  ENABLE_RUNTIME_METRICS: true,
+  HABILITAR_PIPELINE_SEMANTICO: true,
+  HABILITAR_DICIONARIO_NO_FIRESTORE: true,
+  HABILITAR_METRICAS_DE_RUNTIME: true,
 };
 
 export function funcionalidadeEstaAtiva(bandeira: string): boolean {
@@ -17,7 +17,7 @@ export function obterTodasAsBandeiras(): Readonly<Record<string, boolean>> {
 }
 
 export function reiniciarBandeiras(): void {
-  BANDEIRAS.ENABLE_SEMANTIC_PIPELINE = true;
-  BANDEIRAS.ENABLE_FIRESTORE_DICTIONARY = true;
-  BANDEIRAS.ENABLE_RUNTIME_METRICS = true;
+  BANDEIRAS.HABILITAR_PIPELINE_SEMANTICO = true;
+  BANDEIRAS.HABILITAR_DICIONARIO_NO_FIRESTORE = true;
+  BANDEIRAS.HABILITAR_METRICAS_DE_RUNTIME = true;
 }

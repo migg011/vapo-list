@@ -5,7 +5,7 @@ import {
   caminhoDoItem,
   segmentosDoItem,
 } from "@/services/persistencia/caminhos";
-import { writeThrough } from "@/services/offline/writeThrough";
+import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { touchRoom } from "@/lib/firebaseUtils";
 import { gerarFingerprintComoTexto } from "@/services/semantico/fingerprint";
 import { normalizeForDedupSorted } from "@/lib/textUtils";
@@ -75,11 +75,11 @@ async function applySilentUpdate(
     originId,
   };
 
-  const result = await writeThrough(
-    caminhoDoItem(listId, listItem.id),
-    "updateDoc",
-    markerPayload,
-    () => {
+  const result = await escreverNoFirestore({
+    caminho: caminhoDoItem(listId, listItem.id),
+    operacao: "updateDoc",
+    dados: markerPayload,
+    escritaDireta: () => {
       const directPayload: WritePayload = {
         ...markerPayload,
         updatedAt: serverTimestamp(),
@@ -87,8 +87,8 @@ async function applySilentUpdate(
       if (!db) throw new Error('Firestore not initialized');
       return updateDoc(doc(db, ...segmentosDoItem(listId, listItem.id)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
     },
-    { priority: "critical", deduplicationKey: `reconcile:${listItem.id}` },
-  );
+    ...{ prioridade: "critical", chaveDeDeduplicacao: `reconcile:${listItem.id}` },
+  });
 
   if (result.kind === "error") {
     console.warn("[reconcileListWithNFCe] Falha ao atualizar", listItem.name, result.error);
@@ -225,11 +225,11 @@ export async function adicionarItensDeImpulso(
           authorityVersion: 1,
         };
 
-        return writeThrough(
-          caminhoDoItem(listId, itemId),
-          "setDoc",
-          markerPayload,
-          () => {
+        return escreverNoFirestore({
+          caminho: caminhoDoItem(listId, itemId),
+          operacao: "setDoc",
+          dados: markerPayload,
+          escritaDireta: () => {
             const directPayload: WritePayload = {
               ...markerPayload,
               createdAt: serverTimestamp(),
@@ -237,8 +237,8 @@ export async function adicionarItensDeImpulso(
             if (!db) throw new Error('Firestore not initialized');
             return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
           },
-          { priority: "critical", deduplicationKey: `impulse:${itemId}` },
-        );
+          ...{ prioridade: "critical", chaveDeDeduplicacao: `impulse:${itemId}` },
+        });
       });
       await Promise.allSettled(fallbackWrites);
     }

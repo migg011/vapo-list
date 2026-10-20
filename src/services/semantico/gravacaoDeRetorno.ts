@@ -1,6 +1,6 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
-import { writeThrough } from "@/services/offline/writeThrough";
+import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import type { Item, WritePayload } from "@/types";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
@@ -59,13 +59,13 @@ export async function enriquecerItemDoDicionario(
   payloadDeEscrita.semanticVersion = (enriched.semanticVersion ?? 0) + 1;
 
   try {
-    const wResult = await writeThrough(
-      caminhoDoItem(listId, item.id),
-      "updateDoc",
-      payloadDeEscrita,
-      () => updateDoc(doc(getDb(), ...segmentosDoItem(listId, item.id)), payloadDeEscrita as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
-      { priority: "low", deduplicationKey: `enrich:${item.id}` },
-    );
+    const wResult = await escreverNoFirestore({
+      caminho: caminhoDoItem(listId, item.id),
+      operacao: "updateDoc",
+      dados: payloadDeEscrita,
+      escritaDireta: () => updateDoc(doc(getDb(), ...segmentosDoItem(listId, item.id)), payloadDeEscrita as Record<string, unknown> & Parameters<typeof updateDoc>[1]),
+      ...{ prioridade: "low", chaveDeDeduplicacao: `enrich:${item.id}` },
+    });
     return { applied: wResult.kind !== "error" };
   } catch (err) {
     return { applied: false, reason: String(err) };

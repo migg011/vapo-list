@@ -14,7 +14,7 @@ import { getCurrentMonthKey, formatMonth, isFutureMonth } from "@/utils/formatti
 import { storage } from "@/utils/storage";
 import { STATUS_DO_ITEM } from "@/constants/categories";
 import { touchRoom } from "@/lib/firebaseUtils";
-import { writeThrough } from "@/services/offline/writeThrough";
+import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import type { Item, Category, HistoryRecord, HistoryItem, YearSummary } from "@/types";
 
 interface UseHistoryManagementOptions {
@@ -152,17 +152,17 @@ export function useHistoryManagement(
         path: caminhoDoItem(sharedListId, it.id),
         data: { status: STATUS_DO_ITEM.PENDENTE },
       }));
-      writeThrough(
-        caminhoDaColecaoDeItens(sharedListId),
-        'writeBatch',
-        batchOps,
-        () => {
+      escreverNoFirestore({
+        caminho: caminhoDaColecaoDeItens(sharedListId),
+        operacao: 'writeBatch',
+        dados: batchOps,
+        escritaDireta: () => {
           const dbOps = currentItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId, it.id), data: { status: STATUS_DO_ITEM.PENDENTE } }));
           if (!db) throw new Error('Firestore not initialized');
           return executeChunkedBatch(db, dbOps);
         },
-        { priority: 'low' },
-      ).catch(() => errorToast("Erro ao resetar status do mês"));
+        ...{ prioridade: 'low' },
+      }).catch(() => errorToast("Erro ao resetar status do mês"));
       touchRoom(sharedListId);
     }
     storage.set("MONTH", getCurrentMonthKey());
@@ -214,13 +214,13 @@ export function useHistoryManagement(
 
   const removeHistoryRecord = useCallback((id: string) => {
     if (!ready || !sharedListId) return;
-    writeThrough(
-      caminhoDoHistorico(sharedListId, id),
-      'deleteDoc',
-      null,
-      () => deleteDoc(historicoDoc(sharedListId, id)),
-      { priority: 'low' },
-    ).catch(() => errorToast("Erro ao remover histórico"));
+    escreverNoFirestore({
+      caminho: caminhoDoHistorico(sharedListId, id),
+      operacao: 'deleteDoc',
+      dados: null,
+      escritaDireta: () => deleteDoc(historicoDoc(sharedListId, id)),
+      ...{ prioridade: 'low' },
+    }).catch(() => errorToast("Erro ao remover histórico"));
     touchRoom(sharedListId);
   }, [sharedListId, ready, errorToast]);
 
@@ -231,17 +231,17 @@ export function useHistoryManagement(
       type: 'delete' as const,
       path: caminhoDoHistorico(sharedListId, h.id),
     }));
-    writeThrough(
-      caminhoDaColecaoDeHistorico(sharedListId),
-      'writeBatch',
-      historyOps,
-      () => {
+    escreverNoFirestore({
+      caminho: caminhoDaColecaoDeHistorico(sharedListId),
+      operacao: 'writeBatch',
+      dados: historyOps,
+      escritaDireta: () => {
         const dbOps = currentHistory.map((h) => ({ type: 'delete' as const, ref: historicoDoc(sharedListId, h.id) }));
         if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
-      { priority: 'low' },
-    ).catch(() => errorToast("Erro ao limpar histórico"));
+      ...{ prioridade: 'low' },
+    }).catch(() => errorToast("Erro ao limpar histórico"));
     touchRoom(sharedListId);
   }, [sharedListId, ready, errorToast]);
 

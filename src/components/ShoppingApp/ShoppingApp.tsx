@@ -41,8 +41,8 @@ import type { DadosDaNfce } from '@/services/nfce/tipos';
 import type { WritePayload } from '@/types';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
-import { writeThrough } from '@/services/offline/writeThrough';
-import { markIncrement, markTimestamp } from '@/services/offline/serializer';
+import { escreverNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
+import { marcarIncremento, marcarInstante } from '@/services/foraLinha/serializador';
 import styles from './ShoppingApp.module.css';
 import { touchRoom } from '@/lib/firebaseUtils';
 import { validateFinancialItem } from '@/utils/validation/validateItemName';
@@ -278,7 +278,7 @@ export default function ShoppingApp() {
         }
         const markerData: WritePayload = {
           ...reconciled.payloadDeEscrita,
-          qty: markIncrement(finalQty) as unknown as number,
+          qty: marcarIncremento(finalQty) as unknown as number,
           status: 'pending',
         };
         if (markerData.authorityVersion !== undefined) {
@@ -286,11 +286,11 @@ export default function ShoppingApp() {
         }
         markerData.originId = causal.originId;
 
-        const result = await writeThrough(
-          caminhoDoItem(listId, existing.id),
-          'updateDoc',
-          markerData,
-          () => {
+        const result = await escreverNoFirestore({
+          caminho: caminhoDoItem(listId, existing.id),
+          operacao: 'updateDoc',
+          dados: markerData,
+          escritaDireta: () => {
             const directUpdate: WritePayload = {
               qty: increment(finalQty) as unknown as number,
               price: reconciled.payloadDeEscrita.price as number | null ?? null,
@@ -303,8 +303,8 @@ export default function ShoppingApp() {
             if (!db) throw new Error('Firestore not initialized');
             return updateDoc(doc(db, ...segmentosDoItem(listId, existing.id)), directUpdate as DocumentData);
           },
-          { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-        );
+          ...{ prioridade: 'critical', chaveDeDeduplicacao: `merge:${existing.id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
+        });
         if (result.kind === 'error' && !String(result.error).includes('not found')) {
           console.warn(`[handleBulkImportItem] Erro ao atualizar "${item.name}"`, result.error);
         }
@@ -317,16 +317,16 @@ export default function ShoppingApp() {
         const markerPayload: WritePayload = {
           id: itemId, name: item.name, categoryId: item.categoryId,
           qty: finalQty, price: finalPrice,
-          status: 'pending', createdAt: markTimestamp(),
+          status: 'pending', createdAt: marcarInstante(),
         };
         if (fin.totalPrice !== null) markerPayload.totalPrice = fin.totalPrice;
         if (item.rawName) markerPayload.rawName = item.rawName;
 
-        const result = await writeThrough(
-          caminhoDoItem(listId, itemId),
-          'setDoc',
-          markerPayload,
-          () => {
+        const result = await escreverNoFirestore({
+          caminho: caminhoDoItem(listId, itemId),
+          operacao: 'setDoc',
+          dados: markerPayload,
+          escritaDireta: () => {
             const directPayload: WritePayload = {
               id: itemId, name: item.name, categoryId: item.categoryId,
               qty: finalQty, price: finalPrice,
@@ -337,8 +337,8 @@ export default function ShoppingApp() {
             if (!db) throw new Error('Firestore not initialized');
             return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as DocumentData);
           },
-          { priority: 'critical', deduplicationKey: `item:${itemId}` },
-        );
+          ...{ prioridade: 'critical', chaveDeDeduplicacao: `item:${itemId}` },
+        });
         if (result.kind === 'error' && !String(result.error).includes('not found')) {
           console.warn(`[handleBulkImportItem] Erro ao adicionar "${item.name}"`, result.error);
         }

@@ -16,8 +16,8 @@ import {
   segmentosDaColecaoDeItens,
 } from "@/services/persistencia/caminhos";
 import { executeChunkedBatch } from "@/lib/batchUtils";
-import { writeThrough } from "@/services/offline/writeThrough";
-import { markTimestamp } from "@/services/offline/serializer";
+import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
+import { marcarInstante } from "@/services/foraLinha/serializador";
 import { categorizar } from "@/services/categorizacao/categorizador";
 import { categoryKey } from "@/utils/data/guessCategory";
 import { validateItemName, sanitizePrice, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utils/validation/validateItemName";
@@ -214,11 +214,11 @@ export function useItemOperations(
           editVersion: nextEditVersion(existing),
         };
 
-        writeThrough(
-          caminhoDoItem(sharedListId, existing.id),
-          'updateDoc',
-          mergedPayload,
-          () => {
+        escreverNoFirestore({
+          caminho: caminhoDoItem(sharedListId, existing.id),
+          operacao: 'updateDoc',
+          dados: mergedPayload,
+          escritaDireta: () => {
             const payload: WritePayload = {
               ...mergedPayload,
               qty: increment(mergeQty) as unknown as number,
@@ -229,8 +229,8 @@ export function useItemOperations(
             payload.originId = causal.originId;
             return updateDoc(itemDoc(sharedListId!, existing.id), payload as Record<string, import('firebase/firestore').FieldValue>);
           },
-          { priority: 'critical', deduplicationKey: `merge:${existing.id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-        ).then((result) => {
+          ...{ prioridade: 'critical', chaveDeDeduplicacao: `merge:${existing.id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
+        }).then((result) => {
           if (result.kind === 'error') {
             if (isServerRejection(result.error)) {
               revertPatch(existing.id);
@@ -277,13 +277,13 @@ export function useItemOperations(
         editVersion: 0,
       } as Partial<Item>);
 
-      writeThrough(
-        caminhoDoItem(sharedListId, itemId),
-        'setDoc',
-        { ...payload!, editVersion: 0 },
-        () => setDoc(newItemRef, { ...payload!, editVersion: 0 }),
-        { priority: 'critical', deduplicationKey: `item:${itemId}` },
-      ).then((result) => {
+      escreverNoFirestore({
+        caminho: caminhoDoItem(sharedListId, itemId),
+        operacao: 'setDoc',
+        dados: { ...payload!, editVersion: 0 },
+        escritaDireta: () => setDoc(newItemRef, { ...payload!, editVersion: 0 }),
+        ...{ prioridade: 'critical', chaveDeDeduplicacao: `item:${itemId}` },
+      }).then((result) => {
         if (result.kind === 'error') {
           if (isServerRejection(result.error)) {
             revertPatch(itemId);
@@ -313,13 +313,13 @@ export function useItemOperations(
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return Promise.resolve();
     removeOptimistically(id);
-    return writeThrough(
-      caminhoDoItem(sharedListId, id),
-      'deleteDoc',
-      null,
-      () => deleteDoc(itemDoc(sharedListId!, id)),
-      { priority: 'high', deduplicationKey: `delete:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-    ).then((result) => {
+    return escreverNoFirestore({
+      caminho: caminhoDoItem(sharedListId, id),
+      operacao: 'deleteDoc',
+      dados: null,
+      escritaDireta: () => deleteDoc(itemDoc(sharedListId!, id)),
+      ...{ prioridade: 'high', chaveDeDeduplicacao: `delete:${id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
+    }).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
         if (isServerRejection(result.error)) {
@@ -345,11 +345,11 @@ export function useItemOperations(
       patch.totalPrice = reconciled.payloadDeEscrita.totalPrice as number;
     }
     applyPatch(id, patch);
-    writeThrough(
-      caminhoDoItem(sharedListId, id),
-      'updateDoc',
-      { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
-      () => updateDoc(itemDoc(sharedListId!, id), {
+    escreverNoFirestore({
+      caminho: caminhoDoItem(sharedListId, id),
+      operacao: 'updateDoc',
+      dados: { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
+      escritaDireta: () => updateDoc(itemDoc(sharedListId!, id), {
         qty: increment(delta),
         totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
@@ -357,8 +357,8 @@ export function useItemOperations(
         updatedAt: serverTimestamp(),
         editVersion: patch.editVersion as number,
       }),
-      { priority: 'high', deduplicationKey: `qty:${id}` },
-    ).then((result) => {
+      ...{ prioridade: 'high', chaveDeDeduplicacao: `qty:${id}` },
+    }).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
         if (isServerRejection(result.error)) {
@@ -379,13 +379,13 @@ export function useItemOperations(
     const trimmedName = newName.trim();
     const editVersion = nextEditVersion(item);
     applyPatch(id, { name: trimmedName, editVersion });
-    writeThrough(
-      caminhoDoItem(sharedListId, id),
-      'updateDoc',
-      { name: trimmedName, updatedAt: markTimestamp(), editVersion },
-      () => updateDoc(itemDoc(sharedListId!, id), { name: trimmedName, updatedAt: serverTimestamp(), editVersion }),
-      { priority: 'high', deduplicationKey: `rename:${id}` },
-    ).then(async (result) => {
+    escreverNoFirestore({
+      caminho: caminhoDoItem(sharedListId, id),
+      operacao: 'updateDoc',
+      dados: { name: trimmedName, updatedAt: marcarInstante(), editVersion },
+      escritaDireta: () => updateDoc(itemDoc(sharedListId!, id), { name: trimmedName, updatedAt: serverTimestamp(), editVersion }),
+      ...{ prioridade: 'high', chaveDeDeduplicacao: `rename:${id}` },
+    }).then(async (result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
         if (isServerRejection(result.error)) {
@@ -417,11 +417,11 @@ export function useItemOperations(
       patch.totalPrice = reconciled.payloadDeEscrita.totalPrice as number;
     }
     applyPatch(id, patch);
-    writeThrough(
-      caminhoDoItem(sharedListId, id),
-      'updateDoc',
-      { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
-      () => updateDoc(itemDoc(sharedListId!, id), {
+    escreverNoFirestore({
+      caminho: caminhoDoItem(sharedListId, id),
+      operacao: 'updateDoc',
+      dados: { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
+      escritaDireta: () => updateDoc(itemDoc(sharedListId!, id), {
         price: reconciled.payloadDeEscrita.price as number | null,
         totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
@@ -429,8 +429,8 @@ export function useItemOperations(
         updatedAt: serverTimestamp(),
         editVersion: patch.editVersion as number,
       }),
-      { priority: 'high', deduplicationKey: `price:${id}` },
-    ).then((result) => {
+      ...{ prioridade: 'high', chaveDeDeduplicacao: `price:${id}` },
+    }).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
         if (isServerRejection(result.error)) {
@@ -450,13 +450,13 @@ export function useItemOperations(
     const newStatus = item.status === STATUS_DO_ITEM.COMPRADO ? STATUS_DO_ITEM.PENDENTE : STATUS_DO_ITEM.COMPRADO;
     const editVersion = nextEditVersion(item);
     applyPatch(id, { status: newStatus, editVersion });
-    writeThrough(
-      caminhoDoItem(sharedListId, id),
-      'updateDoc',
-      { status: newStatus, updatedAt: markTimestamp(), editVersion },
-      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
-      { priority: 'medium', deduplicationKey: `bought:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-    ).then((result) => {
+    escreverNoFirestore({
+      caminho: caminhoDoItem(sharedListId, id),
+      operacao: 'updateDoc',
+      dados: { status: newStatus, updatedAt: marcarInstante(), editVersion },
+      escritaDireta: () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
+      ...{ prioridade: 'medium', chaveDeDeduplicacao: `bought:${id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
+    }).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
         if (isServerRejection(result.error)) {
@@ -476,13 +476,13 @@ export function useItemOperations(
     const newStatus = item.status === STATUS_DO_ITEM.IGNORADO ? STATUS_DO_ITEM.PENDENTE : STATUS_DO_ITEM.IGNORADO;
     const editVersion = nextEditVersion(item);
     applyPatch(id, { status: newStatus, editVersion });
-    writeThrough(
-      caminhoDoItem(sharedListId, id),
-      'updateDoc',
-      { status: newStatus, updatedAt: markTimestamp(), editVersion },
-      () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
-      { priority: 'medium', deduplicationKey: `skip:${id}`, shouldQueueOnError: (err) => !String(err).includes('not found') },
-    ).then((result) => {
+    escreverNoFirestore({
+      caminho: caminhoDoItem(sharedListId, id),
+      operacao: 'updateDoc',
+      dados: { status: newStatus, updatedAt: marcarInstante(), editVersion },
+      escritaDireta: () => updateDoc(itemDoc(sharedListId!, id), { status: newStatus, updatedAt: serverTimestamp(), editVersion }),
+      ...{ prioridade: 'medium', chaveDeDeduplicacao: `skip:${id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
+    }).then((result) => {
       if (result.kind === 'error') {
         if (result.error.includes('not found')) return;
         if (isServerRejection(result.error)) {
@@ -512,17 +512,17 @@ const resetAll = useCallback(async () => {
       path: caminhoDoItem(sharedListId, it.id),
       data: { status: STATUS_DO_ITEM.PENDENTE, editVersion: nextEditVersion(it) },
     }));
-    const result = await writeThrough(
-      caminhoDaColecaoDeItens(sharedListId),
-      'writeBatch',
-      batchOps,
-      () => {
+    const result = await escreverNoFirestore({
+      caminho: caminhoDaColecaoDeItens(sharedListId),
+      operacao: 'writeBatch',
+      dados: batchOps,
+      escritaDireta: () => {
         const dbOps = items.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: STATUS_DO_ITEM.PENDENTE } }));
         if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
-      { priority: 'medium' },
-    );
+      ...{ prioridade: 'medium' },
+    });
     if (result.kind === 'error') {
       if (isServerRejection(result.error)) {
         for (const it of touched) revertPatch(it.id);
@@ -547,17 +547,17 @@ const resetAll = useCallback(async () => {
       type: 'delete' as const,
       path: caminhoDoItem(sharedListId, it.id),
     }));
-    const result = await writeThrough(
-      caminhoDaColecaoDeItens(sharedListId),
-      'writeBatch',
-      batchOps,
-      () => {
+    const result = await escreverNoFirestore({
+      caminho: caminhoDaColecaoDeItens(sharedListId),
+      operacao: 'writeBatch',
+      dados: batchOps,
+      escritaDireta: () => {
         const dbOps = items.map((it) => ({ type: 'delete' as const, ref: itemDoc(sharedListId!, it.id) }));
         if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
-      { priority: 'medium' },
-    );
+      ...{ prioridade: 'medium' },
+    });
     if (result.kind === 'error') {
       errorToast("Erro ao limpar lista", new Error(result.error));
       return;
@@ -582,17 +582,17 @@ const resetAll = useCallback(async () => {
       path: caminhoDoItem(sharedListId, it.id),
       data: { status: STATUS_DO_ITEM.COMPRADO, editVersion: nextEditVersion(it) },
     }));
-    const result = await writeThrough(
-      caminhoDaColecaoDeItens(sharedListId),
-      'writeBatch',
-      batchOps,
-      () => {
+    const result = await escreverNoFirestore({
+      caminho: caminhoDaColecaoDeItens(sharedListId),
+      operacao: 'writeBatch',
+      dados: batchOps,
+      escritaDireta: () => {
         const dbOps = pendingItems.map((it) => ({ type: 'update' as const, ref: itemDoc(sharedListId!, it.id), data: { status: STATUS_DO_ITEM.COMPRADO, updatedAt: serverTimestamp() } }));
         if (!db) throw new Error('Firestore not initialized');
         return executeChunkedBatch(db, dbOps);
       },
-      { priority: 'medium' },
-    );
+      ...{ prioridade: 'medium' },
+    });
     if (result.kind === 'error') {
       if (isServerRejection(result.error)) {
         for (const it of pendingItems) revertPatch(it.id);

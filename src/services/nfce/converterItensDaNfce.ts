@@ -57,7 +57,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
     chaveDeDeduplicacaoDaNfce(item.name)
   );
 
-  const useSemantic = funcionalidadeEstaAtiva("ENABLE_SEMANTIC_PIPELINE");
+  const useSemantic = funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO");
 
   function extractEan(rawName: string): string | undefined {
     const firstToken = rawName.split(/\s+/)[0];

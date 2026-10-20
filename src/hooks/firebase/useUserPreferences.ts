@@ -3,8 +3,8 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { COLECAO_SALAS, caminhoDaSala } from "@/services/persistencia/caminhos";
 import { normalizarChave } from '@/services/categorizacao/normalizador';
-import { recordWriteEvent } from '@/services/offline';
-import { writeThrough } from '@/services/offline/writeThrough';
+import { registrarEventoDeEscrita } from '@/services/foraLinha';
+import { escreverNoFirestore } from '@/services/foraLinha/escritaNoFirestore';
 import {
   criarPreferencia,
   incrementarPreferencia,
@@ -42,14 +42,14 @@ export function useUserPreferences({
       const next = mesclarPreferencias(userPreferences, key, entry);
       onPreferencesChange(next);
 
-      writeThrough(
-        caminhoDaSala(sharedListId),
-        'setDoc',
-        { categorizationPreferences: next },
-        () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true }),
-        { priority: 'low' },
-      ).catch((err) => {
-        recordWriteEvent({ operationId: `prefs-${key}-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+      escreverNoFirestore({
+        caminho: caminhoDaSala(sharedListId),
+        operacao: 'setDoc',
+        dados: { categorizationPreferences: next },
+        escritaDireta: () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: next }, { merge: true }),
+        ...{ prioridade: 'low' },
+      }).catch((err) => {
+        registrarEventoDeEscrita({ operationId: `prefs-${key}-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
         if (import.meta.env.DEV) console.warn("[PreferenciasDoUsuario] Falha ao salvar preferência:", err);
       });
     },
@@ -59,14 +59,14 @@ export function useUserPreferences({
   const resetPreferences = useCallback(() => {
     if (!ready || !sharedListId) return;
     onPreferencesChange({});
-    writeThrough(
-      caminhoDaSala(sharedListId),
-      'setDoc',
-      { categorizationPreferences: {} },
-      () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true }),
-      { priority: 'low' },
-    ).catch((err) => {
-      recordWriteEvent({ operationId: `prefs-reset-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
+    escreverNoFirestore({
+      caminho: caminhoDaSala(sharedListId),
+      operacao: 'setDoc',
+      dados: { categorizationPreferences: {} },
+      escritaDireta: () => setDoc(ROOM_DOC(sharedListId), { categorizationPreferences: {} }, { merge: true }),
+      ...{ prioridade: 'low' },
+    }).catch((err) => {
+      registrarEventoDeEscrita({ operationId: `prefs-reset-${Date.now()}`, path: caminhoDaSala(sharedListId), operation: 'setDoc', timestamp: Date.now(), status: 'failed', error: String(err) });
       if (import.meta.env.DEV) console.warn("[PreferenciasDoUsuario] Falha ao resetar preferências:", err);
     });
   }, [sharedListId, ready, onPreferencesChange]);

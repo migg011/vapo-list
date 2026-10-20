@@ -257,6 +257,51 @@ domínio semântico inteiro.
   ser tocados por renome de identificador: `type` e `new` são palavras-chave. O
   codemod de locais precisou tratar interpolação de template string como código.
 
+### Fase 6 — offline → `foraLinha/` (✅ 20/10/2026)
+
+- **Pasta/arquivos:** `services/offline/` → `services/foraLinha/`; 14 arquivos de código
+  + 16 de teste renomeados: `broadcast.ts` → `difusao.ts`, `connection.ts` → `conexao.ts`,
+  `featureFlags.ts` → `bandeirasDeFuncionalidade.ts`, `health.ts` → `saude.ts`,
+  `integrity.ts` → `integridade.ts`, `metrics.ts` → `metricas.ts`, `queue.ts` → `fila.ts`,
+  `reconciliation.ts` → `reconciliacao.ts`, `replay.ts` → `reproducao.ts`,
+  `serializer.ts` → `serializador.ts`, `storage.ts` → `armazenamento.ts`,
+  `types.ts` → `tipos.ts`, `writeThrough.ts` → `escritaNoFirestore.ts`.
+- **Ponto único de escrita:** `writeThrough(caminho, operacao, dados, directWrite, options)`
+  → `escreverNoFirestore({caminho, operacao, dados, escritaDireta, prioridade,
+  chaveDeDeduplicacao, grupoDeOrdenacao, deveEnfileirarNoErro})`. As 33 chamadas
+  foram migradas; o callback de escrita direta virou campo do objeto.
+- **Funções:** `enqueueWrite` → `enfileirarEscrita`, `dequeueNext` → `desenfileirarProxima`,
+  `completeWrite` → `concluirEscrita`, `failWrite` → `falharEscrita`, `getPendingCount` →
+  `obterQuantidadeDePendentes`, `recordWriteEvent` → `registrarEventoDeEscrita`,
+  `broadcastWrite` → `difundirEscrita`, `onBroadcast` → `aoReceberDifusao`,
+  `getConnectionState` → `obterEstadoDaConexao`, `probeConnection` → `verificarConexao`,
+  `detectAndReconcile` → `detectarEReconciliar`, `markIncrement` → `marcarIncremento`,
+  `markTimestamp` → `marcarInstante`, `saveWrite` → `salvarEscrita`,
+  `setupMultiTabCoordination` → `configurarCoordenacaoEntreAbas`.
+- **Tipos:** `WriteOperation` → `OperacaoDeEscrita`, `WriteEvent` → `EventoDeEscrita`,
+  `WriteMetricsSnapshot` → `InstantaneoDeMetricasDeEscrita`, `ConnectionState` →
+  `EstadoDaConexao`, `SyncState` → `EstadoDeSincronizacao`, `ConflictInfo` →
+  `InformacaoDeConflito`, `OfflineQueueConfig` → `ConfiguracaoDaFilaOffline`.
+- **Bandeiras:** as 9 chaves `ENABLE_*` viraram `HABILITAR_*` (`ENABLE_OFFLINE_QUEUE` →
+  `HABILITAR_FILA_OFFLINE`, `ENABLE_SEMANTIC_PIPELINE` → `HABILITAR_PIPELINE_SEMANTICO`,
+  etc.). São chaves de registry (não persistidas); os dois registros continuam
+  separados — semântico (3) e offline (6).
+- **Persistidos mantidos (fase 14):** os valores de `WriteOperationStatus`
+  (`'pending' | 'processing' | 'completed' | 'failed' | 'dead'`),
+  `WriteOperationKind` (`'setDoc' | 'updateDoc' | 'deleteDoc' | 'writeBatch'`),
+  `WriteOperationPriority` (`'critical' | 'high' | 'medium' | 'low'`) e os campos de
+  `OperacaoDeEscrita` gravados no IndexedDB (`id`, `path`, `operation`, `data`,
+  `priority`, `status`, `createdAt`, `attemptCount`, `maxAttempts`, `roomId`…).
+- **Código morto removido:** o histórico de revisões do dicionário e a hidratação L2
+  dependiam de `ENABLE_REVISION_HISTORY`/`ENABLE_HYDRATION_ON_BOOT`, bandeiras que
+  não existiam em nenhum registro (morreram na fase 4 com a IA) — as guardas sempre
+  retornavam `false`.
+- **Lição:** converter 30+ chamadas de assinatura posicional para objeto não é
+  seguro por regex — o casamento de parênteses precisa respeitar strings e templates,
+  e a busca da próxima ocorrência não pode recair na chamada já convertida. O
+  compilador é o oráculo: `Expected 1 arguments, but got 5` apontando cada chamada
+  que sobrou.
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.

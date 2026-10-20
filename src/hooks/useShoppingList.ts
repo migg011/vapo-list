@@ -12,7 +12,7 @@ import { useHistoryManagement } from "./templates/useHistoryManagement";
 import { useShoppingListStats } from "./computed/useShoppingListStats";
 import { useFeedback } from "./ui/useFeedback";
 import { CATEGORIAS_PADRAO } from "@/constants/categories";
-import { startReplayScheduler, stopReplayScheduler } from "@/services/offline/replay";
+import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/services/foraLinha/reproducao";
 import {
   areCategoriesEqual,
   areHistoryRecordsEqual,
@@ -97,8 +97,8 @@ export function useShoppingList(options?: UseShoppingListOptions) {
   const ready = Boolean(roomMgmt.sharedListId) && firebaseSync.isReady;
 
   useEffect(() => {
-    startReplayScheduler();
-    return () => { stopReplayScheduler(); };
+    iniciarAgendadorDeReproducao();
+    return () => { pararAgendadorDeReproducao(); };
   }, []);
 
   const stableItems = useStableItems(firebaseSync.items);

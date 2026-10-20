@@ -17,19 +17,19 @@ import {
 
 describe("Feature Flags", () => {
   beforeEach(() => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", false);
-    definirBandeira("ENABLE_FIRESTORE_DICTIONARY", false);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", false);
+    definirBandeira("HABILITAR_DICIONARIO_NO_FIRESTORE", false);
   });
 
   it("inicia desligado", async () => {
-    expect(funcionalidadeEstaAtiva("ENABLE_SEMANTIC_PIPELINE")).toBe(false);
+    expect(funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO")).toBe(false);
   });
 
   it("pode ser alternado", async () => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
-    expect(funcionalidadeEstaAtiva("ENABLE_SEMANTIC_PIPELINE")).toBe(true);
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", false);
-    expect(funcionalidadeEstaAtiva("ENABLE_SEMANTIC_PIPELINE")).toBe(false);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", true);
+    expect(funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO")).toBe(true);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", false);
+    expect(funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO")).toBe(false);
   });
 
   it("bandeira desconhecida retorna falso", async () => {
@@ -38,8 +38,8 @@ describe("Feature Flags", () => {
 
   it("obterTodasAsBandeiras devolve o estado atual", async () => {
     const flags = obterTodasAsBandeiras();
-    expect(flags).toHaveProperty("ENABLE_SEMANTIC_PIPELINE");
-    expect(flags).toHaveProperty("ENABLE_FIRESTORE_DICTIONARY");
+    expect(flags).toHaveProperty("HABILITAR_PIPELINE_SEMANTICO");
+    expect(flags).toHaveProperty("HABILITAR_DICIONARIO_NO_FIRESTORE");
   });
 });
 
@@ -74,7 +74,7 @@ describe("Semantic Metrics", () => {
 
 describe("Integracao semantica com convertNFCeItems", () => {
   beforeEach(() => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", false);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", false);
     limparDicionario();
   });
 
@@ -89,7 +89,7 @@ describe("Integracao semantica com convertNFCeItems", () => {
   });
 
   it("acrescenta dados semanticos com a bandeira ligada", async () => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", true);
     const items: ProdutoDaNfce[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
     ];
@@ -100,7 +100,7 @@ describe("Integracao semantica com convertNFCeItems", () => {
   });
 
   it("usa o acerto do dicionario quando disponivel", async () => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", true);
     registrarAPartirDoBruto("ARROZ BRANCO 5KG", "mercearia", "Mercearia", "manual", true);
     const items: ProdutoDaNfce[] = [
       { name: "ARROZ BRANCO 5KG", qty: 2, price: 25.9 },
@@ -112,7 +112,7 @@ describe("Integracao semantica com convertNFCeItems", () => {
   });
 
   it("fallback to categorizer on miss", async () => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", true);
     const items: ProdutoDaNfce[] = [
       { name: "LEITE INTEGRAL 1L", qty: 1, price: 4.8 },
     ];
@@ -123,7 +123,7 @@ describe("Integracao semantica com convertNFCeItems", () => {
   });
 
   it("nunca bloqueia a importacao em caso de falha semantica", async () => {
-    definirBandeira("ENABLE_SEMANTIC_PIPELINE", true);
+    definirBandeira("HABILITAR_PIPELINE_SEMANTICO", true);
     const items: ProdutoDaNfce[] = [
       { name: "A", qty: 1, price: 1.0 },
     ];

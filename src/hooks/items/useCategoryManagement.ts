@@ -6,8 +6,8 @@ import { categoryKey } from "@/utils/data/guessCategory";
 import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { useUserPreferences } from "../firebase/useUserPreferences";
 import { touchRoom } from "@/lib/firebaseUtils";
-import { writeThrough } from "@/services/offline/writeThrough";
-import { markTimestamp } from "@/services/offline/serializer";
+import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
+import { marcarInstante } from "@/services/foraLinha/serializador";
 import type { Category, Item } from "@/types";
 import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
 
@@ -85,14 +85,14 @@ export function useCategoryManagement(
     // o setState aplica sobre a versão mais recente do React.
     onSetCustomCategories?.((prev) => ({ ...(prev ?? {}), [k]: categoryId }));
 
-    writeThrough(
-      caminhoDaSala(sharedListId),
-      'writeBatch',
-      [
+    escreverNoFirestore({
+      caminho: caminhoDaSala(sharedListId),
+      operacao: 'writeBatch',
+      dados: [
         { type: 'update' as const, path: caminhoDaSala(sharedListId), data: { [`customCategories.${k}`]: categoryId } },
-        { type: 'update' as const, path: caminhoDoItem(sharedListId, id), data: { categoryId, updatedAt: markTimestamp(), editVersion: (item.editVersion ?? 0) + 1 } },
+        { type: 'update' as const, path: caminhoDoItem(sharedListId, id), data: { categoryId, updatedAt: marcarInstante(), editVersion: (item.editVersion ?? 0) + 1 } },
       ],
-      async () => {
+      escritaDireta: async () => {
         const batch = [
           { type: 'update' as const, ref: salaDoc(sharedListId!), data: { [`customCategories.${k}`]: categoryId } as Record<string, unknown> },
           { type: 'update' as const, ref: itemDoc(sharedListId!, id), data: { categoryId, updatedAt: serverTimestamp() } as Record<string, unknown> },
@@ -101,8 +101,8 @@ export function useCategoryManagement(
         if (!db) throw new Error('Firestore not initialized');
         await executeChunkedBatch(db, batch);
       },
-      { priority: 'medium' },
-    ).then(() => {
+      ...{ prioridade: 'medium' },
+    }).then(() => {
       successToast("Categoria atualizada");
       touchRoom(sharedListId!);
       recordPreference(item.name, categoryId);
@@ -117,13 +117,13 @@ export function useCategoryManagement(
     const id = trimmed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
     if (categoriesRef.current.some((c) => c.id === id)) return id;
     const next = [...categoriesRef.current, { id, name: trimmed, color: "#8A867C" }];
-    writeThrough(
-      caminhoDaSala(sharedListId),
-      'setDoc',
-      { categories: next },
-      () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
-      { priority: 'low' },
-    ).catch((err) => console.error("Erro ao criar categoria", err));
+    escreverNoFirestore({
+      caminho: caminhoDaSala(sharedListId),
+      operacao: 'setDoc',
+      dados: { categories: next },
+      escritaDireta: () => setDoc(salaDoc(sharedListId!), { categories: next }, { merge: true }),
+      ...{ prioridade: 'low' },
+    }).catch((err) => console.error("Erro ao criar categoria", err));
     touchRoom(sharedListId!);
     return id;
   }, [sharedListId, ready]);
@@ -143,19 +143,19 @@ export function useCategoryManagement(
       path: caminhoDoItem(sharedListId, it.id),
       data: {
         categoryId: 'outros',
-        updatedAt: markTimestamp(),
+        updatedAt: marcarInstante(),
         editVersion: (it.editVersion ?? 0) + 1,
       },
     }));
 
-    writeThrough(
-      caminhoDaSala(sharedListId),
-      'writeBatch',
-      [
+    escreverNoFirestore({
+      caminho: caminhoDaSala(sharedListId),
+      operacao: 'writeBatch',
+      dados: [
         { type: 'update' as const, path: caminhoDaSala(sharedListId), data: { categories: next } },
         ...orphanOps,
       ],
-      async () => {
+      escritaDireta: async () => {
         const batch = [
           { type: 'update' as const, ref: salaDoc(sharedListId!), data: { categories: next } as Record<string, unknown> },
           ...orphans.map((it) => ({
@@ -168,21 +168,21 @@ export function useCategoryManagement(
         if (!db) throw new Error('Firestore not initialized');
         await executeChunkedBatch(db, batch);
       },
-      { priority: 'low' },
-    ).catch((err) => console.error("Erro ao remover categoria", err));
+      ...{ prioridade: 'low' },
+    }).catch((err) => console.error("Erro ao remover categoria", err));
     touchRoom(sharedListId!);
   }, [sharedListId, ready]);
 
   const resetCustomCategories = useCallback(() => {
     if (!ready) return;
     onSetCustomCategories?.({});
-    writeThrough(
-      caminhoDaSala(sharedListId),
-      'setDoc',
-      { customCategories: {} },
-      () => setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true }),
-      { priority: 'low' },
-    ).catch((err) => console.error("Erro ao resetar categorias", err));
+    escreverNoFirestore({
+      caminho: caminhoDaSala(sharedListId),
+      operacao: 'setDoc',
+      dados: { customCategories: {} },
+      escritaDireta: () => setDoc(salaDoc(sharedListId!), { customCategories: {} }, { merge: true }),
+      ...{ prioridade: 'low' },
+    }).catch((err) => console.error("Erro ao resetar categorias", err));
     touchRoom(sharedListId!);
   }, [sharedListId, ready, onSetCustomCategories]);
 

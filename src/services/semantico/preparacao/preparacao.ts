@@ -9,7 +9,7 @@ const TAMANHO_MINIMO_DO_NOME = 2;
 export function coletarCandidatosSemanticos(
   nomesAnalisados: Array<{ rawName: string; categoryId: string }>,
 ): CandidatoSemantico[] {
-  if (!funcionalidadeEstaAtiva('ENABLE_SEMANTIC_PIPELINE')) return [];
+  if (!funcionalidadeEstaAtiva('HABILITAR_PIPELINE_SEMANTICO')) return [];
 
   const candidatos: CandidatoSemantico[] = [];
   const agora = Date.now();
@@ -39,7 +39,7 @@ export function anexarSituacaoSemantica(
   rawName: string,
   _categoryId: string,
 ): ItemParseadoComSituacao['semantic'] {
-  if (!funcionalidadeEstaAtiva('ENABLE_SEMANTIC_PIPELINE')) return undefined;
+  if (!funcionalidadeEstaAtiva('HABILITAR_PIPELINE_SEMANTICO')) return undefined;
 
   const fingerprint = gerarFingerprintComoTexto(rawName);
   if (!fingerprint) return undefined;
