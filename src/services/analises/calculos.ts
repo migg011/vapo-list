@@ -2,16 +2,27 @@ import { STATUS_DO_ITEM } from "@/constants/categories";
 import type { Category, CategoryReport, Item, ShoppingStats } from "@/types";
 import type { GrupoDeItensPorCategoria, ItemParaRelatorio } from "./tipos";
 
+function avisarDivergenciaDeSubtotal(item: ItemParaRelatorio): void {
+  if (!import.meta.env.DEV) return;
+  if (typeof item.totalPrice !== "number" || typeof item.price !== "number") return;
+  if (!Number.isFinite(item.price) || item.price < 0) return;
+  if (typeof item.qty !== "number" || !Number.isFinite(item.qty) || item.qty <= 0) return;
+
+  const recalculado = item.price * item.qty;
+  if (Math.abs(recalculado - item.totalPrice) > 0.02) {
+    console.warn(
+      `[FinancialAssertion] Subtotal divergente: totalPrice=${item.totalPrice} vs price*qty=${recalculado}`,
+      item,
+    );
+  }
+}
+
 /**
  * Fonte única do subtotal de um item.
  *
- * Regras (as mesmas em toda a aplicação — tela, relatório por categoria e PDF):
- * - `totalPrice` é a fonte da verdade monetária (AGENTS §9), desde que seja
- *   um número finito e não negativo;
- * - sem `totalPrice` válido, o subtotal é `price × qty`, com `price` válido
- *   (finito e ≥ 0) e `qty` válida (finita e ≥ 1);
- * - `totalPrice` negativo é rejeitado pela invariante financeira do domínio
- *   (`sanePrecoTotal`), então cai no recálculo por `price × qty`.
+ * `totalPrice` é a fonte da verdade monetária (AGENTS §9), desde que seja
+ * finito e não negativo. Total negativo é rejeitado pela invariante do
+ * domínio (`sanePrecoTotal`), então cai no recálculo por `price × qty`.
  */
 export function calcularSubtotalDoItem(item: ItemParaRelatorio): number {
   const preco =
@@ -27,29 +38,11 @@ export function calcularSubtotalDoItem(item: ItemParaRelatorio): number {
 
   if (!Number.isFinite(total)) return 0;
 
-  if (
-    import.meta.env.DEV &&
-    typeof item.totalPrice === "number" &&
-    typeof item.price === "number" &&
-    Number.isFinite(item.price) &&
-    item.price >= 0 &&
-    typeof item.qty === "number" &&
-    Number.isFinite(item.qty) &&
-    item.qty > 0
-  ) {
-    const recalculado = item.price * item.qty;
-    if (Math.abs(recalculado - item.totalPrice) > 0.02) {
-      console.warn(
-        `[FinancialAssertion] Subtotal divergente: totalPrice=${item.totalPrice} vs price*qty=${recalculado}`,
-        item,
-      );
-    }
-  }
+  avisarDivergenciaDeSubtotal(item);
 
   return total;
 }
 
-/** Agrega os contadores e os totais da lista ativa. */
 export function calcularEstatisticasDaLista(items: Item[]): ShoppingStats {
   const pending = items.filter((i) => i.status === STATUS_DO_ITEM.PENDENTE).length;
   const bought = items.filter((i) => i.status === STATUS_DO_ITEM.COMPRADO).length;
@@ -92,7 +85,6 @@ function ordenarItens(a: Item, b: Item): number {
   return a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
 }
 
-/** Agrupa os itens por categoria, na ordem das categorias e com ordenação interna. */
 export function agruparItensPorCategoria(
   items: Item[],
   categories: Category[],
@@ -115,7 +107,6 @@ export function agruparItensPorCategoria(
   return Array.from(mapa.values()).filter((g) => g.items.length > 0);
 }
 
-/** Gera o relatório agregado por categoria, do maior projetado para o menor. */
 export function gerarRelatorioPorCategoria(
   items: Item[],
   categories: Category[],

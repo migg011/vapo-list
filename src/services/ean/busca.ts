@@ -8,9 +8,8 @@ import { PADRAO_SOMENTE_DIGITOS } from "./constantes";
 /**
  * Procura no dicionário semântico a entrada que registra o EAN informado.
  *
- * Percorre a camada L1 (cache em memória) e, se a funcionalidade do dicionário
- * no Firestore estiver ativa, a camada L2 — trazendo a entrada de volta para
- * o cache em memória quando vem do Firestore.
+ * A camada L1 é o cache em memória; a L2, o Firestore. Vindo da L2, a entrada
+ * volta para o cache.
  */
 export async function buscarPorEan(ean: string): Promise<EntradaDoDicionarioSemantico | null> {
   const sanitizado = ean.replace(PADRAO_SOMENTE_DIGITOS, "");
