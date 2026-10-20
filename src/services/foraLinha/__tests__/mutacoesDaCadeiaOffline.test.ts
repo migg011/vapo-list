@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { DocumentReference } from "firebase/firestore";
 
 const mockConnectionState = vi.hoisted(() => ({
-  isOnline: false,
+  estaOnline: false,
   firestoreReachable: false,
   lastOnlineAt: null as number | null,
   lastOfflineAt: null as number | null,
@@ -69,7 +69,7 @@ vi.mock("firebase/firestore", () => ({
 
 vi.mock("@/services/foraLinha/conexao", () => ({
   obterEstadoDaConexao: () => ({ ...mockConnectionState }),
-  firestoreEstaAcessivel: () => mockConnectionState.isOnline && mockConnectionState.firestoreReachable,
+  firestoreEstaAcessivel: () => mockConnectionState.estaOnline && mockConnectionState.firestoreReachable,
   aoMudarDeConexao: vi.fn(() => () => {}),
   verificarConexao: vi.fn(),
 }));
@@ -83,13 +83,13 @@ const ITEM_ID = "deterministic-client-id"; // Firestore auto-ID gerado no client
 const ITEM_PATH = `salas/${LIST_ID}/items/${ITEM_ID}`;
 
 function setOnline(): void {
-  mockConnectionState.isOnline = true;
+  mockConnectionState.estaOnline = true;
   mockConnectionState.firestoreReachable = true;
   mockConnectionState.lastOnlineAt = Date.now();
 }
 
 function setOffline(): void {
-  mockConnectionState.isOnline = false;
+  mockConnectionState.estaOnline = false;
   mockConnectionState.firestoreReachable = false;
   mockConnectionState.lastOfflineAt = Date.now();
 }
@@ -131,7 +131,7 @@ describe("Fluxo 2 — mutações encadeadas offline com ID determinístico", () 
     while (await desenfileirarProxima()) { /* drena a fila residual */ }
   });
 
-  it("add → toggleBought → updatePrice → delete: replay em ordem, sem document-not-found", async () => {
+  it("add → alternarComprado → atualizarPreco → delete: replay em ordem, sem document-not-found", async () => {
     // (1) Criar item offline — ID determinístico, MESMO id em todas as mutações.
     const created = await escreverNoFirestore({
       caminho: ITEM_PATH,
@@ -177,7 +177,7 @@ describe("Fluxo 2 — mutações encadeadas offline com ID determinístico", () 
     expect(await obterQuantidadeDePendentes()).toBe(0);
   });
 
-  it("add → toggle → updatePrice (sem delete): estado final converge com os campos da última mutação", async () => {
+  it("add → toggle → atualizarPreco (sem delete): estado final converge com os campos da última mutação", async () => {
     await escreverNoFirestore({
       caminho: ITEM_PATH,
       operacao: "setDoc",

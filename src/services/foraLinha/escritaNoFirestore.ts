@@ -59,7 +59,7 @@ export async function escreverNoFirestore(
   }
 
   const conexao = obterEstadoDaConexao();
-  const deveTentarDireto = conexao.isOnline && conexao.firestoreReachable;
+  const deveTentarDireto = conexao.estaOnline && conexao.firestoreReachable;
 
   if (deveTentarDireto) {
     try {

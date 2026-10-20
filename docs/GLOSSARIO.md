@@ -473,6 +473,55 @@ domínio semântico inteiro.
   codemod de renome é preciso replace global. E `ref:` é substring de `Pref:`:
   um replace cego renomeia campos que nada têm a ver.
 
+### Fase 9 — ganchos (✅ 20/10/2026)
+
+- **Pastas:** `src/hooks/` → `src/ganchos/`; `core/` → `nucleo/`, `items/` →
+  `itens/`, `templates/` → `modelos/`, `computed/` → `calculados/`. A pasta
+  `firebase/` foi **eliminada**: continha um único arquivo
+  (`useUserPreferences.ts`), que virou `itens/usePreferenciasDoUsuario.ts` — a
+  lista de subpastas do §3 não a previa.
+- **Arquivos:** `useShoppingList.ts` → `nucleo/useListaDeCompras.ts` ·
+  `useFirebaseSync.ts` → `nucleo/useSincronizacaoFirebase.ts` ·
+  `useRoomManagement.ts` → `nucleo/useGestaoDaSala.ts` · `useRoomOwnership.ts` →
+  `nucleo/usePosseDaSala.ts` · `useDisplayName.ts` → `nucleo/useNomeDeExibicao.ts` ·
+  `snapshotItems.ts` → `nucleo/comparacaoDeItens.ts` (não é hook: é um módulo
+  puro de comparação) · `useItemOperations.ts` → `itens/useOperacoesDoItem.ts` ·
+  `useCategoryManagement.ts` → `itens/useGestaoDeCategorias.ts` ·
+  `useHistoryManagement.ts` → `modelos/useGestaoDoHistorico.ts` ·
+  `useShoppingListStats.ts` → `calculados/useEstatisticasDaLista.ts` ·
+  `useNFCeScanner.ts` → `ui/useScannerDeNfce.ts` · `useServiceWorkerUpdate.ts` →
+  `ui/useAtualizacaoDoServiceWorker.ts` · `usePostUpdateToast.ts` →
+  `ui/useAvisoDeAtualizacao.ts` · `useFeedbackToast.ts` → `ui/useAvisoDeFeedback.ts` ·
+  `useQtySuggestion.ts` → `ui/useSugestaoDeQuantidade.ts`.
+- **Hooks mantêm o prefixo `use`** (`useListaDeCompras`, `useGestaoDaSala`,
+  `useOperacoesDoItem`…): o §2 define "camelCase com `use`" e a regra
+  `react-hooks/rules-of-hooks` do ESLint exige o prefixo.
+- **API pública do agregador renomeada:** `lista.sharedListId` →
+  `lista.idDaSala`, `lista.stats` → `lista.estatisticas`, `lista.items` →
+  `lista.itens` e mais 40 chaves, com os consumidores (componentes e páginas)
+  atualizados. O tipo `ResultadoDaListaDeCompras` foi alinhado.
+- **Código morto removido (~230 linhas):** `ingestNFCe` (~140 linhas
+  inalcançáveis — a ingestão de NFC-e de produção é
+  `services/nfce/reconciliarListaComNfce.ts`) · a API morta do `useFeedback` (o
+  mapa `MESSAGES` com 40 strings das quais só 2 eram usadas, `showWarning`,
+  `showLoading`, `dismissToast`, `startSync`, `endSync`, `messages`,
+  `TipoDeFeedback`) · `limparNomeDeExibicao` · `clearCache` · `statusDaSala` ·
+  `lista.estaSincronizando` (que era sempre `false`, porque quem o alterava
+  eram `startSync`/`endSync`, sem consumidor).
+- **Testes movidos para o componente que exercitam:** `item-row-memo.test.tsx` e
+  `memo-leaf-render.test.tsx` moravam em `ganchos/nucleo/__tests__/` mas testam
+  `ItemRow` e `CategorySection` — foram para `components/ItemRow/__tests__/` e
+  `components/CategorySection/__tests__/`.
+- **Contratos preservados:** os campos persistidos do documento da sala
+  (`ownerId`, `customCategories`, `categorizationPreferences`) e a chave
+  `"sharedListId"` do localStorage **não** foram renomeados — são contrato de
+  dados (AGENTS §9; a migração de nomes é da fase 14). Só o identificador ficou
+  em PT-BR.
+- **Lições:** um rename global precisa distinguir **identificador** de
+  **contrato persistido** — `ownerId` é o campo do Firestore, `idDoDono` seria o
+  identificador. E a API do DOM (`localStorage.removeItem`) não pode ser
+  renomeada junto com um método de mesmo nome do app (`removeItem` do item).
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.

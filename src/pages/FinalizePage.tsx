@@ -1,6 +1,6 @@
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import { useShoppingList } from '@/hooks/useShoppingList';
-import { useFeedbackToast } from '@/hooks/ui/useFeedbackToast';
+import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
+import { useAvisoDeFeedback } from '@/ganchos/ui/useAvisoDeFeedback';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
 import HistoryView from '@/components/HistoryView/HistoryView';
 
@@ -8,24 +8,24 @@ import HistoryView from '@/components/HistoryView/HistoryView';
  * FinalizePage - Tela dedicada ao fechamento mensal.
  * 
  * Responsabilidade:
- * - Renderizar resumo financeiro atual (via list.stats)
- * - Renderizar histórico mensal existente (via list.history)
+ * - Renderizar resumo financeiro atual (via list.estatisticas)
+ * - Renderizar histórico mensal existente (via list.historico)
  * - Permitir finalizar o mês com contexto completo
  * - Exibir comparação com último mês fechado
  * 
  * Rota: /room/:roomId/finalize (ou acessível via navegação)
  */
 export default function FinalizePage() {
-  const { showToast } = useFeedbackToast();
+  const { showToast } = useAvisoDeFeedback();
   
   // Hook usado diretamente (não dentro de useEffect)
-  const list = useShoppingList({
+  const list = useListaDeCompras({
     onError: (error: string) => showToast(error, 'error'),
     onSuccess: (message: string) => showToast(message),
   });
 
   // Se ainda estiver inicializando, mostrar loading
-  if (list.isInitializing) {
+  if (list.estaInicializando) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -34,7 +34,7 @@ export default function FinalizePage() {
   }
 
   // Se não tem sala, redirecionar ou mostrar mensagem
-  if (!list.sharedListId) {
+  if (!list.idDaSala) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -48,11 +48,11 @@ export default function FinalizePage() {
   }
 
   // Calcular comparação com último mês
-  const lastMonth = list.history.length > 0 ? list.history[list.history.length - 1] : null;
+  const lastMonth = list.historico.length > 0 ? list.historico[list.historico.length - 1] : null;
   let comparison = null;
   
-  if (lastMonth && list.history.length > 0) {
-    const currentSpent = list.stats.spent;
+  if (lastMonth && list.historico.length > 0) {
+    const currentSpent = list.estatisticas.spent;
     const lastSpent = lastMonth.totalSpent;
     const diff = currentSpent - lastSpent;
     const pctDiff = lastSpent > 0 ? ((diff / lastSpent) * 100).toFixed(0) : '0';
@@ -98,17 +98,17 @@ export default function FinalizePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Total Gasto</div>
-              <div className="text-3xl font-bold mt-2 text-foreground">{formatarMoeda(list.stats.spent)}</div>
+              <div className="text-3xl font-bold mt-2 text-foreground">{formatarMoeda(list.estatisticas.spent)}</div>
             </div>
             
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Total Projetado</div>
-              <div className="text-3xl font-bold mt-2 text-emerald-600">{formatarMoeda(list.stats.projected)}</div>
+              <div className="text-3xl font-bold mt-2 text-emerald-600">{formatarMoeda(list.estatisticas.projected)}</div>
             </div>
 
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Carrinho (Items)</div>
-              <div className="text-3xl font-bold mt-2">{list.stats.total}</div>
+              <div className="text-3xl font-bold mt-2">{list.estatisticas.total}</div>
             </div>
           </div>
 
@@ -116,19 +116,19 @@ export default function FinalizePage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <div className="text-xs text-muted-foreground">Comprados</div>
-                <div className="text-xl font-semibold mt-1 text-emerald-600">{list.stats.bought}</div>
+                <div className="text-xl font-semibold mt-1 text-emerald-600">{list.estatisticas.bought}</div>
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Pendentes</div>
-                <div className="text-xl font-semibold mt-1">{list.stats.pending}</div>
+                <div className="text-xl font-semibold mt-1">{list.estatisticas.pending}</div>
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Ignorados</div>
-                <div className="text-xl font-semibold mt-1">{list.stats.skip}</div>
+                <div className="text-xl font-semibold mt-1">{list.estatisticas.skip}</div>
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Progresso</div>
-                <div className="text-xl font-semibold mt-1">{list.stats.progress}%</div>
+                <div className="text-xl font-semibold mt-1">{list.estatisticas.progress}%</div>
               </div>
             </div>
           </div>
@@ -183,8 +183,8 @@ export default function FinalizePage() {
 
         {/* Histórico dos Meses Anteriores - Usando componente HistoryView */}
         <HistoryView
-          history={list.history}
-          onRemoveRecord={list.removeHistoryRecord}
+          history={list.historico}
+          onRemoveRecord={list.removerRegistroDoHistorico}
         />
 
         {/* Ações de Fechamento */}
@@ -209,7 +209,7 @@ export default function FinalizePage() {
               <button
                 type="button"
                 onClick={async () => {
-                  const result = await list.finalizeCurrentMonth();
+                  const result = await list.finalizarMesAtual();
                   if (result.kind === 'exists') {
                     // Permite sobrescrever ou mostra modal
                     showToast('Mês já finalizado', 'info');

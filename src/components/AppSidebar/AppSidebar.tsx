@@ -14,7 +14,7 @@ interface AppSidebarProps {
   onCopyCode?: () => void;
   onDeleteList?: () => void;
   onLeaveList?: () => void;
-  isOwner?: boolean;
+  ehDono?: boolean;
   ownerName?: string | null;
   onResetItems?: () => void;
   onClearAllItems?: () => void;
@@ -29,10 +29,10 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
-export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, isOwner, ownerName, onResetItems, onClearAllItems, onMarkAllBought }: AppSidebarProps) {
+export default function AppSidebar({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, ehDono, ownerName, onResetItems, onClearAllItems, onMarkAllBought }: AppSidebarProps) {
   const handleExit = () => {
     onOpenChange(false);
-    if (isOwner) {
+    if (ehDono) {
       onDeleteList?.();
     } else {
       onLeaveList?.();
@@ -57,18 +57,18 @@ export default function AppSidebar({ open, onOpenChange, current, onNavigate, on
                 </button>
                 {ownerName && (
                   <span className="text-xs text-muted-foreground mt-0.5">
-                    {isOwner ? 'Sua lista' : `Lista de ${ownerName}`}
+                    {ehDono ? 'Sua lista' : `Lista de ${ownerName}`}
                   </span>
                 )}
               </div>
               <button
                 type="button"
                 onClick={handleExit}
-                title={isOwner ? "Excluir lista" : "Sair da sala"}
-                aria-label={isOwner ? "Excluir lista" : "Sair da sala"}
+                title={ehDono ? "Excluir lista" : "Sair da sala"}
+                aria-label={ehDono ? "Excluir lista" : "Sair da sala"}
                 className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-destructive transition-colors shrink-0"
               >
-                {isOwner ? <Trash2 className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
+                {ehDono ? <Trash2 className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
               </button>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground capitalize">

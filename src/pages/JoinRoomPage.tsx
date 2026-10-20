@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AlertCircle, Loader2, CheckCircle2, Home } from "lucide-react";
-import { useShoppingList } from "@/hooks/useShoppingList";
+import { useListaDeCompras } from "@/ganchos/nucleo/useListaDeCompras";
 import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,11 +30,11 @@ interface JoinError {
  *
  * 1. Portões determinísticos (promessas reais, sem setTimeout/setInterval):
  *    - Firebase Auth resolvido (authLoading === false)
- *    - Sessão hidratada do localStorage (isInitializing === false)
+ *    - Sessão hidratada do localStorage (estaInicializando === false)
  *    O efeito re-executa quando esses sinais mudam — o join dispara no
  *    instante exato em que ambos ficam prontos.
  * 2. Extrai ID da URL, valida formato
- * 3. joinRoom() só resolve após o Firestore confirmar o participante
+ * 3. entrarNaSala() só resolve após o Firestore confirmar o participante
  * 4. Navegação imediata após a confirmação — sem espera de 1.5s
  *
  * Race conditions são tratadas por condições determinísticas:
@@ -45,7 +45,7 @@ export function JoinRoomPage() {
   const { id: roomIdParam } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const list = useShoppingList();
+  const list = useListaDeCompras();
   const { loading: authLoading } = useAutenticacao();
 
   const [state, setState] = useState<JoinState>("firebase_loading");
@@ -113,15 +113,15 @@ export function JoinRoomPage() {
 
       // Já conectado a essa sala (ex.: recarga após a confirmação)
       // → navega imediatamente, sem re-escrever o participante.
-      if (listRef.current.sharedListId === trimmedId) {
+      if (listRef.current.idDaSala === trimmedId) {
         setState("success");
         navigate("/", { replace: true });
         return;
       }
 
-      // Confirmação do participante: joinRoom só resolve após a gravação
+      // Confirmação do participante: entrarNaSala só resolve após a gravação
       // ser confirmada pelo servidor (e a sala re-validada).
-      await listRef.current.joinRoom(trimmedId);
+      await listRef.current.entrarNaSala(trimmedId);
       if (controller.signal.aborted) return;
 
       // Sucesso → navega imediatamente (zero latência artificial)
@@ -230,11 +230,11 @@ export function JoinRoomPage() {
 
   /**
    * Portões determinísticos — SEM polling e SEM setTimeout:
-   * o efeito re-executa quando authLoading/isInitializing mudam, então o
+   * o efeito re-executa quando authLoading/estaInicializando mudam, então o
    * join dispara no instante exato em que ambos os sinais ficam prontos.
    */
   useEffect(() => {
-    if (authLoading || list.isInitializing) {
+    if (authLoading || list.estaInicializando) {
       setState("firebase_loading");
       return;
     }
@@ -243,7 +243,7 @@ export function JoinRoomPage() {
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [authLoading, list.isInitializing, roomIdParam, runJoin]);
+  }, [authLoading, list.estaInicializando, roomIdParam, runJoin]);
 
   /**
    * Tenta novamente

@@ -4,7 +4,7 @@ import { reiniciarBandeirasOffline } from '../bandeirasDeFuncionalidade';
 
 /* ===== Caos: Cenários de reaparecimento de item =====
  *
- * 1. Snapshot de cache obsoleto: depois do clearAll + marcarSalaAtiva, um snapshot
+ * 1. Snapshot de cache obsoleto: depois do limparTudo + marcarSalaAtiva, um snapshot
  *    apenas do cache NÃO pode sobrescrever o estado confirmado pelo servidor.
  *
  * 2. Snapshot do cache no carregamento inicial: antes de qualquer confirmação
@@ -13,10 +13,10 @@ import { reiniciarBandeirasOffline } from '../bandeirasDeFuncionalidade';
  * 3. Snapshot de escritas pendentes: um snapshot com hasPendingWrites=true DEVE
  *    ser sempre aceito (o usuário escreveu localmente).
  *
- * 4. Snapshot do servidor depois do clearAll: deve ser aceito (itens vazios).
+ * 4. Snapshot do servidor depois do limparTudo: deve ser aceito (itens vazios).
  *
- * 5. Amplificação na reprodução: um addItem/updateDoc obsoleto na fila depois de
- *    um writeBatch de clearAll NÃO pode recriar itens deletados.
+ * 5. Amplificação na reprodução: um adicionarItem/updateDoc obsoleto na fila depois de
+ *    um writeBatch de limparTudo NÃO pode recriar itens deletados.
  *
  * 6. TTL de carta morta: as operações obsoletas que amplificariam o problema devem ser despejadas.
  */
@@ -86,7 +86,7 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
     });
   });
 
-  describe('cenário 4: instantâneo vazio legítimo do servidor após o clearAll', () => {
+  describe('cenário 4: instantâneo vazio legítimo do servidor após o limparTudo', () => {
     it('aceita o instantâneo do servidor (fromCache=false) independente do estado', () => {
       const decisions = [
         simulateSnapshotDecision(false, false, false),
@@ -99,14 +99,14 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
   });
 
   describe('scenario 5: acceptance window ordering', () => {
-    it('simula a linha do tempo exata clearAll → marcarSalaAtiva → instantâneo obsoleto', () => {
+    it('simula a linha do tempo exata limparTudo → marcarSalaAtiva → instantâneo obsoleto', () => {
       // Fase 1: carregamento da página, aceita o snapshot do cache
       expect(simulateSnapshotDecision(true, false, false)).toBe('accept');
 
       // Fase 2: o servidor confirma que os itens existem
       expect(simulateSnapshotDecision(false, false, false)).toBe('accept');
 
-      // Fase 3: o clearAll é executado, o servidor confirma o vazio
+      // Fase 3: o limparTudo é executado, o servidor confirma o vazio
       // hasConfirmedFromServer is now true (from phase 2)
 
       // Fase 4: o servidor confirma os itens vazios (após o lote de delete)
@@ -118,9 +118,9 @@ describe('chaos — stale snapshot guard (reappearance)', () => {
     });
   });
 
-  describe('cenário 6: o usuário adiciona item após o clearAll', () => {
-    it('aceita instantâneos legítimos de item novo após o clearAll', () => {
-      // O servidor confirmou o vazio após o clearAll
+  describe('cenário 6: o usuário adiciona item após o limparTudo', () => {
+    it('aceita instantâneos legítimos de item novo após o limparTudo', () => {
+      // O servidor confirmou o vazio após o limparTudo
       expect(simulateSnapshotDecision(false, false, true)).toBe('accept');
 
       // O usuário adiciona um item novo -> snapshot de escrita pendente

@@ -3,7 +3,7 @@ import type { EventoDeEscrita, InstantaneoDeMetricasDeEscrita } from './tipos';
 /**
  * Telemetria de gravações — desacoplada do caminho crítico.
  *
- * O `registrarEventoDeEscrita` é chamado no ciclo do `onSnapshot` (useFirebaseSync),
+ * O `registrarEventoDeEscrita` é chamado no ciclo do `onSnapshot` (useSincronizacaoFirebase),
  * no `escreverNoFirestore`, na reprodução e na reconciliação. Nenhum runtime lê estes
  * eventos para decisão de negócio ou validação de versão monotônica
  * (a monotonicidade é garantida por `authorityVersion` em registros da fila
@@ -36,7 +36,7 @@ const FLUSH_INTERVAL_MS = 2000;
 /** Prazo máximo de postergação do flush via requestIdleCallback. */
 const IDLE_TIMEOUT_MS = 2000;
 
-/** Prefixo usado pelo useFirebaseSync para registrar a telemetria do ciclo de snapshot. */
+/** Prefixo usado pelo useSincronizacaoFirebase para registrar a telemetria do ciclo de snapshot. */
 const SNAPSHOT_EVENT_PREFIX = 'snapshot-';
 
 const ring: (EventoDeEscrita | undefined)[] = new Array(MAX_EVENTS).fill(undefined);

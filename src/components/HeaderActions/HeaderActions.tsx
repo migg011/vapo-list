@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { ShareRoomDialog } from "@/components/ShareRoomDialog/ShareRoomDialog";
-import { useShoppingList } from "@/hooks/useShoppingList";
+import { useListaDeCompras } from "@/ganchos/nucleo/useListaDeCompras";
 
 export interface HeaderActionsProps {
-  list: ReturnType<typeof useShoppingList>;
+  list: ReturnType<typeof useListaDeCompras>;
 }
 
 export function HeaderActions({ list }: HeaderActionsProps) {
@@ -12,14 +12,14 @@ export function HeaderActions({ list }: HeaderActionsProps) {
       shareDialog: (
         <ShareRoomDialog
           key="share-dialog"
-          roomId={list.sharedListId}
-          generateInviteLink={list.generateInviteLink}
+          roomId={list.idDaSala}
+          gerarLinkDeConvite={list.gerarLinkDeConvite}
           triggerLabel="Compartilhar Lista"
           variant="icon"
         />
       ),
     }),
-    [list.sharedListId, list.generateInviteLink],
+    [list.idDaSala, list.gerarLinkDeConvite],
   );
 
   return (

@@ -8,7 +8,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useNFCeScanner, type ScannerState } from "@/hooks/useNFCeScanner";
+import { useScannerDeNfce, type EstadoDoScanner } from "@/ganchos/ui/useScannerDeNfce";
 import type { DadosDaNfce } from "@/services/nfce/tipos";
 
 interface NFCeScannerModalProps {
@@ -17,8 +17,8 @@ interface NFCeScannerModalProps {
   onScan: (data: DadosDaNfce) => void;
 }
 
-function StatusIndicator({ state }: { state: ScannerState }) {
-  const config: Record<ScannerState, { label: string; color: string }> = {
+function StatusIndicator({ state }: { state: EstadoDoScanner }) {
+  const config: Record<EstadoDoScanner, { label: string; color: string }> = {
     idle: { label: "Pronto", color: "bg-gray-400" },
     requesting: { label: "Solicitando câmera...", color: "bg-yellow-400 animate-pulse" },
     scanning: { label: "Escaneando...", color: "bg-green-400 animate-pulse" },
@@ -41,7 +41,7 @@ export function NFCeScannerModal({
   onOpenChange,
   onScan,
 }: NFCeScannerModalProps) {
-  const { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop } = useNFCeScanner();
+  const { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop } = useScannerDeNfce();
   const videoContainerRef = useRef<HTMLDivElement>(null);
   const [manualUrl, setManualUrl] = useState("");
   const [showManual, setShowManual] = useState(false);

@@ -4,7 +4,7 @@ import { COLECAO_SALAS } from '@/services/persistencia/caminhos';
 import type { EstadoDaConexao } from './tipos';
 
 const state: EstadoDaConexao = {
-  isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+  estaOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   lastOnlineAt: null,
   lastOfflineAt: null,
   firestoreReachable: true,
@@ -23,14 +23,14 @@ function notify(): void {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    state.isOnline = true;
+    state.estaOnline = true;
     state.lastOnlineAt = Date.now();
     notify();
     probeFirestore();
   });
 
   window.addEventListener('offline', () => {
-    state.isOnline = false;
+    state.estaOnline = false;
     state.lastOfflineAt = Date.now();
     state.firestoreReachable = false;
     notify();
@@ -57,7 +57,7 @@ export function obterEstadoDaConexao(): Readonly<EstadoDaConexao> {
 }
 
 export function firestoreEstaAcessivel(): boolean {
-  return state.isOnline && state.firestoreReachable;
+  return state.estaOnline && state.firestoreReachable;
 }
 
 export function aoMudarDeConexao(fn: Listener): () => void {

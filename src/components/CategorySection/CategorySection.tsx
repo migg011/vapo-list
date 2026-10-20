@@ -7,7 +7,7 @@ interface CategorySectionProps {
   category: Category;
   items: Item[];
   categories: Category[];
-  highlightedId: string | null;
+  idDestacado: string | null;
   handlers: {
     onToggleBought: (id: string) => void;
     onToggleSkip: (id: string) => void;
@@ -25,7 +25,7 @@ const CategorySectionComponent = ({
   items,
   categories,
   handlers,
-  highlightedId,
+  idDestacado,
 }: CategorySectionProps) => {
 
   const stableCategories = useMemo(
@@ -46,7 +46,7 @@ const CategorySectionComponent = ({
             key={it.id}
             item={it}
             categories={stableCategories}
-            highlighted={it.id === highlightedId}
+            highlighted={it.id === idDestacado}
             {...handlers}
           />
         ))}
@@ -64,7 +64,7 @@ const categoriesEqual = (
   for (let i = 0; i < prev.items.length; i++) {
     if (prev.items[i] !== next.items[i]) return false;
   }
-  if (prev.highlightedId !== next.highlightedId) return false;
+  if (prev.idDestacado !== next.idDestacado) return false;
   return prev.handlers === next.handlers;
 };
 

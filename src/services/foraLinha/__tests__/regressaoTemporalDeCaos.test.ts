@@ -5,8 +5,8 @@
  * sobrescrever um estado mais novo já confirmado.
  *
  * Cenários:
- *   1. Itens: cache obsoleto após clearAll (já corrigido — regressão)
- *   2. Histórico: cache obsoleto após clearHistory
+ *   1. Itens: cache obsoleto após limparTudo (já corrigido — regressão)
+ *   2. Histórico: cache obsoleto após limparHistorico
  *   3. Reconexão: snapshot do cache após a confirmação do servidor
  *   4. Recarregamento durante a escrita: cache obsoleto na inicialização
  *   5. Reprodução após delete: fila obsoleta revive itens deletados
@@ -32,7 +32,7 @@ interface GuardState {
 
 /**
  * Simula o manipulador CORRIGIDO (com guarda de snapshot obsoleto) para itens.
- * Igual ao useFirebaseSync.ts:125-165.
+ * Igual ao useSincronizacaoFirebase.ts:125-165.
  */
 function handleItemsSnap(
   snap: SnapInput,
@@ -88,7 +88,7 @@ function handleUnsafeForRecords(
 // Testes
 // ============================================================
 
-describe('1. Itens: cache obsoleto após o clearAll (regressão)', () => {
+describe('1. Itens: cache obsoleto após o limparTudo (regressão)', () => {
   it('ORIGINAL: Evento 4 (stale) sobrescreve estado vazio (BUG)', () => {
     const s = { items: ['A', 'B', 'C'] as string[] };
 
@@ -116,7 +116,7 @@ describe('1. Itens: cache obsoleto após o clearAll (regressão)', () => {
   });
 });
 
-describe('2. Historico: stale cache após clearHistory', () => {
+describe('2. Historico: stale cache após limparHistorico', () => {
   it('ORIGINAL: stale cache restaura registros deletados (BUG)', () => {
     const s = { records: ['jan', 'fev'] as string[] };
 
@@ -199,7 +199,7 @@ describe('5. Refresh durante uma escrita', () => {
 });
 
 describe('6. Replay após delete', () => {
-  it('addItem replayed após clearAll não revive itens (simulado)', () => {
+  it('adicionarItem replayed após limparTudo não revive itens (simulado)', () => {
     // Nota: o agendador da reprodução está DESABILITADO (HABILITAR_AGENDADOR_DE_REPRODUCAO=false).
     // Este teste simula o comportamento FUTURO quando a reprodução for ativada.
     // A reprodução usa a reconciliação, que verifica getDoc() antes de escrever.
@@ -232,7 +232,7 @@ describe('6. Replay após delete', () => {
 describe('7. Multi-tab contention', () => {
   it('dois listeners ativos: um recebe stale, outro recebe server', () => {
     // Simula duas abas:
-    // Aba A: clearAll → onSnapshot fromCache=false vazio
+    // Aba A: limparTudo → onSnapshot fromCache=false vazio
     // Aba B: onSnapshot fromCache=true com itens (stale)
     //
     // Com a guarda, a Aba B descarta o snapshot obsoleto e espera o servidor.
@@ -243,7 +243,7 @@ describe('7. Multi-tab contention', () => {
     const guardA: GuardState = { hasConfirmedFromServer: false };
     const guardB: GuardState = { hasConfirmedFromServer: false };
 
-    // Aba A: servidor confirma clearAll
+    // Aba A: servidor confirma limparTudo
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, stateA, guardA);
     expect(stateA.items).toEqual([]);
 
@@ -274,7 +274,7 @@ describe('8. Delayed snapshot arrival (out-of-order)', () => {
     const s = { items: [] as string[] };
     const g: GuardState = { hasConfirmedFromServer: true };
 
-    // Servidor confirma vazio (clearAll já ocorreu)
+    // Servidor confirma vazio (limparTudo já ocorreu)
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, s, g);
     expect(s.items).toEqual([]);
 
@@ -282,7 +282,7 @@ describe('8. Delayed snapshot arrival (out-of-order)', () => {
     handleItemsSnap({ docs: [{ id: 'X' }], metadata: { fromCache: false, hasPendingWrites: false } }, s, g);
     expect(s.items).toEqual(['X']);
 
-    // Snapshot ATRASADO do cache (anterior ao clearAll) chega AGORA
+    // Snapshot ATRASADO do cache (anterior ao limparTudo) chega AGORA
     const accepted = handleItemsSnap(
       { docs: [{ id: 'A' }, { id: 'B' }, { id: 'C' }], metadata: { fromCache: true, hasPendingWrites: false } },
       s, g,
@@ -290,7 +290,7 @@ describe('8. Delayed snapshot arrival (out-of-order)', () => {
     expect(accepted).toBe(false);
     expect(s.items).toEqual(['X']); // estado mais novo preservado!
 
-    // Outro snapshot atrasado (clearAll)
+    // Outro snapshot atrasado (limparTudo)
     const accepted2 = handleItemsSnap(
       { docs: [], metadata: { fromCache: true, hasPendingWrites: false } },
       s, g,
@@ -332,11 +332,11 @@ describe('10. Sequência completa: todas as rotas simultâneas', () => {
     expect(itemsState.items).toEqual(['A']);
     expect(histState.records).toEqual(['mes-01']);
 
-    // clearAll: o servidor confirma o vazio nos itens
+    // limparTudo: o servidor confirma o vazio nos itens
     handleItemsSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, itemsState, itemsG);
     expect(itemsState.items).toEqual([]);
 
-    // clearHistory: servidor confirma vazio no historico
+    // limparHistorico: servidor confirma vazio no historico
     handleHistoricoSnap({ docs: [], metadata: { fromCache: false, hasPendingWrites: false } }, histState, histG);
     expect(histState.records).toEqual([]);
 
@@ -482,7 +482,7 @@ describe('SalaDoc: stale snapshot guard', () => {
     expect(s.customCategories).toEqual({});
   });
 
-  it('stale cache nao reseta customCategories para vazio', () => {
+  it('stale cache nao reseta categoriasCustomizadas para vazio', () => {
     const s: SalaState = {
       categories: ['carnes'], customCategories: { arroz: 'graos', feijao: 'graos' }, preferences: null,
       ownerId: 'u1', ownerName: 'User', status: 'active', isReady: true,

@@ -23,12 +23,12 @@ interface ShoppingAppModalsProps {
 
   // Remove Item
   removeItemOpen: boolean;
-  removeItem: Item | null;
+  removerItem: Item | null;
   onRemoveItemClose: () => void;
   onRemoveItemConfirm: () => void;
 
   // Month Changed
-  monthChanged: boolean;
+  mesAlterado: boolean;
   onMonthChangeClose: (clear: boolean) => void;
 
   // Overwrite Month
@@ -62,11 +62,11 @@ export function ShoppingAppModals({
   onNewCatConfirm,
 
   removeItemOpen,
-  removeItem,
+  removerItem,
   onRemoveItemClose,
   onRemoveItemConfirm,
 
-  monthChanged,
+  mesAlterado,
   onMonthChangeClose,
 
   overwriteOpen,
@@ -126,7 +126,7 @@ export function ShoppingAppModals({
 
       {/* Modal — Virada de mês */}
       <Modal
-        open={monthChanged}
+        open={mesAlterado}
         onClose={() => onMonthChangeClose(false)}
         icon="📅"
         title="Novo mês detectado!"
@@ -196,7 +196,7 @@ export function ShoppingAppModals({
           </>
         }
       >
-        A quantidade de <strong>{removeItem?.name}</strong> já está em 1.
+        A quantidade de <strong>{removerItem?.name}</strong> já está em 1.
         Deseja remover este item da lista?
       </Modal>
 

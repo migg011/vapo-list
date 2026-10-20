@@ -1,0 +1,260 @@
+
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAutenticacao } from "@/biblioteca/useAutenticacao";
+import { useNomeDeExibicao } from "./useNomeDeExibicao";
+import { usePosseDaSala } from "./usePosseDaSala";
+import { useGestaoDaSala } from "./useGestaoDaSala";
+import { useSincronizacaoFirebase, type MotivoDeFimDeSessao } from "./useSincronizacaoFirebase";
+import { useOperacoesDoItem } from "../itens/useOperacoesDoItem";
+import { useGestaoDeCategorias } from "../itens/useGestaoDeCategorias";
+import { useGestaoDoHistorico } from "../modelos/useGestaoDoHistorico";
+import { useEstatisticasDaLista } from "../calculados/useEstatisticasDaLista";
+import { useFeedback } from "../ui/useFeedback";
+import { CATEGORIAS_PADRAO } from "@/constants/categories";
+import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/services/foraLinha/reproducao";
+import {
+  areCategoriesEqual,
+  areHistoryRecordsEqual,
+  areItemFieldsEqual,
+} from "./comparacaoDeItens";
+import type { Category, HistoryRecord, Item } from "@/types";
+import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
+
+interface OpcoesDaListaDeCompras {
+  onError?: (error: string) => void;
+  onSuccess?: (message: string) => void;
+  onSessionEnd?: (reason: MotivoDeFimDeSessao) => void;
+}
+
+export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
+  const { onError, onSuccess, onSessionEnd } = options || {};
+  const { estaOnline } = useFeedback();
+  const { uid } = useAutenticacao();
+  const { nomeDeExibicao, definirNomeDeExibicao } = useNomeDeExibicao();
+
+  const roomMgmt = useGestaoDaSala(uid, nomeDeExibicao, { onError, onSuccess });
+  const firebaseSync = useSincronizacaoFirebase(roomMgmt.idDaSala, onSessionEnd);
+
+  const ownership = usePosseDaSala(
+    roomMgmt.idDaSala,
+    roomMgmt.currentUserId,
+    firebaseSync.idDoDonoDaSala,
+  );
+
+  const [localCustomCategories, setLocalCustomCategories] = useState<
+    Record<string, string>
+  >({});
+  const [localPreferences, setLocalPreferences] =
+    useState<PreferenciasDoUsuario | null>(null);
+  const syncedFromFirestore = useRef(false);
+
+  // Isolamento de sala: ao trocar de sala, o estado local (preferências de
+  // categorização e categorias customizadas) é ZERADO e re-sincronizado a
+  // partir da sala nova — nada vaza entre sessões dentro da mesma SPA.
+  const previousRoomRef = useRef<string | null>(null);
+  useEffect(() => {
+    const roomId = roomMgmt.idDaSala;
+    if (previousRoomRef.current !== roomId) {
+      previousRoomRef.current = roomId;
+      syncedFromFirestore.current = false;
+      setLocalCustomCategories({});
+      setLocalPreferences(null);
+    }
+  }, [roomMgmt.idDaSala]);
+
+  // Copia as categorias customizadas e as preferencias do Firestore para o estado local na carga inicial
+  useEffect(() => {
+    if (firebaseSync.estaPronto && !syncedFromFirestore.current) {
+      if (
+        firebaseSync.categoriasCustomizadas &&
+        Object.keys(firebaseSync.categoriasCustomizadas).length > 0
+      ) {
+        setLocalCustomCategories(firebaseSync.categoriasCustomizadas);
+      }
+      if (
+        firebaseSync.preferenciasDeCategorizacao &&
+        Object.keys(firebaseSync.preferenciasDeCategorizacao).length > 0
+      ) {
+        setLocalPreferences(firebaseSync.preferenciasDeCategorizacao);
+      }
+      syncedFromFirestore.current = true;
+    }
+  }, [
+    firebaseSync.estaPronto,
+    firebaseSync.categoriasCustomizadas,
+    firebaseSync.preferenciasDeCategorizacao,
+  ]);
+
+  const preferenciasDeCategorizacao =
+    firebaseSync.preferenciasDeCategorizacao ?? localPreferences ?? null;
+
+  const categories: Category[] =
+    firebaseSync.categorias.length > 0
+      ? firebaseSync.categorias
+      : (CATEGORIAS_PADRAO as Category[]);
+
+  const ready = Boolean(roomMgmt.idDaSala) && firebaseSync.estaPronto;
+
+  useEffect(() => {
+    iniciarAgendadorDeReproducao();
+    return () => { pararAgendadorDeReproducao(); };
+  }, []);
+
+  const stableItems = useStableItems(firebaseSync.itens);
+  const stableCategories = useStableCategories(categories);
+  const stableHistory = useStableHistory(firebaseSync.historico);
+
+  const itemOps = useOperacoesDoItem(
+    stableItems,
+    localCustomCategories,
+    preferenciasDeCategorizacao,
+    roomMgmt.idDaSala,
+    ready,
+    { onError, onSuccess },
+  );
+
+  const categoryMgmt = useGestaoDeCategorias(
+    stableItems,
+    stableCategories,
+    localCustomCategories,
+    preferenciasDeCategorizacao,
+    roomMgmt.idDaSala,
+    ready,
+    setLocalCustomCategories,
+    setLocalPreferences,
+    { onError, onSuccess },
+  );
+
+  const historyMgmt = useGestaoDoHistorico(
+    stableItems,
+    stableCategories,
+    stableHistory,
+    roomMgmt.idDaSala,
+    ready,
+    { onError, onSuccess },
+  );
+
+  const stats = useEstatisticasDaLista(itemOps.optimisticItems, stableCategories);
+
+  const estaCarregando = firebaseSync.estaCarregando || roomMgmt.estaInicializando;
+
+  const gerarLinkDeConvite = useCallback((listId: string): string => {
+    const baseUrl = window.location.origin;
+    return `${baseUrl}/join/${listId}`;
+  }, []);
+
+  return useMemo(() => ({
+    idDaSala: roomMgmt.idDaSala,
+    estaInicializando: roomMgmt.estaInicializando,
+    idDoDono: roomMgmt.currentUserId,
+    criarSala: roomMgmt.criarSala,
+    entrarNaSala: roomMgmt.entrarNaSala,
+    sairDaSala: roomMgmt.sairDaSala,
+    gerarLinkDeConvite,
+
+    nomeDeExibicao,
+    definirNomeDeExibicao,
+    ehDono: ownership.ehDono,
+    estaApagando: ownership.estaApagando,
+    nomeDoDonoDaSala: firebaseSync.nomeDoDonoDaSala,
+    apagarSala: ownership.apagarSala,
+
+    itens: itemOps.optimisticItems,
+    categorias: stableCategories,
+    categoriasCustomizadas: localCustomCategories,
+    preferenciasDeCategorizacao,
+    estatisticas: stats.estatisticas,
+    itensPorCategoria: stats.itensPorCategoria,
+    relatoriosPorCategoria: stats.relatoriosPorCategoria,
+    historico: stableHistory,
+    obterResumoDoAno: historyMgmt.obterResumoDoAno,
+    finalizarMesAtual: historyMgmt.finalizarMesAtual,
+    estaFinalizando: historyMgmt.estaFinalizando,
+    removerRegistroDoHistorico: historyMgmt.removerRegistroDoHistorico,
+    limparHistorico: historyMgmt.limparHistorico,
+    mesAlterado: historyMgmt.mesAlterado,
+    idDestacado: itemOps.idDestacado,
+    confirmarAlteracaoDoMes: historyMgmt.confirmarAlteracaoDoMes,
+
+    adicionarItem: itemOps.adicionarItem,
+    removerItem: itemOps.removerItem,
+    atualizarQuantidade: itemOps.atualizarQuantidade,
+    atualizarPreco: itemOps.atualizarPreco,
+    atualizarNomeDoItem: itemOps.updateName,
+    alternarComprado: itemOps.alternarComprado,
+    alternarIgnorado: itemOps.alternarIgnorado,
+    redefinirTudo: itemOps.redefinirTudo,
+    limparTudo: itemOps.limparTudo,
+    marcarTudoComoComprado: itemOps.marcarTudoComoComprado,
+
+    redefinirCategoriasCustomizadas: categoryMgmt.redefinirCategoriasCustomizadas,
+    redefinirPreferencias: categoryMgmt.redefinirPreferencias,
+    adicionarCategoria: categoryMgmt.adicionarCategoria,
+    removerCategoria: categoryMgmt.removerCategoria,
+    definirCategoriaDoItem: categoryMgmt.definirCategoriaDoItem,
+
+    estaCarregando,
+    estaOnline,
+  }), [
+    roomMgmt.idDaSala, roomMgmt.estaInicializando, roomMgmt.currentUserId,
+    roomMgmt.criarSala, roomMgmt.entrarNaSala, roomMgmt.sairDaSala,
+    gerarLinkDeConvite, nomeDeExibicao, definirNomeDeExibicao,
+    ownership.ehDono, ownership.estaApagando, ownership.apagarSala,
+    firebaseSync.nomeDoDonoDaSala,
+    stableCategories, localCustomCategories, preferenciasDeCategorizacao,
+    itemOps.optimisticItems,
+    stats.estatisticas, stats.itensPorCategoria, stats.relatoriosPorCategoria,
+    stableHistory,
+    historyMgmt.obterResumoDoAno, historyMgmt.finalizarMesAtual, historyMgmt.estaFinalizando,
+    historyMgmt.removerRegistroDoHistorico, historyMgmt.limparHistorico,
+    historyMgmt.mesAlterado, historyMgmt.confirmarAlteracaoDoMes,
+    itemOps.idDestacado,
+    itemOps.adicionarItem, itemOps.removerItem, itemOps.atualizarQuantidade, itemOps.atualizarPreco, itemOps.updateName,
+    itemOps.alternarComprado, itemOps.alternarIgnorado,
+    itemOps.redefinirTudo, itemOps.limparTudo, itemOps.marcarTudoComoComprado,
+    categoryMgmt.redefinirCategoriasCustomizadas, categoryMgmt.redefinirPreferencias,
+    categoryMgmt.adicionarCategoria, categoryMgmt.removerCategoria, categoryMgmt.definirCategoriaDoItem,
+    estaCarregando, estaOnline,
+  ]);
+}
+
+// Estabilizacao: evita re-renders em cascata quando o snapshot do Firestore
+// devolve uma referencia de array nova, mas com o conteudo identico.
+
+/**
+ * Camada única e canônica de estabilização: delega a comparação de igualdade
+ * aos comparadores de campo de snapshotItems.ts (fonte única da verdade).
+ * A cadeia anterior de 4 comparadores manuais paralelos foi consolidada aqui —
+ * qualquer campo novo é decidido UMA vez, na ingestão.
+ */
+function useStableArray<T extends { id: string }>(
+  input: T[],
+  areEqual: (a: T, b: T) => boolean,
+): T[] {
+  const ref = useRef<{ items: T[]; map: Map<string, T> } | null>(null);
+  const prev = ref.current;
+  if (prev && input === prev.items) {
+    return input;
+  }
+  if (!prev || input.length !== prev.map.size || input.some((it) => {
+    const existing = prev.map.get(it.id);
+    return !existing || !areEqual(existing, it);
+  })) {
+    ref.current = { items: input, map: new Map(input.map((i) => [i.id, i])) };
+    return input;
+  }
+  return prev.items;
+}
+
+function useStableItems(items: Item[]): Item[] {
+  return useStableArray(items, areItemFieldsEqual);
+}
+
+function useStableCategories(cats: Category[]): Category[] {
+  return useStableArray(cats, areCategoriesEqual);
+}
+
+function useStableHistory(hist: HistoryRecord[]): HistoryRecord[] {
+  return useStableArray(hist, areHistoryRecordsEqual);
+}

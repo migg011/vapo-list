@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { DocumentReference } from "firebase/firestore";
 
 const mockConnectionState = vi.hoisted(() => ({
-  isOnline: true,
+  estaOnline: true,
   firestoreReachable: true,
   lastOnlineAt: null as number | null,
   lastOfflineAt: null as number | null,

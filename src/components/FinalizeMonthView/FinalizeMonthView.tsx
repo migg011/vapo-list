@@ -24,7 +24,7 @@ interface FinalizeMonthViewProps {
   onFinalizeCurrentMonth: (monthKey?: string) => void;
   onRemoveRecord: (id: string) => void;
   onInfoClick?: () => void;
-  isFinalizing?: boolean;
+  estaFinalizando?: boolean;
   pendingCount?: number;
 }
 
@@ -33,7 +33,7 @@ export default function FinalizeMonthView({
   onFinalizeCurrentMonth,
   onRemoveRecord,
   onInfoClick,
-  isFinalizing = false,
+  estaFinalizando = false,
   pendingCount = 0,
 }: FinalizeMonthViewProps) {
   const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
@@ -157,12 +157,12 @@ export default function FinalizeMonthView({
       <button
         type="button"
         onClick={() => setIsPickerOpen(true)}
-        disabled={isFinalizing}
+        disabled={estaFinalizando}
         className={styles.finalizeBtn}
-        style={{ opacity: isFinalizing ? 0.7 : 1, cursor: isFinalizing ? 'wait' : 'pointer' }}
+        style={{ opacity: estaFinalizando ? 0.7 : 1, cursor: estaFinalizando ? 'wait' : 'pointer' }}
       >
-        {isFinalizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />}
-        {isFinalizing ? 'Fechando mês...' : 'Finalizar Mês Atual'}
+        {estaFinalizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />}
+        {estaFinalizando ? 'Fechando mês...' : 'Finalizar Mês Atual'}
       </button>
 
       {pendingCount > 0 && (

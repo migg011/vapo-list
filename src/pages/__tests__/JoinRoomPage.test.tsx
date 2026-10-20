@@ -23,17 +23,17 @@ vi.mock("@/biblioteca/useAutenticacao", () => ({
   useAutenticacao: () => mockUseAuth(),
 }));
 
-vi.mock("@/hooks/useShoppingList", () => ({
-  useShoppingList: () => mockUseShoppingList(),
+vi.mock("@/ganchos/nucleo/useListaDeCompras", () => ({
+  useListaDeCompras: () => mockUseShoppingList(),
 }));
 
 /* ────────────────────────── Helpers ──────────────────────── */
 
 function listValue(overrides: Partial<ReturnType<typeof mockUseShoppingList>> = {}) {
   return {
-    isInitializing: false,
-    sharedListId: null,
-    joinRoom: mockJoinRoom,
+    estaInicializando: false,
+    idDaSala: null,
+    entrarNaSala: mockJoinRoom,
     ...overrides,
   } as never;
 }
@@ -57,7 +57,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
 
     // Auth ainda não resolveu (signInAnonymously pendente) + sessão hidratando
     mockUseAuth.mockReturnValue({ loading: true, uid: null, user: null, isAuthenticated: false });
-    mockUseShoppingList.mockReturnValue(listValue({ isInitializing: true }));
+    mockUseShoppingList.mockReturnValue(listValue({ estaInicializando: true }));
 
     const { rerender } = render(<JoinRoomPage />);
     expect(screen.getByText("Preparando Conexão")).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
     expect(vi.getTimerCount()).toBe(0);
 
     // Hidratação concluiu → join dispara imediatamente, sem espera cega
-    mockUseShoppingList.mockReturnValue(listValue({ isInitializing: false }));
+    mockUseShoppingList.mockReturnValue(listValue({ estaInicializando: false }));
     rerender(<JoinRoomPage />);
     await act(async () => {});
 
@@ -93,8 +93,8 @@ describe("JoinRoomPage — fluxo determinístico sem timers", () => {
   it("recarga após a confirmação (já conectado): navega direto, sem re-escrever participante", async () => {
     vi.useFakeTimers();
 
-    // sharedListId já persistido e idêntico ao da URL
-    mockUseShoppingList.mockReturnValue(listValue({ sharedListId: "ABCD-EFGH" }));
+    // idDaSala já persistido e idêntico ao da URL
+    mockUseShoppingList.mockReturnValue(listValue({ idDaSala: "ABCD-EFGH" }));
 
     render(<JoinRoomPage />);
     await act(async () => {});

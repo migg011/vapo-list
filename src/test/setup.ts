@@ -7,11 +7,11 @@ import "fake-indexeddb/auto";
 if (typeof globalThis.localStorage === "undefined") {
   const store = new Map<string, string>();
   const storage: Storage = {
-    getItem: (k) => store.get(k) ?? null,
-    setItem: (k, v) => { store.set(k, v); },
-    removeItem: (k) => { store.delete(k); },
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, v); },
+    removeItem: (k: string) => { store.delete(k); },
     clear: () => { store.clear(); },
-    key: (i) => [...store.keys()][i] ?? null,
+    key: (i: number) => [...store.keys()][i] ?? null,
     get length() { return store.size; },
   };
   Object.defineProperty(globalThis, "localStorage", { value: storage, writable: true, configurable: true });

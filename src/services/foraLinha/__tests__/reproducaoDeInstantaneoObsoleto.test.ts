@@ -1,16 +1,16 @@
 /**
  * REPRODUÇÃO + VALIDAÇÃO: guarda de snapshot obsoleto do cache.
  *
- * O bug: após clearAll (writeBatch confirmado → onSnapshot vazio),
+ * O bug: após limparTudo (writeBatch confirmado → onSnapshot vazio),
  * o Firestore SDK com persistentLocalCache pode reler do IndexedDB
  * e disparar um onSnapshot com itens OBSOLETOS.
  *
- * O manipulador ORIGINAL em useFirebaseSync.ts aceitava TODO snapshot
+ * O manipulador ORIGINAL em useSincronizacaoFirebase.ts aceitava TODO snapshot
  * incondicionalmente via setItems(remote). O FIX adicionou um guard
  * que descarta snapshots fromCache=true sem pendingWrites após a
  * primeira confirmação do servidor.
  *
- * CORREÇÃO implementada em useFirebaseSync.ts (guarda de snapshot obsoleto):
+ * CORREÇÃO implementada em useSincronizacaoFirebase.ts (guarda de snapshot obsoleto):
  *   let hasConfirmedFromServer = false;
  *   ...
  *   if (!snap.metadata.fromCache) { hasConfirmedFromServer = true; }
@@ -33,7 +33,7 @@ function simulateOriginalHandler(
 }
 
 /**
- * Simula o manipulador CORRIGIDO (com guarda de snapshot obsoleto) — igual ao useFirebaseSync.ts.
+ * Simula o manipulador CORRIGIDO (com guarda de snapshot obsoleto) — igual ao useSincronizacaoFirebase.ts.
  */
 function simulateFixedHandler(
   snap: SimulatedSnapshot,
@@ -72,7 +72,7 @@ describe('repro: handler ORIGINAL aceita stale cache (BUG)', () => {
       { docs: [], metadata: { fromCache: false, hasPendingWrites: false } },
       state,
     );
-    expect(state.items).toEqual([]); // clearAll confirmado
+    expect(state.items).toEqual([]); // limparTudo confirmado
 
     // DEFEITO: cache obsoleto sobrescreve o estado vazio
     simulateOriginalHandler(
@@ -116,7 +116,7 @@ describe('validação: handler CORRIGIDO (com guard)', () => {
     expect(ctx.hasConfirmedFromServer).toBe(true);
   });
 
-  it('3. clearAll confirmado pelo servidor: estado vazio aceito', () => {
+  it('3. limparTudo confirmado pelo servidor: estado vazio aceito', () => {
     const state = { items: ['A', 'B', 'C'] as string[] };
     const ctx = { hasConfirmedFromServer: true };
 
@@ -155,7 +155,7 @@ describe('validação: handler CORRIGIDO (com guard)', () => {
     expect(state.items).toEqual(['NOVO']); // item local aparece
   });
 
-  it('6. sequência completa: bootstrap → server → clearAll → stale → descartado', () => {
+  it('6. sequência completa: bootstrap → server → limparTudo → stale → descartado', () => {
     const state = { items: [] as string[] };
     const ctx = { hasConfirmedFromServer: false };
 
@@ -172,7 +172,7 @@ describe('validação: handler CORRIGIDO (com guard)', () => {
       state, ctx,
     )).toBe(true);
 
-    // clearAll: servidor confirma vazio
+    // limparTudo: servidor confirma vazio
     expect(simulateFixedHandler(
       { docs: [], metadata: { fromCache: false, hasPendingWrites: false } },
       state, ctx,

@@ -1,12 +1,12 @@
 import { useState, useCallback } from "react";
-import { useServiceWorkerUpdate } from "@/hooks/useServiceWorkerUpdate";
-import { usePostUpdateToast } from "@/hooks/usePostUpdateToast";
+import { useAtualizacaoDoServiceWorker } from "@/ganchos/ui/useAtualizacaoDoServiceWorker";
+import { useAvisoDeAtualizacao } from "@/ganchos/ui/useAvisoDeAtualizacao";
 import { UpdateOverlay } from "./UpdateOverlay";
 import { UpdateSuccessToast } from "./UpdateSuccessToast";
 
 export function UpdateManager() {
-  const { updateAvailable, updateSW, dismissUpdate } = useServiceWorkerUpdate();
-  const { showToast, dismissToast } = usePostUpdateToast();
+  const { updateAvailable, updateSW, dismissUpdate } = useAtualizacaoDoServiceWorker();
+  const { showToast, dismissToast } = useAvisoDeAtualizacao();
   const [updating, setUpdating] = useState(false);
 
   const handleConfirm = useCallback(async () => {

@@ -13,7 +13,7 @@ import { CATEGORIAS_PADRAO } from '@/constants/categories';
 import AppSidebar from '../AppSidebar/AppSidebar';
 import { DisplayNameModal } from '../DisplayNameModal';
 import { OnboardingView } from '../OnboardingView';
-import { useShoppingList } from '@/hooks/useShoppingList';
+import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import { useShoppingAppState } from './useShoppingAppState';
 import { useShoppingAppHandlers } from './useShoppingAppHandlers';
 import { ShoppingAppModals } from './ShoppingAppModals';
@@ -81,7 +81,7 @@ export default function ShoppingApp() {
   const { showToast } = useAvisoSuperior();
   const { endSession } = useIntegridadeDeSessao();
   const state = useShoppingAppState();
-  const list = useShoppingList({ onSessionEnd: endSession });
+  const list = useListaDeCompras({ onSessionEnd: endSession });
   const importLockRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
@@ -101,10 +101,10 @@ export default function ShoppingApp() {
   const nfcProcessingRef = useRef(false);
 
   // Stable refs for handleBulkImportItem — avoids stale closure
-  const sharedListIdRef = useRef(list.sharedListId);
-  sharedListIdRef.current = list.sharedListId;
-  const itemsRef = useRef(list.items);
-  itemsRef.current = list.items;
+  const sharedListIdRef = useRef(list.idDaSala);
+  sharedListIdRef.current = list.idDaSala;
+  const itemsRef = useRef(list.itens);
+  itemsRef.current = list.itens;
 
   const handleOpenScanner = useCallback(() => {
     if (nfcProcessingRef.current) return;
@@ -198,8 +198,8 @@ export default function ShoppingApp() {
 
 
   useEffect(() => {
-    definirItensAtivos(list.items);
-  }, [list.items]);
+    definirItensAtivos(list.itens);
+  }, [list.itens]);
 
   // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens
   useEffect(() => {
@@ -350,18 +350,18 @@ export default function ShoppingApp() {
   }, []);
 
   const handleConfirmDelete = async () => {
-    const ok = await list.deleteRoom();
+    const ok = await list.apagarSala();
     if (ok) {
-      list.leaveRoom();
+      list.sairDaSala();
     }
   };
 
   const handleConfirmLeave = () => {
-    list.leaveRoom();
+    list.sairDaSala();
   };
 
   const handleConfirmClearAll = async () => {
-    await list.clearAll();
+    await list.limparTudo();
     setClearAllItemsOpen(false);
   };
 
@@ -369,9 +369,9 @@ export default function ShoppingApp() {
     if (isCreating) return;
     setIsCreating(true);
     try {
-      await list.createRoom();
+      await list.criarSala();
     } catch (err) {
-      console.error("[Room] createRoom failed:", err);
+      console.error("[Room] criarSala failed:", err);
       showToast("Erro ao criar lista", "error");
     } finally {
       setIsCreating(false);
@@ -382,7 +382,7 @@ export default function ShoppingApp() {
     if (isJoining) return;
     setIsJoining(true);
     try {
-      await list.joinRoom(code);
+      await list.entrarNaSala(code);
       showToast("Conectado à sala", "success");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao entrar na sala";
@@ -470,12 +470,12 @@ export default function ShoppingApp() {
     showToast("Metadados atualizados", "success", 2000);
   }, [showToast]);
 
-  if (list.isInitializing) {
+  if (list.estaInicializando) {
     return (
       <>
         <DisplayNameModal
-          open={!list.displayName}
-          onConfirm={list.setDisplayName}
+          open={!list.nomeDeExibicao}
+          onConfirm={list.definirNomeDeExibicao}
         />
         <div className="min-h-screen flex items-center justify-center bg-background">
           <div className="animate-pulse text-muted-foreground">Carregando...</div>
@@ -485,19 +485,19 @@ export default function ShoppingApp() {
     );
   }
 
-  if (!list.sharedListId) {
+  if (!list.idDaSala) {
     return (
       <>
         <DisplayNameModal
-          open={!list.displayName}
-          onConfirm={list.setDisplayName}
+          open={!list.nomeDeExibicao}
+          onConfirm={list.definirNomeDeExibicao}
         />
         <OnboardingView
           onCreate={handleCreateRoom}
           onJoin={handleJoinRoom}
           isCreating={isCreating}
           isJoining={isJoining}
-          canCreate={Boolean(list.displayName)}
+          canCreate={Boolean(list.nomeDeExibicao)}
         />
         <SessionEndedModal />
       </>
@@ -525,8 +525,8 @@ export default function ShoppingApp() {
       )}
 
       <DisplayNameModal
-        open={!list.displayName}
-        onConfirm={list.setDisplayName}
+        open={!list.nomeDeExibicao}
+        onConfirm={list.definirNomeDeExibicao}
       />
 
       <AppSidebar
@@ -535,15 +535,15 @@ export default function ShoppingApp() {
         current={state.views.current}
         onNavigate={state.views.set}
         onExportPDF={handlers.handleExportPDF}
-        listId={list.sharedListId ?? undefined}
+        listId={list.idDaSala ?? undefined}
         onCopyCode={handlers.handleCopyCode}
         onDeleteList={() => setDeleteDialogOpen(true)}
         onLeaveList={() => setLeaveDialogOpen(true)}
-        isOwner={list.isOwner}
-        ownerName={list.roomOwnerName}
+        ehDono={list.ehDono}
+        ownerName={list.nomeDoDonoDaSala}
         onResetItems={() => state.modals.reset.setOpen(true)}
         onClearAllItems={() => setClearAllItemsOpen(true)}
-        onMarkAllBought={() => list.markAllBought()}
+        onMarkAllBought={() => list.marcarTudoComoComprado()}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -555,13 +555,13 @@ export default function ShoppingApp() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={list.isDeleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel disabled={list.estaApagando}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              disabled={list.isDeleting}
+              disabled={list.estaApagando}
               onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {list.isDeleting ? "Excluindo..." : "Excluir para todos"}
+              {list.estaApagando ? "Excluindo..." : "Excluir para todos"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -629,7 +629,7 @@ export default function ShoppingApp() {
           onAdd={handlers.handleAdd}
           onRequestReset={() => state.modals.reset.setOpen(true)}
           onRequestClearAll={() => setClearAllItemsOpen(true)}
-          onRequestRemove={(item) => state.modals.removeItem.setItem(item)}
+          onRequestRemove={(item) => state.modals.removerItem.setItem(item)}
           itemHandlers={handlers.itemHandlers}
           onAddItem={handleBulkImportItem}
           onMultiDetect={handleMultiDetect}
@@ -699,12 +699,12 @@ export default function ShoppingApp() {
             state.modals.newCategory.setName('');
           }
         }}
-        removeItemOpen={state.modals.removeItem.open}
-        removeItem={state.modals.removeItem.item}
-        onRemoveItemClose={() => state.modals.removeItem.setItem(null)}
-        onRemoveItemConfirm={() => { handlers.handleConfirmRemove(state.modals.removeItem.item); state.modals.removeItem.setItem(null); }}
-        monthChanged={list.monthChanged}
-        onMonthChangeClose={(clear) => list.acknowledgeMonthChange(clear)}
+        removeItemOpen={state.modals.removerItem.open}
+        removerItem={state.modals.removerItem.item}
+        onRemoveItemClose={() => state.modals.removerItem.setItem(null)}
+        onRemoveItemConfirm={() => { handlers.handleConfirmRemove(state.modals.removerItem.item); state.modals.removerItem.setItem(null); }}
+        mesAlterado={list.mesAlterado}
+        onMonthChangeClose={(clear) => list.confirmarAlteracaoDoMes(clear)}
         overwriteOpen={state.modals.overwriteMonth.open}
         overwriteRecord={state.modals.overwriteMonth.record}
         onOverwriteClose={() => state.modals.overwriteMonth.setRecord(null)}

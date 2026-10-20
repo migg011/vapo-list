@@ -10,9 +10,9 @@ export function executarDiagnosticoDeSaudeOffline(): DiagnosticoDeSaudeOffline[]
 
   diagnostics.push({
     check: 'CONNECTIVITY',
-    status: conn.isOnline ? 'ok' : 'critical',
-    value: conn.isOnline,
-    message: conn.isOnline ? 'Browser online' : 'Browser offline',
+    status: conn.estaOnline ? 'ok' : 'critical',
+    value: conn.estaOnline,
+    message: conn.estaOnline ? 'Browser online' : 'Browser offline',
   });
 
   diagnostics.push({

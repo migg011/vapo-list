@@ -6,7 +6,7 @@ export type SyncState = 'synced' | 'syncing' | 'pending';
 
 async function computeState(): Promise<{ state: SyncState; pendingCount: number }> {
   const conn = obterEstadoDaConexao();
-  const online = conn.isOnline && conn.firestoreReachable;
+  const online = conn.estaOnline && conn.firestoreReachable;
   const count = await obterQuantidadeDePendentes();
   let state: SyncState;
   if (count > 0 && !online) state = 'pending';

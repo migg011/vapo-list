@@ -52,7 +52,7 @@ export const CONFIGURACAO_PADRAO_OFFLINE: ConfiguracaoDaFilaOffline = {
 };
 
 export interface EstadoDaConexao {
-  isOnline: boolean;
+  estaOnline: boolean;
   lastOnlineAt: number | null;
   lastOfflineAt: number | null;
   firestoreReachable: boolean;

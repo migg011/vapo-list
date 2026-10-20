@@ -6,7 +6,7 @@ import type { Category, HistoryRecord } from '@/types';
 import { detectarSegmentosDeItem, type SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import { validarItemFinanceiro } from '@/utilitarios/validacao/nomeDoItem';
-import { useQtySuggestion } from '@/hooks/ui/useQtySuggestion';
+import { useSugestaoDeQuantidade } from '@/ganchos/ui/useSugestaoDeQuantidade';
 
 interface AddFormProps {
   categories: Category[];
@@ -16,7 +16,7 @@ interface AddFormProps {
   onMultiDetect?: (segments: SegmentoDeItem[]) => void;
   isAdding?: boolean;
   history?: HistoryRecord[];
-  sharedListId?: string | null;
+  idDaSala?: string | null;
 }
 
 export default function AddForm({
@@ -27,7 +27,7 @@ export default function AddForm({
   onMultiDetect,
   isAdding = false,
   history = [],
-  sharedListId,
+  idDaSala,
 }: AddFormProps) {
   const [name, setName] = useState('');
   const [qty, setQty] = useState<number>(1);
@@ -36,7 +36,7 @@ export default function AddForm({
   const [catOpen, setCatOpen] = useState(false);
   const [suggestedQty, setSuggestedQty] = useState<number | null>(null);
 
-  const { getSuggestion } = useQtySuggestion(history, sharedListId ?? null);
+  const { getSuggestion } = useSugestaoDeQuantidade(history, idDaSala ?? null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formSubmittedRef = useRef(false);
 

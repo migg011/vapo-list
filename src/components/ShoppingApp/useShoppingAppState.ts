@@ -31,7 +31,7 @@ export function useShoppingAppState() {
   const modals = {
     reset: { open: resetOpen, setOpen: setResetOpen },
     newCategory: { open: newCatOpen, setOpen: setNewCatOpen, name: newCatName, setName: setNewCatName },
-    removeItem: { open: Boolean(removeTarget), item: removeTarget, setItem: setRemoveTarget },
+    removerItem: { open: Boolean(removeTarget), item: removeTarget, setItem: setRemoveTarget },
     overwriteMonth: { open: Boolean(overwriteTarget), record: overwriteTarget, setRecord: setOverwriteTarget },
     clearAfterFinalize: { open: Boolean(confirmClearAfterFinalize), data: confirmClearAfterFinalize, setData: setConfirmClearAfterFinalize },
     migration: { open: migrationModalOpen, setOpen: setMigrationModalOpen },

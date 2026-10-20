@@ -1,14 +1,14 @@
 import { Menu } from 'lucide-react';
 import styles from './Header.module.css';
 import type { ShoppingStats } from '@/types';
-import type { useShoppingList } from '@/hooks/useShoppingList';
+import type { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import HeaderActions from '../HeaderActions/HeaderActions';
 import SyncIndicator from '../SyncIndicator/SyncIndicator';
 
 interface HeaderProps {
   stats: ShoppingStats;
   onMenuClick: () => void;
-  list: ReturnType<typeof useShoppingList>;
+  list: ReturnType<typeof useListaDeCompras>;
 }
 
 export default function Header({ onMenuClick, list }: HeaderProps) {

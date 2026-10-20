@@ -1,0 +1,267 @@
+import { startTransition, useEffect, useState, useRef } from "react";
+import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
+import { db } from "@/biblioteca/firebase";
+import { registrarEventoDeEscrita } from "@/services/foraLinha";
+import {
+  COLECAO_SALAS,
+  caminhoDaSala,
+  caminhoDoItem,
+  caminhoDaColecaoDeItens,
+  caminhoDaColecaoDeHistorico,
+  segmentosDaColecaoDeItens,
+  segmentosDaColecaoDeHistorico,
+} from "@/services/persistencia/caminhos";
+
+import {
+  areCategoriesEqual,
+  areHistoryRecordsEqual,
+  areItemFieldsEqual,
+  arePreferencesEqual,
+  areRecordsEqual,
+  stabilizeIdentical,
+} from "@/ganchos/nucleo/comparacaoDeItens";
+import { itemDoDocumento } from "@/services/persistencia/documentosItem";
+import type { Item, Category, HistoryRecord } from "@/types";
+import type { PreferenciasDoUsuario } from "@/services/categorizacao/tipos";
+
+export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
+
+export function useSincronizacaoFirebase(
+  idDaSala: string | null,
+  onSessionEnd?: (reason: MotivoDeFimDeSessao) => void,
+): {
+  itens: Item[];
+  categorias: Category[];
+  categoriasCustomizadas: Record<string, string>;
+  preferenciasDeCategorizacao: PreferenciasDoUsuario | null;
+  historico: HistoryRecord[];
+  estaCarregando: boolean;
+  estaPronto: boolean;
+  idDoDonoDaSala: string | null;
+  nomeDoDonoDaSala: string | null;
+} {
+  const [itens, setItens] = useState<Item[]>([]);
+  const [categorias, setCategorias] = useState<Category[]>([]);
+  const [categoriasCustomizadas, setCustomCategories] = useState<Record<string, string>>({});
+  const [preferenciasDeCategorizacao, setCategorizationPreferences] = useState<PreferenciasDoUsuario | null>(null);
+  const [historico, setHistorico] = useState<HistoryRecord[]>([]);
+  const [estaPronto, setEstaPronto] = useState(false);
+  const [estaCarregando, setIsLoading] = useState(true);
+  const [idDoDonoDaSala, setIdDoDonoDaSala] = useState<string | null>(null);
+  const [nomeDoDonoDaSala, setRoomOwnerName] = useState<string | null>(null);
+
+  // Referencias estaveis: evita reassinar o onSnapshot quando os itens mudam
+  const refDeItens = useRef(itens);
+  refDeItens.current = itens;
+  const refDeCategorias = useRef<Category[]>(categorias);
+  refDeCategorias.current = categorias;
+  const customCategoriesRef = useRef<Record<string, string>>(categoriasCustomizadas);
+  customCategoriesRef.current = categoriasCustomizadas;
+  const preferencesRef = useRef<PreferenciasDoUsuario | null>(preferenciasDeCategorizacao);
+  preferencesRef.current = preferenciasDeCategorizacao;
+  const refDoHistorico = useRef<HistoryRecord[]>(historico);
+  refDoHistorico.current = historico;
+  const refDoDonoDaSala = useRef(idDoDonoDaSala);
+  refDoDonoDaSala.current = idDoDonoDaSala;
+  const roomOwnerNameRef = useRef(nomeDoDonoDaSala);
+  roomOwnerNameRef.current = nomeDoDonoDaSala;
+  const refDaProntidao = useRef(estaPronto);
+  refDaProntidao.current = estaPronto;
+  const isLoadingRef = useRef(estaCarregando);
+  isLoadingRef.current = estaCarregando;
+  const onSessionEndRef = useRef(onSessionEnd);
+  onSessionEndRef.current = onSessionEnd;
+  const sharedListIdRef = useRef(idDaSala);
+  sharedListIdRef.current = idDaSala;
+
+  useEffect(() => {
+    if (!idDaSala || !db) {
+      setEstaPronto(false);
+      setIsLoading(false);
+      setItens([]);
+      setCategorias([]);
+      setCustomCategories({});
+      setCategorizationPreferences(null);
+      setHistorico([]);
+      setIdDoDonoDaSala(null);
+      setRoomOwnerName(null);
+      return;
+    }
+
+    let isMounted = true;
+    let sessionEnded = false;
+    let bootstrapConfirmed = false;
+    let cancelled = false;
+    setIsLoading(true);
+    setCategorizationPreferences(null);
+
+    const triggerSessionEnd = (reason: MotivoDeFimDeSessao) => {
+      if (isMounted && !sessionEnded && sharedListIdRef.current) {
+        sessionEnded = true;
+        onSessionEndRef.current?.(reason);
+      }
+    };
+
+    // Probe room existence instead of fixed grace timer
+    getDoc(doc(db, COLECAO_SALAS, idDaSala)).then((snap) => {
+      if (!isMounted || cancelled || sessionEnded || bootstrapConfirmed) return;
+      if (!snap.exists() || snap.data()?.status === "deleted") {
+        triggerSessionEnd("not_found");
+      }
+    }).catch((err) => {
+      console.warn("[FirebaseSync] Room probe failed (non-critical):", err);
+    });
+
+    const salaDoc = doc(db, COLECAO_SALAS, idDaSala);
+    const itemsCol = collection(db, ...segmentosDaColecaoDeItens(idDaSala));
+    const historicoCol = collection(db, ...segmentosDaColecaoDeHistorico(idDaSala));
+
+    let salaConfirmedFromServer = false;
+
+    const unsubSala = onSnapshot(salaDoc, (snap) => {
+      if (!isMounted || sessionEnded) return;
+
+      if (!snap.exists()) {
+        if (bootstrapConfirmed) {
+          triggerSessionEnd("owner_deleted");
+        }
+        return;
+      }
+
+      const data = snap.data();
+      if (!data) return;
+
+      if (data.status === "deleted") {
+        triggerSessionEnd("owner_deleted");
+        return;
+      }
+
+      if (!snap.metadata.fromCache) {
+        salaConfirmedFromServer = true;
+      }
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && salaConfirmedFromServer) {
+        registrarEventoDeEscrita({ operationId: `snapshot-sala-stale-discard-${Date.now()}`, path: caminhoDaSala(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        return;
+      }
+
+      bootstrapConfirmed = true;
+
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        const candidates = data.categories as Category[];
+        const stabilized = stabilizeIdentical(refDeCategorias.current, candidates, areCategoriesEqual);
+        if (stabilized.changed) {
+          startTransition(() => setCategorias(stabilized.items));
+        }
+      }
+      if (data.customCategories && typeof data.customCategories === "object") {
+        const candidates = data.customCategories as Record<string, string>;
+        if (!areRecordsEqual(customCategoriesRef.current, candidates)) {
+          startTransition(() => setCustomCategories(candidates));
+        }
+      }
+      if (data.categorizationPreferences && typeof data.categorizationPreferences === "object") {
+        const candidates = data.categorizationPreferences as PreferenciasDoUsuario;
+        if (!arePreferencesEqual(preferencesRef.current, candidates)) {
+          startTransition(() => setCategorizationPreferences(candidates));
+        }
+      }
+      // NUNCA chamar setState com valor idêntico: o React 18 re-renderiza o
+      // componente na primeira chamada idêntica após uma mudança real
+      // (fast-bailout só vale quando fiber.lanes === NoLanes).
+      const nextOwnerId = data.ownerId ?? null;
+      const nextOwnerName = data.ownerName ?? null;
+      if (refDoDonoDaSala.current !== nextOwnerId) setIdDoDonoDaSala(nextOwnerId);
+      if (roomOwnerNameRef.current !== nextOwnerName) setRoomOwnerName(nextOwnerName);
+      if (refDaProntidao.current !== true) setEstaPronto(true);
+      if (isLoadingRef.current !== false) setIsLoading(false);
+    }, (err) => {
+      console.error("[FirebaseSync] Sala listener error:", err);
+      if (isMounted) { setIsLoading(false); }
+    });
+
+    // Guarda: depois de um snapshot confirmado pelo servidor, descarta os snapshots obsoletos so do cache
+    let hasConfirmedFromServer = false;
+
+    const unsubItems = onSnapshot(itemsCol, (snap) => {
+      if (!isMounted || sessionEnded) return;
+
+      // Ignora snapshots com escritas locais pendentes — evita a cintilacao na tela
+      // causada pela corrida entre o estado local otimista e a confirmacao do servidor
+      if (snap.metadata.hasPendingWrites) {
+        registrarEventoDeEscrita({ operationId: `snapshot-items-pending-${Date.now()}`, path: caminhoDaColecaoDeItens(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+        return;
+      }
+
+      if (!snap.metadata.fromCache) {
+        hasConfirmedFromServer = true;
+      }
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && hasConfirmedFromServer) {
+        registrarEventoDeEscrita({ operationId: `snapshot-items-stale-discard-${Date.now()}`, path: caminhoDaColecaoDeItens(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        return;
+      }
+
+      const currentMap = new Map(refDeItens.current.map((it) => [it.id, it]));
+
+      const remote: Item[] = [];
+      for (const d of snap.docs) {
+        const data = d.data() as Partial<Item> & { price?: number | null };
+        const existing = currentMap.get(d.id);
+        const incomingVersion = (data.authorityVersion as number | undefined) ?? 0;
+        const currentVersion = existing?.authorityVersion ?? 0;
+
+        if (incomingVersion < currentVersion) {
+          registrarEventoDeEscrita({ operationId: `snapshot-items-version-stale-${Date.now()}`, path: caminhoDoItem(idDaSala, d.id), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: `version_regression:local=${currentVersion}>snapshot=${incomingVersion}` });
+          remote.push(existing!);
+          continue;
+        }
+
+        remote.push(itemDoDocumento(d.id, data));
+      }
+      remote.sort((a, b) => a.createdAt - b.createdAt);
+
+      const stabilized = stabilizeIdentical(refDeItens.current, remote, areItemFieldsEqual);
+      if (stabilized.changed) {
+        startTransition(() => setItens(stabilized.items));
+      }
+    }, (err) => {
+      console.error("[FirebaseSync] Items listener error:", err);
+    });
+
+    let histConfirmedFromServer = false;
+
+    const unsubHistorico = onSnapshot(historicoCol, (snap) => {
+      if (!isMounted || sessionEnded) return;
+      if (snap.metadata.hasPendingWrites) {
+        registrarEventoDeEscrita({ operationId: `snapshot-historico-pending-${Date.now()}`, path: caminhoDaColecaoDeHistorico(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+      }
+
+      if (!snap.metadata.fromCache) {
+        histConfirmedFromServer = true;
+      }
+
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && histConfirmedFromServer) {
+        registrarEventoDeEscrita({ operationId: `snapshot-historico-stale-discard-${Date.now()}`, path: caminhoDaColecaoDeHistorico(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+        return;
+      }
+
+      const candidates: HistoryRecord[] = snap.docs.map((d) => d.data() as HistoryRecord);
+      candidates.sort((a, b) => a.id.localeCompare(b.id));
+      const stabilized = stabilizeIdentical(refDoHistorico.current, candidates, areHistoryRecordsEqual);
+      if (stabilized.changed) {
+        startTransition(() => setHistorico(stabilized.items));
+      }
+    }, (err) => {
+      console.error("[FirebaseSync] Historico listener error:", err);
+    });
+
+    return () => {
+      isMounted = false;
+      cancelled = true;
+      unsubSala(); unsubItems(); unsubHistorico();
+    };
+  }, [idDaSala]);
+
+  return { itens, categorias, categoriasCustomizadas, preferenciasDeCategorizacao, historico, estaCarregando, estaPronto, idDoDonoDaSala, nomeDoDonoDaSala };
+}

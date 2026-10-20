@@ -3,12 +3,12 @@ import FinalizeMonthView from '../FinalizeMonthView/FinalizeMonthView';
 import YearSummary from '../YearSummary/YearSummary';
 import SettingsPanel from '../SettingsPanel/SettingsPanel';
 import SecondaryHeader from '../Header/SecondaryHeader';
-import type { UseShoppingListResult } from './types';
+import type { ResultadoDaListaDeCompras } from './types';
 import styles from './ShoppingApp.module.css';
 import { STATUS_DO_ITEM } from '@/constants/categories';
 
 interface ShoppingAppFinalizeViewProps {
-  list: UseShoppingListResult;
+  list: ResultadoDaListaDeCompras;
   onMenuClick: () => void;
   onCartClick: () => void;
   onFinalizeMonth: (monthKey?: string) => void;
@@ -22,7 +22,7 @@ export function ShoppingAppFinalizeView({
   onFinalizeMonth,
   onRemoveRecord,
 }: ShoppingAppFinalizeViewProps) {
-  const pendingCount = list.items.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE).length;
+  const pendingCount = list.itens.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE).length;
 
   return (
     <div className={styles.secondaryContainer}>
@@ -33,10 +33,10 @@ export function ShoppingAppFinalizeView({
       />
       <div className={styles.secondaryContent}>
         <FinalizeMonthView
-          history={list.history}
+          history={list.historico}
           onFinalizeCurrentMonth={onFinalizeMonth}
           onRemoveRecord={onRemoveRecord}
-          isFinalizing={list.isFinalizing}
+          estaFinalizando={list.estaFinalizando}
           pendingCount={pendingCount}
         />
       </div>
@@ -45,7 +45,7 @@ export function ShoppingAppFinalizeView({
 }
 
 interface ShoppingAppYearViewProps {
-  list: UseShoppingListResult;
+  list: ResultadoDaListaDeCompras;
   onMenuClick: () => void;
   onCartClick: () => void;
   yearSelected: number;
@@ -59,9 +59,9 @@ export function ShoppingAppYearView({
   yearSelected,
   onYearChange,
 }: ShoppingAppYearViewProps) {
-  const yearSummary = list.getYearSummary(yearSelected);
+  const yearSummary = list.obterResumoDoAno(yearSelected);
   const availableYears = Array.from(
-    new Set(list.history.map((h) => Number(h.id.slice(0, 4)))),
+    new Set(list.historico.map((h) => Number(h.id.slice(0, 4)))),
   ).sort((a, b) => b - a);
   const yearsForSelect = availableYears.length > 0 ? availableYears : [yearSelected];
 
@@ -84,7 +84,7 @@ export function ShoppingAppYearView({
 }
 
 interface ShoppingAppSettingsViewProps {
-  list: UseShoppingListResult;
+  list: ResultadoDaListaDeCompras;
   onMenuClick: () => void;
   onCartClick: () => void;
   onResetCustomCategories: () => void;
@@ -100,7 +100,7 @@ export function ShoppingAppSettingsView({
   onExportPDF,
   onRemoveCategory,
 }: ShoppingAppSettingsViewProps) {
-  const customCategories = list.categories.filter(
+  const categoriasCustomizadas = list.categorias.filter(
     (c) =>
       ![
         'hortifruti',
@@ -122,10 +122,10 @@ export function ShoppingAppSettingsView({
       />
       <div className={styles.secondaryContent}>
         <SettingsPanel
-          itemsCount={list.items.length}
+          itemsCount={list.itens.length}
           onResetPreferences={onResetCustomCategories}
           onExportPDF={onExportPDF}
-          categories={customCategories}
+          categories={categoriasCustomizadas}
           onRemoveCategory={onRemoveCategory}
         />
       </div>

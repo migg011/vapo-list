@@ -25,11 +25,11 @@ export interface ShareRoomDialogProps {
   roomId: string | null;
 
   /**
-   * Função para gerar link (usualmente do hook useShoppingList)
+   * Função para gerar link (usualmente do hook useListaDeCompras)
    * @param id - ID da sala
    * @returns URL completa do link
    */
-  generateInviteLink: (id: string) => string;
+  gerarLinkDeConvite: (id: string) => string;
 
   /**
    * Texto do botão trigger
@@ -60,14 +60,14 @@ export interface ShareRoomDialogProps {
  * Uso:
  * ```tsx
  * <ShareRoomDialog
- *   roomId={list.sharedListId}
- *   generateInviteLink={list.generateInviteLink}
+ *   roomId={list.idDaSala}
+ *   gerarLinkDeConvite={list.gerarLinkDeConvite}
  * />
  * ```
  */
 export function ShareRoomDialog({
   roomId,
-  generateInviteLink,
+  gerarLinkDeConvite,
   triggerLabel = "Compartilhar",
   variant = "icon",
   triggerClassName,
@@ -81,7 +81,7 @@ export function ShareRoomDialog({
   });
 
   // Gera link completo se room existe
-  const inviteLink = roomId ? generateInviteLink(roomId) : null;
+  const inviteLink = roomId ? gerarLinkDeConvite(roomId) : null;
 
   /**
    * Copia link para clipboard

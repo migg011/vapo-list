@@ -1,20 +1,20 @@
 import { useCallback, useMemo } from 'react';
 import type { Item, Category } from '@/types';
-import type { UseShoppingListResult } from './types';
+import type { ResultadoDaListaDeCompras } from './types';
 import { exportarListaDeComprasEmPdf } from '@/services/analises/exportacao';
-import { useFeedback } from '@/hooks/ui/useFeedback';
+import { useFeedback } from '@/ganchos/ui/useFeedback';
 
-export function useShoppingAppHandlers(list: UseShoppingListResult) {
+export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
   const { showSuccess, showError, showInfo } = useFeedback();
 
   const handleAdd = async (name: string, fallback: string, qty?: number) => {
-    const r = await list.addItem(name, fallback, qty);
+    const r = await list.adicionarItem(name, fallback, qty);
     if (r.kind === 'error') return r;
 
     if (r.kind === 'merged') {
       showSuccess(`+1 ${r.item.name}`);
     } else if (r.kind === 'added') {
-      const cat = list.categories.find((c: Category) => c.id === r.categoryId);
+      const cat = list.categorias.find((c: Category) => c.id === r.categoryId);
       const catName = cat?.name ?? r.categoryId;
       showSuccess(`${r.item.name} adicionado em ${catName}`);
     }
@@ -22,12 +22,12 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
   };
 
   const handleConfirmReset = async () => {
-    await list.resetAll();
+    await list.redefinirTudo();
     showSuccess('Lista zerada');
   };
 
   const handleCreateCategory = (name: string) => {
-    const id = list.addCategory(name);
+    const id = list.adicionarCategoria(name);
     if (id) {
       showSuccess('Categoria criada');
       return true;
@@ -37,18 +37,18 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
 
   const handleConfirmRemove = (item: Item | null) => {
     if (item) {
-      list.removeItem(item.id);
+      list.removerItem(item.id);
       showSuccess(`${item.name} removido`);
     }
   };
 
   const handleExportPDF = () => {
-    if (list.items.length === 0) {
+    if (list.itens.length === 0) {
       showInfo('Adicione itens antes de exportar');
       return;
     }
     try {
-      exportarListaDeComprasEmPdf(list.items, list.categories);
+      exportarListaDeComprasEmPdf(list.itens, list.categorias);
       showSuccess('PDF gerado');
     } catch {
       showError('Erro ao gerar PDF');
@@ -56,10 +56,10 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
   };
 
   const handleCopyCode = async () => {
-    if (!list.sharedListId) return;
+    if (!list.idDaSala) return;
     try {
-      await navigator.clipboard.writeText(list.sharedListId);
-      showSuccess(`Código ${list.sharedListId} copiado`);
+      await navigator.clipboard.writeText(list.idDaSala);
+      showSuccess(`Código ${list.idDaSala} copiado`);
     } catch {
       showError('Não foi possível copiar');
     }
@@ -70,7 +70,7 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     onSetClear: (data: { monthName: string }) => void,
     monthKey?: string,
   ) => {
-    const r = await list.finalizeCurrentMonth({ monthKey });
+    const r = await list.finalizarMesAtual({ monthKey });
     if (r.kind === 'future') {
       showInfo('Não é possível finalizar um mês futuro');
     } else if (r.kind === 'empty') {
@@ -84,12 +84,12 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
     } else if (r.kind === 'overwritten') {
       onSetClear({ monthName: r.record.monthName });
     } else if (r.kind === 'error') {
-      // Error toast already shown by useHistoryManagement
+      // Error toast already shown by useGestaoDoHistorico
     }
   };
 
   const handleConfirmOverwrite = async () => {
-    const r = await list.finalizeCurrentMonth({ force: true });
+    const r = await list.finalizarMesAtual({ force: true });
     if (r.kind === 'overwritten') {
       showSuccess(`${r.record.monthName} sobrescrito`);
     } else if (r.kind === 'error') {
@@ -98,45 +98,45 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
   };
 
   const handleConfirmClearAfterFinalize = async () => {
-    await list.clearAll();
+    await list.limparTudo();
     showSuccess('Lista limpa para o novo mês');
   };
 
   const handleRemoveHistoryRecord = (_id: string) => {
-    list.removeHistoryRecord(_id);
+    list.removerRegistroDoHistorico(_id);
     showSuccess('Registro removido');
   };
 
   const handleResetCustomCategories = () => {
-    list.resetCustomCategories();
-    list.resetPreferences();
+    list.redefinirCategoriasCustomizadas();
+    list.redefinirPreferencias();
     showSuccess('Preferências de categoria resetadas');
   };
 
   const handleRemoveCategory = (id: string) => {
-    list.removeCategory(id);
+    list.removerCategoria(id);
     showSuccess('Categoria removida');
   };
 
   const onRequestRemove = useCallback(() => {}, []);
 
   const itemHandlers = useMemo(() => ({
-    onToggleBought: list.toggleBought,
-    onToggleSkip: list.toggleSkip,
-    onUpdateQty: list.updateQty,
-    onRemove: list.removeItem,
+    onToggleBought: list.alternarComprado,
+    onToggleSkip: list.alternarIgnorado,
+    onUpdateQty: list.atualizarQuantidade,
+    onRemove: list.removerItem,
     onRequestRemove,
-    onChangeCategory: list.setItemCategory,
-    onUpdatePrice: list.updatePrice,
-    onUpdateName: list.updateItemName,
+    onChangeCategory: list.definirCategoriaDoItem,
+    onUpdatePrice: list.atualizarPreco,
+    onUpdateName: list.atualizarNomeDoItem,
   }), [
-    list.toggleBought,
-    list.toggleSkip,
-    list.updateQty,
-    list.removeItem,
-    list.setItemCategory,
-    list.updatePrice,
-    list.updateItemName,
+    list.alternarComprado,
+    list.alternarIgnorado,
+    list.atualizarQuantidade,
+    list.removerItem,
+    list.definirCategoriaDoItem,
+    list.atualizarPreco,
+    list.atualizarNomeDoItem,
     onRequestRemove,
   ]);
 

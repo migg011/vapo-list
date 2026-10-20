@@ -15,7 +15,7 @@ export interface ResultadoDaCategorizacao {
 /**
  * Entrada de preferência do usuário por nome de item.
  * `categoryId`, `count` e `lastUsed` são campos PERSISTIDOS no doc da sala
- * (`categorizationPreferences`) — mudam na fase 14, junto com a migração.
+ * (`preferenciasDeCategorizacao`) — mudam na fase 14, junto com a migração.
  */
 export interface EntradaDePreferenciaDoUsuario {
   categoryId: string;

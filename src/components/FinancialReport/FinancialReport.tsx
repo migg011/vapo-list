@@ -4,10 +4,10 @@ import styles from './FinancialReport.module.css';
 
 interface FinancialReportProps {
   stats: ShoppingStats;
-  categoryReports: CategoryReport[];
+  relatoriosPorCategoria: CategoryReport[];
 }
 
-export default function FinancialReport({ stats, categoryReports }: FinancialReportProps) {
+export default function FinancialReport({ stats, relatoriosPorCategoria }: FinancialReportProps) {
   return (
     <section className={styles.section}>
       <div className={styles.highlightCard}>
@@ -21,13 +21,13 @@ export default function FinancialReport({ stats, categoryReports }: FinancialRep
       <div className={styles.categorySection}>
         <h3 className={styles.sectionTitle}>Resumo por Categoria</h3>
 
-        {categoryReports.length === 0 ? (
+        {relatoriosPorCategoria.length === 0 ? (
           <div className={styles.emptyState}>
             Sem itens na lista — adicione algo para ver o resumo.
           </div>
         ) : (
           <ul className={styles.categoryList}>
-            {categoryReports.map((r) => (
+            {relatoriosPorCategoria.map((r) => (
               <li key={r.categoryId} className={styles.categoryItem}>
                 <div className={styles.categoryLeft}>
                   <span

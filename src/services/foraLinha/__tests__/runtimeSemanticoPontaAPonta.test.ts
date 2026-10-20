@@ -17,7 +17,7 @@ import type { EntradaDoDicionarioSemantico } from "@/services/semantico/tipos";
 // ===== Mocks — APENAS na fronteira Firestore + Conexão =====
 
 const mockConnectionState = vi.hoisted(() => ({
-  isOnline: false,
+  estaOnline: false,
   firestoreReachable: false,
   lastOnlineAt: null as number | null,
   lastOfflineAt: null as number | null,
@@ -84,7 +84,7 @@ vi.mock("firebase/firestore", () => ({
 
 vi.mock("@/services/foraLinha/conexao", () => ({
   obterEstadoDaConexao: () => ({ ...mockConnectionState }),
-  firestoreEstaAcessivel: () => mockConnectionState.isOnline && mockConnectionState.firestoreReachable,
+  firestoreEstaAcessivel: () => mockConnectionState.estaOnline && mockConnectionState.firestoreReachable,
   aoMudarDeConexao: vi.fn(() => () => {}),
   verificarConexao: vi.fn(),
 }));
@@ -143,13 +143,13 @@ function makeEntry(overrides: Partial<EntradaDoDicionarioSemantico> = {}): Entra
 }
 
 function setOnline(): void {
-  mockConnectionState.isOnline = true;
+  mockConnectionState.estaOnline = true;
   mockConnectionState.firestoreReachable = true;
   mockConnectionState.lastOnlineAt = Date.now();
 }
 
 function setOffline(): void {
-  mockConnectionState.isOnline = false;
+  mockConnectionState.estaOnline = false;
   mockConnectionState.firestoreReachable = false;
   mockConnectionState.lastOfflineAt = Date.now();
 }

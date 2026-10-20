@@ -86,7 +86,7 @@ function poll(): void {
 
 async function drainQueue(): Promise<void> {
   const conn = obterEstadoDaConexao();
-  if (!conn.isOnline || !conn.firestoreReachable) return;
+  if (!conn.estaOnline || !conn.firestoreReachable) return;
 
   const pending = await obterQuantidadeDePendentes();
   if (pending === 0) return;

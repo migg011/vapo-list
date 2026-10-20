@@ -282,11 +282,11 @@ describe('Cenários distribuídos', () => {
     }
   });
 
-  it('clearAll concorrendo com replay: replay descartado', () => {
+  it('limparTudo concorrendo com replay: replay descartado', () => {
     let item = criarItem({ authorityVersion: 10 });
-    // Item foi deletado por clearAll
+    // Item foi deletado por limparTudo
     item = { ...item, status: 'pending', qty: 0, authorityVersion: 0 };
-    // Força a versão para simular que clearAll removeu e recriou
+    // Força a versão para simular que limparTudo removeu e recriou
 
     // Replay antigo tenta reaplicar
     const patchDeReplay = criarPatch({
