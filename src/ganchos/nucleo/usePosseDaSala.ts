@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS } from "@/servicos/persistencia/caminhos";
-import { cascadeDeleteRoom } from "@/servicos/roomCleanup.service";
+import { excluirSalaEmCascata } from "@/servicos/salas/limpezaDaSala";
 
 export function usePosseDaSala(
   idDaSala: string | null,
@@ -41,9 +41,9 @@ export function usePosseDaSala(
     setIsDeleting(true);
 
     try {
-      const result = await cascadeDeleteRoom(idDaSala);
-      if (!result.success) {
-        console.error("[RoomOwnership] Delete failed:", result.error);
+      const result = await excluirSalaEmCascata(idDaSala);
+      if (!result.sucesso) {
+        console.error("[PosseDaSala] Falha ao excluir a sala:", result.erro);
         return false;
       }
       localStorage.removeItem("sharedListId");

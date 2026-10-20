@@ -556,6 +556,12 @@ domínio semântico inteiro.
   desde a fase 8 (`@/lib/utils`, `@/lib`, `@/hooks` e `src/index.css` não
   existem mais). Agora aponta para `@/componentes`, `@/utilitarios/classes`,
   `@/biblioteca`, `@/ganchos` e `src/estilos/tema.css`.
+- **A raiz de `servicos/` ficou só com pastas de domínio:** o
+  `src/servicos/roomCleanup.service.ts` virou
+  `src/servicos/salas/limpezaDaSala.ts`, com os identificadores traduzidos
+  (`cascadeDeleteRoom` → `excluirSalaEmCascata`, `CascadeDeleteResult` →
+  `ResultadoDaExclusaoEmCascata`, `success`/`error` → `sucesso`/`erro`,
+  `listId` → `idDaSala`).
 
 ### Fase 9 — ganchos (✅ 20/10/2026)
 

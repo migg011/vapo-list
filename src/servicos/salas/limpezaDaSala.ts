@@ -1,0 +1,56 @@
+import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
+import { db } from "@/biblioteca/firebase";
+import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO } from "@/servicos/persistencia/caminhos";
+
+const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO] as const;
+
+const LIMITE_DE_LOTE = 500;
+
+async function excluirSubcolecaoEmLotes(
+  idDaSala: string,
+  nomeDaSubcolecao: string,
+): Promise<void> {
+  if (!db) throw new Error('Firestore não inicializado');
+  while (true) {
+    const snap = await getDocs(
+      collection(db, ...segmentosDaSubcolecao(idDaSala, nomeDaSubcolecao)),
+    );
+    if (snap.empty) return;
+
+    const batch = writeBatch(db);
+    let quantidade = 0;
+
+    for (const docSnap of snap.docs) {
+      if (quantidade >= LIMITE_DE_LOTE) break;
+      batch.delete(docSnap.ref);
+      quantidade++;
+    }
+
+    await batch.commit();
+
+    if (quantidade < LIMITE_DE_LOTE) return;
+  }
+}
+
+export interface ResultadoDaExclusaoEmCascata {
+  sucesso: boolean;
+  erro?: string;
+}
+
+export function excluirSalaEmCascata(idDaSala: string): Promise<ResultadoDaExclusaoEmCascata> {
+  return (async () => {
+    try {
+      if (!db) throw new Error('Firestore não inicializado');
+      for (const nomeDaSubcolecao of SUBCOLECOES) {
+        await excluirSubcolecaoEmLotes(idDaSala, nomeDaSubcolecao);
+      }
+
+      await deleteDoc(doc(db, COLECAO_SALAS, idDaSala));
+      return { sucesso: true };
+    } catch (err) {
+      const mensagem = err instanceof Error ? err.message : "Erro desconhecido ao excluir sala";
+      console.error("[LimpezaDaSala] Falha ao excluir a sala em cascata:", mensagem, err);
+      return { sucesso: false, erro: mensagem };
+    }
+  })();
+}
