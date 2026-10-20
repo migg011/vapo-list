@@ -365,6 +365,57 @@ domínio semântico inteiro.
   mensagem do commit precisa dizer **o que o teste cobria além do código removido** —
   a auditoria de fases passa a ser a única forma de recuperar a cobertura.
 
+### Fase 7 — ean / análises (✅ 20/10/2026)
+
+- **Nova pasta `services/ean/`:** `constantes.ts` (`PADRAO_DE_EAN`,
+  `PADRAO_DE_EAN_NO_INICIO`, `PADRAO_SOMENTE_DIGITOS`), `extracao.ts`
+  (`extrairEan`, `removerEanDoInicio`, `removerEanDoTexto`), `sanitizacaoDeNome.ts`
+  (`sanitizarNomeDeProduto`) e `busca.ts` (`buscarPorEan`). O termo `ean` é da
+  lista fechada (§2) e **não** foi traduzido.
+- **Nova pasta `services/analises/`:** `calculos.ts` (`calcularSubtotalDoItem`,
+  `calcularEstatisticasDaLista`, `agruparItensPorCategoria`,
+  `gerarRelatorioPorCategoria`), `exportacao.ts` (`exportarListaDeComprasEmPdf`,
+  `exportarHistoricoEmPdf`) e `tipos.ts` (`GrupoDeItensPorCategoria`,
+  `ItemParaRelatorio`).
+- **Renomes:** `services/ExportService.ts` → `analises/exportacao.ts`
+  (`exportShoppingListPDF` → `exportarListaDeComprasEmPdf`, `exportHistoryPDF`
+  → `exportarHistoricoEmPdf`) · `utils/sanitizeProductName.ts` →
+  `ean/sanitizacaoDeNome.ts` (`sanitizeProductName` → `sanitizarNomeDeProduto`) ·
+  `utils/data/guessCategory.ts` → `categorizacao/chaveDeCategoria.ts`
+  (`categoryKey` → `chaveDeCategoria`) · `extractEan` → `extrairEan` ·
+  `removeLeadingEan` → `removerEanDoInicio` · `buscarPorEan` (vinha do dicionário
+  semântico) → `ean/busca.ts` · `semantico/dicionario.ts` passou a expor
+  `buscarNaCamadaL1PorEan` e `promoverEntradaParaCamadaL1`.
+- **DRY — padrão de EAN (6 → 1):** `/^\d{8,14}$/` estava replicado em
+  `semantico/constantes.ts`, `semantico/utilitariosDeTexto.ts`,
+  `nfce/analisarHtmlDaNfce.ts`, `nfce/converterItensDaNfce.ts` e
+  `nfce/normalizarNomeDaNfce.ts` (mais a variante `^\d{8,14}\s+` em
+  `utils/sanitizeProductName.ts`). Agora há um só, em `ean/constantes.ts`.
+- **DRY — cálculo do subtotal (4 → 1):** o cálculo de `spent`/`projected` estava
+  replicado em `useShoppingListStats` (dois blocos), `ExportService` (dois
+  blocos) e no `exportHistoryPDF`. As cópias **divergiam**: o `ExportService`
+  exigia `totalPrice >= 0` e o `useShoppingListStats` não — um item com total
+  negativo mostrava **total diferente no PDF e na tela**. A fonte única
+  (`analises/calculos.ts`) adota a regra da invariante do domínio
+  (`sanePrecoTotal` rejeita total negativo), então a **tela** é que estava errada.
+- **Código morto removido:** `guessCategory` + `CATEGORY_DICTIONARY` (~200 linhas
+  de motor de categorização que nunca entrou em produção) · `ehEan` (só o teste
+  consumia) · o campo `ParsedItem.ean` (gravado pelo conversor da NFC-e, lido por
+  ninguém) · `src/utils/data/` e `src/utils/sanitizeProductName.ts` (movidos).
+- **Dependência de rede removida dos testes:** 4 arquivos de teste usavam a
+  fronteira real do Firestore, contra o AGENTS §10 ("nunca depender de ambiente
+  online"). `semantico.test.ts` gastava 7,3s esperando a rede; com o mock,
+  34ms. Mesma correção em `integracao.test.ts` (9,8s → 29ms),
+  `conversorDaNfce.test.ts` (8,8s → 116ms) e `destrutivoDaNfce.test.ts`
+  (9,5s → 325ms).
+- **Dívida da fase 5 quitada:** `normalizarNomeDaNfce.ts` e
+  `converterItensDaNfce.ts` ainda tinham internos em inglês (`ACRONYMS`,
+  `UNIT_MAP`, `isInvisible`, `stripNoise`, `capitalizeToken`, `lo`/`hi`/`ch`…);
+  renomeados para PT-BR conforme o §1.8 ("um domínio nasce limpo").
+- **Lição:** duas normalizações de nome com semânticas diferentes
+  (`chaveDeCategoria` e `normalizarChave`) só podem ser unificadas com janela de
+  migração — a chave do mapa de preferências já gravado no Firestore mudaria.
+
 ## 6. Como propor um nome novo
 
 1. PT-BR, sem acento, segue o padrão do §1.
