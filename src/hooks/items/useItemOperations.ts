@@ -19,7 +19,7 @@ import { executeChunkedBatch } from "@/lib/batchUtils";
 import { escreverNoFirestore } from "@/services/foraLinha/escritaNoFirestore";
 import { marcarInstante } from "@/services/foraLinha/serializador";
 import { categorizar } from "@/services/categorizacao/categorizador";
-import { categoryKey } from "@/utils/data/guessCategory";
+import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
 import { validateItemName, sanitizePrice, PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/utils/validation/validateItemName";
 import { createItemPayload } from "@/utils/validation/firestorePayloadValidator";
 import { STATUS_DO_ITEM } from "@/constants/categories";
@@ -183,7 +183,7 @@ export function useItemOperations(
         ? normalized.nomeCanonico.split(" ").map(titleCase).join(" ")
         : cleanName;
 
-      const userPref = customCategories[categoryKey(displayName) ?? ''];
+      const userPref = customCategories[chaveDeCategoria(displayName) ?? ''];
       const guessed = userPref ?? categorizar(displayName, categorizationPreferences).categoryId;
       const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
       const categoryId = rawCategoryId.toLowerCase();

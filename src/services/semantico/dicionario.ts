@@ -2,7 +2,7 @@ import type { EntradaDoDicionarioSemantico, ResultadoDaBuscaSemantica } from "./
 import { gerarFingerprintComoTexto } from "./fingerprint";
 import { registrarMetricaSemantica } from "./metricas";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
-import { buscarNoFirestore, buscarNoFirestorePorEan, atualizarOuInserirNoFirestore } from "./repositorio";
+import { buscarNoFirestore, atualizarOuInserirNoFirestore } from "./repositorio";
 
 type DictionaryObserver = (entrada: EntradaDoDicionarioSemantico) => void;
 const observers: DictionaryObserver[] = [];
@@ -153,30 +153,25 @@ export function limparObservadores(): void {
   observers.length = 0;
 }
 
-export async function buscarPorEan(ean: string): Promise<EntradaDoDicionarioSemantico | null> {
-  const sanitized = ean.replace(/\D/g, '');
-  if (sanitized.length < 8) return null;
-
+/**
+ * Procura na camada L1 (cache em memória) a entrada que registra o EAN informado.
+ * Usado pelo domínio de EAN, que orquestra a busca completa.
+ */
+export function buscarNaCamadaL1PorEan(ean: string): EntradaDoDicionarioSemantico | null {
+  const sanitizado = ean.replace(/\D/g, '');
   for (const [, l1] of l1Cache) {
-    if (l1.entrada.eans?.some((e) => e.replace(/\D/g, '') === sanitized)) {
+    if (l1.entrada.eans?.some((e) => e.replace(/\D/g, '') === sanitizado)) {
       l1.lastAccessed = Date.now();
       l1.accessCount++;
-      registrarMetricaSemantica("lookup:ean:hit:l1", { ean: sanitized });
       return l1.entrada;
     }
   }
-
-  if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
-    const l2 = await buscarNoFirestorePorEan(sanitized);
-    if (l2) {
-      promoteToL1(l2.canonicalFingerprint, l2);
-      registrarMetricaSemantica("lookup:ean:hit:l2", { ean: sanitized });
-      return l2;
-    }
-  }
-
-  registrarMetricaSemantica("lookup:ean:miss", { ean: sanitized });
   return null;
+}
+
+/** Traz uma entrada vinda da camada L2 para o cache L1. */
+export function promoverEntradaParaCamadaL1(entrada: EntradaDoDicionarioSemantico): void {
+  promoteToL1(entrada.canonicalFingerprint, entrada);
 }
 
 export function obterEstatisticasDoDicionario(): { l1Size: number; maxL1: number } {

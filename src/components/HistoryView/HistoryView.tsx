@@ -3,7 +3,7 @@ import { Trophy, Eye } from 'lucide-react';
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from './MonthDetailModal';
-import { exportHistoryPDF } from '@/services/ExportService';
+import { exportarHistoricoEmPdf } from '@/services/analises/exportacao';
 
 interface HistoryViewProps {
   history: HistoryRecord[];
@@ -24,7 +24,7 @@ export default function HistoryView({ history, onRemoveRecord }: HistoryViewProp
   };
 
   const handleExport = (record: HistoryRecord) => {
-    exportHistoryPDF(record, []);
+    exportarHistoricoEmPdf(record, []);
   };
 
   const previousRecord = useMemo(() => {

@@ -161,5 +161,4 @@ export const PADROES_DE_VOLUME: Array<{ pattern: RegExp; value: (m: RegExpMatchA
   { pattern: /(\d+)\s*(un|und|unid|unidade|unidades)\b/i, value: (m) => `${m[1]}un` },
 ];
 
-export const PADRAO_DE_EAN = /^\d{8,14}$/;
 export const PADRAO_SOMENTE_NUMEROS = /^\d+$/;

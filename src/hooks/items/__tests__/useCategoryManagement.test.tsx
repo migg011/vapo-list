@@ -3,7 +3,7 @@
  * addCategory case-insensitive e setItemCategory com updater funcional.
  *
  * Mocks na fronteira (firebase/firestore, escreverNoFirestore, toasts, prefs);
- * lógica de derivação (categoryKey, CATEGORIAS_PADRAO) é REAL.
+ * lógica de derivação (chaveDeCategoria, CATEGORIAS_PADRAO) é REAL.
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -53,7 +53,7 @@ vi.mock("@/hooks/firebase/useUserPreferences", () => ({
 }));
 
 import { useCategoryManagement } from "../useCategoryManagement";
-import { categoryKey } from "@/utils/data/guessCategory";
+import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
 
 const SALA = "LISTA-1";
 
@@ -193,7 +193,7 @@ describe("Fluxo 3 — useCategoryManagement", () => {
     // ela preserva as demais chaves e sobrescreve APENAS a do item.
     expect(onSetCustomCategories).toHaveBeenCalledTimes(1);
     const updater = onSetCustomCategories.mock.calls[0][0] as (prev: Record<string, string>) => Record<string, string>;
-    const key = categoryKey("Item itA"); // "item ita" — chave real de derivação
+    const key = chaveDeCategoria("Item itA"); // "item ita" — chave real de derivação
     const next = updater({ [key]: "mercado", "outro": "bebidas" });
     expect(next[key]).toBe("padaria");
     expect(next["outro"]).toBe("bebidas");

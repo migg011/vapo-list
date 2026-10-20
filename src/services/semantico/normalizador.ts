@@ -6,8 +6,8 @@ import {
   PALAVRAS_DE_PARADA,
   TOKENS_DE_RUIDO,
   PADROES_DE_VOLUME,
-  PADRAO_DE_EAN,
 } from "./constantes";
+import { PADRAO_DE_EAN } from "@/services/ean/constantes";
 import { removerAcentos, removerCaracteresInvisiveis } from "./utilitariosDeTexto";
 
 const NORM_BRAND: Record<string, string> = {};

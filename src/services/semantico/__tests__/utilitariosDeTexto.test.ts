@@ -3,7 +3,6 @@ import {
   removerAcentos,
   removerCaracteresInvisiveis,
   recolherEspacosEmBranco,
-  ehEan,
 } from "../utilitariosDeTexto";
 
 describe("utilitarios de texto", () => {
@@ -44,22 +43,6 @@ describe("utilitarios de texto", () => {
 
     it("remove os espacos das pontas", () => {
       expect(recolherEspacosEmBranco("  Leite Integral  ")).toBe("Leite Integral");
-    });
-  });
-
-  describe("ehEan", () => {
-    it("reconhece um codigo de 8 a 14 digitos", () => {
-      expect(ehEan("12345678")).toBe(true);
-      expect(ehEan("1234567890123")).toBe(true);
-    });
-
-    it("rejeita um codigo com tamanho invalido", () => {
-      expect(ehEan("1234567")).toBe(false);
-      expect(ehEan("123456789012345")).toBe(false);
-    });
-
-    it("rejeita um codigo com letras", () => {
-      expect(ehEan("1234567a")).toBe(false);
     });
   });
 });

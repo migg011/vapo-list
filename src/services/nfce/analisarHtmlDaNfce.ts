@@ -1,8 +1,9 @@
 import { converterNumeroBrasileiro, removerHtml, deduplicarPorChave, acumularPorNome } from "./utilitarios";
 import { QUANTIDADE_MAXIMA } from "./constantes";
+import { PADRAO_DE_EAN } from "@/services/ean/constantes";
 import type { ProdutoDaNfce } from "./tipos";
 
-const EAN_RE = /^\d{8,14}$/;
+
 const ITEM_NUM_RE = /^\d{1,3}$/;
 const ONLY_NUM_RE = /^\d+$/;
 const BRAZILIAN_PRICE_RE = /^-?\d{1,3}(?:\.\d{3})*(?:,\d{2})$/;
@@ -70,7 +71,7 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
       numero <= 9999 &&
       val.trim() === String(Math.round(numero))
     ) {
-      if (EAN_RE.test(val.trim()) || ITEM_NUM_RE.test(val.trim())) continue;
+      if (PADRAO_DE_EAN.test(val.trim()) || ITEM_NUM_RE.test(val.trim())) continue;
       qtyIdx = i;
       continue;
     }

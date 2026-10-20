@@ -3,7 +3,7 @@ import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2, Aler
 import { formatBRL } from '@/utils/formatting/formatCurrency';
 import type { HistoryRecord } from '@/types';
 import { MonthDetailModal } from '../HistoryView/MonthDetailModal';
-import { exportHistoryPDF } from '@/services/ExportService';
+import { exportarHistoricoEmPdf } from '@/services/analises/exportacao';
 import MonthPickerDialog from '../MonthPickerDialog/MonthPickerDialog';
 import {
   Popover,
@@ -66,7 +66,7 @@ export default function FinalizeMonthView({
   };
 
   const handleExport = (record: HistoryRecord) => {
-    exportHistoryPDF(record, []);
+    exportarHistoricoEmPdf(record, []);
   };
 
   const previousRecord = useMemo(() => {

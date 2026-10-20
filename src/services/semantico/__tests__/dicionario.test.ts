@@ -8,7 +8,6 @@ import {
   obterTodasAsEntradasDaCamada1,
   limparDicionario,
   limparObservadores,
-  buscarPorEan,
   obterEstatisticasDoDicionario,
 } from "../dicionario";
 import { definirBandeira, reiniciarBandeiras } from "../bandeirasDeFuncionalidade";
@@ -69,46 +68,6 @@ describe("consultas da camada L1 do dicionario", () => {
 
       expect(estatisticas.maxL1).toBe(500);
     });
-  });
-});
-
-describe("busca por EAN no dicionario", () => {
-  beforeEach(() => {
-    reiniciarBandeiras();
-    definirBandeira("HABILITAR_DICIONARIO_NO_FIRESTORE", false);
-    limparDicionario();
-    limparObservadores();
-    limparMetricasSemanticas();
-  });
-
-  it("encontra a entrada cujo EAN foi registrado", async () => {
-    const entrada = registrarAPartirDoBruto("ARROZ TIO JOAO 5KG", "graos", "Graos");
-    atualizarOuInserirEntrada({ ...entrada, eans: ["7891000315507"] });
-
-    const encontrada = await buscarPorEan("7891000315507");
-
-    expect(encontrada?.categoryId).toBe("graos");
-  });
-
-  it("ignora os separadores do EAN informado", async () => {
-    const entrada = registrarAPartirDoBruto("ARROZ TIO JOAO 5KG", "graos", "Graos");
-    atualizarOuInserirEntrada({ ...entrada, eans: ["7891000315507"] });
-
-    const encontrada = await buscarPorEan("78910-00315-507");
-
-    expect(encontrada?.categoryId).toBe("graos");
-  });
-
-  it("devolve nulo para um EAN desconhecido", async () => {
-    const encontrada = await buscarPorEan("0000000000000");
-
-    expect(encontrada).toBeNull();
-  });
-
-  it("devolve nulo para um EAN curto demais", async () => {
-    const encontrada = await buscarPorEan("1234");
-
-    expect(encontrada).toBeNull();
   });
 });
 

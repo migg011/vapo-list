@@ -1,4 +1,25 @@
-import { describe, it, expect } from "vitest";
+import { vi, describe, it, expect } from "vitest";
+
+// A fronteira do Firestore é mockada: sem isso o teste dependia de rede
+// real (AGENTS §10 — "nunca depender de ambiente online") e podia estourar
+// o tempo limite quando a máquina estava carregada.
+vi.mock("@/lib/firebase", () => ({
+  getDb: () => ({}),
+  db: {},
+}));
+
+vi.mock("firebase/firestore", () => ({
+  doc: () => ({}),
+  getDoc: vi.fn(async () => ({ exists: () => false, data: () => undefined })),
+  setDoc: vi.fn(async () => {}),
+  collection: () => ({}),
+  query: () => ({}),
+  where: () => ({}),
+  orderBy: () => ({}),
+  limit: () => ({}),
+  serverTimestamp: () => "SERVER_TS",
+}));
+
 import { validarQrCodeDaNfce } from "@/services/nfce/validarNfce";
 import { normalizarUrlDaNfce } from "@/services/nfce/utilitarios";
 import { analisarItensDaNfce } from "@/services/nfce/analisarHtmlDaNfce";

@@ -5,7 +5,8 @@ import type { ProdutoDaNfce } from "./tipos";
 import type { ParsedItem } from "@/lib/parseSimpleList";
 import { deduplicarPorChave, removerHtml } from "./utilitarios";
 import { chaveDeDeduplicacaoDaNfce } from "./normalizarNomeDaNfce";
-import { sanitizeProductName } from "@/utils/sanitizeProductName";
+import { sanitizarNomeDeProduto } from "@/services/ean/sanitizacaoDeNome";
+import { extrairEan } from "@/services/ean/extracao";
 import { funcionalidadeEstaAtiva } from "../semantico/bandeirasDeFuncionalidade";
 import { normalizarNomeDeProduto } from "../semantico/normalizador";
 import { buscarSemantica, registrarAPartirDoBruto } from "../semantico/dicionario";
@@ -15,10 +16,8 @@ import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
 import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 
-const EAN_RE = /^\d{8,14}$/;
-
-function sanitizeRawName(raw: string): string {
-  return removerHtml(raw)
+function sanitizarNomeBruto(nomeBruto: string): string {
+  return removerHtml(nomeBruto)
     .normalize("NFC")
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
@@ -26,53 +25,47 @@ function sanitizeRawName(raw: string): string {
     .trim();
 }
 
-function buildRawPrices(unitPrice: unknown, totalPrice: unknown): number[] {
-  const prices: number[] = [];
-  if (typeof unitPrice === "number" && Number.isFinite(unitPrice)) {
-    prices.push(unitPrice);
+function montarPrecosBrutos(precoUnitario: unknown, precoTotal: unknown): number[] {
+  const precos: number[] = [];
+  if (typeof precoUnitario === "number" && Number.isFinite(precoUnitario)) {
+    precos.push(precoUnitario);
   }
   if (
-    totalPrice !== undefined &&
-    totalPrice !== null &&
-    typeof totalPrice === "number" &&
-    Number.isFinite(totalPrice)
+    precoTotal !== undefined &&
+    precoTotal !== null &&
+    typeof precoTotal === "number" &&
+    Number.isFinite(precoTotal)
   ) {
-    prices.push(totalPrice);
+    precos.push(precoTotal);
   }
-  return prices;
+  return precos;
 }
 
 export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<ParsedItem[]> {
-  const normalized = items.map((item) => ({
+  const normalizados = items.map((item) => ({
     ...item,
-    rawName: sanitizeRawName(item.name),
-    name: sanitizeProductName(item.name),
+    rawName: sanitizarNomeBruto(item.name),
+    name: sanitizarNomeDeProduto(item.name),
   }));
 
-  const validItems = normalized.filter(
+  const itensValidos = normalizados.filter(
     (item) => item.name.length >= 2
   );
 
-  const deduped = deduplicarPorChave(validItems, (item) =>
+  const semDuplicatas = deduplicarPorChave(itensValidos, (item) =>
     chaveDeDeduplicacaoDaNfce(item.name)
   );
 
-  const useSemantic = funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO");
+  const usarSemantico = funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO");
 
-  function extractEan(rawName: string): string | undefined {
-    const firstToken = rawName.split(/\s+/)[0];
-    if (firstToken && EAN_RE.test(firstToken)) return firstToken;
-    return undefined;
-  }
-
-  async function registerEanMapping(ean: string, productName: string): Promise<void> {
+  async function registrarMapeamentoDeEan(ean: string, nomeDoProduto: string): Promise<void> {
     try {
-      const lookup = await buscarSemantica(productName);
-      if (lookup.acerto && lookup.entrada) {
-        if (!lookup.entrada.eans) lookup.entrada.eans = [];
-        if (!lookup.entrada.eans.includes(ean)) {
-          lookup.entrada.eans = [...lookup.entrada.eans, ean];
-          atualizarOuInserirEntrada(lookup.entrada);
+      const busca = await buscarSemantica(nomeDoProduto);
+      if (busca.acerto && busca.entrada) {
+        if (!busca.entrada.eans) busca.entrada.eans = [];
+        if (!busca.entrada.eans.includes(ean)) {
+          busca.entrada.eans = [...busca.entrada.eans, ean];
+          atualizarOuInserirEntrada(busca.entrada);
         }
       }
     } catch {
@@ -80,14 +73,14 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
     }
   }
 
-  const result: ParsedItem[] = [];
+  const resultado: ParsedItem[] = [];
 
-  for (const item of deduped) {
-    const rawName = (item as ProdutoDaNfce & { rawName: string }).rawName;
-    const ean = extractEan(rawName);
+  for (const item of semDuplicatas) {
+    const nomeBruto = (item as ProdutoDaNfce & { rawName: string }).rawName;
+    const ean = extrairEan(nomeBruto);
 
     if (ean) {
-      registerEanMapping(ean, item.name);
+      registrarMapeamentoDeEan(ean, item.name);
     }
 
     // Preços negativos (descontos, impostos, taxas de serviço): passam direto
@@ -97,74 +90,73 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
       (item.totalPrice !== undefined && item.totalPrice !== null && Number.isFinite(item.totalPrice) && item.totalPrice < 0 &&
        (item.price === undefined || item.price === null))
     ) {
-      const effectivePrice = item.price ?? item.totalPrice!;
-      const catId = categorizarParaId(item.name);
-      result.push({
+      const precoEfetivo = item.price ?? item.totalPrice!;
+      const idDaCategoria = categorizarParaId(item.name);
+      resultado.push({
         name: item.name,
-        rawName,
-        ean,
+        rawName: nomeBruto,
         qty: 1,
-        price: effectivePrice,
-        totalPrice: effectivePrice,
-        rawPrices: [effectivePrice],
-        categoryId: catId,
+        price: precoEfetivo,
+        totalPrice: precoEfetivo,
+        rawPrices: [precoEfetivo],
+        categoryId: idDaCategoria,
       });
       continue;
     }
 
-    const validation = validateFinancialItem(
+    const validacao = validateFinancialItem(
       item.price ?? undefined,
       item.qty
     );
-    if (!validation.valid) continue;
+    if (!validacao.valid) continue;
 
-    const rawPrices = buildRawPrices(item.price, item.totalPrice);
+    const precosBrutos = montarPrecosBrutos(item.price, item.totalPrice);
 
-    const inferred = inferirValoresFinanceiros({
+    const inferido = inferirValoresFinanceiros({
       name: item.name,
-      qty: validation.qty,
-      rawPrices,
-      price: validation.price ?? undefined,
+      qty: validacao.qty,
+      rawPrices: precosBrutos,
+      price: validacao.price ?? undefined,
       preferirInferenciaDeTotal: true,
     });
 
-    const categoryId = categorizarParaId(item.name);
+    const idDaCategoria = categorizarParaId(item.name);
 
-    let canonicalName = item.name;
-    let displayName = item.name;
-    let resolvedCategoryId = categoryId;
-    let resolvedCategoryLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? CATEGORIA_DE_RESERVA;
-    let semantic: ParsedItem["semantic"] | undefined = undefined;
+    let nomeCanonico = item.name;
+    let nomeDeExibicao = item.name;
+    let idDaCategoriaResolvido = idDaCategoria;
+    let rotuloDaCategoriaResolvido = CATEGORIAS_PADRAO.find((c) => c.id === idDaCategoria)?.name ?? CATEGORIA_DE_RESERVA;
+    let semantico: ParsedItem["semantic"] | undefined = undefined;
 
-    if (useSemantic) {
+    if (usarSemantico) {
       try {
-        const normalized = await normalizarNomeDeProduto(item.name);
-        if (normalized && normalized.nomeCanonico) {
-          canonicalName = normalized.nomeCanonico;
+        const normalizado = await normalizarNomeDeProduto(item.name);
+        if (normalizado && normalizado.nomeCanonico) {
+          nomeCanonico = normalizado.nomeCanonico;
           // Exibição separa número da unidade e a minúscula ("5 kg");
           // o canonical permanece compacto ("5kg") para o fingerprint estável.
-          displayName = sanitizeProductName(canonicalName);
-          if (normalized.categoryId) {
-            resolvedCategoryId = normalized.categoryId;
-            resolvedCategoryLabel = normalized.categoryLabel ?? resolvedCategoryLabel;
+          nomeDeExibicao = sanitizarNomeDeProduto(nomeCanonico);
+          if (normalizado.categoryId) {
+            idDaCategoriaResolvido = normalizado.categoryId;
+            rotuloDaCategoriaResolvido = normalizado.categoryLabel ?? rotuloDaCategoriaResolvido;
           }
         }
       } catch {
         registrarMetricaSemantica("pipeline:normalize:error");
       }
 
-      const lookup = await buscarSemantica(canonicalName).catch(() => ({ acerto: false, entrada: null, fingerprint: "" }));
+      const busca = await buscarSemantica(nomeCanonico).catch(() => ({ acerto: false, entrada: null, fingerprint: "" }));
 
-      if (lookup.acerto && lookup.entrada) {
-        if (ean && (!lookup.entrada.eans || !lookup.entrada.eans.includes(ean))) {
-          if (!lookup.entrada.eans) lookup.entrada.eans = [];
-          lookup.entrada.eans = [...lookup.entrada.eans, ean];
-          atualizarOuInserirEntrada(lookup.entrada);
+      if (busca.acerto && busca.entrada) {
+        if (ean && (!busca.entrada.eans || !busca.entrada.eans.includes(ean))) {
+          if (!busca.entrada.eans) busca.entrada.eans = [];
+          busca.entrada.eans = [...busca.entrada.eans, ean];
+          atualizarOuInserirEntrada(busca.entrada);
         }
-        registrarMetricaSemantica("pipeline:hit", { fingerprint: lookup.fingerprint });
+        registrarMetricaSemantica("pipeline:hit", { fingerprint: busca.fingerprint });
       } else {
-        const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === categoryId)?.name ?? CATEGORIA_DE_RESERVA;
-        const entrada = registrarAPartirDoBruto(canonicalName, categoryId, catLabel, "heuristic", false);
+        const rotuloDaCategoria = CATEGORIAS_PADRAO.find((c) => c.id === idDaCategoria)?.name ?? CATEGORIA_DE_RESERVA;
+        const entrada = registrarAPartirDoBruto(nomeCanonico, idDaCategoria, rotuloDaCategoria, "heuristic", false);
         if (ean) {
           if (!entrada.eans) entrada.eans = [];
           if (!entrada.eans.includes(ean)) {
@@ -172,47 +164,46 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Pars
             atualizarOuInserirEntrada(entrada);
           }
         }
-        registrarMetricaSemantica("pipeline:miss:registered", { fingerprint: lookup.fingerprint });
+        registrarMetricaSemantica("pipeline:miss:registered", { fingerprint: busca.fingerprint });
       }
 
       // Persistir mapeamento rawName → displayName + category no product_mappings
       // para que normalizedName() encontre cache completo no próximo processamento
-      if (displayName && displayName !== item.name) {
-        salvarMapeamentoDeProduto(item.name, displayName, resolvedCategoryId, resolvedCategoryLabel).catch(() => {});
+      if (nomeDeExibicao && nomeDeExibicao !== item.name) {
+        salvarMapeamentoDeProduto(item.name, nomeDeExibicao, idDaCategoriaResolvido, rotuloDaCategoriaResolvido).catch(() => {});
       }
 
-      semantic = {
+      semantico = {
         canonicalFingerprint: "",
-        canonicalName,
-        displayName,
-        categoryLabel: resolvedCategoryLabel,
+        canonicalName: nomeCanonico,
+        displayName: nomeDeExibicao,
+        categoryLabel: rotuloDaCategoriaResolvido,
         source: "heuristic",
         normalizerVersion: "1.0.0",
       };
     }
 
-    result.push({
-      name: displayName !== item.name ? displayName : item.name,
-      rawName,
-      ean,
-      qty: inferred.quantidade,
-      price: inferred.precoUnitario ?? validation.price ?? undefined,
-      totalPrice: inferred.totalPrice ?? undefined,
-      rawPrices,
-      financialConfidence: inferred.confianca ?? undefined,
-      financialIntegrity: inferred.corrigido
+    resultado.push({
+      name: nomeDeExibicao !== item.name ? nomeDeExibicao : item.name,
+      rawName: nomeBruto,
+      qty: inferido.quantidade,
+      price: inferido.precoUnitario ?? validacao.price ?? undefined,
+      totalPrice: inferido.totalPrice ?? undefined,
+      rawPrices: precosBrutos,
+      financialConfidence: inferido.confianca ?? undefined,
+      financialIntegrity: inferido.corrigido
         ? {
             corrected: true,
-            reason: inferred.motivo ?? "OK",
+            reason: inferido.motivo ?? "OK",
             originalUnitPrice: item.price,
             originalTotalPrice: item.totalPrice,
-            invariantApplied: inferred.invarianteAplicada,
+            invariantApplied: inferido.invarianteAplicada,
           }
         : undefined,
-      categoryId: resolvedCategoryId,
-      semantic,
+      categoryId: idDaCategoriaResolvido,
+      semantic: semantico,
     });
   }
 
-  return result;
+  return resultado;
 }

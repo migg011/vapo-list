@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { Item, Category } from '@/types';
 import type { UseShoppingListResult } from './types';
-import { exportShoppingListPDF } from '@/services/ExportService';
+import { exportarListaDeComprasEmPdf } from '@/services/analises/exportacao';
 import { useFeedback } from '@/hooks/ui/useFeedback';
 
 export function useShoppingAppHandlers(list: UseShoppingListResult) {
@@ -48,7 +48,7 @@ export function useShoppingAppHandlers(list: UseShoppingListResult) {
       return;
     }
     try {
-      exportShoppingListPDF(list.items, list.categories);
+      exportarListaDeComprasEmPdf(list.items, list.categories);
       showSuccess('PDF gerado');
     } catch {
       showError('Erro ao gerar PDF');

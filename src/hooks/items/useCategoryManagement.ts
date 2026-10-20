@@ -2,7 +2,7 @@ import { useCallback, useRef } from "react";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/services/persistencia/caminhos";
-import { categoryKey } from "@/utils/data/guessCategory";
+import { chaveDeCategoria } from "@/services/categorizacao/chaveDeCategoria";
 import { CATEGORIAS_PADRAO } from "@/constants/categories";
 import { useUserPreferences } from "../firebase/useUserPreferences";
 import { touchRoom } from "@/lib/firebaseUtils";
@@ -80,7 +80,7 @@ export function useCategoryManagement(
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
 
-    const k = categoryKey(item.name);
+    const k = chaveDeCategoria(item.name);
     // Atualização otimista FUNCIONAL: nunca lê estado stale do closure —
     // o setState aplica sobre a versão mais recente do React.
     onSetCustomCategories?.((prev) => ({ ...(prev ?? {}), [k]: categoryId }));

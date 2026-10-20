@@ -21,7 +21,3 @@ export function removerCaracteresInvisiveis(s: string): string {
 export function recolherEspacosEmBranco(s: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
-
-export function ehEan(token: string): boolean {
-  return /^\d{8,14}$/.test(token);
-}
