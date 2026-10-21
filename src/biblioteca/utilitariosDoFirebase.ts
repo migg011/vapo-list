@@ -1,4 +1,4 @@
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, updateDoc, serverTimestamp } from "@/servicos/persistencia/firestore";
 import { db } from "./firebase";
 import { COLECAO_SALAS, caminhoDaSala } from "@/servicos/persistencia/caminhos";
 import { registrarEventoDeEscrita } from "@/servicos/foraLinha/metricas";

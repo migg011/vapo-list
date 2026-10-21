@@ -31,5 +31,8 @@ dist-ssr
 src/generated/
 public/version.json
 
+# Backup da migração de dados (fase 14) — contém dados dos usuários
+backup/
+
 # Regras locais para agentes de IA — nunca versionar
 AGENTS.md

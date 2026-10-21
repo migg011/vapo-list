@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, writeBatch, deleteDoc } from "firebase/firestore";
+import { collection, doc, getDocs, writeBatch, deleteDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO } from "@/servicos/persistencia/caminhos";
 

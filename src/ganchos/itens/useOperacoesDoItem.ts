@@ -7,7 +7,7 @@ import {
   serverTimestamp,
   increment,
   collection,
-} from "firebase/firestore";
+} from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import {
   caminhoDoItem,

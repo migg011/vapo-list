@@ -12,7 +12,10 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "migrar:simular": "node scripts/migracao/migrar.mjs",
+    "migrar:backup": "node scripts/migracao/migrar.mjs --backup",
+    "migrar": "node scripts/migracao/migrar.mjs --apply"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -87,6 +90,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "fake-indexeddb": "^6.2.5",
+    "firebase-admin": "^14.5.0",
     "globals": "^15.15.0",
     "jsdom": "^20.0.3",
     "lovable-tagger": "^1.1.13",

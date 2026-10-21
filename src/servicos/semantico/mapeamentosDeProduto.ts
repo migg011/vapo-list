@@ -1,4 +1,5 @@
-import { collection, doc, getDoc, setDoc } from "firebase/firestore";
+import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
+import { collection, doc, getDoc, setDoc } from "@/servicos/persistencia/firestore";
 import { obterFirestore } from "@/biblioteca/firebase";
 import { removerAcentos } from "./utilitariosDeTexto";
 import { PALAVRAS_DE_PARADA, TOKENS_DE_RUIDO, MAPEAMENTO_DE_UNIDADES } from "./constantes";
@@ -42,7 +43,7 @@ export async function obterMapeamentoDeProduto(
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      const data = snap.data();
+      const data = dadosDoDocumento(snap);
       return {
         displayName: data.displayName as string,
         categoryId: data.categoryId as string | undefined,
@@ -54,7 +55,7 @@ export async function obterMapeamentoDeProduto(
       const ref2 = mappingRef(sortedKey);
       const snap2 = await getDoc(ref2);
       if (snap2.exists()) {
-        const data = snap2.data();
+        const data = dadosDoDocumento(snap2);
         return {
           displayName: data.displayName as string,
           categoryId: data.categoryId as string | undefined,

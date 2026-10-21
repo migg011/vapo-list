@@ -1,4 +1,4 @@
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc } from '@/servicos/persistencia/firestore';
 import { db } from '@/biblioteca/firebase';
 import { COLECAO_SALAS } from '@/servicos/persistencia/caminhos';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';

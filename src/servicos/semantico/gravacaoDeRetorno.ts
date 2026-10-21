@@ -1,4 +1,4 @@
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc } from "@/servicos/persistencia/firestore";
 import { obterFirestore } from "@/biblioteca/firebase";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
 import type { Item, PayloadDeEscrita } from "@/tipos";

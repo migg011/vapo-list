@@ -1,5 +1,6 @@
+import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { doc, deleteDoc, runTransaction } from "firebase/firestore";
+import { doc, deleteDoc, runTransaction } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import {
   caminhoDoItem,
@@ -193,7 +194,7 @@ export function useGestaoDoHistorico(
         const ref = historicoDoc(idDaSala, monthKey);
         const existingInTxn = await tx.get(ref);
         if (existingInTxn.exists() && !options?.force) {
-          throw new ErroDeRegistroExistente(existingInTxn.data() as RegistroDoHistorico);
+          throw new ErroDeRegistroExistente(dadosDoDocumento<RegistroDoHistorico>(existingInTxn));
         }
         tx.set(ref, snapshot);
       });

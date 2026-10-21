@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from '@/servicos/persistencia/firestore';
 import { db } from '@/biblioteca/firebase';
 import { COLECAO_SALAS, caminhoDaSala } from "@/servicos/persistencia/caminhos";
 import { normalizarChave } from '@/servicos/categorizacao/normalizador';

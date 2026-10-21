@@ -1,5 +1,6 @@
+import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { useCallback, useEffect, useState } from "react";
-import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
 import { db, auth } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -120,7 +121,7 @@ export function useGestaoDaSala(
     if (!db) throw new Error("Firebase não disponível");
     const snap = await getDoc(doc(db, COLECAO_SALAS, trimmed));
     if (!snap.exists()) throw new Error("Lista não encontrada");
-    const data = snap.data();
+    const data = dadosDoDocumento(snap);
     if (data.status === "deleted") throw new Error("Lista não encontrada");
 
     // Registra o participante. Erros (rede/permissão) são PROPAGADOS:
@@ -139,7 +140,7 @@ export function useGestaoDaSala(
     // a sala pode ter sido deletada enquanto o participante era gravado.
     // A navegação só ocorre se a sala ainda existir e estiver ativa.
     const afterSnap = await getDoc(doc(db, COLECAO_SALAS, trimmed));
-    if (!afterSnap.exists() || afterSnap.data()?.status === "deleted") {
+    if (!afterSnap.exists() || dadosDoDocumento(afterSnap)?.status === "deleted") {
       throw new Error("Lista não encontrada");
     }
 

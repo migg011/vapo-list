@@ -71,6 +71,10 @@ export default tseslint.config(
             name: "firebase/firestore",
             message: "PENDENTE: mover as operações no Firestore para a camada de ganchos.",
           },
+          {
+            name: "@/servicos/persistencia/firestore",
+            message: "PENDENTE: mover as escritas no Firestore para a camada de ganchos. O componente escreve direto no banco pela fronteira de persistência.",
+          },
         ],
       }],
     },

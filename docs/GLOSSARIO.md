@@ -615,6 +615,25 @@ domínio semântico inteiro.
   (§2 proíbe acento e cedilha em identificadores, inclusive no nome do
   arquivo).
 
+### Fase 14 — migração do schema persistido (✅ 21/10/2026)
+
+- **O schema persistido tem nome e casa:** `src/servicos/persistencia/esquema.ts`
+  é a fonte única (campos, coleções e valores de enum). O app **e** o script
+  de migração importam o mesmo arquivo — sem cópia, sem divergência.
+- **A tradução na fronteira (§3.4):** `traducao.ts` traduz os campos e os
+  valores; `firestore.ts` reexporta o SDK e troca só `setDoc`, `updateDoc` e
+  `writeBatch` (a escrita traduz pelo caminho do `ref`); `leitura.ts` expõe
+  `dadosDoDocumento` / `dadosDosDocumentos` (a leitura é explícita, para o
+  tipo do documento continuar exato).
+- **Durante a janela o app grava o nome novo e lê os dois** (o novo tem
+  prioridade; o antigo é o plano B). As rules aceitam os dois esquemas.
+- **As coleções mudam por último:** trocar `items` → `itens` antes quebraria
+  as versões antigas do PWA em cache. A ordem é: rules → app → script → (2
+  semanas) → coleções → rules definitivas.
+- **O script** (`scripts/migracao/migrar.mjs`, com `firebase-admin`) simula
+  por padrão e só grava com `--apply`; o backup sai em `backup/` (ignorado
+  pelo git).
+
 ### Fase 9 — ganchos (✅ 20/10/2026)
 
 - **Pastas:** `src/hooks/` → `src/ganchos/`; `core/` → `nucleo/`, `items/` →

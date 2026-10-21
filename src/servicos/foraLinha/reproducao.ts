@@ -1,4 +1,4 @@
-import { doc, updateDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { doc, updateDoc, setDoc, deleteDoc, writeBatch } from '@/servicos/persistencia/firestore';
 import { db } from '@/biblioteca/firebase';
 import { funcionalidadeOfflineEstaAtiva } from './bandeirasDeFuncionalidade';
 import { obterEstadoDaConexao } from './conexao';

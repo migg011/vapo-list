@@ -41,7 +41,7 @@ import { buscarHtmlDaNfce } from '@/servicos/nfce/consultaDaNfce';
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
 import type { PayloadDeEscrita } from '@/tipos';
 import { db } from '@/biblioteca/firebase';
-import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from '@/servicos/persistencia/firestore';
 import { escreverNoFirestore } from '@/servicos/foraLinha/escritaNoFirestore';
 import { marcarIncremento, marcarInstante } from '@/servicos/foraLinha/serializador';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';

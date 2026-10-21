@@ -1,5 +1,6 @@
+import { dadosDoDocumento, dadosDosDocumentos } from "@/servicos/persistencia/leitura";
 import { startTransition, useEffect, useState, useRef } from "react";
-import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
+import { collection, doc, onSnapshot, getDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { registrarEventoDeEscrita } from "@/servicos/foraLinha/metricas";
 import {
@@ -105,7 +106,7 @@ export function useSincronizacaoFirebase(
     // Probe room existence instead of fixed grace timer
     getDoc(doc(db, COLECAO_SALAS, idDaSala)).then((snap) => {
       if (!isMounted || cancelled || sessionEnded || bootstrapConfirmed) return;
-      if (!snap.exists() || snap.data()?.status === "deleted") {
+      if (!snap.exists() || dadosDoDocumento(snap)?.status === "deleted") {
         triggerSessionEnd("not_found");
       }
     }).catch((err) => {
@@ -128,7 +129,7 @@ export function useSincronizacaoFirebase(
         return;
       }
 
-      const data = snap.data();
+      const data = dadosDoDocumento(snap);
       if (!data) return;
 
       if (data.status === "deleted") {
@@ -206,7 +207,10 @@ export function useSincronizacaoFirebase(
 
       const remote: Item[] = [];
       for (const d of snap.docs) {
-        const data = d.data() as Partial<Item> & { price?: number | null };
+        const data = dadosDoDocumento<Omit<Partial<Item>, "price" | "totalPrice"> & {
+          price?: number | null;
+          totalPrice?: number | null;
+        }>(d);
         const existing = currentMap.get(d.id);
         const incomingVersion = (data.authorityVersion as number | undefined) ?? 0;
         const currentVersion = existing?.authorityVersion ?? 0;
@@ -246,7 +250,7 @@ export function useSincronizacaoFirebase(
         return;
       }
 
-      const candidates: RegistroDoHistorico[] = snap.docs.map((d) => d.data() as RegistroDoHistorico);
+      const candidates: RegistroDoHistorico[] = dadosDosDocumentos<RegistroDoHistorico>(snap);
       candidates.sort((a, b) => a.id.localeCompare(b.id));
       const stabilized = stabilizeIdentical(refDoHistorico.current, candidates, areHistoryRecordsEqual);
       if (stabilized.changed) {

@@ -1,5 +1,6 @@
+import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { useCallback, useRef, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS } from "@/servicos/persistencia/caminhos";
 import { excluirSalaEmCascata } from "@/servicos/salas/limpezaDaSala";
@@ -25,7 +26,7 @@ export function usePosseDaSala(
       if (!db) return false;
       const snap = await getDoc(doc(db, COLECAO_SALAS, idDaSala));
       if (!snap.exists()) return false;
-      return snap.data().ownerId === currentUserId;
+      return dadosDoDocumento(snap).ownerId === currentUserId;
     } catch (erro) {
       // Sem conseguir consultar o Firestore não dá para provar a posse:
       // a resposta é "não é o dono", mas a causa precisa ficar registrada.

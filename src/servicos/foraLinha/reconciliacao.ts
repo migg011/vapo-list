@@ -1,4 +1,5 @@
-import { doc, getDoc, type DocumentData } from 'firebase/firestore';
+import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
+import { doc, getDoc, type DocumentData } from '@/servicos/persistencia/firestore';
 import { db } from '@/biblioteca/firebase';
 import { paraMillisDeEpoch, type CarimboDeTempoCompativel } from '@/utilitarios/tempo';
 import { registrarEventoDeEscrita } from './metricas';
@@ -71,7 +72,7 @@ export async function detectarEReconciliar(
       return { action: 'write', reason: 'documento_criado_enquanto_offline', conflict: { kind: 'compativel' } };
     }
 
-    const serverData = snap.data() as DocumentData;
+    const serverData = dadosDoDocumento<DocumentData>(snap);
     const serverAuthorityVersion = (serverData.authorityVersion as number | undefined) ?? 0;
     if (queuedAuthorityVersion !== undefined && queuedAuthorityVersion <= serverAuthorityVersion) {
       definirEstadoDeSincronizacao(path, 'reconciled');

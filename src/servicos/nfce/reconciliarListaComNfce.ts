@@ -1,4 +1,4 @@
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import {
   COLECAO_MAPEAMENTOS_DE_PRODUTO,

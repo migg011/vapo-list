@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/servicos/persistencia/caminhos";
 import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";

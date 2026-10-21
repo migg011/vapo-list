@@ -1,4 +1,5 @@
-import { doc, getDoc, setDoc, getDocs, collection, query, where, limit as fbLimit } from "firebase/firestore";
+import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
+import { doc, getDoc, setDoc, getDocs, collection, query, where, limit as fbLimit } from "@/servicos/persistencia/firestore";
 import { obterFirestore } from "@/biblioteca/firebase";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
@@ -28,7 +29,7 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
   try {
     const snap = await getDoc(entryDoc(fingerprint));
     if (!snap.exists()) return null;
-    return snap.data() as EntradaDoDicionarioSemantico;
+    return dadosDoDocumento<EntradaDoDicionarioSemantico>(snap);
   } catch (err) {
     registrarMetricaSemantica("firestore:consulta:erro", { fingerprint, error: String(err) });
     // A falha nao pode virar "nao existe": o dominio precisa distinguir o
@@ -55,7 +56,7 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
   try {
     const existing = await getDoc(entryDoc(entrada.canonicalFingerprint));
     if (existing.exists()) {
-      const existingData = existing.data() as EntradaDoDicionarioSemantico;
+      const existingData = dadosDoDocumento<EntradaDoDicionarioSemantico>(existing);
       if (existingData.reviewed) {
         registrarMetricaSemantica("firestore:bloqueio:revisado", { fingerprint: entrada.canonicalFingerprint });
         return true;

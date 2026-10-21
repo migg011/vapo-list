@@ -1,4 +1,4 @@
-import { writeBatch, type Firestore, type DocumentReference, type FieldValue } from 'firebase/firestore';
+import { writeBatch, type Firestore, type DocumentReference, type FieldValue } from '@/servicos/persistencia/firestore';
 
 const LIMITE_DE_LOTE = 500;
 

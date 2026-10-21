@@ -1,44 +1,141 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // --- JANELA DE MIGRAÇÃO (2 semanas) ---
+    // O app passou a gravar o schema em português (fase 14), mas o schema
+    // antigo ainda existe nos documentos e nas versões antigas do PWA em
+    // cache. As rules aceitam os DOIS esquemas até a janela fechar; depois
+    // os nomes antigos podem ser removidos daqui.
+    //
+    // Para cada campo renomeado: o valor válido é o do nome novo, com
+    // queda para o nome antigo. Para cada coleção renomeada: as duas são
+    // liberadas.
+
     // --- FUNÇÕES DE AUXÍLIO ---
     function isAuthenticated() { return request.auth != null; }
-    
+
     // App Check: cliente deve estar atestado
     function isAppCheckValid() {
       return request.appcheck != null && request.appcheck.token.app_id != null;
     }
-    
+
     function isString(val) { return val is string; }
     function isInt(val) { return val is int; }
     function isNumber(val) { return val is number || val is int; }
     function isValidName(name) { return isString(name) && name.size() >= 1 && name.size() <= 100; }
     function hasNoHtmlTags(val) { return isString(val) && !val.matches('.*[<>].*'); }
-    
-    function isValidTotalPrice(price, totalPrice, qty) {
-      return price == null || totalPrice == null || qty == null ||
-        (totalPrice - price * qty >= -0.01 && totalPrice - price * qty <= 0.01);
+
+    // O campo foi alterado com QUALQUER um dos nomes (novo ou antigo)?
+    function afetou(dados, anterior, nomeNovo, nomeAntigo) {
+      return dados.diff(anterior == null ? {} : anterior).affectedKeys()
+        .hasAny([nomeNovo, nomeAntigo]);
     }
-    
+
+    // O valor do campo, priorizando o nome novo.
+    function valorDe(dados, nomeNovo, nomeAntigo) {
+      return dados.get(nomeNovo, dados.get(nomeAntigo, null));
+    }
+
+    // --- ITENS: os dois esquemas ---
+    function isValidItemData(dados, anterior) {
+      return
+        // nome
+        (!afetou(dados, anterior, 'nome', 'name') ||
+          (isValidName(valorDe(dados, 'nome', 'name')) &&
+           hasNoHtmlTags(valorDe(dados, 'nome', 'name')))) &&
+
+        // quantidade
+        (!afetou(dados, anterior, 'quantidade', 'qty') ||
+          (isInt(valorDe(dados, 'quantidade', 'qty')) && valorDe(dados, 'quantidade', 'qty') > 0)) &&
+
+        // status (o conjunto novo e o antigo)
+        (!afetou(dados, anterior, 'status', 'status') ||
+          valorDe(dados, 'status', 'status') in ['pendente', 'comprado', 'ignorado', 'pending', 'bought', 'skip']) &&
+
+        // preco
+        (!afetou(dados, anterior, 'preco', 'price') ||
+          (valorDe(dados, 'preco', 'price') == null || valorDe(dados, 'preco', 'price') is number)) &&
+
+        // precoTotal coerente com preco * quantidade
+        (valorDe(dados, 'precoTotal', 'totalPrice') == null ||
+         valorDe(dados, 'preco', 'price') == null ||
+         valorDe(dados, 'quantidade', 'qty') == null ||
+         (valorDe(dados, 'precoTotal', 'totalPrice') - valorDe(dados, 'preco', 'price') * valorDe(dados, 'quantidade', 'qty') >= -0.01 &&
+          valorDe(dados, 'precoTotal', 'totalPrice') - valorDe(dados, 'preco', 'price') * valorDe(dados, 'quantidade', 'qty') <= 0.01)) &&
+
+        // campos semânticos
+        (!('nomeDeExibicao' in dados || 'displayName' in dados) ||
+          (isValidName(valorDe(dados, 'nomeDeExibicao', 'displayName')) &&
+           hasNoHtmlTags(valorDe(dados, 'nomeDeExibicao', 'displayName')))) &&
+
+        (!('idDaCategoria' in dados || 'categoryId' in dados) ||
+          (isString(valorDe(dados, 'idDaCategoria', 'categoryId')) && valorDe(dados, 'idDaCategoria', 'categoryId').size() >= 1)) &&
+
+        (!('rotuloDaCategoria' in dados || 'categoryLabel' in dados) ||
+          (isString(valorDe(dados, 'rotuloDaCategoria', 'categoryLabel')) && valorDe(dados, 'rotuloDaCategoria', 'categoryLabel').size() >= 1)) &&
+
+        (!('versaoDoNormalizador' in dados || 'normalizerVersion' in dados) ||
+          valorDe(dados, 'versaoDoNormalizador', 'normalizerVersion').matches('^\\d+\\.\\d+\\.\\d+$')) &&
+
+        (!('versaoSemantica' in dados || 'semanticVersion' in dados) ||
+          (isInt(valorDe(dados, 'versaoSemantica', 'semanticVersion')) && valorDe(dados, 'versaoSemantica', 'semanticVersion') >= 0)) &&
+
+        (!('origem' in dados || 'source' in dados) ||
+          valorDe(dados, 'origem', 'source') in ['heuristica', 'ia', 'reserva', 'manual', 'heuristic', 'ai', 'fallback']) &&
+
+        (!('revisado' in dados || 'reviewed' in dados) ||
+          valorDe(dados, 'revisado', 'reviewed') is bool) &&
+
+        (!('confianca' in dados || 'confidence' in dados) ||
+          valorDe(dados, 'confianca', 'confidence') is number) &&
+
+        (!('nomeCanonico' in dados || 'canonicalName' in dados) ||
+          (isString(valorDe(dados, 'nomeCanonico', 'canonicalName')) &&
+           valorDe(dados, 'nomeCanonico', 'canonicalName').size() >= 1 &&
+           valorDe(dados, 'nomeCanonico', 'canonicalName').size() <= 255)) &&
+
+        (!('impressaoDigitalCanonica' in dados || 'canonicalFingerprint' in dados) ||
+          (isString(valorDe(dados, 'impressaoDigitalCanonica', 'canonicalFingerprint')) &&
+           valorDe(dados, 'impressaoDigitalCanonica', 'canonicalFingerprint').matches('^[a-f0-9]{64}$')));
+    }
+
     function isRoomOwner(salaId) {
-      return get(/databases/$(database)/documents/salas/$(salaId)).data.ownerId == request.auth.uid;
+      return get(/databases/$(database)/documents/salas/$(salaId)).data.idDoDono == request.auth.uid ||
+             get(/databases/$(database)/documents/salas/$(salaId)).data.ownerId == request.auth.uid;
     }
-    
+
     // Verifica se o usuário é participante da sala
     function isParticipant(salaId) {
       return exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(request.auth.uid));
     }
-    
+
     // Owner OU participante
     function isRoomMember(salaId) {
       return isRoomOwner(salaId) || isParticipant(salaId);
     }
 
     // --- REGRAS GLOBAIS (RAIZ) ---
-    // product_mappings: compartilhado entre todos os usuários (base de normalização)
-    // Leitura liberada para autenticados, escrita com App Check para evitar bots
+    // mapeamentosProduto (antes product_mappings): compartilhado entre todos
+    // os usuários (base de normalização). Leitura liberada para
+    // autenticados, escrita com App Check para evitar bots.
+    match /mapeamentosProduto/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isAppCheckValid();
+    }
+
     match /product_mappings/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isAppCheckValid();
+    }
+
+    // dicionarioSemantico (antes semanticDictionary)
+    match /dicionarioSemantico/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isAppCheckValid();
+    }
+
+    match /semanticDictionary/{docId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && isAppCheckValid();
     }
@@ -47,20 +144,22 @@ service cloud.firestore {
     match /salas/{salaId} {
       // Listagem desabilitada (salas são acessadas por código)
       allow list: if false;
-      
+
       // Leitura: apenas owner ou participante
       allow get: if isAuthenticated() && isRoomMember(salaId);
-      
+
       // Criação: autenticado + App Check + dados válidos
       allow create: if isAuthenticated() && isAppCheckValid() &&
-        request.resource.data.ownerId == request.auth.uid &&
-        request.resource.data.status == 'active';
-      
+        (request.resource.data.idDoDono == request.auth.uid ||
+         request.resource.data.ownerId == request.auth.uid) &&
+        (request.resource.data.status == 'ativa' || request.resource.data.status == 'active');
+
       // Atualização: owner ou participante, apenas campos permitidos
       allow update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['categories', 'customCategories', 'updatedAt', 'lastActivity', 'status']);
-          
+          .hasAny(['categorias', 'categories', 'categoriasPersonalizadas', 'customCategories',
+                   'atualizadoEm', 'updatedAt', 'ultimaAtividade', 'lastActivity', 'status']);
+
       // Exclusão: apenas owner
       allow delete: if isAuthenticated() && isAppCheckValid() && isRoomOwner(salaId);
 
@@ -79,92 +178,53 @@ service cloud.firestore {
         allow read: if isAuthenticated() && isRoomMember(salaId);
         allow create: if isAuthenticated() && isAppCheckValid() && participantId == request.auth.uid;
         allow update: if false; // Participantes não devem ser editados
-        allow delete: if isAuthenticated() && isAppCheckValid() && 
+        allow delete: if isAuthenticated() && isAppCheckValid() &&
           (participantId == request.auth.uid || isRoomOwner(salaId));
       }
 
-      // --- ITENS ---
-      match /items/{itemId} {
-        // Leitura: membros da sala
+      // --- ITENS (nome novo: itens; nome antigo: items) ---
+      match /itens/{itemId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
-        
-        // Criação/Atualização: membros + validações de dados
         allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
-          (!('name' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
-            (isValidName(request.resource.data.name) && hasNoHtmlTags(request.resource.data.name))) &&
-          
-          (!('qty' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
-            (isInt(request.resource.data.qty) && request.resource.data.qty > 0)) &&
-          
-          (!('status' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
-            request.resource.data.status in ['pending', 'bought', 'skip']) &&
-          
-          (!('price' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || 
-            (request.resource.data.price == null || request.resource.data.price is number)) &&
-          
-          isValidTotalPrice(
-            request.resource.data.get('price', null), 
-            request.resource.data.get('totalPrice', null), 
-            request.resource.data.get('qty', null)
-          ) &&
-          
-          // Validação de campos semânticos
-          (!('displayName' in request.resource.data) || 
-            (isValidName(request.resource.data.displayName) && hasNoHtmlTags(request.resource.data.displayName))) &&
-          
-          (!('categoryId' in request.resource.data) || 
-            (isString(request.resource.data.categoryId) && request.resource.data.categoryId.size() >= 1)) &&
-          
-          (!('categoryLabel' in request.resource.data) || 
-            (isString(request.resource.data.categoryLabel) && request.resource.data.categoryLabel.size() >= 1)) &&
-          
-          (!('normalizerVersion' in request.resource.data) || 
-            request.resource.data.normalizerVersion.matches('^\\d+\\.\\d+\\.\\d+$')) &&
-          
-          (!('semanticVersion' in request.resource.data) || 
-            (isInt(request.resource.data.semanticVersion) && request.resource.data.semanticVersion >= 0)) &&
-          
-          (!('source' in request.resource.data) || 
-            request.resource.data.source in ['heuristic', 'ai', 'fallback', 'manual']) &&
-          
-          (!('reviewed' in request.resource.data) || 
-            request.resource.data.reviewed is bool) &&
-          
-          (!('confidence' in request.resource.data) || 
-            request.resource.data.confidence is number) &&
-          
-          (!('canonicalName' in request.resource.data) || 
-            (isString(request.resource.data.canonicalName) && 
-             request.resource.data.canonicalName.size() >= 1 && 
-             request.resource.data.canonicalName.size() <= 255)) &&
-          
-          (!('canonicalFingerprint' in request.resource.data) || 
-            (isString(request.resource.data.canonicalFingerprint) && 
-             request.resource.data.canonicalFingerprint.matches('^[a-f0-9]{64}$')));
-          
-        // Exclusão: membros da sala
+          isValidItemData(request.resource.data, resource.data);
         allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
       }
 
-      // --- TEMPLATES BASE ---
+      match /items/{itemId} {
+        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+          isValidItemData(request.resource.data, resource.data);
+        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+      }
+
+      // --- TEMPLATES BASE (nome novo: dicionarioProdutos; antigo: listaBase) ---
+      match /dicionarioProdutos/{docId} {
+        allow read: if isAuthenticated() && isRoomMember(salaId);
+
+        allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+          (!afetou(request.resource.data, resource.data, 'nome', 'name') || isValidName(valorDe(request.resource.data, 'nome', 'name')));
+
+        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+      }
+
       match /listaBase/{docId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
-        
+
         allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
-          (!('name' in request.resource.data.diff(resource.data == null ? {} : resource.data).affectedKeys()) || isValidName(request.resource.data.name));
-          
+          (!afetou(request.resource.data, resource.data, 'nome', 'name') || isValidName(valorDe(request.resource.data, 'nome', 'name')));
+
         allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
       }
 
       // --- HISTÓRICO ---
       match /historico/{recordId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
-        
+
         allow create: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
           recordId.matches('^[0-9]{4}-[0-9]{2}$');
-          
+
         allow update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
-        
+
         allow delete: if isAuthenticated() && isAppCheckValid() && isRoomOwner(salaId);
       }
     }
