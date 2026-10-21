@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db, auth } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
@@ -55,8 +56,12 @@ export function useGestaoDaSala(
         if (isMounted) {
           setSharedListId(stored ?? null);
         }
-      } catch (err) {
-        console.warn("[Room] Init error:", err);
+      } catch (erro) {
+        registrarDegradacao({
+          modulo: "GestaoDaSala",
+          mensagem: "Falha ao ler a sala salva no armazenamento local.",
+          causa: erro,
+        });
       } finally {
         if (isMounted) setIsInitializing(false);
       }

@@ -11,6 +11,7 @@ import { Button } from "@/componentes/ui/button";
 import { Loader2, Check, X } from "lucide-react";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 
 interface PropsDoModalDePreviaEmLote {
@@ -53,7 +54,12 @@ export function ModalDePreviaEmLote({ open, onOpenChange, items, onConfirm, onCa
     try {
       await onConfirm(selected);
       showToast(`${selected.length} ${selected.length === 1 ? "item adicionado" : "itens adicionados"}`, "sucesso", 3000);
-    } catch {
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ModalDePreviaEmLote",
+        mensagem: "Falha ao adicionar os itens selecionados.",
+        causa: erro,
+      });
       showToast("Erro ao adicionar itens", "erro");
     } finally {
       importingRef.current = false;

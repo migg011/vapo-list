@@ -10,6 +10,7 @@ import { cachearNormalizacao } from '@/servicos/nfce/cacheDeNormalizacao';
 import { caminhoDoItem, segmentosDoItem } from '@/servicos/persistencia/caminhos';
 
 import { CATEGORIAS_PADRAO } from '@/constantes/categorias';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import BarraLateral from '@/componentes/BarraLateral/BarraLateral';
 import { ModalDeNomeDeExibicao } from '@/componentes/ModalDeNomeDeExibicao/ModalDeNomeDeExibicao';
 import { TelaDeIniciacao } from '@/componentes/TelaDeIniciacao/TelaDeIniciacao';
@@ -72,7 +73,7 @@ class LazyModalBoundary extends Component<{ children: ReactNode; name: string },
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[LazyModalBoundary:${this.props.name}] Chunk load failed:`, error, info);
+    console.error(`[LazyModalBoundary:${this.props.name}] Falha ao carregar o modal:`, error, info);
   }
   render() { return this.state.hasError ? null : this.props.children; }
 }
@@ -186,7 +187,12 @@ export default function AplicacaoDeCompras() {
       } else {
         showToast(result.error, "erro", 5000);
       }
-    } catch {
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "AplicacaoDeCompras",
+        mensagem: "Falha inesperada ao consultar a NFC-e.",
+        causa: erro,
+      });
       showToast("Erro inesperado ao consultar NFC-e", "erro");
     } finally {
       setNfcProcessing("ocioso");
@@ -371,7 +377,7 @@ export default function AplicacaoDeCompras() {
     try {
       await list.criarSala();
     } catch (err) {
-      console.error("[Room] criarSala failed:", err);
+      console.error("[Sala] Falha ao criar a sala:", err);
       showToast("Erro ao criar lista", "erro");
     } finally {
       setIsCreating(false);
@@ -386,6 +392,11 @@ export default function AplicacaoDeCompras() {
       showToast("Conectado à sala", "sucesso");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao entrar na sala";
+      registrarDegradacao({
+        modulo: "AplicacaoDeCompras",
+        mensagem: "Falha ao entrar na sala.",
+        causa: err,
+      });
       showToast(message, "erro");
     } finally {
       setIsJoining(false);
@@ -403,7 +414,13 @@ export default function AplicacaoDeCompras() {
       try {
         await handleBulkImportItem(item);
         successCount++;
-      } catch {
+      } catch (erro) {
+        // A falha de um item não interrompe o lote: o resumo avisa o usuário.
+        registrarDegradacao({
+          modulo: "AplicacaoDeCompras",
+          mensagem: "Falha ao importar um item do lote.",
+          causa: erro,
+        });
         errorCount++;
       }
     }
@@ -426,7 +443,12 @@ export default function AplicacaoDeCompras() {
         setImpulseItems(null);
         setIsImportingImpulses(false);
       });
-    } catch {
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "AplicacaoDeCompras",
+        mensagem: "Falha ao adicionar os itens de impulso.",
+        causa: erro,
+      });
       requestAnimationFrame(() => {
         showToast("Erro ao adicionar itens", "erro");
         setIsImportingImpulses(false);

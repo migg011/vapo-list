@@ -3,6 +3,7 @@ import type { Item, Categoria } from '@/tipos';
 import type { ResultadoDaListaDeCompras } from '@/componentes/AplicacaoDeCompras/tipos';
 import { exportarListaDeComprasEmPdf } from '@/servicos/analises/exportacao';
 import { useFeedback } from '@/ganchos/ui/useFeedback';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
   const { showSuccess, showError, showInfo } = useFeedback();
@@ -50,7 +51,12 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     try {
       exportarListaDeComprasEmPdf(list.itens, list.categorias);
       showSuccess('PDF gerado');
-    } catch {
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ManipuladoresDaAplicacao",
+        mensagem: "Falha ao gerar o PDF da lista.",
+        causa: erro,
+      });
       showError('Erro ao gerar PDF');
     }
   };
@@ -60,7 +66,12 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     try {
       await navigator.clipboard.writeText(list.idDaSala);
       showSuccess(`Código ${list.idDaSala} copiado`);
-    } catch {
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ManipuladoresDaAplicacao",
+        mensagem: "Falha ao copiar o código da sala.",
+        causa: erro,
+      });
       showError('Não foi possível copiar');
     }
   };

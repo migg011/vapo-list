@@ -190,7 +190,14 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
       // Persistir mapeamento rawName → displayName + category no product_mappings
       // para que normalizedName() encontre cache completo no próximo processamento
       if (nomeDeExibicao && nomeDeExibicao !== item.name) {
-        salvarMapeamentoDeProduto(item.name, nomeDeExibicao, idDaCategoriaResolvido, rotuloDaCategoriaResolvido).catch(() => {});
+        salvarMapeamentoDeProduto(item.name, nomeDeExibicao, idDaCategoriaResolvido, rotuloDaCategoriaResolvido).catch((erro: unknown) => {
+          // O mapeamento é enriquecimento: a conversão da nota continua.
+          registrarDegradacao({
+            modulo: "Nfce",
+            mensagem: "Falha ao salvar o mapeamento do produto; a conversão da nota continua.",
+            causa: erro,
+          });
+        });
       }
 
       semantico = {

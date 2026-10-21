@@ -87,14 +87,15 @@ export async function salvarMapeamentoDeProduto(
     if (categoryLabel) carga.categoryLabel = categoryLabel;
     await setDoc(ref, carga);
   } catch (error) {
-    console.error("[productMappings] Falha ao salvar product mapping:", ref.path, error);
+    console.error("[MapeamentosDeProduto] Falha ao salvar o mapeamento:", ref.path, error);
     if (error instanceof Error && error.message.includes("permission-denied")) {
       console.warn(
-        "[productMappings] Regras de segurança necessárias para a coleção raiz 'product_mappings':\n" +
+        "[MapeamentosDeProduto] Regras de segurança necessárias para a coleção raiz 'product_mappings':\n" +
         "  match /product_mappings/{docId} {\n" +
         "    allow read, write: if isAuthenticated();\n" +
         "  }"
       );
     }
+    throw new ErroDePersistencia(`Falha ao salvar o mapeamento de produto (${rawName}).`, error);
   }
 }

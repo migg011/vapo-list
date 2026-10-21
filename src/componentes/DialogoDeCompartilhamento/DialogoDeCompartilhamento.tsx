@@ -13,6 +13,7 @@ import { Input } from "@/componentes/ui/input";
 import { Alert, AlertDescription } from "@/componentes/ui/alert";
 import { Badge } from "@/componentes/ui/badge";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 
 /**
@@ -93,8 +94,13 @@ export function DialogoDeCompartilhamento({
     try {
       await navigator.clipboard.writeText(inviteLink);
       showToast("✓ Copiado — Link de convite copiado para a área de transferência", "sucesso", 2000);
-    } catch {
-      showToast("Erro — Não foi possível copiar o link", "erro", 2000);
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "DialogoDeCompartilhamento",
+        mensagem: "Falha ao copiar o link de convite.",
+        causa: erro,
+      });
+      showToast("Erro - Não foi possível copiar o link", "erro", 2000);
     } finally {
       setIsCopying(false);
     }
@@ -120,9 +126,13 @@ export function DialogoDeCompartilhamento({
 
       setIsOpen(false);
     } catch (err) {
-      // User cancelled share, não é erro real
+      // O usuário cancelou o compartilhamento: não é erro real.
       if ((err as Error).name !== "AbortError") {
-        console.error("Share failed:", err);
+        registrarDegradacao({
+          modulo: "DialogoDeCompartilhamento",
+          mensagem: "Falha ao compartilhar o link de convite.",
+          causa: err,
+        });
       }
     }
   }, [inviteLink, showToast]);
