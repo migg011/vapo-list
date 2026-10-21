@@ -3,6 +3,22 @@ import "@testing-library/jest-dom";
 // Polyfill IndexedDB with fake-indexeddb for testing
 import "fake-indexeddb/auto";
 
+// AbortSignal.timeout existe no Node 17.3+ e nos navegadores atuais, mas
+// NAO no jsdom: sem este polyfill, a API da NFC-e (api/lookup-nfce) fica
+// com o tempo esgotado em toda tentativa e o teste da API fica instavel.
+if (typeof globalThis.AbortSignal?.timeout !== "function") {
+  const sinalComTempo = (ms: number) => {
+    const controlador = new AbortController();
+    setTimeout(() => controlador.abort(), ms);
+    return controlador.signal;
+  };
+  Object.defineProperty(globalThis.AbortSignal, "timeout", {
+    value: sinalComTempo,
+    writable: true,
+    configurable: true,
+  });
+}
+
 // Polyfill localStorage para jsdom (undefined em alguns ambientes vitest)
 if (typeof globalThis.localStorage === "undefined") {
   const store = new Map<string, string>();

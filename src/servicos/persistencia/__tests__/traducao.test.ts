@@ -102,4 +102,73 @@ describe("traducao do schema persistido", () => {
       status: "pending",
     });
   });
+
+  it("traduz os itens congelados do historico", () => {
+    const caminho = "salas/abc/historico/2026-04";
+    const dominio = {
+      monthName: "abril de 2026",
+      items: [{ id: "i1", name: "Leite", qty: 2, status: "bought", totalPrice: 11 }],
+      categoryTotals: { laticinios: { name: "Laticínios", color: "#fff", spent: 11, projected: 11 } },
+    };
+
+    const documento = payloadParaODocumento(caminho, dominio);
+
+    expect(documento).toMatchObject({
+      nomeDoMes: "abril de 2026",
+      itens: [{ id: "i1", nome: "Leite", quantidade: 2, status: "comprado", precoTotal: 11 }],
+      totaisPorCategoria: {
+        laticinios: { nome: "Laticínios", cor: "#fff", gasto: 11, projetado: 11 },
+      },
+    });
+  });
+
+  it("lê os itens congelados do historico nos dois esquemas", () => {
+    const caminho = "salas/abc/historico/2026-04";
+
+    const doNovo = documentoParaODominio(caminho, {
+      nomeDoMes: "abril",
+      itens: [{ id: "i1", nome: "Leite", quantidade: 2, status: "comprado" }],
+      totaisPorCategoria: { laticinios: { nome: "Laticínios", cor: "#fff", gasto: 11 } },
+    });
+    expect(doNovo).toMatchObject({
+      monthName: "abril",
+      items: [{ id: "i1", name: "Leite", qty: 2, status: "bought" }],
+      categoryTotals: { laticinios: { name: "Laticínios", color: "#fff", spent: 11 } },
+    });
+
+    const doAntigo = documentoParaODominio(caminho, {
+      monthName: "abril",
+      items: [{ id: "i1", name: "Leite", qty: 2, status: "bought" }],
+      categoryTotals: { laticinios: { name: "Laticínios", color: "#fff", spent: 11 } },
+    });
+    expect(doAntigo).toMatchObject({
+      monthName: "abril",
+      items: [{ id: "i1", name: "Leite", qty: 2, status: "bought" }],
+      categoryTotals: { laticinios: { name: "Laticínios", color: "#fff", spent: 11 } },
+    });
+  });
+
+  it("traduz a chave com ponto (o caminho dentro de um mapa)", () => {
+    // `customCategories.leite` e um caminho dentro do mapa: so o prefixo
+    // muda de nome, o resto do caminho continua igual.
+    const documento = payloadParaODocumento("salas/abc", {
+      "customCategories.leite": "laticinios",
+    });
+
+    expect(documento).toEqual({ "categoriasPersonalizadas.leite": "laticinios" });
+  });
+
+  it("a ida e a volta do historico preserva o conteudo", () => {
+    const caminho = "salas/abc/historico/2026-04";
+    const dominio = {
+      monthName: "abril de 2026",
+      totalSpent: 11,
+      items: [{ id: "i1", name: "Leite", qty: 2, status: "bought" }],
+      categoryTotals: { laticinios: { name: "Laticínios", color: "#fff", spent: 11, projected: 11 } },
+    };
+
+    const volta = documentoParaODominio(caminho, payloadParaODocumento(caminho, dominio));
+
+    expect(volta).toEqual(dominio);
+  });
 });

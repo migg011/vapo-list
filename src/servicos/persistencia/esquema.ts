@@ -176,3 +176,27 @@ export const MAPAS_POR_DOCUMENTO: Record<string, MapeamentoDeCampos> = {
   mapeamento: CAMPOS_DO_MAPEAMENTO,
   dicionario: CAMPOS_DO_DICIONARIO,
 };
+
+/**
+ * Uma estrutura aninhada dentro de um documento: a lista de itens congelados
+ * do histórico, os totais por categoria.
+ *
+ * Sem esta descrição, a tradução do app e a do script divergiriam: o script
+ * renomearia o aninhado e o app não leria — o histórico quebraria depois
+ * da migração. A descrição é a mesma para os dois lados.
+ */
+export interface Subdocumento {
+  /** A chave no DOMÍNIO (o mapa do documento diz o nome persistido). */
+  chave: string;
+  /** O mapa dos campos de cada subdocumento. */
+  mapa: MapeamentoDeCampos;
+  /** Verdadeiro quando o campo guarda um mapa por chave, e não uma lista. */
+  porChave?: boolean;
+}
+
+export const SUBDOCUMENTOS: Record<string, Subdocumento[]> = {
+  historico: [
+    { chave: "items", mapa: CAMPOS_DO_ITEM_HISTORICO },
+    { chave: "categoryTotals", mapa: CAMPOS_DO_TOTAL_DE_CATEGORIA, porChave: true },
+  ],
+};

@@ -35,6 +35,7 @@ import {
   COLECAO_DE_DICIONARIO,
   COLECAO_DE_ITENS,
   COLECAO_DE_MAPEAMENTOS,
+  SUBDOCUMENTOS,
   VALOR_DA_ORIGEM,
   VALOR_DO_STATUS,
   VALOR_DO_STATUS_DA_SALA,
@@ -158,23 +159,25 @@ async function main() {
       const renomeado = renomear(dados, CAMPOS_DO_HISTORICO);
       let mudou = renomeado.mudou;
 
-      // os itens congelados dentro do snapshot
-      if (Array.isArray(renomeado.dados.itens)) {
-        renomeado.dados.itens = renomeado.dados.itens.map((item) => {
-          const m = migrarDocumento(item, CAMPOS_DO_ITEM_HISTORICO);
-          if (m.mudou) mudou = true;
-          return m.dados;
-        });
-      }
-      // os totais por categoria
-      if (renomeado.dados.totaisPorCategoria && typeof renomeado.dados.totaisPorCategoria === "object") {
-        renomeado.dados.totaisPorCategoria = Object.fromEntries(
-          Object.entries(renomeado.dados.totaisPorCategoria).map(([id, entrada]) => {
-            const m = migrarDocumento(entrada, CAMPOS_DO_TOTAL_DE_CATEGORIA);
+      // as estruturas aninhadas: a MESMA descricao que o app usa
+      for (const sub of SUBDOCUMENTOS.historico ?? []) {
+        const valor = renomeado.dados[sub.chave];
+        if (valor === undefined || valor === null) continue;
+        if (sub.porChave && typeof valor === "object") {
+          renomeado.dados[sub.chave] = Object.fromEntries(
+            Object.entries(valor).map(([id, entrada]) => {
+              const m = migrarDocumento(entrada, sub.mapa);
+              if (m.mudou) mudou = true;
+              return [id, m.dados];
+            }),
+          );
+        } else if (Array.isArray(valor)) {
+          renomeado.dados[sub.chave] = valor.map((entrada) => {
+            const m = migrarDocumento(entrada, sub.mapa);
             if (m.mudou) mudou = true;
-            return [id, m.dados];
-          }),
-        );
+            return m.dados;
+          });
+        }
       }
 
       const comValores = traduzirValores(renomeado.dados, CAMPOS_DO_HISTORICO);

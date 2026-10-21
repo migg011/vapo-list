@@ -18,6 +18,7 @@ import {
   COLECAO_DE_DICIONARIO,
   COLECAO_DE_ITENS,
   COLECAO_DE_MAPEAMENTOS,
+  SUBDOCUMENTOS,
   VALOR_DA_ORIGEM,
   VALOR_DO_STATUS,
   VALOR_DO_STATUS_DA_SALA,
@@ -62,9 +63,22 @@ export function documentoDoDominio(
 ): Record<string, unknown> {
   const documento: Record<string, unknown> = {};
   for (const [chave, valor] of Object.entries(dominio)) {
-    documento[mapa[chave] ?? chave] = valor;
+    documento[nomeDoCampo(chave, mapa)] = valor;
   }
   return documento;
+}
+
+/**
+ * O nome persistido de um campo. Uma chave com PONTO é um caminho dentro de
+ * um mapa (`customCategories.leite`): só o prefixo é renomeado, o resto do
+ * caminho continua igual.
+ */
+function nomeDoCampo(chave: string, mapa: MapeamentoDeCampos): string {
+  const ponto = chave.indexOf(".");
+  if (ponto < 0) return mapa[chave] ?? chave;
+  const prefixo = chave.slice(0, ponto);
+  const resto = chave.slice(ponto);
+  return `${mapa[prefixo] ?? prefixo}${resto}`;
 }
 
 /* ---------- valores de enum ---------- */
@@ -174,7 +188,11 @@ export function payloadParaODocumento(
 
   if ("source" in comValores) comValores.source = origemParaODocumento(comValores.source);
 
-  return documentoDoDominio(comValores, mapa);
+  return traduzirSubdocumentos(
+    documentoDoDominio(comValores, mapa),
+    mapa,
+    true,
+  );
 }
 
 /**
@@ -198,5 +216,84 @@ export function documentoParaODominio(
 
   if ("source" in dominio) dominio.source = origemDoDocumento(dominio.source);
 
-  return dominio;
+  return traduzirSubdocumentos(dominio, mapa, false);
+}
+
+/* ---------- as estruturas aninhadas ---------- */
+
+/** O tipo de cada mapa (para achar as estruturas aninhadas). */
+const CHAVE_DO_TIPO = new Map<MapeamentoDeCampos, string>([
+  [CAMPOS_DO_ITEM, "item"],
+  [CAMPOS_DA_SALA, "sala"],
+  [CAMPOS_DO_PARTICIPANTE, "participante"],
+  [CAMPOS_DO_HISTORICO, "historico"],
+  [CAMPOS_DO_ITEM_HISTORICO, "itemDoHistorico"],
+  [CAMPOS_DO_TOTAL_DE_CATEGORIA, "totalDeCategoria"],
+  [CAMPOS_DO_MAPEAMENTO, "mapeamento"],
+  [CAMPOS_DO_DICIONARIO, "dicionario"],
+]);
+
+/**
+ * Traduz um subdocumento: os campos E os valores de enum (o status do item
+ * congelado também muda de valor).
+ */
+function traduzirSubdocumento(
+  dados: Record<string, unknown>,
+  mapa: MapeamentoDeCampos,
+  paraODocumento: boolean,
+): Record<string, unknown> {
+  const comValores = { ...dados };
+  if ("status" in comValores) {
+    comValores.status = paraODocumento
+      ? statusParaODocumento(comValores.status)
+      : statusDoDocumento(comValores.status);
+  }
+  if ("source" in comValores) {
+    comValores.source = paraODocumento
+      ? origemParaODocumento(comValores.source)
+      : origemDoDocumento(comValores.source);
+  }
+  return paraODocumento
+    ? documentoDoDominio(comValores, mapa)
+    : dominioDoDocumento(comValores, mapa);
+}
+
+/**
+ * Traduz as estruturas aninhadas (os itens congelados e os totais por
+ * categoria do histórico). O app e o script usam a MESMA descrição
+ * (`esquema.ts`), então os dois lados nunca divergem.
+ */
+function traduzirSubdocumentos(
+  dados: Record<string, unknown>,
+  mapa: MapeamentoDeCampos,
+  paraODocumento: boolean,
+): Record<string, unknown> {
+  const descricoes = SUBDOCUMENTOS[CHAVE_DO_TIPO.get(mapa) ?? ""];
+  if (!descricoes) return dados;
+
+  const traduzido = { ...dados };
+  for (const descricao of descricoes) {
+    // o nome do campo aninhado tambem muda (items -> itens, no historico)
+    const nomeDoCampo = paraODocumento
+      ? (mapa[descricao.chave] ?? descricao.chave)
+      : descricao.chave;
+
+    const valor = traduzido[nomeDoCampo] ?? (paraODocumento ? undefined : dados[descricao.chave]);
+    if (valor === undefined || valor === null) continue;
+
+    if (descricao.porChave) {
+      if (typeof valor !== "object") continue;
+      traduzido[nomeDoCampo] = Object.fromEntries(
+        Object.entries(valor as Record<string, unknown>).map(([id, entrada]) => [
+          id,
+          traduzirSubdocumento(entrada as Record<string, unknown>, descricao.mapa, paraODocumento),
+        ]),
+      );
+    } else if (Array.isArray(valor)) {
+      traduzido[nomeDoCampo] = valor.map((entrada) =>
+        traduzirSubdocumento(entrada as Record<string, unknown>, descricao.mapa, paraODocumento),
+      );
+    }
+  }
+  return traduzido;
 }
