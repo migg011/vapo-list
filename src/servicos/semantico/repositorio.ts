@@ -4,6 +4,7 @@ import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
 import { registrarMetricaSemantica } from "./metricas";
 import { COLECAO_DICIONARIO_SEMANTICO } from "@/servicos/persistencia/caminhos";
+import { ErroDePersistencia } from "@/servicos/erros/erros";
 
 const HYDRATION_LIMIT = 100;
 const WRITE_COOLDOWN_MS = 300_000;
@@ -31,7 +32,9 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
     return snap.data() as EntradaDoDicionarioSemantico;
   } catch (err) {
     registrarMetricaSemantica("firestore:lookup:error", { fingerprint, error: String(err) });
-    return null;
+    // A falha nao pode virar "nao existe": o dominio precisa distinguir o
+    // dicionario vazio da consulta que nao deu certo.
+    throw new ErroDePersistencia(`Falha ao consultar o dicionário semântico (${fingerprint}).`, err);
   }
 }
 
@@ -44,7 +47,7 @@ export async function buscarNoFirestorePorEan(ean: string): Promise<EntradaDoDic
     return snap.docs[0].data() as EntradaDoDicionarioSemantico;
   } catch (err) {
     registrarMetricaSemantica("firestore:lookup:ean:error", { ean, error: String(err) });
-    return null;
+    throw new ErroDePersistencia(`Falha ao consultar o dicionário semântico pelo EAN ${ean}.`, err);
   }
 }
 

@@ -30,6 +30,7 @@ import {
 } from "../repositorio";
 import { definirBandeira, reiniciarBandeiras } from "../bandeirasDeFuncionalidade";
 import { limparMetricasSemanticas } from "../metricas";
+import { ErroDePersistencia } from "@/servicos/erros/erros";
 import type { EntradaDoDicionarioSemantico } from "../tipos";
 
 function entrada(overrides: Partial<EntradaDoDicionarioSemantico> = {}): EntradaDoDicionarioSemantico {
@@ -77,12 +78,12 @@ describe("repositorio do dicionario semantico", () => {
       expect(encontrada).toBeNull();
     });
 
-    it("devolve nulo quando a leitura falha", async () => {
+    it("rejeita com ErroDePersistencia quando a leitura falha", async () => {
+      // A falha de leitura não pode virar "não existe": o domínio precisa
+      // distinguir o dicionário vazio da consulta que não deu certo (§6).
       mockGetDoc.mockRejectedValue(new Error("rede indisponivel"));
 
-      const encontrada = await buscarNoFirestore("v1__x__arroz__x__x");
-
-      expect(encontrada).toBeNull();
+      await expect(buscarNoFirestore("v1__x__arroz__x__x")).rejects.toThrow(ErroDePersistencia);
     });
 
     it("nao consulta o Firestore com a funcionalidade desligada", async () => {
@@ -113,12 +114,12 @@ describe("repositorio do dicionario semantico", () => {
       expect(encontrada).toBeNull();
     });
 
-    it("devolve nulo quando a consulta falha", async () => {
+    it("rejeita com ErroDePersistencia quando a consulta falha", async () => {
+      // A falha de leitura não pode virar "não existe": o domínio precisa
+      // distinguir o dicionário vazio da consulta que não deu certo (§6).
       mockGetDocs.mockRejectedValue(new Error("rede indisponivel"));
 
-      const encontrada = await buscarNoFirestorePorEan("7891000315507");
-
-      expect(encontrada).toBeNull();
+      await expect(buscarNoFirestorePorEan("7891000315507")).rejects.toThrow(ErroDePersistencia);
     });
 
     it("nao consulta o Firestore com a funcionalidade desligada", async () => {

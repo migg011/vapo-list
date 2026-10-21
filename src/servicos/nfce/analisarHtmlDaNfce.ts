@@ -1,6 +1,7 @@
 import { converterNumeroBrasileiro, removerHtml, deduplicarPorChave, acumularPorNome } from "./utilitarios";
 import { QUANTIDADE_MAXIMA } from "./constantes";
 import { PADRAO_DE_EAN } from "@/servicos/ean/constantes";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { ProdutoDaNfce } from "./tipos";
 
 
@@ -242,7 +243,13 @@ function extractRowWithSpanSelectors(row: Element): ProdutoDaNfce | null {
     }
 
     return { name, qty: qtyVal, price, totalPrice };
-  } catch {
+  } catch (erro) {
+    // Uma linha malformada é pulada; as demais linhas da nota continuam.
+    registrarDegradacao({
+      modulo: "Nfce",
+      mensagem: "Falha ao extrair uma linha da nota; a linha foi pulada.",
+      causa: erro,
+    });
     return null;
   }
 }

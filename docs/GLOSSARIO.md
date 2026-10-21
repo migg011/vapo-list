@@ -588,6 +588,12 @@ domínio semântico inteiro.
   continua. A degradação é registrada, não lançada — o isolamento dos
   listeners e observadores continua valendo (o teste do observador do
   dicionário prova isso e agora exige o registro).
+- **Os `return null` foram classificados um a um:** **ausência legítima**
+  (o `null` é a resposta, e o tipo já declara `| null`) — nada mudou;
+  **falha mascarada de "não existe"** — agora lança `ErroDePersistencia`:
+  `servicos/semantico/repositorio.ts` (as 2 buscas) e
+  `servicos/semantico/mapeamentosDeProduto.ts`. O domínio passa a distinguir
+  o dicionário vazio da consulta que não deu certo.
 
 ### Fase 9 — ganchos (✅ 20/10/2026)
 

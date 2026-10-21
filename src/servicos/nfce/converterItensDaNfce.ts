@@ -148,11 +148,24 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
             rotuloDaCategoriaResolvido = normalizado.categoryLabel ?? rotuloDaCategoriaResolvido;
           }
         }
-      } catch {
+      } catch (erro) {
         registrarMetricaSemantica("pipeline:normalize:error");
+        registrarDegradacao({
+          modulo: "Nfce",
+          mensagem: "Falha ao normalizar o nome do produto; o item segue com o nome original.",
+          causa: erro,
+        });
       }
 
-      const busca = await buscarSemantica(nomeCanonico).catch(() => ({ acerto: false, entrada: null, fingerprint: "" }));
+      const busca = await buscarSemantica(nomeCanonico).catch((erro: unknown) => {
+        // A busca semântica é enriquecimento: a conversão da nota continua.
+        registrarDegradacao({
+          modulo: "Nfce",
+          mensagem: "Falha ao buscar no dicionário semântico; o item segue sem enriquecimento.",
+          causa: erro,
+        });
+        return { acerto: false, entrada: null, fingerprint: "" };
+      });
 
       if (busca.acerto && busca.entrada) {
         if (ean && (!busca.entrada.eans || !busca.entrada.eans.includes(ean))) {

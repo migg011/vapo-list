@@ -3,6 +3,7 @@ import { obterFirestore } from "@/biblioteca/firebase";
 import { removerAcentos } from "./utilitariosDeTexto";
 import { PALAVRAS_DE_PARADA, TOKENS_DE_RUIDO, MAPEAMENTO_DE_UNIDADES } from "./constantes";
 import { COLECAO_MAPEAMENTOS_DE_PRODUTO } from "@/servicos/persistencia/caminhos";
+import { ErroDePersistencia } from "@/servicos/erros/erros";
 
 function cleanTokens(rawName: string): string[] {
   if (!rawName) return [];
@@ -63,8 +64,10 @@ export async function obterMapeamentoDeProduto(
     }
     return null;
   } catch (error) {
-    console.error("[productMappings] Erro ao buscar mapping:", ref.path, error);
-    return null;
+    console.error("[MapeamentosDeProduto] Erro ao buscar o mapeamento:", ref.path, error);
+    // A falha nao pode virar "nao existe": o dominio precisa distinguir o
+    // mapeamento ausente da consulta que nao deu certo.
+    throw new ErroDePersistencia(`Falha ao consultar o mapeamento de produto (${rawName}).`, error);
   }
 }
 

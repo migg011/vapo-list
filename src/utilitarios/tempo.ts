@@ -24,6 +24,8 @@
  *    (deslocaria a ordenação para a época) nem quebrar.
  */
 
+import { registrarDegradacao } from "./registroDeDegradacao";
+
 export type CarimboDeTempoCompativel =
   | { toMillis: () => number }
   | { getTime: () => number }
@@ -54,14 +56,24 @@ export function paraMillisDeEpoch(val: CarimboDeTempoCompativel): number | null 
     if (typeof obj.toMillis === "function") {
       try {
         return finiteOrNull((obj as { toMillis: () => number }).toMillis());
-      } catch {
+      } catch (erro) {
+        registrarDegradacao({
+          modulo: "Tempo",
+          mensagem: "O carimbo de tempo quebrou ao converter para milissegundos.",
+          causa: erro,
+        });
         return null;
       }
     }
     if (typeof obj.getTime === "function") {
       try {
         return finiteOrNull((obj as { getTime: () => number }).getTime());
-      } catch {
+      } catch (erro) {
+        registrarDegradacao({
+          modulo: "Tempo",
+          mensagem: "A data quebrou ao converter para milissegundos.",
+          causa: erro,
+        });
         return null;
       }
     }
