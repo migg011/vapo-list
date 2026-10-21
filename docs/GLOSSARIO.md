@@ -39,7 +39,9 @@ Extensão desta lista só por decisão registrada durante a revisão da fase.
 
 ## 3. Contratos que **nunca** mudam de nome
 
-- **Env vars:** `VITE_FIREBASE_*`, `GEMINI_API_KEY`, `VITE_GEMINI_ENABLED`
+- **Env vars:** `VITE_FIREBASE_*` (e quaisquer `VITE_*` novas). A
+  `GEMINI_API_KEY` e a `VITE_GEMINI_API_KEY` foram removidas na fase 4, com a
+  integração da IA.
   (e quaisquer `VITE_*` novas).
 - **Pacotes npm** e seus IDs de import.
 - **Doc ID de histórico:** `YYYY-MM`.

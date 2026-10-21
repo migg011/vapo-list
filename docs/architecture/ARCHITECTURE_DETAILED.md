@@ -1,5 +1,16 @@
 # ANÁLISE ARQUITETURAL COMPLETA - VapoList
 
+> **DOCUMENTO LEGADO — não confie no conteúdo.**
+>
+> Este documento descreve a arquitetura **antes** da reforma do código em
+> português (fases 0 a 15 do `AGENTS.md`): os caminhos das pastas, os nomes
+> dos módulos e o runtime do Gemini já não existem.
+>
+> A referência vigente é [`docs/architecture/OPERATIONAL_ARCHITECTURE.md`](../architecture/OPERATIONAL_ARCHITECTURE.md).
+> O mapa de nomenclatura é [`docs/GLOSSARIO.md`](../GLOSSARIO.md).
+>
+> **Use este arquivo só como registro histórico.**
+
 ## ÍNDICE
 
 1. Estrutura de Componentes
