@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "migrar:simular": "node scripts/migracao/migrar.mjs",
     "migrar:backup": "node scripts/migracao/migrar.mjs --backup",
-    "migrar": "node scripts/migracao/migrar.mjs --apply"
+    "migrar": "node scripts/migracao/migrar.mjs --apply",
+    "validar:regras": "firebase emulators:exec --only firestore --project demo-vapolist \"vitest run src/servicos/persistencia/__tests__/regrasDaJanela.test.ts\""
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -77,6 +78,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@tailwindcss/typography": "^0.5.16",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
