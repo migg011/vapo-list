@@ -3,6 +3,7 @@ import { gerarFingerprintComoTexto } from "./fingerprint";
 import { registrarMetricaSemantica } from "./metricas";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
 import { buscarNoFirestore, atualizarOuInserirNoFirestore } from "./repositorio";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 type DictionaryObserver = (entrada: EntradaDoDicionarioSemantico) => void;
 const observers: DictionaryObserver[] = [];
@@ -17,7 +18,16 @@ export function aoAtualizarDicionario(cb: DictionaryObserver): () => void {
 
 function notifyObservers(entrada: EntradaDoDicionarioSemantico): void {
   for (const cb of observers) {
-    try { cb(entrada); } catch { /* isolamento do observador */ }
+    try {
+      cb(entrada);
+    } catch (erro) {
+      // Um observador que falha não pode derrubar os demais.
+      registrarDegradacao({
+        modulo: "Dicionario",
+        mensagem: "Um observador do dicionário falhou; os demais foram notificados.",
+        causa: erro,
+      });
+    }
   }
 }
 

@@ -31,6 +31,7 @@ import { criarPatchCausal } from "@/servicos/financeiro/patchCausal";
 import type { Item, ResultadoDaAdicao, PayloadDeEscrita } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 interface OpcoesDasOperacoesDoItem {
   onError?: (error: string) => void;
@@ -394,7 +395,13 @@ export function useOperacoesDoItem(
       try {
         await salvarMapeamentoDeProduto(oldName, trimmedName);
         successToast(`Sistema aprendeu o novo nome: ${trimmedName}`);
-      } catch {
+      } catch (erro) {
+        // O item foi renomeado; só o mapeamento do novo nome não foi salvo.
+        registrarDegradacao({
+          modulo: "OperacoesDoItem",
+          mensagem: "O item foi renomeado, mas o mapeamento do novo nome não foi salvo.",
+          causa: erro,
+        });
         successToast("Nome atualizado");
       }
       marcarSalaAtiva(idDaSala!);

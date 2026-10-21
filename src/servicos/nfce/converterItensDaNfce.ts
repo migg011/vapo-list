@@ -15,6 +15,7 @@ import { registrarMetricaSemantica } from "../semantico/metricas";
 import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
 import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 function sanitizarNomeBruto(nomeBruto: string): string {
   return removerHtml(nomeBruto)
@@ -68,8 +69,14 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
           atualizarOuInserirEntrada(busca.entrada);
         }
       }
-    } catch {
-      // não crítico
+    } catch (erro) {
+      // O registro do EAN é enriquecimento: a conversão da nota continua.
+      registrarMetricaSemantica("pipeline:ean:error");
+      registrarDegradacao({
+        modulo: "Nfce",
+        mensagem: "Falha ao registrar o mapeamento de EAN; a conversão da nota continua.",
+        causa: erro,
+      });
     }
   }
 

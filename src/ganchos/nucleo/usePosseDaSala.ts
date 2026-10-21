@@ -3,6 +3,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS } from "@/servicos/persistencia/caminhos";
 import { excluirSalaEmCascata } from "@/servicos/salas/limpezaDaSala";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 export function usePosseDaSala(
   idDaSala: string | null,
@@ -25,7 +26,14 @@ export function usePosseDaSala(
       const snap = await getDoc(doc(db, COLECAO_SALAS, idDaSala));
       if (!snap.exists()) return false;
       return snap.data().ownerId === currentUserId;
-    } catch {
+    } catch (erro) {
+      // Sem conseguir consultar o Firestore não dá para provar a posse:
+      // a resposta é "não é o dono", mas a causa precisa ficar registrada.
+      registrarDegradacao({
+        modulo: "PosseDaSala",
+        mensagem: "Falha ao consultar a posse da sala; a exclusão foi recusada.",
+        causa: erro,
+      });
       return false;
     }
   }, [idDaSala, currentUserId]);

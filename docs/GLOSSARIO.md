@@ -34,6 +34,7 @@ Extensão desta lista só por decisão registrada durante a revisão da fase.
 | `QR, NFC-e, ID, URL, JSON, API, HTTP, HTML, CSS` | siglas/tecnologia universais |
 | `token, cache, hook, snapshot, batch, mock, fingerprint, ean, uid, patch, parser, payload` | termos consagrados no domínio/detalhamento técnico |
 | `item` | grafia correta em português (a mesma da inglesa) |
+| `degradação` | a operação continua, mas um recurso opcional falhou (≠ falha) |
 | `dark mode, build, dev/prod` | convenção universal de UI/entrega |
 
 ## 3. Contratos que **nunca** mudam de nome
@@ -562,6 +563,31 @@ domínio semântico inteiro.
   (`cascadeDeleteRoom` → `excluirSalaEmCascata`, `CascadeDeleteResult` →
   `ResultadoDaExclusaoEmCascata`, `success`/`error` → `sucesso`/`erro`,
   `listId` → `idDaSala`).
+
+### Fase 12 — exceções estruturadas (item 1, ✅ 21/10/2026)
+
+- **Novo termo na lista fechada:** `degradação` — a operação continua, mas um
+  recurso opcional falhou (cache indisponível, listener que quebrou, cota do
+  armazenamento local). É o contraponto da falha: a falha vira exceção, a
+  degradação vira registro.
+- **Nova utility:** `src/utilitarios/registroDeDegradacao.ts`, com
+  `registrarDegradacao({ modulo, mensagem, causa, chave })`. A pasta
+  `utilitarios/` foi escolhida porque é folha: `servicos/`, `biblioteca/` e
+  `ganchos/` já importam dela, e nada precisa importar de volta.
+- **`chave` (opcional):** registra a degradação **uma vez por chave**. É
+  obrigatório nos laços — o frame de câmera e o poll do agendador repetiriam
+  o mesmo aviso dezenas de vezes por segundo.
+- **Os 14 `catch` vazios foram eliminados:** `biblioteca/firebase.ts` (3),
+  `ganchos/ui/useScannerDeNfce.ts` (5), `servicos/foraLinha/conexao.ts` (1),
+  `servicos/foraLinha/difusao.ts` (2), `servicos/foraLinha/reproducao.ts`
+  (1), `servicos/nfce/converterItensDaNfce.ts` (1),
+  `servicos/semantico/dicionario.ts` (1), `utilitarios/armazenamento.ts` (2).
+  Mais 2 silenciosos: `ganchos/nucleo/usePosseDaSala.ts` e
+  `ganchos/itens/useOperacoesDoItem.ts`.
+- **Nenhum comportamento de fluxo mudou:** onde a operação continuava,
+  continua. A degradação é registrada, não lançada — o isolamento dos
+  listeners e observadores continua valendo (o teste do observador do
+  dicionário prova isso e agora exige o registro).
 
 ### Fase 9 — ganchos (✅ 20/10/2026)
 

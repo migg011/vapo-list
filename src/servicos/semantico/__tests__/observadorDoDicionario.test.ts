@@ -27,13 +27,13 @@ function makeEntry(
   };
 }
 
-describe("dictionary observer — aoAtualizarDicionario", () => {
+describe("observador do dicionário — aoAtualizarDicionario", () => {
   beforeEach(() => {
     limparDicionario();
     limparObservadores();
   });
 
-  it("callback recebe entry quando registrarAPartirDoBruto cria", () => {
+  it("o observador recebe a entrada quando registrarAPartirDoBruto cria", () => {
     const cb = vi.fn();
     aoAtualizarDicionario(cb);
 
@@ -45,7 +45,7 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     expect(entry.categoryId).toBe("laticinios");
   });
 
-  it("callback recebe entry quando atualizarOuInserirEntrada atualiza", () => {
+  it("o observador recebe a entrada quando atualizarOuInserirEntrada atualiza", () => {
     registrarAPartirDoBruto("LEITE ITALAC INTEGRAL 1L", "laticinios", "Laticínios");
 
     const cb = vi.fn();
@@ -67,7 +67,7 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     expect(cb.mock.calls[0][0].source).toBe("manual");
   });
 
-  it("unsubscribe remove callback e ele nao recebe mais notificacoes", () => {
+  it("cancelar a inscrição remove o observador e ele não recebe mais notificações", () => {
     const cb = vi.fn();
     const unsub = aoAtualizarDicionario(cb);
 
@@ -79,7 +79,7 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
-  it("multiplos callbacks recebem a mesma notificacao", () => {
+  it("vários observadores recebem a mesma notificação", () => {
     const cb1 = vi.fn();
     const cb2 = vi.fn();
     const cb3 = vi.fn();
@@ -95,9 +95,10 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     expect(cb3).toHaveBeenCalledTimes(1);
   });
 
-  it("callback isolado: erro em um callback nao afeta os outros", () => {
-    const cbError = vi.fn(() => { throw new Error("observer crash"); });
+  it("observador isolado: a falha de um observador não afeta os outros", () => {
+    const cbError = vi.fn(() => { throw new Error("falha do observador"); });
     const cbOk = vi.fn();
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     aoAtualizarDicionario(cbError);
     aoAtualizarDicionario(cbOk);
@@ -107,9 +108,16 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     }).not.toThrow();
 
     expect(cbOk).toHaveBeenCalledTimes(1);
+    // A falha não é mais engolida em silêncio: fica registrada em português.
+    expect(aviso).toHaveBeenCalledWith(
+      "[Dicionario] Um observador do dicionário falhou; os demais foram notificados.",
+      expect.any(Error),
+    );
+
+    aviso.mockRestore();
   });
 
-  it("unsubscribe multiplo: chamar unsubscribe 2x nao causa erro", () => {
+  it("cancelar a inscrição duas vezes não causa erro", () => {
     const cb = vi.fn();
     const unsub = aoAtualizarDicionario(cb);
 
@@ -117,7 +125,7 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     expect(() => unsub()).not.toThrow();
   });
 
-  it("registrarAPartirDoBruto idempotente nao notifica observadores se entry ja existe", () => {
+  it("registrarAPartirDoBruto é idempotente e não notifica quando a entrada já existe", () => {
     const cb = vi.fn();
     aoAtualizarDicionario(cb);
 
@@ -128,7 +136,7 @@ describe("dictionary observer — aoAtualizarDicionario", () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
-  it("limparDicionario limpa cache mas nao remove observers", () => {
+  it("limparDicionario limpa o cache mas não remove os observadores", () => {
     const cb = vi.fn();
     aoAtualizarDicionario(cb);
 

@@ -1,3 +1,5 @@
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
+
 const CHANNEL_NAME = 'vapolist-offline-queue';
 const TAB_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -24,7 +26,16 @@ function openChannel(): void {
       const msg = event.data;
       if (msg.tabId === TAB_ID) return;
       for (const fn of listeners) {
-        try { fn(msg); } catch { /* erro do listener */ }
+        try {
+          fn(msg);
+        } catch (erro) {
+          // Um listener que falha não pode derrubar os demais.
+          registrarDegradacao({
+            modulo: 'Difusao',
+            mensagem: 'Um listener de difusão falhou; os demais foram notificados.',
+            causa: erro,
+          });
+        }
       }
     };
   } catch {
@@ -38,7 +49,13 @@ export function difundirEscrita(msg: Omit<MensagemDeDifusao, 'tabId'>): void {
   if (!channel) return;
   try {
     channel.postMessage({ ...msg, tabId: TAB_ID });
-  } catch { /* a difusao falha silenciosamente */ }
+  } catch (erro) {
+    registrarDegradacao({
+      modulo: 'Difusao',
+      mensagem: 'Falha ao difundir a escrita; as outras abas não foram avisadas.',
+      causa: erro,
+    });
+  }
 }
 
 export function aoReceberDifusao(fn: BroadcastListener): () => void {

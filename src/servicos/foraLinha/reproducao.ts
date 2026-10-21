@@ -11,6 +11,7 @@ import { detectarEReconciliar, definirEstadoDeSincronizacao } from './reconcilia
 import type { OperacaoDeEscrita } from './tipos';
 import type { ResultadoDaReconciliacao } from './reconciliacao';
 import { calcularHashDeIntegridade } from './integridade';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 let running = false;
 let pollingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -77,8 +78,14 @@ function poll(): void {
     if (!running) return;
     try {
       await drainQueue();
-    } catch {
-      // o laço do agendador continua de qualquer forma
+    } catch (erro) {
+      // O agendador continua: a fila é drenada de novo no próximo ciclo.
+      registrarDegradacao({
+        modulo: 'Agendador',
+        mensagem: 'Falha ao drenar a fila; o agendador tenta de novo no próximo ciclo.',
+        causa: erro,
+        chave: 'drenagem',
+      });
     }
     poll();
   }, POLL_INTERVAL_MS);

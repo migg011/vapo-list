@@ -1,6 +1,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/biblioteca/firebase';
 import { COLECAO_SALAS } from '@/servicos/persistencia/caminhos';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import type { EstadoDaConexao } from './tipos';
 
 const state: EstadoDaConexao = {
@@ -17,7 +18,16 @@ const listeners = new Set<Listener>();
 
 function notify(): void {
   for (const fn of listeners) {
-    try { fn({ ...state }); } catch { /* erro do listener */ }
+    try {
+      fn({ ...state });
+    } catch (erro) {
+      // Um listener que falha não pode derrubar os demais.
+      registrarDegradacao({
+        modulo: 'Conexao',
+        mensagem: 'Um listener de conexão falhou; os demais foram notificados.',
+        causa: erro,
+      });
+    }
   }
 }
 

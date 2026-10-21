@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { validarQrCodeDaNfce } from "@/servicos/nfce/validarNfce";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 
 export type EstadoDoScanner = "idle" | "requesting" | "scanning" | "decoding" | "denied" | "error";
@@ -95,8 +96,12 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         advanced: [{ torch: nextState } as unknown as MediaTrackConstraintSet],
       });
       setTorchOn(nextState);
-    } catch {
-      // Flash nao suportado neste aparelho
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ScannerDeNfce",
+        mensagem: "Flash não suportado neste aparelho; a lanterna continua apagada.",
+        causa: erro,
+      });
     }
   }, [hasTorch, torchOn]);
 
@@ -149,8 +154,13 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
                 break;
               }
             }
-          } catch {
-            // Nativo falhou — cai no fallback JS puro
+          } catch (erro) {
+            registrarDegradacao({
+              modulo: "ScannerDeNfce",
+              mensagem: "Detector nativo indisponível; o scanner segue com o fallback em JavaScript.",
+              causa: erro,
+              chave: "detector-nativo",
+            });
           }
         }
 
@@ -164,8 +174,13 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
             if (code?.data) {
               rawData = code.data;
             }
-          } catch {
-            // Erro na leitura do canvas: segue escaneando
+          } catch (erro) {
+            registrarDegradacao({
+              modulo: "ScannerDeNfce",
+              mensagem: "Falha ao ler o canvas; o scanner segue escaneando.",
+              causa: erro,
+              chave: "leitura-do-canvas",
+            });
           }
         }
 
@@ -186,8 +201,13 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
             }
           }
         }
-      } catch {
-        // Erro na deteccao: segue escaneando
+      } catch (erro) {
+        registrarDegradacao({
+          modulo: "ScannerDeNfce",
+          mensagem: "Falha na detecção; o scanner segue escaneando.",
+          causa: erro,
+          chave: "deteccao",
+        });
       }
 
       if (activeRef.current && !decodedRef.current) {
@@ -251,8 +271,12 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
           if ("torch" in capabilities) {
             setHasTorch(true);
           }
-        } catch {
-          // Restricoes de foco/flash nao suportadas: usa o padrao
+        } catch (erro) {
+          registrarDegradacao({
+            modulo: "ScannerDeNfce",
+            mensagem: "Restrições de foco ou flash não suportadas; a câmera usa o padrão.",
+            causa: erro,
+          });
         }
       }
 

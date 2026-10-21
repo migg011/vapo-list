@@ -2,6 +2,7 @@ import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore } from "firebase/firestore";
 import { getAuth, Auth } from "firebase/auth";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
 const ENV_FIREBASE_AUTH_DOMAIN = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
@@ -60,10 +61,22 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
         }),
         experimentalAutoDetectLongPolling: true,
       });
-    } catch {
+    } catch (erro) {
+      // O cache persistente pode falhar (cota, aba única, modo privado): o
+      // Firestore segue funcionando, só sem persistência local.
+      registrarDegradacao({
+        modulo: "Firebase",
+        mensagem: "Cache persistente indisponível; o Firestore segue sem persistência local.",
+        causa: erro,
+      });
       try {
         db = initializeFirestore(aplicativo, { experimentalAutoDetectLongPolling: true });
-      } catch {
+      } catch (erroDoLongPolling) {
+        registrarDegradacao({
+          modulo: "Firebase",
+          mensagem: "Long polling indisponível; o Firestore segue com a configuração padrão.",
+          causa: erroDoLongPolling,
+        });
         db = initializeFirestore(aplicativo, {});
       }
     }
@@ -87,11 +100,15 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
           "  3. Defina VITE_RECAPTCHA_SITE_KEY no .env.local para produção"
         );
       }
-    } catch {
-      // App Check não é crítico para operação — falha silenciosa
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "Firebase",
+        mensagem: "App Check não inicializou; a API fica sem a proteção contra abuso.",
+        causa: erro,
+      });
     }
   } catch (err) {
-    console.error("Firebase initialization failed:", err);
+    console.error("Falha ao inicializar o Firebase:", err);
   }
 }
 
