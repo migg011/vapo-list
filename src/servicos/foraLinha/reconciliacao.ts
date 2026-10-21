@@ -6,7 +6,7 @@ import { registrarEventoDeEscrita } from './metricas';
 export type EstadoDeSincronizacao = 'synced' | 'pending' | 'divergent' | 'reconciled';
 
 export interface InformacaoDeConflito {
-  kind: 'no_conflict' | 'compatible' | 'conflict';
+  kind: 'sem_conflito' | 'compativel' | 'conflito';
   fields?: string[];
   serverUpdatedAt?: number;
   queuedAt?: number;
@@ -55,7 +55,7 @@ export async function detectarEReconciliar(
   try {
     if (!db) {
       definirEstadoDeSincronizacao(path, 'divergent');
-      return { action: 'write', reason: 'firestore_not_initialized', conflict: { kind: 'no_conflict' } };
+      return { action: 'write', reason: 'firestore_nao_inicializado', conflict: { kind: 'sem_conflito' } };
     }
     const segments = path.split('/').filter(Boolean);
     const ref = doc(db, segments[0], ...segments.slice(1));
@@ -64,11 +64,11 @@ export async function detectarEReconciliar(
     if (!snap.exists()) {
       if (isDeleteOperation) {
         definirEstadoDeSincronizacao(path, 'reconciled');
-        return { action: 'skip', reason: 'document_already_deleted', conflict: { kind: 'no_conflict' } };
+        return { action: 'skip', reason: 'documento_ja_apagado', conflict: { kind: 'sem_conflito' } };
       }
       definirEstadoDeSincronizacao(path, 'divergent');
       conflictCounts.total++;
-      return { action: 'write', reason: 'document_created_while_offline', conflict: { kind: 'compatible' } };
+      return { action: 'write', reason: 'documento_criado_enquanto_offline', conflict: { kind: 'compativel' } };
     }
 
     const serverData = snap.data() as DocumentData;
@@ -76,7 +76,7 @@ export async function detectarEReconciliar(
     if (queuedAuthorityVersion !== undefined && queuedAuthorityVersion <= serverAuthorityVersion) {
       definirEstadoDeSincronizacao(path, 'reconciled');
       conflictCounts.total++;
-      return { action: 'skip', reason: `authorityVersion_stale:queued=${queuedAuthorityVersion}<=server=${serverAuthorityVersion}`, conflict: { kind: 'no_conflict' } };
+      return { action: 'skip', reason: `versaoDeAutoridadeDesatualizada:enfileirada=${queuedAuthorityVersion}<=servidor=${serverAuthorityVersion}`, conflict: { kind: 'sem_conflito' } };
     }
 
     // Leitura de DOCUMENTO do servidor: heterogeneidade inerente (Timestamp,
@@ -87,7 +87,7 @@ export async function detectarEReconciliar(
 
     if (!timeDiff) {
       definirEstadoDeSincronizacao(path, 'synced');
-      return { action: 'write', reason: 'no_conflict', conflict: { kind: 'no_conflict', serverUpdatedAt, queuedAt } };
+      return { action: 'write', reason: 'sem_conflito', conflict: { kind: 'sem_conflito', serverUpdatedAt, queuedAt } };
     }
 
     const serverFields = Object.keys(serverData);
@@ -97,7 +97,7 @@ export async function detectarEReconciliar(
       conflictCounts.total++;
       conflictCounts.resolved++;
       definirEstadoDeSincronizacao(path, 'reconciled');
-      return { action: 'write', reason: 'field_compatible_no_overlap', conflict: { kind: 'compatible', fields: queuedFields, serverUpdatedAt, queuedAt } };
+      return { action: 'write', reason: 'campo_compativel_sem_sobreposicao', conflict: { kind: 'compativel', fields: queuedFields, serverUpdatedAt, queuedAt } };
     }
 
     conflictCounts.total++;
@@ -117,10 +117,10 @@ export async function detectarEReconciliar(
     return {
       action: 'write',
       reason: `lww_conflict:${conflictingFields.join(',')}`,
-      conflict: { kind: 'conflict', fields: conflictingFields, serverUpdatedAt, queuedAt },
+      conflict: { kind: 'conflito', fields: conflictingFields, serverUpdatedAt, queuedAt },
     };
   } catch {
     definirEstadoDeSincronizacao(path, 'divergent');
-    return { action: 'write', reason: 'probe_error_proceeding', conflict: { kind: 'no_conflict' } };
+    return { action: 'write', reason: 'erro_na_sonda_seguindo', conflict: { kind: 'sem_conflito' } };
   }
 }

@@ -53,7 +53,7 @@ export async function enriquecerItemDoDicionario(
   }
 
   if (Object.keys(payloadDeEscrita).length === 0) {
-    return { applied: false, reason: "no_changes" };
+    return { applied: false, reason: "sem_alteracoes" };
   }
 
   payloadDeEscrita.semanticVersion = (enriched.semanticVersion ?? 0) + 1;

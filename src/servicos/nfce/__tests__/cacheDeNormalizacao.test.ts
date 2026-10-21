@@ -76,7 +76,7 @@ describe("cache de normalizacao semantica", () => {
     });
   });
 
-  describe("lookupNormalized", () => {
+  describe("busca normalizada", () => {
     it("devolve nulo para cache miss", () => {
       expect(buscarNormalizacao(ROOM_ID, "SAD RECH C/Q")).toBeNull();
     });

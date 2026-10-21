@@ -213,7 +213,7 @@ describe("gravacao de retorno do dicionario", () => {
       const resultado = await enriquecerItemDoDicionario(item, fazerEntrada(), "list-1");
 
       expect(resultado.applied).toBe(false);
-      expect(resultado.reason).toBe("no_changes");
+      expect(resultado.reason).toBe("sem_alteracoes");
       expect(mockEscreverNoFirestore).not.toHaveBeenCalled();
     });
 
@@ -225,7 +225,7 @@ describe("gravacao de retorno do dicionario", () => {
       );
 
       expect(resultado.applied).toBe(false);
-      expect(resultado.reason).toContain("item already enriched");
+      expect(resultado.reason).toContain("item já enriquecido");
       expect(mockEscreverNoFirestore).not.toHaveBeenCalled();
     });
 
@@ -237,7 +237,7 @@ describe("gravacao de retorno do dicionario", () => {
       );
 
       expect(resultado.applied).toBe(false);
-      expect(resultado.reason).toContain("financially resolved");
+      expect(resultado.reason).toContain("já está resolvido");
       expect(mockEscreverNoFirestore).not.toHaveBeenCalled();
     });
   });

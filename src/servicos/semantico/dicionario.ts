@@ -50,7 +50,7 @@ function evictIfNeeded(): void {
   const toRemove = Math.ceil(l1Cache.size * (1 - EVICTION_THRESHOLD));
   for (let i = 0; i < toRemove && i < entradas.length; i++) {
     l1Cache.delete(entradas[i][0]);
-    registrarMetricaSemantica("dictionary:evict", { fingerprint: entradas[i][0] });
+    registrarMetricaSemantica("dicionario:expurgar", { fingerprint: entradas[i][0] });
   }
 }
 
@@ -70,7 +70,7 @@ export async function buscarSemantica(rawName: string): Promise<ResultadoDaBusca
   if (l1) {
     l1.lastAccessed = Date.now();
     l1.accessCount++;
-    registrarMetricaSemantica("lookup:hit:l1", { fingerprint: fp });
+    registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: fp });
     return { acerto: true, entrada: l1.entrada, fingerprint: fp };
   }
 
@@ -78,12 +78,12 @@ export async function buscarSemantica(rawName: string): Promise<ResultadoDaBusca
     const l2 = await buscarNoFirestore(fp);
     if (l2) {
       promoteToL1(fp, l2);
-      registrarMetricaSemantica("lookup:hit:l2", { fingerprint: fp });
+      registrarMetricaSemantica("consulta:acerto:l2", { fingerprint: fp });
       return { acerto: true, entrada: l2, fingerprint: fp };
     }
   }
 
-  registrarMetricaSemantica("lookup:miss", { fingerprint: fp });
+  registrarMetricaSemantica("consulta:ausencia", { fingerprint: fp });
   return { acerto: false, fingerprint: fp };
 }
 
@@ -112,11 +112,11 @@ export function registrarAPartirDoBruto(
   };
 
   promoteToL1(fp, entrada);
-  registrarMetricaSemantica("dictionary:register", { fingerprint: fp, source });
+  registrarMetricaSemantica("dicionario:registrar", { fingerprint: fp, source });
 
   if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
     atualizarOuInserirNoFirestore(entrada).catch((err) => {
-      registrarMetricaSemantica("firestore:upsert:error", { fingerprint: fp, error: String(err) });
+      registrarMetricaSemantica("firestore:atualizar:erro", { fingerprint: fp, error: String(err) });
     });
   }
 
@@ -131,11 +131,11 @@ export function atualizarOuInserirEntrada(entrada: EntradaDoDicionarioSemantico)
     if (l1.entrada.source === "manual" && entrada.source !== "manual") return l1.entrada;
   }
   promoteToL1(entrada.canonicalFingerprint, entrada);
-  registrarMetricaSemantica("dictionary:upsert", { fingerprint: entrada.canonicalFingerprint });
+  registrarMetricaSemantica("dicionario:atualizar", { fingerprint: entrada.canonicalFingerprint });
 
   if (funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) {
     atualizarOuInserirNoFirestore(entrada).catch((err) => {
-      registrarMetricaSemantica("firestore:upsert:error", { fingerprint: entrada.canonicalFingerprint, error: String(err) });
+      registrarMetricaSemantica("firestore:atualizar:erro", { fingerprint: entrada.canonicalFingerprint, error: String(err) });
     });
   }
 

@@ -70,24 +70,24 @@ describe("Semantic Metrics", () => {
   });
 
   it("registra metricas", async () => {
-    registrarMetricaSemantica("lookup:hit", { fp: "v1__arroz" });
+    registrarMetricaSemantica("consulta:acerto", { fp: "v1__arroz" });
     expect(obterTaxaDeAcertoSemantico()).toBe(1);
   });
 
   it("taxa de acerto com erros", async () => {
-    registrarMetricaSemantica("lookup:hit");
-    registrarMetricaSemantica("lookup:miss");
+    registrarMetricaSemantica("consulta:acerto");
+    registrarMetricaSemantica("consulta:ausencia");
     expect(obterTaxaDeAcertoSemantico()).toBe(0.5);
   });
 
   it("miss rate", async () => {
-    registrarMetricaSemantica("lookup:hit");
-    registrarMetricaSemantica("lookup:miss");
+    registrarMetricaSemantica("consulta:acerto");
+    registrarMetricaSemantica("consulta:ausencia");
     expect(obterTaxaDeErroSemantico()).toBe(0.5);
   });
 
   it("limparMetricasSemanticas resets", async () => {
-    registrarMetricaSemantica("lookup:hit");
+    registrarMetricaSemantica("consulta:acerto");
     limparMetricasSemanticas();
     expect(obterTaxaDeAcertoSemantico()).toBe(0);
   });
@@ -179,7 +179,7 @@ describe("Reviewed Protection", () => {
   });
 });
 
-describe("Semantic Lookup Integration", () => {
+describe("integração da busca semântica", () => {
   beforeEach(() => {
     limparDicionario();
     limparMetricasSemanticas();
@@ -197,7 +197,7 @@ describe("Semantic Lookup Integration", () => {
     expect(result.acerto).toBe(true);
   });
 
-  it("lookup is case-insensitive", async () => {
+  it("a busca ignora maiúsculas e minúsculas", async () => {
     registrarAPartirDoBruto("LEITE INTEGRAL 1L", "laticinios", "Laticínios");
     const a = await buscarSemantica("LEITE INTEGRAL 1L");
     const b = await buscarSemantica("leite integral 1l");

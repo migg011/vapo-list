@@ -36,7 +36,7 @@ export function registrarMetricaSemantica(
   metricas.push({ evento, carimboDeTempo: Date.now(), detalhes });
   if (metricas.length > MAXIMO_DE_METRICAS) metricas.shift();
 
-  if (evento === "lookup:hit:l1" || evento === "lookup:hit:l2" || evento === "lookup:miss") {
+  if (evento === "consulta:acerto:l1" || evento === "consulta:acerto:l2" || evento === "consulta:ausencia") {
     if (detalhes?.fingerprint) {
       const fingerprint = detalhes.fingerprint as string;
       const contagemExistente = contagensDeFingerprint.get(fingerprint);
@@ -53,32 +53,32 @@ export function registrarMetricaSemantica(
     }
   }
 
-  if (evento === "lookup:hit:l2") promocoesParaCamada2++;
-  if (evento === "dictionary:evict") expurios++;
-  if (evento === "firestore:block:throttle") escritasEvitadas++;
-  if (evento === "firestore:hydrate") hidratacoes++;
+  if (evento === "consulta:acerto:l2") promocoesParaCamada2++;
+  if (evento === "dicionario:expurgar") expurios++;
+  if (evento === "firestore:bloqueio:limite") escritasEvitadas++;
+  if (evento === "firestore:hidratar") hidratacoes++;
 
-  if (evento === "dictionary:fallback" && detalhes?.categoryId) {
+  if (evento === "dicionario:reserva" && detalhes?.categoryId) {
     const categoria = detalhes.categoryId as string;
     const contagemExistente = contagensDeCategoriaDeReserva.get(categoria);
     if (contagemExistente) contagemExistente.contagem++;
     else contagensDeCategoriaDeReserva.set(categoria, { categoryId: categoria, contagem: 1 });
   }
 
-  if (evento === "confidence:escalate" && detalhes?.fingerprint) {
+  if (evento === "confianca:escalonar" && detalhes?.fingerprint) {
     const fingerprint = detalhes.fingerprint as string;
     escaladasDeConfianca.set(fingerprint, (escaladasDeConfianca.get(fingerprint) ?? 0) + 1);
   }
 
-  if (evento === "lookup:timing" && typeof detalhes?.durationMs === "number") {
+  if (evento === "consulta:tempo" && typeof detalhes?.durationMs === "number") {
     temposDeBusca.push(detalhes.durationMs as number);
     if (temposDeBusca.length > MAXIMO_DE_TEMPOS) temposDeBusca.shift();
   }
 }
 
 export function obterTaxaDeAcertoSemantico(): number {
-  const acertos = metricas.filter((m) => m.evento.startsWith("lookup:hit")).length;
-  const total = metricas.filter((m) => m.evento.startsWith("lookup:")).length;
+  const acertos = metricas.filter((m) => m.evento.startsWith("consulta:acerto")).length;
+  const total = metricas.filter((m) => m.evento.startsWith("consulta:")).length;
   return total === 0 ? 0 : acertos / total;
 }
 
@@ -87,13 +87,13 @@ export function obterTaxaDeErroSemantico(): number {
 }
 
 export function obterTaxaDeAcertoDaCamada1(): number {
-  const acertosDaCamada1 = metricas.filter((m) => m.evento === "lookup:hit:l1").length;
-  const total = metricas.filter((m) => m.evento.startsWith("lookup:")).length;
+  const acertosDaCamada1 = metricas.filter((m) => m.evento === "consulta:acerto:l1").length;
+  const total = metricas.filter((m) => m.evento.startsWith("consulta:")).length;
   return total === 0 ? 0 : acertosDaCamada1 / total;
 }
 
 export function obterContagemDeDivergencias(): number {
-  return metricas.filter((m) => m.evento === "shadow:divergence").length;
+  return metricas.filter((m) => m.evento === "sombra:divergencia").length;
 }
 
 export function obterFingerprintsPrincipais(limite = 10): ContagemDeFingerprint[] {
@@ -118,13 +118,13 @@ export function obterTempoMedioDeBusca(): number {
 }
 
 export function obterCrescimentoDoDicionario(): number {
-  return metricas.filter((m) => m.evento === "dictionary:register").length;
+  return metricas.filter((m) => m.evento === "dicionario:registrar").length;
 }
 
 export function obterRelatorioSemantico() {
-  const acertos = metricas.filter((m) => m.evento.startsWith("lookup:hit")).length;
-  const erros = metricas.filter((m) => m.evento === "lookup:miss").length;
-  const acertosDaCamada1 = metricas.filter((m) => m.evento === "lookup:hit:l1").length;
+  const acertos = metricas.filter((m) => m.evento.startsWith("consulta:acerto")).length;
+  const erros = metricas.filter((m) => m.evento === "consulta:ausencia").length;
+  const acertosDaCamada1 = metricas.filter((m) => m.evento === "consulta:acerto:l1").length;
   return {
     totalDeMetricas: metricas.length,
     acertos,

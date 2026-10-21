@@ -18,7 +18,7 @@ function entryDoc(fingerprint: string) {
 function canWrite(fingerprint: string, _newConfidence: { level: string; score: number }): boolean {
   const lastTime = lastWriteTime.get(fingerprint) ?? 0;
   if (Date.now() - lastTime < WRITE_COOLDOWN_MS) {
-    registrarMetricaSemantica("firestore:block:throttle", { fingerprint });
+    registrarMetricaSemantica("firestore:bloqueio:limite", { fingerprint });
     return false;
   }
   return true;
@@ -31,7 +31,7 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
     if (!snap.exists()) return null;
     return snap.data() as EntradaDoDicionarioSemantico;
   } catch (err) {
-    registrarMetricaSemantica("firestore:lookup:error", { fingerprint, error: String(err) });
+    registrarMetricaSemantica("firestore:consulta:erro", { fingerprint, error: String(err) });
     // A falha nao pode virar "nao existe": o dominio precisa distinguir o
     // dicionario vazio da consulta que nao deu certo.
     throw new ErroDePersistencia(`Falha ao consultar o dicionário semântico (${fingerprint}).`, err);
@@ -46,7 +46,7 @@ export async function buscarNoFirestorePorEan(ean: string): Promise<EntradaDoDic
     if (snap.empty) return null;
     return snap.docs[0].data() as EntradaDoDicionarioSemantico;
   } catch (err) {
-    registrarMetricaSemantica("firestore:lookup:ean:error", { ean, error: String(err) });
+    registrarMetricaSemantica("firestore:consulta:ean:erro", { ean, error: String(err) });
     throw new ErroDePersistencia(`Falha ao consultar o dicionário semântico pelo EAN ${ean}.`, err);
   }
 }
@@ -58,11 +58,11 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
     if (existing.exists()) {
       const existingData = existing.data() as EntradaDoDicionarioSemantico;
       if (existingData.reviewed) {
-        registrarMetricaSemantica("firestore:block:reviewed", { fingerprint: entrada.canonicalFingerprint });
+        registrarMetricaSemantica("firestore:bloqueio:revisado", { fingerprint: entrada.canonicalFingerprint });
         return true;
       }
       if (existingData.source === "manual" && entrada.source !== "manual") {
-        registrarMetricaSemantica("firestore:block:manual", { fingerprint: entrada.canonicalFingerprint });
+        registrarMetricaSemantica("firestore:bloqueio:manual", { fingerprint: entrada.canonicalFingerprint });
         return true;
       }
       if (!canWrite(entrada.canonicalFingerprint, entrada.confidence)) return false;
@@ -70,10 +70,10 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
 
     lastWriteTime.set(entrada.canonicalFingerprint, Date.now());
     await setDoc(entryDoc(entrada.canonicalFingerprint), entrada);
-    registrarMetricaSemantica("firestore:upsert", { fingerprint: entrada.canonicalFingerprint });
+    registrarMetricaSemantica("firestore:atualizar", { fingerprint: entrada.canonicalFingerprint });
     return true;
   } catch (err) {
-    registrarMetricaSemantica("firestore:upsert:error", { fingerprint: entrada.canonicalFingerprint, error: String(err) });
+    registrarMetricaSemantica("firestore:atualizar:erro", { fingerprint: entrada.canonicalFingerprint, error: String(err) });
     return false;
   }
 }
@@ -87,10 +87,10 @@ export async function hidratarEntradasPrincipais(count: number = HYDRATION_LIMIT
     );
     const snap = await getDocs(q);
     const entradas = snap.docs.map((d) => d.data() as EntradaDoDicionarioSemantico);
-    registrarMetricaSemantica("firestore:hydrate", { count: entradas.length });
+    registrarMetricaSemantica("firestore:hidratar", { count: entradas.length });
     return entradas;
   } catch (err) {
-    registrarMetricaSemantica("firestore:hydrate:error", { error: String(err) });
+    registrarMetricaSemantica("firestore:hidratar:erro", { error: String(err) });
     return [];
   }
 }

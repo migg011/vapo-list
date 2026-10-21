@@ -218,7 +218,7 @@ describe('Monotonia financeira', () => {
     const resultado = aplicarEnriquecimentoSemanticoSeguro(item, criarEnriquecimento(), contexto);
 
     expect(resultado.aplicado).toBe(false);
-    expect(resultado.motivo).toContain('financially resolved');
+    expect(resultado.motivo).toContain('já está resolvido');
     expect(obterMetricasFinanceiras().guardaSemanticaMonotonicidadeFinanceira).toBe(1);
   });
 });

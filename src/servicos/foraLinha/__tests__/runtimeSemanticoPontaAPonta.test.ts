@@ -324,8 +324,8 @@ describe("semantic-runtime-e2e", () => {
 
     const result = await detectarEReconciliar(ITEM_PATH, 50, ["qty"], false, 3);
     expect(result.action).toBe("skip");
-    expect(result.reason).toContain("authorityVersion_stale");
-    expect(result.reason).toContain("queued=3<=server=5");
+    expect(result.reason).toContain("versaoDeAutoridadeDesatualizada");
+    expect(result.reason).toContain("enfileirada=3<=servidor=5");
   });
 
   // ================================================================
@@ -335,7 +335,7 @@ describe("semantic-runtime-e2e", () => {
     setOnline();
     const result = await detectarEReconciliar(ITEM_PATH, 50, [], true);
     expect(result.action).toBe("skip");
-    expect(result.reason).toBe("document_already_deleted");
+    expect(result.reason).toBe("documento_ja_apagado");
   });
 
   // ================================================================

@@ -71,7 +71,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
       }
     } catch (erro) {
       // O registro do EAN é enriquecimento: a conversão da nota continua.
-      registrarMetricaSemantica("pipeline:ean:error");
+      registrarMetricaSemantica("pipeline:ean:erro");
       registrarDegradacao({
         modulo: "Nfce",
         mensagem: "Falha ao registrar o mapeamento de EAN; a conversão da nota continua.",
@@ -149,7 +149,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
           }
         }
       } catch (erro) {
-        registrarMetricaSemantica("pipeline:normalize:error");
+        registrarMetricaSemantica("pipeline:normalizar:erro");
         registrarDegradacao({
           modulo: "Nfce",
           mensagem: "Falha ao normalizar o nome do produto; o item segue com o nome original.",
@@ -173,7 +173,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
           busca.entrada.eans = [...busca.entrada.eans, ean];
           atualizarOuInserirEntrada(busca.entrada);
         }
-        registrarMetricaSemantica("pipeline:hit", { fingerprint: busca.fingerprint });
+        registrarMetricaSemantica("pipeline:acerto", { fingerprint: busca.fingerprint });
       } else {
         const rotuloDaCategoria = CATEGORIAS_PADRAO.find((c) => c.id === idDaCategoria)?.name ?? CATEGORIA_DE_RESERVA;
         const entrada = registrarAPartirDoBruto(nomeCanonico, idDaCategoria, rotuloDaCategoria, "heuristic", false);
@@ -184,7 +184,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
             atualizarOuInserirEntrada(entrada);
           }
         }
-        registrarMetricaSemantica("pipeline:miss:registered", { fingerprint: busca.fingerprint });
+        registrarMetricaSemantica("pipeline:ausencia:registrada", { fingerprint: busca.fingerprint });
       }
 
       // Persistir mapeamento rawName → displayName + category no product_mappings

@@ -594,6 +594,12 @@ domínio semântico inteiro.
   `servicos/semantico/repositorio.ts` (as 2 buscas) e
   `servicos/semantico/mapeamentosDeProduto.ts`. O domínio passa a distinguir
   o dicionário vazio da consulta que não deu certo.
+- **As strings de diagnóstico foram traduzidas** em 3 vocabulários
+  separados: as 29 métricas do domínio semântico (`lookup:hit:l1` →
+  `consulta:acerto:l1`), os motivos da guarda semântica e os motivos e tipos
+  do reconciliador offline (`no_conflict` → `sem_conflito`). Os enums
+  **persistidos** (`MotivoDoAjuste`, `ConfiancaFinanceira`, o `kind` da
+  escrita e da adição) ficaram em inglês: vão na fase 14.
 
 ### Fase 9 — ganchos (✅ 20/10/2026)
 

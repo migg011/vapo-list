@@ -75,7 +75,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     const result = await detectarEReconciliar(ITEM_PATH, T.queuedBefore, ["qty"], false, 6);
 
     expect(result.action).toBe("skip");
-    expect(result.reason).toContain("authorityVersion_stale");
+    expect(result.reason).toContain("versaoDeAutoridadeDesatualizada");
     // O documento NÃO foi tocado pela reprodução de B.
     expect(mockDocs.get(ITEM_PATH)!.qty).toBe(2);
     expect(mockDocs.get(ITEM_PATH)!.authorityVersion).toBe(7);
@@ -108,7 +108,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     const result = await detectarEReconciliar(ITEM_PATH, T.queuedBefore, ["status"], false, 8);
 
     expect(result.action).toBe("write");
-    expect(result.conflict.kind).toBe("compatible");
+    expect(result.conflict.kind).toBe("compativel");
     expect(obterMetricasDeConflito().resolved).toBe(1);
   });
 
@@ -118,7 +118,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     const result = await detectarEReconciliar(ITEM_PATH, T.queuedBefore, ["qty"], false, 8);
 
     expect(result.action).toBe("write");
-    expect(result.conflict.kind).toBe("conflict");
+    expect(result.conflict.kind).toBe("conflito");
     expect(obterMetricasDeConflito().lww).toBe(1);
   });
 
@@ -127,6 +127,6 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     const result = await detectarEReconciliar(ITEM_PATH, T.queuedBefore, ["name"], true, 8);
 
     expect(result.action).toBe("skip");
-    expect(result.reason).toBe("document_already_deleted");
+    expect(result.reason).toBe("documento_ja_apagado");
   });
 });

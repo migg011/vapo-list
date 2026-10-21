@@ -72,7 +72,7 @@ describe("Fluxo 4 — edição manual: autoridade do usuário sobre o guard sem�
     const resultado = aplicarEnriquecimentoSemanticoSeguro(item, payload, criarContextoSemantico(item));
 
     expect(resultado.aplicado).toBe(false);
-    expect(resultado.motivo).toContain("financially resolved");
+    expect(resultado.motivo).toContain("já está resolvido");
   });
 
   it("guarda semântica bloqueia payload da IA que tente carregar campo financeiro", () => {

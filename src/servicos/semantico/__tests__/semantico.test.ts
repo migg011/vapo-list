@@ -306,7 +306,7 @@ describe("Semantic Dictionary", () => {
     expect(result.acerto).toBe(false);
   });
 
-  it("buscarSemantica is case-insensitive", async () => {
+  it("buscarSemantica ignora maiúsculas e minúsculas", async () => {
     registrarAPartirDoBruto("LEITE ITALAC INTEGRAL 1L", "laticinios", "Laticínios");
     const a = await buscarSemantica("LEITE ITALAC INTEGRAL 1L");
     const b = await buscarSemantica("leite italac integral 1l");
@@ -322,7 +322,7 @@ describe("Semantic Dictionary", () => {
     expect(result.entrada?.categoryId).toBe("laticinios");
   });
 
-  it("registrarAPartirDoBruto is idempotent", () => {
+  it("registrarAPartirDoBruto é idempotente", () => {
     registrarAPartirDoBruto("LEITE ITALAC INTEGRAL 1L", "laticinios", "Laticínios");
     registrarAPartirDoBruto("LEITE ITALAC INTEGRAL 1L", "laticinios", "Laticínios");
     expect(obterTamanhoDaCamada1()).toBe(1);

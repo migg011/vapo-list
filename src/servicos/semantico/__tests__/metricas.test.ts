@@ -21,9 +21,9 @@ describe("metricas do dominio semantico", () => {
 
   describe("taxas de acerto", () => {
     it("calcula a taxa de acerto a partir das buscas", () => {
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("lookup:hit:l2", { fingerprint: "fp-2" });
-      registrarMetricaSemantica("lookup:miss", { fingerprint: "fp-3" });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("consulta:acerto:l2", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("consulta:ausencia", { fingerprint: "fp-3" });
 
       expect(obterTaxaDeAcertoSemantico()).toBeCloseTo(2 / 3);
       expect(obterTaxaDeErroSemantico()).toBeCloseTo(1 / 3);
@@ -35,9 +35,9 @@ describe("metricas do dominio semantico", () => {
     });
 
     it("separa os acertos da camada L1 dos demais", () => {
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("lookup:hit:l2", { fingerprint: "fp-2" });
-      registrarMetricaSemantica("lookup:miss", { fingerprint: "fp-3" });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("consulta:acerto:l2", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("consulta:ausencia", { fingerprint: "fp-3" });
 
       expect(obterTaxaDeAcertoDaCamada1()).toBeCloseTo(1 / 3);
     });
@@ -45,9 +45,9 @@ describe("metricas do dominio semantico", () => {
 
   describe("contagem de divergencias", () => {
     it("conta os eventos de divergencia entre as camadas", () => {
-      registrarMetricaSemantica("shadow:divergence");
-      registrarMetricaSemantica("shadow:divergence");
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("sombra:divergencia");
+      registrarMetricaSemantica("sombra:divergencia");
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
 
       expect(obterContagemDeDivergencias()).toBe(2);
     });
@@ -55,10 +55,10 @@ describe("metricas do dominio semantico", () => {
 
   describe("fingerprints mais consultados", () => {
     it("ordena os fingerprints pelo numero de consultas", () => {
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-pouco" });
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-muito" });
-      registrarMetricaSemantica("lookup:hit:l2", { fingerprint: "fp-muito" });
-      registrarMetricaSemantica("lookup:miss", { fingerprint: "fp-muito" });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-pouco" });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-muito" });
+      registrarMetricaSemantica("consulta:acerto:l2", { fingerprint: "fp-muito" });
+      registrarMetricaSemantica("consulta:ausencia", { fingerprint: "fp-muito" });
 
       const principais = obterFingerprintsPrincipais();
 
@@ -67,8 +67,8 @@ describe("metricas do dominio semantico", () => {
     });
 
     it("respeita o limite informado", () => {
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-2" });
 
       expect(obterFingerprintsPrincipais(1)).toHaveLength(1);
     });
@@ -76,9 +76,9 @@ describe("metricas do dominio semantico", () => {
 
   describe("categorias de reserva mais usadas", () => {
     it("conta as ocorrencias por categoria de reserva", () => {
-      registrarMetricaSemantica("dictionary:fallback", { categoryId: "outros" });
-      registrarMetricaSemantica("dictionary:fallback", { categoryId: "outros" });
-      registrarMetricaSemantica("dictionary:fallback", { categoryId: "bebidas" });
+      registrarMetricaSemantica("dicionario:reserva", { categoryId: "outros" });
+      registrarMetricaSemantica("dicionario:reserva", { categoryId: "outros" });
+      registrarMetricaSemantica("dicionario:reserva", { categoryId: "bebidas" });
 
       const principais = obterCategoriasDeReservaPrincipais();
 
@@ -89,9 +89,9 @@ describe("metricas do dominio semantico", () => {
 
   describe("escaladas de confianca", () => {
     it("conta os fingerprints que escalaram", () => {
-      registrarMetricaSemantica("confidence:escalate", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("confidence:escalate", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("confidence:escalate", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("confianca:escalonar", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("confianca:escalonar", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("confianca:escalonar", { fingerprint: "fp-2" });
 
       expect(obterContagemDeEscaladasDeConfianca()).toBe(2);
     });
@@ -99,8 +99,8 @@ describe("metricas do dominio semantico", () => {
 
   describe("tempo medio de busca", () => {
     it("calcula a media dos tempos registrados", () => {
-      registrarMetricaSemantica("lookup:timing", { durationMs: 10 });
-      registrarMetricaSemantica("lookup:timing", { durationMs: 20 });
+      registrarMetricaSemantica("consulta:tempo", { durationMs: 10 });
+      registrarMetricaSemantica("consulta:tempo", { durationMs: 20 });
 
       expect(obterTempoMedioDeBusca()).toBe(15);
     });
@@ -112,8 +112,8 @@ describe("metricas do dominio semantico", () => {
 
   describe("crescimento do dicionario", () => {
     it("conta os registros novos do dicionario", () => {
-      registrarMetricaSemantica("dictionary:register", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("dictionary:register", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("dicionario:registrar", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("dicionario:registrar", { fingerprint: "fp-2" });
 
       expect(obterCrescimentoDoDicionario()).toBe(2);
     });
@@ -121,11 +121,11 @@ describe("metricas do dominio semantico", () => {
 
   describe("relatorio semantico", () => {
     it("resume o estado das metricas", () => {
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("lookup:miss", { fingerprint: "fp-2" });
-      registrarMetricaSemantica("dictionary:register", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("dictionary:evict", { fingerprint: "fp-3" });
-      registrarMetricaSemantica("shadow:divergence");
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("consulta:ausencia", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("dicionario:registrar", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("dicionario:expurgar", { fingerprint: "fp-3" });
+      registrarMetricaSemantica("sombra:divergencia");
 
       const relatorio = obterRelatorioSemantico();
 
@@ -140,7 +140,7 @@ describe("metricas do dominio semantico", () => {
 
     it("limita o numero de metricas guardadas", () => {
       for (let i = 0; i < 600; i++) {
-        registrarMetricaSemantica("lookup:miss", { fingerprint: `fp-${i}` });
+        registrarMetricaSemantica("consulta:ausencia", { fingerprint: `fp-${i}` });
       }
 
       expect(obterRelatorioSemantico().totalDeMetricas).toBe(500);
@@ -149,11 +149,11 @@ describe("metricas do dominio semantico", () => {
 
   describe("limpeza", () => {
     it("zera todos os contadores", () => {
-      registrarMetricaSemantica("lookup:hit:l1", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("dictionary:register", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("dictionary:evict", { fingerprint: "fp-2" });
-      registrarMetricaSemantica("confidence:escalate", { fingerprint: "fp-1" });
-      registrarMetricaSemantica("lookup:timing", { durationMs: 5 });
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("dicionario:registrar", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("dicionario:expurgar", { fingerprint: "fp-2" });
+      registrarMetricaSemantica("confianca:escalonar", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("consulta:tempo", { durationMs: 5 });
 
       limparMetricasSemanticas();
 

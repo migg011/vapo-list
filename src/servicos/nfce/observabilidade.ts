@@ -42,7 +42,7 @@ export function registrarResultadoDaAnaliseDaNfce(
   strategy: "sefaz-am" | "columnar" | "none",
   htmlLength: number
 ): void {
-  registrarEventoDaNfce("parser:complete", {
+  registrarEventoDaNfce("analise:completa", {
     itemCount,
     strategy,
     htmlLength,
@@ -54,7 +54,7 @@ export function registrarTempoDaConsultaDaNfce(
   durationMs: number,
   status: "success" | "error" | "timeout"
 ): void {
-  registrarEventoDaNfce("lookup:complete", {
+  registrarEventoDaNfce("consulta:completa", {
     host: (() => { try { return new URL(url).hostname; } catch { return "unknown"; } })(),
     durationMs,
     status,
@@ -62,7 +62,7 @@ export function registrarTempoDaConsultaDaNfce(
 }
 
 export function registrarErroDeValidacaoDaNfce(error: string): void {
-  registrarEventoDaNfce("validation:rejected", { error });
+  registrarEventoDaNfce("validacao:rejeitada", { error });
 }
 
 export function registrarResultadoDeImportacaoDaNfce(
@@ -70,7 +70,7 @@ export function registrarResultadoDeImportacaoDaNfce(
   successCount: number,
   errorCount: number
 ): void {
-  registrarEventoDaNfce("import:complete", {
+  registrarEventoDaNfce("importacao:completa", {
     itemCount,
     successCount,
     errorCount,

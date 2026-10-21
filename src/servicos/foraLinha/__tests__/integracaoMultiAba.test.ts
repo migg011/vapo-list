@@ -59,7 +59,7 @@ function replayTab(
         committedBy: tab.tabId,
       });
       tab.lastKnownServerAv = nextAv;
-      results.push({ path: write.path, action: "commit", reason: "document_created_while_offline" });
+      results.push({ path: write.path, action: "commit", reason: "documento_criado_enquanto_offline" });
       continue;
     }
 
@@ -69,7 +69,7 @@ function replayTab(
       results.push({
         path: write.path,
         action: "skip",
-        reason: `authorityVersion_stale:queued=${write.authorityVersion}<=server=${serverAv}`,
+        reason: `versaoDeAutoridadeDesatualizada:enfileirada=${write.authorityVersion}<=servidor=${serverAv}`,
       });
       continue;
     }
@@ -88,7 +88,7 @@ function replayTab(
   return results;
 }
 
-describe("multi-tab integration — broadcast + authorityVersion", () => {
+describe("integração entre abas — difusão + versão de autoridade", () => {
   let server: ServerState;
   let tabA: TabState;
   let tabB: TabState;
@@ -107,8 +107,8 @@ describe("multi-tab integration — broadcast + authorityVersion", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0].action).toBe("skip");
-    expect(results[0].reason).toContain("authorityVersion_stale");
-    expect(results[0].reason).toContain("queued=1<=server=1");
+    expect(results[0].reason).toContain("versaoDeAutoridadeDesatualizada");
+    expect(results[0].reason).toContain("enfileirada=1<=servidor=1");
   });
 
   it("2: tabB enfileira (doc existe), tabA commita, tabB skipa stale", () => {
@@ -122,7 +122,7 @@ describe("multi-tab integration — broadcast + authorityVersion", () => {
     const results = replayTab(tabB, server);
     expect(results).toHaveLength(1);
     expect(results[0].action).toBe("skip");
-    expect(results[0].reason).toContain("queued=1<=server=2");
+    expect(results[0].reason).toContain("enfileirada=1<=servidor=2");
   });
 
   it("3: tabB enfileira doc novo, tabA confirma doc diferente — a escrita de tabB confirma", () => {
@@ -133,7 +133,7 @@ describe("multi-tab integration — broadcast + authorityVersion", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0].action).toBe("commit");
-    expect(results[0].reason).toBe("document_created_while_offline");
+    expect(results[0].reason).toBe("documento_criado_enquanto_offline");
   });
 
   it("4: ambas tabs escrevem no mesmo path — serverAv maior protege, a de maior av commita", () => {

@@ -21,7 +21,7 @@ function makeSnap(exists: boolean, data: Record<string, unknown> = {}) {
   };
 }
 
-describe("reconciliation integration — detectAndReconcile", () => {
+describe("integração da reconciliação — detectarEReconciliar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     limparEstadoDeSincronizacao("salas/test/items/item-1");
@@ -42,9 +42,9 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("skip");
-    expect(result.reason).toContain("authorityVersion_stale");
-    expect(result.reason).toContain("queued=3");
-    expect(result.reason).toContain("server=5");
+    expect(result.reason).toContain("versaoDeAutoridadeDesatualizada");
+    expect(result.reason).toContain("enfileirada=3");
+    expect(result.reason).toContain("servidor=5");
     expect(obterEstadoDeSincronizacao("salas/list-1/items/item-1")).toBe("reconciled");
   });
 
@@ -62,7 +62,7 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("skip");
-    expect(result.reason).toContain("authorityVersion_stale:queued=5<=server=5");
+    expect(result.reason).toContain("versaoDeAutoridadeDesatualizada:enfileirada=5<=servidor=5");
   });
 
   it("3. authorityVersion maior: escreve quando queuedAv > serverAv", async () => {
@@ -79,7 +79,7 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("write");
-    expect(result.reason).toBe("no_conflict");
+    expect(result.reason).toBe("sem_conflito");
   });
 
   it("4. sem queuedAuthorityVersion: usa a verificação por timestamp (não conflita)", async () => {
@@ -95,10 +95,10 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("write");
-    expect(result.reason).toBe("no_conflict");
+    expect(result.reason).toBe("sem_conflito");
   });
 
-  it("5. documento não existe: escreve (document_created_while_offline)", async () => {
+  it("5. documento não existe: escreve (documento_criado_enquanto_offline)", async () => {
     mockGetDoc.mockResolvedValue(makeSnap(false));
 
     const result = await detectarEReconciliar(
@@ -109,7 +109,7 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("write");
-    expect(result.reason).toBe("document_created_while_offline");
+    expect(result.reason).toBe("documento_criado_enquanto_offline");
   });
 
   it("6. delete em documento ja deletado: skip", async () => {
@@ -123,7 +123,7 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("skip");
-    expect(result.reason).toBe("document_already_deleted");
+    expect(result.reason).toBe("documento_ja_apagado");
   });
 
   it("7. campos conflitam: LWW conflict", async () => {
@@ -144,7 +144,7 @@ describe("reconciliation integration — detectAndReconcile", () => {
     expect(obterEstadoDeSincronizacao("salas/list-1/items/item-1")).toBe("divergent");
   });
 
-  it("8. campos nao conflitam: field_compatible_no_overlap", async () => {
+  it("8. campos nao conflitam: campo_compativel_sem_sobreposicao", async () => {
     mockGetDoc.mockResolvedValue(
       makeSnap(true, { name: "novo", authorityVersion: 0, updatedAt: 200 }),
     );
@@ -157,7 +157,7 @@ describe("reconciliation integration — detectAndReconcile", () => {
     );
 
     expect(result.action).toBe("write");
-    expect(result.reason).toBe("field_compatible_no_overlap");
+    expect(result.reason).toBe("campo_compativel_sem_sobreposicao");
   });
 
   it("9. conflict metrics sao rastreadas corretamente", async () => {

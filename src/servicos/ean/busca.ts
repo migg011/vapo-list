@@ -17,7 +17,7 @@ export async function buscarPorEan(ean: string): Promise<EntradaDoDicionarioSema
 
   const naCamadaL1 = buscarNaCamadaL1PorEan(sanitizado);
   if (naCamadaL1) {
-    registrarMetricaSemantica("lookup:ean:hit:l1", { ean: sanitizado });
+    registrarMetricaSemantica("consulta:ean:acerto:l1", { ean: sanitizado });
     return naCamadaL1;
   }
 
@@ -25,11 +25,11 @@ export async function buscarPorEan(ean: string): Promise<EntradaDoDicionarioSema
     const naCamadaL2 = await buscarNoFirestorePorEan(sanitizado);
     if (naCamadaL2) {
       promoverEntradaParaCamadaL1(naCamadaL2);
-      registrarMetricaSemantica("lookup:ean:hit:l2", { ean: sanitizado });
+      registrarMetricaSemantica("consulta:ean:acerto:l2", { ean: sanitizado });
       return naCamadaL2;
     }
   }
 
-  registrarMetricaSemantica("lookup:ean:miss", { ean: sanitizado });
+  registrarMetricaSemantica("consulta:ean:ausencia", { ean: sanitizado });
   return null;
 }

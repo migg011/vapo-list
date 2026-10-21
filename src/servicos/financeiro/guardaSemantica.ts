@@ -168,7 +168,7 @@ export function aplicarEnriquecimentoSemanticoSeguro(
   // Guarda de estado estável: item já enriquecido → não re-aplicar
   if ((itemExistente.semanticVersion ?? 0) > 0) {
     registrarMetricaFinanceira("guardaSemanticaJaEnriquecidos", 1);
-    const resultado = { aplicado: false, motivo: "item already enriched (semanticVersion > 0)" };
+    const resultado = { aplicado: false, motivo: "item já enriquecido (semanticVersion > 0)" };
     return resultado;
   }
 
@@ -176,7 +176,7 @@ export function aplicarEnriquecimentoSemanticoSeguro(
     registrarMetricaFinanceira("guardaSemanticaMonotonicidadeFinanceira", 1);
     const resultado = {
       aplicado: false,
-      motivo: "Item is financially resolved (totalPrice === qty * price); semantic mutation not allowed",
+      motivo: "O valor financeiro já está resolvido (totalPrice === qty * price); mutação semântica não permitida",
     };
     return resultado;
   }

@@ -341,7 +341,7 @@ describe('Enrichment flow — local pipeline', () => {
       };
       const result = aplicarEnriquecimentoSemanticoSeguro(item, enrichment as DadosDeEnriquecimento, context);
       expect(result.aplicado).toBe(false);
-      expect(result.motivo).toContain('already enriched');
+      expect(result.motivo).toContain('já enriquecido');
     });
 
     it('pipeline ignora segundo registerFromRaw do mesmo item', () => {
