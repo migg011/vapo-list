@@ -161,22 +161,6 @@ export interface PayloadDeEscrita {
   [key: string]: unknown;
 }
 
-/**
- * Payload de enrichment semântico com campos tipados.
- */
-export interface PayloadDeEnriquecimento {
-  canonicalFingerprint?: string;
-  canonicalName?: string;
-  displayName?: string;
-  categoryId?: string;
-  categoryLabel?: string;
-  confidence?: { level: string; score: number };
-  source?: string;
-  reviewed?: boolean;
-  normalizerVersion?: string;
-  [key: string]: unknown;
-}
-
 /** Resumo anual agregado a partir do histórico. */
 export interface ResumoDoAno {
   year: number;

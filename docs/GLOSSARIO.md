@@ -601,6 +601,20 @@ domínio semântico inteiro.
   **persistidos** (`MotivoDoAjuste`, `ConfiancaFinanceira`, o `kind` da
   escrita e da adição) ficaram em inglês: vão na fase 14.
 
+### Fase 13 — remoção de código órfão (✅ 21/10/2026)
+
+- **28 exports mortos removidos** (a lista do §11 do AGENTS.md mais 22 que
+  não estavam registrados). O detector cruza: importado por algum arquivo,
+  usado dentro do próprio arquivo e importado dinamicamente.
+- **Dois módulos inteiros saíram:** `servicos/semantico/listaAtiva.ts`
+  (write-only — o único leitor era um export órfão) e
+  `servicos/foraLinha/index.ts` (o barrel re-exportava ~100 símbolos para 2
+  consumidores que usavam 1; os 3 passaram a importar direto do arquivo,
+  como o resto do código já fazia).
+- **O `ç` saiu de `carregarPreguiçosamente.ts`** → `carregarPreguizosamente.ts`
+  (§2 proíbe acento e cedilha em identificadores, inclusive no nome do
+  arquivo).
+
 ### Fase 9 — ganchos (✅ 20/10/2026)
 
 - **Pastas:** `src/hooks/` → `src/ganchos/`; `core/` → `nucleo/`, `items/` →

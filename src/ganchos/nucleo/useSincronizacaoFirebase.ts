@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { db } from "@/biblioteca/firebase";
-import { registrarEventoDeEscrita } from "@/servicos/foraLinha";
+import { registrarEventoDeEscrita } from "@/servicos/foraLinha/metricas";
 import {
   COLECAO_SALAS,
   caminhoDaSala,

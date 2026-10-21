@@ -55,14 +55,13 @@ import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeText
 import { aoAtualizarDicionario } from "@/servicos/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import { enriquecerItemDoDicionario } from "@/servicos/semantico/gravacaoDeRetorno";
-import { definirItensAtivos } from "@/servicos/semantico/listaAtiva";
-import { carregarPreguiçosamente } from "@/utilitarios/carregarPreguiçosamente";
+import { carregarPreguizosamente } from "@/utilitarios/carregarPreguizosamente";
 
-const ModalDeItensDeImpulso = carregarPreguiçosamente(async () => {
+const ModalDeItensDeImpulso = carregarPreguizosamente(async () => {
   const modulo = await import('@/componentes/ModalDeItensDeImpulso/ModalDeItensDeImpulso');
   return { default: modulo.ModalDeItensDeImpulso };
 });
-const ScannerDeNfce = carregarPreguiçosamente(async () => {
+const ScannerDeNfce = carregarPreguizosamente(async () => {
   const modulo = await import('@/componentes/ScannerDeNfce/ScannerDeNfce');
   return { default: modulo.ScannerDeNfce };
 });
@@ -204,7 +203,6 @@ export default function AplicacaoDeCompras() {
 
 
   useEffect(() => {
-    definirItensAtivos(list.itens);
   }, [list.itens]);
 
   // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens

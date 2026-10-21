@@ -84,33 +84,12 @@ export async function removerEscrita(id: string): Promise<void> {
   });
 }
 
-export async function obterTamanhoDaFila(): Promise<number> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const req = tx.objectStore(STORE_NAME).count();
-    req.onsuccess = () => { db.close(); resolve(req.result); };
-    req.onerror = () => { db.close(); reject(req.error); };
-  });
-}
-
 export async function obterEscritasPorChaveDeDeduplicacao(key: string): Promise<OperacaoDeEscrita[]> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const index = tx.objectStore(STORE_NAME).index('deduplicationKey');
     const req = index.getAll(key);
-    req.onsuccess = () => { db.close(); resolve(req.result); };
-    req.onerror = () => { db.close(); reject(req.error); };
-  });
-}
-
-export async function obterEscritasPorGrupoDeOrdenacao(group: string): Promise<OperacaoDeEscrita[]> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const index = tx.objectStore(STORE_NAME).index('orderingGroup');
-    const req = index.getAll(group);
     req.onsuccess = () => { db.close(); resolve(req.result); };
     req.onerror = () => { db.close(); reject(req.error); };
   });
@@ -173,26 +152,6 @@ export async function removerEscritasMortasMaisAntigasQue(ageMs: number): Promis
     };
     tx.oncomplete = () => { db.close(); resolve(count); };
     tx.onerror = () => { db.close(); reject(tx.error); };
-  });
-}
-
-export async function tentarNovamenteEscritaMorta(id: string): Promise<boolean> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.get(id);
-    req.onsuccess = () => {
-      const op = req.result as OperacaoDeEscrita | undefined;
-      if (!op || op.status !== 'dead') { db.close(); resolve(false); return; }
-      op.status = 'pending';
-      op.attemptCount = 0;
-      op.lastError = 'manual_retry';
-      store.put(op);
-      tx.oncomplete = () => { db.close(); resolve(true); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
-    };
-    req.onerror = () => { db.close(); reject(req.error); };
   });
 }
 

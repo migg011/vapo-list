@@ -1,11 +1,4 @@
-import { normalizarChave } from './normalizador';
 import type { PreferenciasDoUsuario, EntradaDePreferenciaDoUsuario } from './tipos';
-
-const BONUS_DE_PREFERENCIA = 150;
-
-export function montarChaveDePreferencia(nome: string): string {
-  return normalizarChave(nome);
-}
 
 export function criarPreferencia(categoryId: string): EntradaDePreferenciaDoUsuario {
   return {
@@ -33,9 +26,3 @@ export function mesclarPreferencias(
 ): PreferenciasDoUsuario {
   return { ...(existentes ?? {}), [chave]: entrada };
 }
-
-export function limparPreferencias(): PreferenciasDoUsuario {
-  return {};
-}
-
-export { BONUS_DE_PREFERENCIA };

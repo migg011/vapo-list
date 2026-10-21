@@ -119,7 +119,3 @@ export function obterFirestore(): Firestore {
   return db;
 }
 
-
-export function firebaseEstaPronto(): boolean {
-  return db !== null && auth !== null;
-}

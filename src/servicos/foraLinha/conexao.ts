@@ -66,15 +66,7 @@ export function obterEstadoDaConexao(): Readonly<EstadoDaConexao> {
   return { ...state };
 }
 
-export function firestoreEstaAcessivel(): boolean {
-  return state.estaOnline && state.firestoreReachable;
-}
-
 export function aoMudarDeConexao(fn: Listener): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
-}
-
-export function verificarConexao(): Promise<void> {
-  return probeFirestore();
 }

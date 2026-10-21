@@ -33,24 +33,6 @@ export interface EventoDeEscrita {
   error?: string;
 }
 
-export interface ConfiguracaoDaFilaOffline {
-  maxQueueSize: number;
-  maxRetries: number;
-  retryBaseDelayMs: number;
-  retryMaxDelayMs: number;
-  enableDeduplication: boolean;
-  enableCoalescing: boolean;
-}
-
-export const CONFIGURACAO_PADRAO_OFFLINE: ConfiguracaoDaFilaOffline = {
-  maxQueueSize: 500,
-  maxRetries: 3,
-  retryBaseDelayMs: 1000,
-  retryMaxDelayMs: 60000,
-  enableDeduplication: true,
-  enableCoalescing: true,
-};
-
 export interface EstadoDaConexao {
   estaOnline: boolean;
   lastOnlineAt: number | null;

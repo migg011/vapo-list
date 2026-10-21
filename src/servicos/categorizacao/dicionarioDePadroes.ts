@@ -113,9 +113,4 @@ const PADROES: EntradaDePadrao[] = [
   { padrao: /\bpo\b/i, pontuacoes: { mercearia: 5, laticinios: 5 } },
 ];
 
-export function buscarPadroesCorrespondentes(nome: string): EntradaDePadrao[] {
-  const nomeNormalizado = nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-  return PADROES.filter((entrada) => entrada.padrao.test(nomeNormalizado));
-}
-
 export { PADROES };

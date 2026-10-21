@@ -48,7 +48,3 @@ export function reiniciarMetricasFinanceiras(): void {
     metricas[chave] = 0;
   }
 }
-
-export function imprimirMetricasFinanceiras(): void {
-  /* saída de console removida — mantida para integração futura */
-}

@@ -60,27 +60,3 @@ export function registrarTempoDaConsultaDaNfce(
     status,
   }, durationMs);
 }
-
-export function registrarErroDeValidacaoDaNfce(error: string): void {
-  registrarEventoDaNfce("validacao:rejeitada", { error });
-}
-
-export function registrarResultadoDeImportacaoDaNfce(
-  itemCount: number,
-  successCount: number,
-  errorCount: number
-): void {
-  registrarEventoDaNfce("importacao:completa", {
-    itemCount,
-    successCount,
-    errorCount,
-  });
-}
-
-export function obterDiagnosticosDaNfce(): readonly DiagnosticoDaNfce[] {
-  return diagnostics;
-}
-
-export function limparDiagnosticosDaNfce(): void {
-  diagnostics.length = 0;
-}

@@ -26,7 +26,6 @@ import {
   buscarNoFirestore,
   buscarNoFirestorePorEan,
   atualizarOuInserirNoFirestore,
-  hidratarEntradasPrincipais,
 } from "../repositorio";
 import { definirBandeira, reiniciarBandeiras } from "../bandeirasDeFuncionalidade";
 import { limparMetricasSemanticas } from "../metricas";
@@ -199,28 +198,6 @@ describe("repositorio do dicionario semantico", () => {
       const gravado = await atualizarOuInserirNoFirestore(entrada());
 
       expect(gravado).toBe(false);
-    });
-  });
-
-  describe("hidratarEntradasPrincipais", () => {
-    it("devolve as entradas lidas do Firestore", async () => {
-      mockGetDocs.mockResolvedValue({
-        empty: false,
-        docs: [{ data: () => entrada() }, { data: () => entrada({ canonicalFingerprint: "v1__x__leite__x__x" }) }],
-      });
-
-      const entradas = await hidratarEntradasPrincipais(2);
-
-      expect(entradas).toHaveLength(2);
-      expect(entradas[0].categoryId).toBe("graos");
-    });
-
-    it("devolve uma lista vazia quando a hidratacao falha", async () => {
-      mockGetDocs.mockRejectedValue(new Error("rede indisponivel"));
-
-      const entradas = await hidratarEntradasPrincipais();
-
-      expect(entradas).toEqual([]);
     });
   });
 });

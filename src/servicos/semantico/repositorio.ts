@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, getDocs, collection, query, where, orderBy, limit as fbLimit } from "firebase/firestore";
+import { doc, getDoc, setDoc, getDocs, collection, query, where, limit as fbLimit } from "firebase/firestore";
 import { obterFirestore } from "@/biblioteca/firebase";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
@@ -6,7 +6,6 @@ import { registrarMetricaSemantica } from "./metricas";
 import { COLECAO_DICIONARIO_SEMANTICO } from "@/servicos/persistencia/caminhos";
 import { ErroDePersistencia } from "@/servicos/erros/erros";
 
-const HYDRATION_LIMIT = 100;
 const WRITE_COOLDOWN_MS = 300_000;
 
 const lastWriteTime = new Map<string, number>();
@@ -75,22 +74,5 @@ export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionario
   } catch (err) {
     registrarMetricaSemantica("firestore:atualizar:erro", { fingerprint: entrada.canonicalFingerprint, error: String(err) });
     return false;
-  }
-}
-
-export async function hidratarEntradasPrincipais(count: number = HYDRATION_LIMIT): Promise<EntradaDoDicionarioSemantico[]> {
-  try {
-    const q = query(
-      collection(obterFirestore(), COLECAO_DICIONARIO_SEMANTICO),
-      orderBy("updatedAt", "desc"),
-      fbLimit(count)
-    );
-    const snap = await getDocs(q);
-    const entradas = snap.docs.map((d) => d.data() as EntradaDoDicionarioSemantico);
-    registrarMetricaSemantica("firestore:hidratar", { count: entradas.length });
-    return entradas;
-  } catch (err) {
-    registrarMetricaSemantica("firestore:hidratar:erro", { error: String(err) });
-    return [];
   }
 }

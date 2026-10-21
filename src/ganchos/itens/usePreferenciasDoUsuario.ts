@@ -3,7 +3,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/biblioteca/firebase';
 import { COLECAO_SALAS, caminhoDaSala } from "@/servicos/persistencia/caminhos";
 import { normalizarChave } from '@/servicos/categorizacao/normalizador';
-import { registrarEventoDeEscrita } from '@/servicos/foraLinha';
+import { registrarEventoDeEscrita } from '@/servicos/foraLinha/metricas';
 import { escreverNoFirestore } from '@/servicos/foraLinha/escritaNoFirestore';
 import {
   criarPreferencia,

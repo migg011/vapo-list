@@ -160,5 +160,3 @@ export const PADROES_DE_VOLUME: Array<{ pattern: RegExp; value: (m: RegExpMatchA
   { pattern: /(\d+(?:[.,]\d+)?)\s*(g|grama|gramas)\b/i, value: (m) => `${m[1].replace(",", ".")}g` },
   { pattern: /(\d+)\s*(un|und|unid|unidade|unidades)\b/i, value: (m) => `${m[1]}un` },
 ];
-
-export const PADRAO_SOMENTE_NUMEROS = /^\d+$/;

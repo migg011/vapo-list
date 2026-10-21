@@ -1,7 +1,7 @@
 import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { COLECAO_SALAS, caminhoDaSala } from "@/servicos/persistencia/caminhos";
-import { registrarEventoDeEscrita } from "@/servicos/foraLinha";
+import { registrarEventoDeEscrita } from "@/servicos/foraLinha/metricas";
 
 const INTERVALO_DE_ATIVIDADE_DA_SALA = 30_000;
 const ultimaAtividadePorSala = new Map<string, number>();

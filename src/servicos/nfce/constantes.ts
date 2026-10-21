@@ -3,8 +3,6 @@ import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constantes/financeiro";
 export { PRECO_MAXIMO, QUANTIDADE_MAXIMA };
 export const TAMANHO_DA_CHAVE_DE_ACESSO = 44;
 export const ENDPOINT_DA_API = "/api/lookup-nfce";
-export const CONTAGEM_DE_TENTATIVAS_DE_QR = 5;
-export const INTERVALO_ENTRE_TENTATIVAS_DE_QR_MS = 120;
 
 export const UFS_DO_IBGE: Record<string, string> = {
   "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",

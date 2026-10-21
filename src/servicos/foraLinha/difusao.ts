@@ -63,7 +63,3 @@ export function aoReceberDifusao(fn: BroadcastListener): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
 }
-
-export function obterIdDaAbaDeDifusao(): string {
-  return TAB_ID;
-}

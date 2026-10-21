@@ -10,14 +10,6 @@ export type ConfiancaFinanceira =
   | "COLLISION_CORRECTED"
   | "HEURISTIC_TOTAL_INFERENCE";
 
-export interface IntegridadeFinanceira {
-  corrigido: boolean;
-  motivo: MotivoDoAjuste;
-  precoUnitarioOriginal?: number;
-  precoTotalOriginal?: number;
-  invarianteAplicada: boolean;
-}
-
 export interface EntradaDaInvarianteFinanceira {
   name?: string;
   qty: number;

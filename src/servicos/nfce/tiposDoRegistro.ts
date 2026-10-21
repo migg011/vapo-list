@@ -54,12 +54,6 @@ export type SituacaoDeDuplicataDaNfce =
       existingItemCount: number;
     };
 
-/** Opções de ação quando duplicata é detectada. */
-export type AcaoDeDuplicataDaNfce =
-  | "cancel"
-  | "reprocess"
-  | "update_metadata";
-
 /** Resultado da operação de registro. */
 export type ResultadoDoRegistroDaNfce =
   | { ok: true; document: DocumentoDaNfce; isUpdate: boolean }

@@ -14,13 +14,6 @@ export interface ConfiancaSemantica {
   score: number;
 }
 
-export interface InstantaneaDaRevisao {
-  displayName?: string;
-  categoryId?: string;
-  confidence?: ConfiancaSemantica;
-  source?: FonteDoFingerprint;
-}
-
 export interface EntradaDoDicionarioSemantico {
   canonicalFingerprint: string;
   canonicalName: string;
@@ -33,12 +26,6 @@ export interface EntradaDoDicionarioSemantico {
   updatedAt: number;
   normalizerVersion: string;
   eans?: string[];
-  revision?: {
-    previousSnapshot?: InstantaneaDaRevisao;
-    changeReason?: string;
-    changedBy?: string;
-    version: number;
-  };
 }
 
 export interface ResultadoDaBuscaSemantica {

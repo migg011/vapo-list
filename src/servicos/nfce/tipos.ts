@@ -28,9 +28,3 @@ export type ResultadoDaConsultaDaNfce =
   | { kind: "success"; items: ItemAnalisado[]; totalValue?: number; accessKey: string }
   | { kind: "error"; error: string }
   | { kind: "unavailable"; error?: string };
-
-export interface AvisoDaAnalise {
-  type: "qty_clamped" | "price_filtered" | "empty_name" | "duplicate_removed";
-  message: string;
-  item?: string;
-}
