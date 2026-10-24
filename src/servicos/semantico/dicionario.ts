@@ -163,27 +163,6 @@ export function limparObservadores(): void {
   observers.length = 0;
 }
 
-/**
- * Procura na camada L1 (cache em memória) a entrada que registra o EAN informado.
- * Usado pelo domínio de EAN, que orquestra a busca completa.
- */
-export function buscarNaCamadaL1PorEan(ean: string): EntradaDoDicionarioSemantico | null {
-  const sanitizado = ean.replace(/\D/g, '');
-  for (const [, l1] of l1Cache) {
-    if (l1.entrada.eans?.some((e) => e.replace(/\D/g, '') === sanitizado)) {
-      l1.lastAccessed = Date.now();
-      l1.accessCount++;
-      return l1.entrada;
-    }
-  }
-  return null;
-}
-
-/** Traz uma entrada vinda da camada L2 para o cache L1. */
-export function promoverEntradaParaCamadaL1(entrada: EntradaDoDicionarioSemantico): void {
-  promoteToL1(entrada.canonicalFingerprint, entrada);
-}
-
 export function obterEstatisticasDoDicionario(): { l1Size: number; maxL1: number } {
   return { l1Size: l1Cache.size, maxL1: MAX_L1_SIZE };
 }

@@ -139,7 +139,7 @@ describe("integração da reconciliação — detectarEReconciliar", () => {
     );
 
     expect(result.action).toBe("write");
-    expect(result.reason).toContain("lww_conflict");
+    expect(result.reason).toContain("conflito_lww");
     expect(result.reason).toContain("name");
     expect(obterEstadoDeSincronizacao("salas/list-1/items/item-1")).toBe("divergent");
   });

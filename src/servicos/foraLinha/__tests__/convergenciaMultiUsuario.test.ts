@@ -50,9 +50,7 @@ vi.mock("firebase/firestore", () => ({
 
 vi.mock("@/servicos/foraLinha/conexao", () => ({
   obterEstadoDaConexao: () => ({ ...mockConnectionState }),
-  firestoreEstaAcessivel: () => true,
   aoMudarDeConexao: vi.fn(() => () => {}),
-  verificarConexao: vi.fn(),
 }));
 
 import { detectarEReconciliar, limparMetricasDeConflito, limparEstadoDeSincronizacao, obterMetricasDeConflito } from "@/servicos/foraLinha/reconciliacao";
@@ -89,7 +87,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     // A última escrita (B) tem autoridade sobre os campos que A alterou depois
     // do agendamento de B: a reprodução prossegue (LWW) e aplica o payload de B.
     expect(result.action).toBe("write");
-    expect(result.reason).toContain("lww_conflict");
+    expect(result.reason).toContain("conflito_lww");
 
     const { updateDoc } = await import("firebase/firestore");
     await updateDoc({ path: ITEM_PATH } as unknown as DocumentReference, { qty: 3, price: 50, totalPrice: 150, authorityVersion: 8 });
@@ -112,7 +110,7 @@ describe("Fluxo 6 — convergência multi-usuário (authorityVersion)", () => {
     expect(obterMetricasDeConflito().resolved).toBe(1);
   });
 
-  it("colisão no MESMO campo: lww_conflict — a última escrita vence", async () => {
+  it("colisão no MESMO campo: conflito_lww — a última escrita vence", async () => {
     mockDocs.set(ITEM_PATH, { qty: 4, authorityVersion: 7, updatedAt: T.serverNow });
 
     const result = await detectarEReconciliar(ITEM_PATH, T.queuedBefore, ["qty"], false, 8);

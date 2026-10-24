@@ -3,5 +3,3 @@
 export const PADRAO_DE_EAN = /^\d{8,14}$/;
 
 export const PADRAO_DE_EAN_NO_INICIO = /^\d{8,14}\s+/;
-
-export const PADRAO_SOMENTE_DIGITOS = /\D/g;

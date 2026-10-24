@@ -69,9 +69,7 @@ vi.mock("firebase/firestore", () => ({
 
 vi.mock("@/servicos/foraLinha/conexao", () => ({
   obterEstadoDaConexao: () => ({ ...mockConnectionState }),
-  firestoreEstaAcessivel: () => mockConnectionState.estaOnline && mockConnectionState.firestoreReachable,
   aoMudarDeConexao: vi.fn(() => () => {}),
-  verificarConexao: vi.fn(),
 }));
 
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";

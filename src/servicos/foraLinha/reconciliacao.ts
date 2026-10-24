@@ -112,13 +112,13 @@ export async function detectarEReconciliar(
       operation: 'updateDoc',
       timestamp: Date.now(),
       status: 'retried',
-      error: `conflict:${conflictingFields.join(',')}`,
+      error: `conflito:${conflictingFields.join(',')}`,
       latencyMs: performance.now() - start,
     });
 
     return {
       action: 'write',
-      reason: `lww_conflict:${conflictingFields.join(',')}`,
+      reason: `conflito_lww:${conflictingFields.join(',')}`,
       conflict: { kind: 'conflito', fields: conflictingFields, serverUpdatedAt, queuedAt },
     };
   } catch (erro) {
