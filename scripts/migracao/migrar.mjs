@@ -57,6 +57,15 @@ function renomear(dados, mapa) {
   for (const [chave, valor] of Object.entries(dados)) {
     const novoNome = mapa[chave];
     if (novoNome && novoNome !== chave) {
+      // O campo novo já existe (o app gravou depois da 1ª passada): o valor
+      // novo é o ATUAL e o antigo está obsoleto — nunca sobrescreve, senão
+      // rodar o script de novo ressuscitaria o valor antigo por cima do novo
+      // (o leitor do app prioriza o nome novo, e a migração segue a mesma
+      // arbitragem).
+      if (novoNome in dados) {
+        mudou = true;
+        continue;
+      }
       traduzido[novoNome] = valor;
       mudou = true;
     } else {
@@ -156,29 +165,31 @@ async function main() {
     const historicos = await ler(COLECAO_SALAS, sala.id, "historico");
     for (const h of historicos) {
       const dados = h.data() ?? {};
-      const renomeado = renomear(dados, CAMPOS_DO_HISTORICO);
-      let mudou = renomeado.mudou;
 
-      // as estruturas aninhadas: a MESMA descricao que o app usa
+      // As estruturas aninhadas PRIMEIRO: o campo vive no nome novo (o app
+      // já grava nesse nome desde a fase 14) OU no antigo (o app de antes da
+      // fase 14). Traduzo as duas formas — cada uma é idempotente: não
+      // renomeia o que já está em português.
       for (const sub of SUBDOCUMENTOS.historico ?? []) {
-        const valor = renomeado.dados[sub.chave];
-        if (valor === undefined || valor === null) continue;
-        if (sub.porChave && typeof valor === "object") {
-          renomeado.dados[sub.chave] = Object.fromEntries(
-            Object.entries(valor).map(([id, entrada]) => {
-              const m = migrarDocumento(entrada, sub.mapa);
-              if (m.mudou) mudou = true;
-              return [id, m.dados];
-            }),
-          );
-        } else if (Array.isArray(valor)) {
-          renomeado.dados[sub.chave] = valor.map((entrada) => {
-            const m = migrarDocumento(entrada, sub.mapa);
-            if (m.mudou) mudou = true;
-            return m.dados;
-          });
+        const nomeNovo = CAMPOS_DO_HISTORICO[sub.chave] ?? sub.chave;
+        for (const nome of [nomeNovo, sub.chave]) {
+          const valor = dados[nome];
+          if (valor === undefined || valor === null) continue;
+          if (sub.porChave && typeof valor === "object") {
+            dados[nome] = Object.fromEntries(
+              Object.entries(valor).map(([id, entrada]) => {
+                const m = migrarDocumento(entrada, sub.mapa);
+                return [id, m.dados];
+              }),
+            );
+          } else if (Array.isArray(valor)) {
+            dados[nome] = valor.map((entrada) => migrarDocumento(entrada, sub.mapa).dados);
+          }
         }
       }
+
+      const renomeado = renomear(dados, CAMPOS_DO_HISTORICO);
+      let mudou = renomeado.mudou;
 
       const comValores = traduzirValores(renomeado.dados, CAMPOS_DO_HISTORICO);
       if (comValores.mudou) mudou = true;

@@ -215,11 +215,23 @@ export default function AplicacaoDeCompras() {
       for (const item of currentItems) {
         const itemFp = gerarFingerprintComoTexto(item.name);
         if (itemFp === fp) {
-          enriquecerItemDoDicionario(item, entry, listId).then((res) => {
-            if (res.applied) {
-              /* enrichment applied silently */
-            }
-          });
+        enriquecerItemDoDicionario(item, entry, listId).then((res) => {
+          if (res.applied) {
+            /* enrichment applied silently */
+          } else if (res.reason) {
+            // O gravador recusou o retorno ("sem_alteracoes" é o caso normal).
+            registrarDegradacao({
+              modulo: "AplicacaoDeCompras",
+              mensagem: `O retorno do dicionário não foi gravado no item "${item.name}" (${res.reason}).`,
+              chave: "gravacao-do-retorno-recusada",
+            });
+          }
+        }).catch((erro) => registrarDegradacao({
+          modulo: "AplicacaoDeCompras",
+          mensagem: `A gravação do retorno do dicionário falhou no item "${item.name}".`,
+          causa: erro,
+          chave: "gravacao-do-retorno-recusada",
+        }));
         }
       }
     });

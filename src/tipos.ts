@@ -42,6 +42,8 @@ export interface Item {
   /** Nome de exibição (resolvido pelo pipeline semântico). */
   displayName?: string;
   /** Score de confiança do enrichment semântico (0-1). */
+  /** Rótulo da categoria (gravado pelo pipeline semântico). */
+  categoryLabel?: string;
   confidence?: number;
   /** Fonte do enrichment: heuristic, ai, fallback, manual. */
   source?: string;

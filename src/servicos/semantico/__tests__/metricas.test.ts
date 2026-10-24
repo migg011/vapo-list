@@ -41,6 +41,17 @@ describe("metricas do dominio semantico", () => {
 
       expect(obterTaxaDeAcertoDaCamada1()).toBeCloseTo(1 / 3);
     });
+
+    it("deixa as consultas por EAN fora das taxas semanticas", () => {
+      // A busca por EAN é outra via: sem a exclusão ela diluía a taxa,
+      // porque entrava no denominador sem acerto correspondente.
+      registrarMetricaSemantica("consulta:acerto:l1", { fingerprint: "fp-1" });
+      registrarMetricaSemantica("consulta:ean:registro", { ean: "7890123456789" });
+      registrarMetricaSemantica("consulta:ean:ausencia", { ean: "7890000000000" });
+
+      expect(obterTaxaDeAcertoSemantico()).toBe(1);
+      expect(obterTaxaDeAcertoDaCamada1()).toBe(1);
+    });
   });
 
   describe("contagem de divergencias", () => {

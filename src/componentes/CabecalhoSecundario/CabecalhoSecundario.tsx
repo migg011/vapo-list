@@ -1,5 +1,8 @@
 import { Menu, ShoppingCart } from 'lucide-react';
-import styles from './Cabecalho.module.css';
+// O estilo do cabeçalho secundário sempre morou no css compartilhado do
+// cabeçalho (pré-reforma o import era o Header.module.css irmão); o css
+// próprio da pasta era órfão e foi removido na revisão.
+import styles from '@/componentes/Cabecalho/Cabecalho.module.css';
 
 interface PropsDoCabecalhoSecundario {
   title: string;

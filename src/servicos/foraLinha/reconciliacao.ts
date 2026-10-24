@@ -3,6 +3,7 @@ import { doc, getDoc, type DocumentData } from '@/servicos/persistencia/firestor
 import { db } from '@/biblioteca/firebase';
 import { paraMillisDeEpoch, type CarimboDeTempoCompativel } from '@/utilitarios/tempo';
 import { registrarEventoDeEscrita } from './metricas';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 export type EstadoDeSincronizacao = 'synced' | 'pending' | 'divergent' | 'reconciled';
 
@@ -120,7 +121,15 @@ export async function detectarEReconciliar(
       reason: `lww_conflict:${conflictingFields.join(',')}`,
       conflict: { kind: 'conflito', fields: conflictingFields, serverUpdatedAt, queuedAt },
     };
-  } catch {
+  } catch (erro) {
+    // A sonda falhou (a consulta do servidor não é parte crítica do fluxo:
+    // a escrita em LWW segue — mas a causa da falha não pode se perder).
+    registrarDegradacao({
+      modulo: "ReconciliacaoOffline",
+      mensagem: "A sonda do servidor falhou; a escrita segue na reconciliação LWW.",
+      causa: erro,
+      chave: "sonda-do-servidor",
+    });
     definirEstadoDeSincronizacao(path, 'divergent');
     return { action: 'write', reason: 'erro_na_sonda_seguindo', conflict: { kind: 'sem_conflito' } };
   }

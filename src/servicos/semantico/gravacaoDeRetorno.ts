@@ -10,6 +10,7 @@ import {
   CAMPOS_SEMANTICOS_PERMITIDOS,
 } from "@/servicos/financeiro/guardaSemantica";
 import type { DadosDeEnriquecimento, ContextoSemantico } from "@/servicos/financeiro/guardaSemantica";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 export interface ResultadoDaGravacaoDeRetorno {
   applied: boolean;
@@ -68,6 +69,14 @@ export async function enriquecerItemDoDicionario(
     });
     return { applied: wResult.kind !== "error" };
   } catch (err) {
+    // A escrita é de enriquecimento (prioridade baixa): o item continua
+    // válido sem ele, mas a causa da falha não pode se perder.
+    registrarDegradacao({
+      modulo: "GravacaoDeRetorno",
+      mensagem: `Não foi possível gravar o enriquecimento do item "${item.name}".`,
+      causa: err,
+      chave: "gravacao-de-retorno",
+    });
     return { applied: false, reason: String(err) };
   }
 }

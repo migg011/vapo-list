@@ -3,7 +3,12 @@ import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 
 /* ────────────────────────── Mocks ────────────────────────── */
 
-const mockWriteThrough = vi.hoisted(() => vi.fn());
+// A escrita real devolve uma união discriminada (`{ kind }`). O mock
+// precisa devolver o MESMO formato: com `undefined`, o `result.kind` do
+// código real estourava TypeError dentro do Promise.allSettled — o erro
+// era engolido e `marcarSalaAtiva` nunca rodava, mascarando o fluxo
+// (pendência do AGENTS §11, auditoria de 20/10).
+const mockWriteThrough = vi.hoisted(() => vi.fn().mockResolvedValue({ kind: "direct" }));
 const mockTouchRoom = vi.hoisted(() => vi.fn());
 const mockWriteBatch = vi.hoisted(() => vi.fn(() => ({
   set: vi.fn(),
@@ -86,6 +91,7 @@ describe("reconciliarListaComNfce — fluxo de reconciliação", () => {
       expect(result.matched).toHaveLength(1);
       expect(result.impulses).toHaveLength(0);
       expect(mockWriteThrough).toHaveBeenCalledTimes(1);
+      expect(mockTouchRoom).toHaveBeenCalledTimes(1);
     });
 
     it("fingerprint mismatch cai para prox layer mesmo sem match", async () => {

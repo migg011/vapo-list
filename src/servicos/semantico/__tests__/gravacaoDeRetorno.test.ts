@@ -196,8 +196,6 @@ describe("gravacao de retorno do dicionario", () => {
 
   describe("recusas do gravador", () => {
     it("nao escreve quando nenhum campo semantico mudou", async () => {
-      // `categoryLabel` e gravado pelo pipeline semantico mas nao faz parte do
-      // tipo `Item` — a guarda o escreve por `Record<string, unknown>`.
       const item = fazerItem({
         canonicalFingerprint: "fp-leite-integral-1l",
         canonicalName: "LEITE INTEGRAL 1L",
@@ -208,7 +206,7 @@ describe("gravacao de retorno do dicionario", () => {
         source: "heuristic",
         reviewed: false,
         normalizerVersion: "1.0.0",
-      } as Partial<Item>);
+      });
 
       const resultado = await enriquecerItemDoDicionario(item, fazerEntrada(), "list-1");
 

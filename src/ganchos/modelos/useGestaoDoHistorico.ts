@@ -1,4 +1,5 @@
 import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
+import { payloadParaODocumento } from "@/servicos/persistencia/traducao";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { doc, deleteDoc, runTransaction } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
@@ -196,7 +197,7 @@ export function useGestaoDoHistorico(
         if (existingInTxn.exists() && !options?.force) {
           throw new ErroDeRegistroExistente(dadosDoDocumento<RegistroDoHistorico>(existingInTxn));
         }
-        tx.set(ref, snapshot);
+        tx.set(ref, payloadParaODocumento(ref.path, snapshot as unknown as Record<string, unknown>));
       });
       marcarSalaAtiva(idDaSala);
       successToast(`${snapshot.monthName} registrado no histórico`);

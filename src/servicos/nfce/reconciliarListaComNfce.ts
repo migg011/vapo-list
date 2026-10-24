@@ -13,6 +13,7 @@ import type { Item, PayloadDeEscrita } from "@/tipos";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 import { obterFirestore } from "@/biblioteca/firebase";
 import { gerarChave } from "@/servicos/semantico/mapeamentosDeProduto";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 export interface CorrespondenciaDaNfce {
   nfceItem: ItemAnalisado;
@@ -160,7 +161,14 @@ async function ensureProductMapping(rawName: string): Promise<void> {
       });
     }
   } catch (error) {
-    console.warn(`[productMappings] Could not ensure mapping for "${rawName}":`, error);
+    // O mapeamento é enriquecimento opcional: sem ele a lista funciona
+    // (o registro é refeito na próxima importação), mas a causa fica.
+    registrarDegradacao({
+      modulo: "ReconciliacaoNfce",
+      mensagem: `Não foi possível garantir o mapeamento do produto "${rawName}".`,
+      causa: error,
+      chave: "mapeamento-do-produto",
+    });
   }
 }
 
@@ -170,8 +178,15 @@ export async function adicionarItensDeImpulso(
 ): Promise<void> {
   if (!db) throw new Error('Firestore não inicializado');
   await Promise.allSettled(
-    items.map((item) => (item.rawName ? ensureProductMapping(item.rawName).catch(() => {}) : undefined))
+    items.map((item) => (item.rawName ? ensureProductMapping(item.rawName).catch((erro) => registrarDegradacao({
+      modulo: "ReconciliacaoNfce",
+      mensagem: `A promessa do mapeamento do produto "${item.rawName}" falhou de forma imprevisível.`,
+      causa: erro,
+      chave: "mapeamento-do-produto",
+    })) : undefined))
   );
+  // nota: a chave deduplica o registro — vários itens do mesmo lote com falha
+  // não inundam o console.
 
   const now = Date.now();
   const CHUNK_SIZE = 400;

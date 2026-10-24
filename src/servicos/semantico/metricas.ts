@@ -76,10 +76,19 @@ export function registrarMetricaSemantica(
   }
 }
 
+// As consultas por EAN (`consulta:ean:*`) são outra via de busca: sem a
+// exclusão, elas entravam no denominador sem acerto correspondente no
+// numerador, diluindo a taxa da via semântica.
+function filtrarConsultasSemanticas(): typeof metricas {
+  return metricas.filter(
+    (m) => m.evento.startsWith("consulta:") && !m.evento.startsWith("consulta:ean:"),
+  );
+}
+
 export function obterTaxaDeAcertoSemantico(): number {
-  const acertos = metricas.filter((m) => m.evento.startsWith("consulta:acerto")).length;
-  const total = metricas.filter((m) => m.evento.startsWith("consulta:")).length;
-  return total === 0 ? 0 : acertos / total;
+  const semanticas = filtrarConsultasSemanticas();
+  const acertos = semanticas.filter((m) => m.evento.startsWith("consulta:acerto")).length;
+  return semanticas.length === 0 ? 0 : acertos / semanticas.length;
 }
 
 export function obterTaxaDeErroSemantico(): number {
@@ -88,8 +97,8 @@ export function obterTaxaDeErroSemantico(): number {
 
 export function obterTaxaDeAcertoDaCamada1(): number {
   const acertosDaCamada1 = metricas.filter((m) => m.evento === "consulta:acerto:l1").length;
-  const total = metricas.filter((m) => m.evento.startsWith("consulta:")).length;
-  return total === 0 ? 0 : acertosDaCamada1 / total;
+  const semanticas = filtrarConsultasSemanticas();
+  return semanticas.length === 0 ? 0 : acertosDaCamada1 / semanticas.length;
 }
 
 export function obterContagemDeDivergencias(): number {

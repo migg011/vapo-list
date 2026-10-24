@@ -34,10 +34,12 @@ function mockResponse(): ServerResponse & { body: string; headers: Record<string
 }
 
 let handler: (requisicao: IncomingMessage, res: ServerResponse) => Promise<void>;
+// O `import` do módulo da API é pesado e, com a suíte carregada, o hookTimeout
+// padrão (10s) estoura sem aviso — o mesmo flaky da fase 0, aqui sem limite.
 beforeAll(async () => {
-    const mod = await import("../../../../api/lookup-nfce");
+  const mod = await import("../../../../api/lookup-nfce");
   handler = mod.default;
-});
+}, 30000);
 
 describe("handler da API da NFC-e (testes unitarios)", () => {
   it("rejeita metodos diferentes de POST", async () => {

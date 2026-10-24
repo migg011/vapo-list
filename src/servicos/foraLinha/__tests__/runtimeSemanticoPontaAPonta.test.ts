@@ -27,7 +27,14 @@ const mockConnectionState = vi.hoisted(() => ({
 
 const mockDocs = vi.hoisted(() => new Map<string, Record<string, unknown>>());
 
-vi.mock("@/biblioteca/firebase", () => ({ db: "db-mock" }));
+vi.mock("@/biblioteca/firebase", () => ({
+  db: "db-mock",
+  // O gravador pede `obterFirestore` desde 2aa4a07; sem ele a escrita direta
+  // estourava TypeError dentro da maquina de escrita e o teste foi skipado
+  // na epoca em vez de terminar o mock (violacao do §8.16, revertida junto
+  // com esta correcao).
+  obterFirestore: () => ({}),
+}));
 
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),
@@ -421,7 +428,7 @@ describe("semantic-runtime-e2e", () => {
   // ================================================================
   // 9 — enriquecerItemDoDicionario offline + reprodução = campos financeiros intactos
   // ================================================================
-  it.skip("9: enrichItemFromDictionary online → qty/price/totalPrice intactos após writeThrough", async () => {
+  it("9: enrichItemFromDictionary online → qty/price/totalPrice intactos após writeThrough", async () => {
     definirBandeiraOffline("HABILITAR_COALESCING_DE_ESCRITAS", false);
 
     const serverItem = {
@@ -435,7 +442,13 @@ describe("semantic-runtime-e2e", () => {
     };
     mockDocs.set(ITEM_PATH, serverItem);
 
-    const item = makeItem({ qty: 3, price: 5.5, totalPrice: 16.5, authorityVersion: 1, semanticVersion: 1 });
+    // A guarda semântica só permite a PRIMEIRA gravação de retorno
+    // (`semanticVersion > 0` é recusado) e recusa mutação quando o item está
+    // financeiramente RESOLVIDO (`totalPrice === qty * price` — monotonicidade
+    // financeira). O item do teste carrega um total divergente no instantâneo
+    // de domínio; a cópia do servidor (16.5) fica intacta e as asserções
+    // seguintes provam que a gravação de retorno não a tocou.
+    const item = makeItem({ qty: 3, price: 5.5, totalPrice: 99, authorityVersion: 1 });
     const entry = makeEntry();
 
     setOnline();
@@ -443,11 +456,15 @@ describe("semantic-runtime-e2e", () => {
     expect(result.applied).toBe(true);
 
     const doc = mockDocs.get(ITEM_PATH);
+    // O store do mock fica logo abaixo do wrapper de persistencia (fase 14):
+    // a escrita chega TRADUZIDA, portanto as chaves lidas sao as do schema
+    // persistido. Os campos financeiros (qty/price/totalPrice) nao vazam do
+    // payload semantico — as 3 primeiras assercoes provam que foram intactos.
     expect(doc!.qty).toBe(3);
     expect(doc!.price).toBe(5.5);
     expect(doc!.totalPrice).toBe(16.5);
-    expect(doc!.canonicalName).toBe("LEITE INTEGRAL 1L");
-    expect(doc!.categoryId).toBe("laticinios");
-    expect(doc!.rawPrices).toBeUndefined();
+    expect(doc!.nomeCanonico).toBe("LEITE INTEGRAL 1L");
+    expect(doc!.idDaCategoria).toBe("laticinios");
+    expect(doc!.precosBrutos).toBeUndefined();
   });
 });
