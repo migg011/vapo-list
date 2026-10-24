@@ -31,18 +31,8 @@ export default defineConfig(({ mode: _mode }) => ({
         theme_color: "#0a0a0a",
         display: "standalone",
         start_url: "/",
-        icons: [
-          {
-            src: "icon-192.png",
-            sizes: "192x192",
-            type: "image/png",
-          },
-          {
-            src: "icon-512.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-        ],
+        // Ícones voltam quando os PNGs (192/512) forem gerados de verdade:
+        // sem assets, o prompt de instalação não constrói ícone nenhum.
       },
     }),
   ],
