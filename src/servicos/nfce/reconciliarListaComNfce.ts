@@ -46,19 +46,6 @@ function tokenize(name: string): string[] {
   return aggressiveDedupKey(name).split(/\s+/).filter(Boolean);
 }
 
-function safeContainmentMatch(nfceName: string, listItem: Item): boolean {
-  const nfceTokens = tokenize(nfceName);
-  const listTokens = tokenize(listItem.name);
-
-  const shorter = nfceTokens.length <= listTokens.length ? nfceTokens : listTokens;
-  const longer = nfceTokens.length <= listTokens.length ? listTokens : nfceTokens;
-
-  if (shorter.length < 2) return false;
-
-  const longerSet = new Set(longer);
-  return shorter.every((t) => longerSet.has(t));
-}
-
 async function applySilentUpdate(
   listId: string,
   listItem: Item,
@@ -106,14 +93,36 @@ export async function reconciliarListaComNfce(
   const matched: CorrespondenciaDaNfce[] = [];
   const impulses: ItemAnalisado[] = [];
 
+  // Pré-computação L1: o matching antigo re-normalizava (fingerprint,
+  // dedupKey ordenado, tokens do fuzzy) CADA item da lista a cada PAR do
+  // produto nfce × lista (~M×N × 6 regex). A fila da chave deduplicada
+  // preserva a ordem de activeList e o filtro de "já calçado" acontece
+  // no mesmo ponto onde o find fazia — resultado idêntico.
   const fingerprintMap = new Map<string, Item>();
-  const matchedListIds = new Set<string>();
+  const filaPorChaveDeduplicada = new Map<string, Item[]>();
+  const fuzzyDaLista = new Array<{ item: Item; tokens: string[]; setDeTokens: Set<string> }>();
 
   for (const listItem of activeList) {
     if (listItem.canonicalFingerprint) {
+      // Última ocorrência vence no Map — mesma semântica do `set` original.
       fingerprintMap.set(listItem.canonicalFingerprint, listItem);
     }
+    const chave = normalizarOrdenadoParaDeduplicar(listItem.name);
+    const fila = filaPorChaveDeduplicada.get(chave);
+    if (fila) {
+      fila.push(listItem);
+    } else {
+      filaPorChaveDeduplicada.set(chave, [listItem]);
+    }
+    const tokens = tokenize(listItem.name);
+    if (tokens.length >= 2) {
+      // Itens com <2 tokens nunca são o lado LONGER de um casamento por
+      // contenção (shorter.length < 2 → false) — fora da pré-computação.
+      fuzzyDaLista.push({ item: listItem, tokens, setDeTokens: new Set(tokens) });
+    }
   }
+
+  const matchedListIds = new Set<string>();
 
   for (const nfceItem of nfceItems) {
     const fp = gerarFingerprintComoTexto(nfceItem.name);
@@ -122,11 +131,27 @@ export async function reconciliarListaComNfce(
 
     if (!match) {
       const dedupKey = normalizarOrdenadoParaDeduplicar(nfceItem.name);
-      match = activeList.find((li) => !matchedListIds.has(li.id) && normalizarOrdenadoParaDeduplicar(li.name) === dedupKey);
+      const fila = filaPorChaveDeduplicada.get(dedupKey);
+      match = fila?.find((li) => !matchedListIds.has(li.id));
     }
 
     if (!match) {
-      match = activeList.find((li) => !matchedListIds.has(li.id) && safeContainmentMatch(nfceItem.name, li));
+      const tokensDoNfce = tokenize(nfceItem.name);
+      if (tokensDoNfce.length >= 2) {
+        const setDoNfce = new Set(tokensDoNfce);
+        for (const candidato of fuzzyDaLista) {
+          if (matchedListIds.has(candidato.item.id)) continue;
+          // Mesma regra do `safeContainmentMatch`: shorter ⊆ longer com
+          // empate favorecendo o lado da NFC-e (a <= b escolhe primeiro).
+          const { tokens, setDeTokens } = candidato;
+          const curta = tokensDoNfce.length <= tokens.length ? tokensDoNfce : tokens;
+          const longa = curta === tokensDoNfce ? setDeTokens : setDoNfce;
+          if (curta.every((token) => longa.has(token))) {
+            match = candidato.item;
+            break;
+          }
+        }
+      }
     }
 
     if (match) {
