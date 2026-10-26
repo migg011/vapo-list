@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import TelaDeFinalizarMes from '@/componentes/TelaDeFinalizarMes/TelaDeFinalizarMes';
 import ResumoDoAno from '@/componentes/ResumoDoAno/ResumoDoAno';
 import PainelDeConfiguracoes from '@/componentes/PainelDeConfiguracoes/PainelDeConfiguracoes';
@@ -59,11 +59,25 @@ export function AplicacaoDeComprasAno({
   yearSelected,
   onYearChange,
 }: PropsDaAplicacaoDeComprasAno) {
-  const yearSummary = list.obterResumoDoAno(yearSelected);
-  const availableYears = Array.from(
-    new Set(list.historico.map((h) => Number(h.id.slice(0, 4)))),
-  ).sort((a, b) => b - a);
-  const yearsForSelect = availableYears.length > 0 ? availableYears : [yearSelected];
+  // A vista refaz o cálculo a cada render do orquestrador; os insumos
+  // reais são o callback (useCallback no hook de histórico) + o ano —
+  // derivar aqui evita re-somar o histórico inteiro em render à toa.
+  const { obterResumoDoAno, historico } = list;
+  const yearSummary = useMemo(
+    () => obterResumoDoAno(yearSelected),
+    [obterResumoDoAno, yearSelected],
+  );
+  const availableYears = useMemo(
+    () =>
+      Array.from(
+        new Set(historico.map((h) => Number(h.id.slice(0, 4)))),
+      ).sort((a, b) => b - a),
+    [historico],
+  );
+  const yearsForSelect = useMemo(
+    () => (availableYears.length > 0 ? availableYears : [yearSelected]),
+    [availableYears, yearSelected],
+  );
 
   return (
     <div className={styles.secondaryContainer}>

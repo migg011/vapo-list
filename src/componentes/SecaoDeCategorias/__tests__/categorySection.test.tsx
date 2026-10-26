@@ -168,4 +168,26 @@ describe("SecaoDeCategorias memo", () => {
 
     expect(rowRenderCalls).toEqual(["a"]);
   });
+
+  it("idDestacado for o item de OUTRA seção: nenhuma linha desta seção re-renderiza", () => {
+    const items = [makeItem("a"), makeItem("b")];
+
+    const view = renderSection(items, ITEM_HANDLERS, null);
+    rowRenderCalls.length = 0;
+
+    // O destaque vai para "z", que não pertence a esta seção: antes e
+    // depois TODAS as linhas daqui vêem highlighted=false — o memo da
+    // seção inteira deve bailar (no app real há N seções assumindo isso).
+    view.rerender(
+      <SecaoDeCategorias
+        category={CATEGORY}
+        items={items}
+        categories={[CATEGORY]}
+        idDestacado="z"
+        handlers={ITEM_HANDLERS}
+      />,
+    );
+
+    expect(rowRenderCalls).toEqual([]);
+  });
 });

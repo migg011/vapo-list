@@ -64,7 +64,17 @@ const categoriesEqual = (
   for (let i = 0; i < prev.items.length; i++) {
     if (prev.items[i] !== next.items[i]) return false;
   }
-  if (prev.idDestacado !== next.idDestacado) return false;
+  // O destaque só muda pixels na seção que CONTÉM o id destacado (antes ou
+  // depois da troca) — as demais vêem `highlighted=false` nos dois lados, e
+  // o idDestacado muda a cada item adicionado. Sem esse recorte, o memo
+  // desta seção quebrava para TODAS de uma vez a cada mudança do destaque.
+  if (prev.idDestacado !== next.idDestacado) {
+    const continhaAntes =
+      prev.idDestacado !== null && prev.items.some((item) => item.id === prev.idDestacado);
+    const contemDepois =
+      next.idDestacado !== null && next.items.some((item) => item.id === next.idDestacado);
+    if (continhaAntes || contemDepois) return false;
+  }
   return prev.handlers === next.handlers;
 };
 

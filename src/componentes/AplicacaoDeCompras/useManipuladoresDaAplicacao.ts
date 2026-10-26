@@ -7,20 +7,28 @@ import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
   const { showSuccess, showError, showInfo } = useFeedback();
+  // Destruturação única: os callbacks abaixo usam campos do agregado —
+  // o ESLint (exhaustive-deps) só rastreia vinculações locais, e o valor
+  // da dep é a MESMA referência que `list.campo` carrega.
+  const { adicionarItem, categorias, itens, idDaSala, removerRegistroDoHistorico, redefinirCategoriasCustomizadas, redefinirPreferencias, removerCategoria } = list;
 
-  const handleAdd = async (name: string, fallback: string, qty?: number) => {
-    const r = await list.adicionarItem(name, fallback, qty);
+  // useCallback nos handlers que chegam como prop DIRETA em filhos
+  // (exportar/copiador/registro/configurações) — os demais só rodam
+  // dentro de lambdas inline do próprio orquestrador, que não são
+  // memoizáveis por referência.
+  const handleAdd = useCallback(async (name: string, fallback: string, qty?: number) => {
+    const r = await adicionarItem(name, fallback, qty);
     if (r.kind === 'error') return r;
 
     if (r.kind === 'merged') {
       showSuccess(`+1 ${r.item.name}`);
     } else if (r.kind === 'added') {
-      const cat = list.categorias.find((c: Categoria) => c.id === r.categoryId);
+      const cat = categorias.find((c: Categoria) => c.id === r.categoryId);
       const catName = cat?.name ?? r.categoryId;
       showSuccess(`${r.item.name} adicionado em ${catName}`);
     }
     return r;
-  };
+  }, [adicionarItem, categorias, showSuccess]);
 
   const handleConfirmReset = async () => {
     await list.redefinirTudo();
@@ -43,13 +51,13 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     }
   };
 
-  const handleExportPDF = () => {
-    if (list.itens.length === 0) {
+  const handleExportPDF = useCallback(() => {
+    if (itens.length === 0) {
       showInfo('Adicione itens antes de exportar');
       return;
     }
     try {
-      exportarListaDeComprasEmPdf(list.itens, list.categorias);
+      exportarListaDeComprasEmPdf(itens, categorias);
       showSuccess('PDF gerado');
     } catch (erro) {
       registrarDegradacao({
@@ -59,13 +67,13 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
       });
       showError('Erro ao gerar PDF');
     }
-  };
+  }, [itens, categorias, showInfo, showSuccess, showError]);
 
-  const handleCopyCode = async () => {
-    if (!list.idDaSala) return;
+  const handleCopyCode = useCallback(async () => {
+    if (!idDaSala) return;
     try {
-      await navigator.clipboard.writeText(list.idDaSala);
-      showSuccess(`Código ${list.idDaSala} copiado`);
+      await navigator.clipboard.writeText(idDaSala);
+      showSuccess(`Código ${idDaSala} copiado`);
     } catch (erro) {
       registrarDegradacao({
         modulo: "ManipuladoresDaAplicacao",
@@ -74,7 +82,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
       });
       showError('Não foi possível copiar');
     }
-  };
+  }, [idDaSala, showSuccess, showError]);
 
   const handleFinalizeMonth = async (
     onOverwrite: (record: import('@/tipos').RegistroDoHistorico) => void,
@@ -113,21 +121,21 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     showSuccess('Lista limpa para o novo mês');
   };
 
-  const handleRemoveHistoryRecord = (_id: string) => {
-    list.removerRegistroDoHistorico(_id);
+  const handleRemoveHistoryRecord = useCallback((_id: string) => {
+    removerRegistroDoHistorico(_id);
     showSuccess('Registro removido');
-  };
+  }, [removerRegistroDoHistorico, showSuccess]);
 
-  const handleResetCustomCategories = () => {
-    list.redefinirCategoriasCustomizadas();
-    list.redefinirPreferencias();
+  const handleResetCustomCategories = useCallback(() => {
+    redefinirCategoriasCustomizadas();
+    redefinirPreferencias();
     showSuccess('Preferências de categoria resetadas');
-  };
+  }, [redefinirCategoriasCustomizadas, redefinirPreferencias, showSuccess]);
 
-  const handleRemoveCategory = (id: string) => {
-    list.removerCategoria(id);
+  const handleRemoveCategory = useCallback((id: string) => {
+    removerCategoria(id);
     showSuccess('Categoria removida');
-  };
+  }, [removerCategoria, showSuccess]);
 
   const onRequestRemove = useCallback(() => {}, []);
 
