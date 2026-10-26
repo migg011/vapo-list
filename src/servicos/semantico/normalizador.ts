@@ -21,20 +21,23 @@ for (const [alias, canonical] of Object.entries(MAPEAMENTO_DE_VARIANTES)) {
 }
 NORM_VARIANT.sort((a, b) => b.tokens.length - a.tokens.length || b.tokens.join("").length - a.tokens.join("").length);
 
+// Padrões já ancorados uma única vez: o `resolveVolumeTokens` criava um
+// `new RegExp` por padrão × token (até ~150 compilações por nome).
+const PADROES_DE_VOLUME_ANCORADOS = PADROES_DE_VOLUME.map((vp) => ({
+  valor: vp.value,
+  ancorado: new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags),
+}));
+
 function resolveVolumeTokens(tokens: string[]): { volume: string; cleaned: string[] } {
   const ehVolumeCompleto = (token: string): boolean =>
-    !!token &&
-    PADROES_DE_VOLUME.some((vp) =>
-      new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags).test(token),
-    );
+    !!token && PADROES_DE_VOLUME_ANCORADOS.some((vp) => vp.ancorado.test(token));
 
   for (let i = 0; i < tokens.length; i++) {
-    for (const vp of PADROES_DE_VOLUME) {
-      const anchored = new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags);
-      const matchSingle = anchored.exec(tokens[i]);
+    for (const vp of PADROES_DE_VOLUME_ANCORADOS) {
+      const matchSingle = vp.ancorado.exec(tokens[i]);
       if (matchSingle) {
         return {
-          volume: vp.value(matchSingle),
+          volume: vp.valor(matchSingle),
           cleaned: [...tokens.slice(0, i), ...tokens.slice(i + 1)],
         };
       }
@@ -44,12 +47,11 @@ function resolveVolumeTokens(tokens: string[]): { volume: string; cleaned: strin
     const next = tokens[i + 1] ?? "";
     if (next && !ehVolumeCompleto(next)) {
       const pair = `${tokens[i]}${next}`;
-      for (const vp of PADROES_DE_VOLUME) {
-        const anchored = new RegExp(`^${vp.pattern.source}$`, vp.pattern.flags);
-        const matchPair = anchored.exec(pair);
+      for (const vp of PADROES_DE_VOLUME_ANCORADOS) {
+        const matchPair = vp.ancorado.exec(pair);
         if (matchPair) {
           return {
-            volume: vp.value(matchPair),
+            volume: vp.valor(matchPair),
             cleaned: [...tokens.slice(0, i), ...tokens.slice(i + 2)],
           };
         }

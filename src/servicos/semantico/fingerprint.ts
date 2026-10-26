@@ -31,6 +31,24 @@ export function converterFingerprintParaTexto(fp: FingerprintSemantico): string 
   ].join("__");
 }
 
+// Função pura em caminho quente: o parse chama o mesmo rawName 2× (situacao
+// semântica + candidatos) e a NFC-e repete por item. Cache limitado com
+// despejo FIFO — nenhuma observável além da CPU.
+const TAMANHO_MAXIMO_DO_CACHE_DE_FINGERPRINT = 2000;
+const cacheDeFingerprint = new Map<string, string>();
+
 export function gerarFingerprintComoTexto(rawName: string): string {
-  return converterFingerprintParaTexto(gerarFingerprint(rawName));
+  const noCache = cacheDeFingerprint.get(rawName);
+  if (noCache !== undefined) return noCache;
+
+  const texto = converterFingerprintParaTexto(gerarFingerprint(rawName));
+
+  if (cacheDeFingerprint.size >= TAMANHO_MAXIMO_DO_CACHE_DE_FINGERPRINT) {
+    const chaveMaisAntiga = cacheDeFingerprint.keys().next().value;
+    if (chaveMaisAntiga !== undefined) {
+      cacheDeFingerprint.delete(chaveMaisAntiga);
+    }
+  }
+  cacheDeFingerprint.set(rawName, texto);
+  return texto;
 }

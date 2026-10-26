@@ -9,7 +9,8 @@ import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaN
 import { cachearNormalizacao } from '@/servicos/nfce/cacheDeNormalizacao';
 import { caminhoDoItem, segmentosDoItem } from '@/servicos/persistencia/caminhos';
 
-import { CATEGORIAS_PADRAO } from '@/constantes/categorias';
+import { ROTULO_POR_ID_DE_CATEGORIA } from '@/constantes/categorias';
+import { CATEGORIA_DE_RESERVA } from '@/servicos/categorizacao/categorizador';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import BarraLateral from '@/componentes/BarraLateral/BarraLateral';
 import { ModalDeNomeDeExibicao } from '@/componentes/ModalDeNomeDeExibicao/ModalDeNomeDeExibicao';
@@ -154,7 +155,7 @@ export default function AplicacaoDeCompras() {
           for (const item of result.items) {
             if (item.rawName) {
               const fp = gerarFingerprintComoTexto(item.name);
-              const catLabel = CATEGORIAS_PADRAO.find((c) => c.id === item.categoryId)?.name ?? "outros";
+              const catLabel = ROTULO_POR_ID_DE_CATEGORIA.get(item.categoryId) ?? CATEGORIA_DE_RESERVA;
               cachearNormalizacao(listId, item.rawName, item.name, item.categoryId, catLabel, fp);
             }
           }

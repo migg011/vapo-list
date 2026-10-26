@@ -19,45 +19,18 @@ const PADRAO_DE_NUMERO_E_UNIDADE = /^(\d+(?:[.,]\d+)?)\s*(ml|lt|lts|l|kg|g|mg|un
 const PADRAO_DE_HIFEN = /-/;
 const PADRAO_DE_LETRA = /[a-záàâãéèêíïóôõöúç]/i;
 
-const FAIXAS_DE_CARACTERES_INVISIVEIS: Array<[number, number]> = [
-  [0x0000, 0x0008], [0x000B, 0x000C], [0x000E, 0x001F],
-  [0x007F, 0x007F], [0x00A0, 0x00A0],
-  [0x200B, 0x200F], [0x2028, 0x202F], [0xFEFF, 0xFEFF],
-  [0x2060, 0x2064], [0x00AD, 0x00AD],
-  [0x2000, 0x200A], [0x205F, 0x205F], [0x3000, 0x3000],
-];
-
-function ehInvisivel(codigo: number): boolean {
-  return FAIXAS_DE_CARACTERES_INVISIVEIS.some(
-    ([inicio, fim]) => codigo >= inicio && codigo <= fim,
-  );
-}
-
-function ehEmoji(codigo: number): boolean {
-  return (
-    (codigo >= 0x1F300 && codigo <= 0x1F9FF) ||
-    (codigo >= 0x1FA00 && codigo <= 0x1FAFF) ||
-    (codigo >= 0x2600 && codigo <= 0x26FF) ||
-    (codigo >= 0x2700 && codigo <= 0x27BF) ||
-    (codigo >= 0xFE00 && codigo <= 0xFE0F) ||
-    (codigo >= 0x1F000 && codigo <= 0x1F02F) ||
-    (codigo >= 0x1F0A0 && codigo <= 0x1F0FF) ||
-    (codigo >= 0x1F100 && codigo <= 0x1F64F) ||
-    (codigo >= 0x1F680 && codigo <= 0x1F6FF)
-  );
-}
+// Regex única sobre pontos de código (bandeira `u`): a varredura por
+// caractere com `.some` sobre as faixas rodava por token de TODA a NFC-e.
+// As faixas são exatamente as mesmas de antes (invisíveis + emoji viram
+// espaço); `\t` fica fora da classe e é tratado pela regra final.
+const PADRAO_DE_CARACTERES_DE_RUIDO =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00A0\u00AD\u2000-\u200A\u200B-\u200F\u2028-\u202F\u205F\u2060-\u2064\u3000\uFEFF\u2600-\u26FF\u2700-\u27BF\uFE00-\uFE0F\u{1F000}-\u{1F02F}\u{1F0A0}-\u{1F0FF}\u{1F100}-\u{1F64F}\u{1F300}-\u{1F9FF}\u{1F680}-\u{1F6FF}\u{1FA00}-\u{1FAFF}]/gu;
 
 function removerRuido(texto: string): string {
-  let resultado = texto
+  const resultado = texto
     .replace(/<[^>]*>/g, " ")
-    .normalize("NFC");
-  resultado = Array.from(resultado)
-    .map((caractere) => {
-      const codigo = caractere.codePointAt(0) ?? 0;
-      if (ehInvisivel(codigo) || ehEmoji(codigo)) return " ";
-      return caractere;
-    })
-    .join("");
+    .normalize("NFC")
+    .replace(PADRAO_DE_CARACTERES_DE_RUIDO, " ");
   return resultado.replace(/\t+/g, " ");
 }
 

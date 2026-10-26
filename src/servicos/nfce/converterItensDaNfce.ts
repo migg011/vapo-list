@@ -12,7 +12,7 @@ import { normalizarNomeDeProduto } from "../semantico/normalizador";
 import { buscarSemantica, registrarAPartirDoBruto } from "../semantico/dicionario";
 
 import { registrarMetricaSemantica } from "../semantico/metricas";
-import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
+import { ROTULO_POR_ID_DE_CATEGORIA } from "@/constantes/categorias";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
 import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -132,7 +132,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     let nomeCanonico = item.name;
     let nomeDeExibicao = item.name;
     let idDaCategoriaResolvido = idDaCategoria;
-    let rotuloDaCategoriaResolvido = CATEGORIAS_PADRAO.find((c) => c.id === idDaCategoria)?.name ?? CATEGORIA_DE_RESERVA;
+    let rotuloDaCategoriaResolvido = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
     let semantico: ItemAnalisado["semantic"] | undefined = undefined;
 
     if (usarSemantico) {
@@ -175,7 +175,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
         }
         registrarMetricaSemantica("pipeline:acerto", { fingerprint: busca.fingerprint });
       } else {
-        const rotuloDaCategoria = CATEGORIAS_PADRAO.find((c) => c.id === idDaCategoria)?.name ?? CATEGORIA_DE_RESERVA;
+        const rotuloDaCategoria = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
         const entrada = registrarAPartirDoBruto(nomeCanonico, idDaCategoria, rotuloDaCategoria, "heuristic", false);
         if (ean) {
           if (!entrada.eans) entrada.eans = [];

@@ -28,10 +28,19 @@ const SUFIXO_DE_EMBALAGEM = /\b(TP|CX|LT|SH)\s*$/;
 const UNIDADE_COM_NUMERO = /(\d+(?:[.,]\d+)?)(ML|L|G|KG|MG|UN|CX|LT|LTS|PCT|PC)\b/g;
 const HIFEN = /-/;
 
+// Compilado uma única vez: `expandirAbreviacoes` criava 8 `new RegExp` por
+// chamada, e o conversor da NFC-e sanitiza 2 strings por item da nota.
+const PADROES_DE_ABREVIATURA: Array<{ padrao: RegExp; completa: string }> = Object.entries(
+  ABREVIACOES,
+).map(([abreviatura, completa]) => ({
+  padrao: new RegExp(`\\b${abreviatura}\\b`, "g"),
+  completa,
+}));
+
 function expandirAbreviacoes(texto: string): string {
   let resultado = texto;
-  for (const [abreviatura, completa] of Object.entries(ABREVIACOES)) {
-    resultado = resultado.replace(new RegExp(`\\b${abreviatura}\\b`, "g"), completa);
+  for (const { padrao, completa } of PADROES_DE_ABREVIATURA) {
+    resultado = resultado.replace(padrao, completa);
   }
   return resultado;
 }

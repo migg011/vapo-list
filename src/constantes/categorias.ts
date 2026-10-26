@@ -20,6 +20,13 @@ export const MAPEAMENTO_DE_CATEGORIAS_LEGADO: Record<string, string> = {
   doces: 'mercearia',
 };
 
+// Derivado da fonte única: o rótulo por id é consultado POR ITEM em caminhos
+// quentes (conversor da NFC-e, cache de normalização) — a busca linear
+// repetida por item virou Map.
+export const ROTULO_POR_ID_DE_CATEGORIA: Map<string, string> = new Map(
+  CATEGORIAS_PADRAO.map((categoria) => [categoria.id, categoria.name]),
+);
+
 // Os VALORES ('pending', 'bought', 'skip') são persistidos no Firestore e
 // mudam na fase 14; as chaves são identificadores internos em PT-BR.
 export const STATUS_DO_ITEM = {

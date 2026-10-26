@@ -2,20 +2,18 @@ export function removerAcentos(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-export function removerCaracteresInvisiveis(s: string): string {
-  const INVISIBLE_RANGES: Array<[number, number]> = [
-    [0x0000, 0x0008], [0x000B, 0x000C], [0x000E, 0x001F],
-    [0x007F, 0x007F], [0x00A0, 0x00A0],
-    [0x200B, 0x200F], [0x2028, 0x202F], [0xFEFF, 0xFEFF],
-  ];
-  const isInvisible = (code: number): boolean =>
-    INVISIBLE_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
+// Compilado uma única vez (a varredura por code point com `.some` sobre as
+// faixas era um dos pontos quentes do parser — um nome pagava 8 comparações
+// por caractere). O mapeamento é 1 para 1: cada caractere dessas faixas
+// vira espaço; `\t` (0x0009) fica fora e é tratado pela regra final.
+const PADRAO_DE_CARACTERES_INVISIVEIS =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00A0\u200B-\u200F\u2028-\u202F\uFEFF]/g;
 
-  let result = s.replace(/<[^>]*>/g, " ");
-  result = Array.from(result)
-    .map((ch) => (isInvisible(ch.codePointAt(0) ?? 0) ? " " : ch))
-    .join("");
-  return result.replace(/\t+/g, " ");
+export function removerCaracteresInvisiveis(s: string): string {
+  const resultado = s
+    .replace(/<[^>]*>/g, " ")
+    .replace(PADRAO_DE_CARACTERES_INVISIVEIS, " ");
+  return resultado.replace(/\t+/g, " ");
 }
 
 export function recolherEspacosEmBranco(s: string): string {
