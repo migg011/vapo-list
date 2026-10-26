@@ -1,5 +1,6 @@
 import { PALAVRAS_DE_PARADA_DO_NOME_FISCAL } from "@/constantes/nomesDeProduto";
 import { removerEanDoInicio } from "@/servicos/ean/extracao";
+import { construirClasseDeExclusao } from "@/utilitarios/classeDeExclusao";
 
 const SIGLAS = new Set([
   "usb", "hdmi", "nfc", "led", "rgb", "ssd", "nvme", "cpu", "gpu",
@@ -19,12 +20,24 @@ const PADRAO_DE_NUMERO_E_UNIDADE = /^(\d+(?:[.,]\d+)?)\s*(ml|lt|lts|l|kg|g|mg|un
 const PADRAO_DE_HIFEN = /-/;
 const PADRAO_DE_LETRA = /[a-záàâãéèêíïóôõöúç]/i;
 
-// Regex única sobre pontos de código (bandeira `u`): a varredura por
-// caractere com `.some` sobre as faixas rodava por token de TODA a NFC-e.
-// As faixas são exatamente as mesmas de antes (invisíveis + emoji viram
-// espaço); `\t` fica fora da classe e é tratado pela regra final.
-const PADRAO_DE_CARACTERES_DE_RUIDO =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00A0\u00AD\u2000-\u200A\u200B-\u200F\u2028-\u202F\u205F\u2060-\u2064\u3000\uFEFF\u2600-\u26FF\u2700-\u27BF\uFE00-\uFE0F\u{1F000}-\u{1F02F}\u{1F0A0}-\u{1F0FF}\u{1F100}-\u{1F64F}\u{1F300}-\u{1F9FF}\u{1F680}-\u{1F6FF}\u{1FA00}-\u{1FAFF}]/gu;
+// Regex única sobre pontos de código (faixas + bandeira `u`): a varredura
+// por caractere com `.some` rodava por token de TODA a NFC-e. As faixas
+// são exatamente as mesmas de antes (invisíveis + emoji viram espaço);
+// `\t` fica fora da classe e é tratado pela regra final.
+const FAIXAS_DE_CARACTERES_DE_RUIDO: ReadonlyArray<readonly [number, number]> = [
+  [0x0000, 0x0008], [0x000b, 0x000b], [0x000c, 0x000c], [0x000e, 0x001f],
+  [0x007f, 0x007f], [0x00a0, 0x00a0], [0x00ad, 0x00ad],
+  [0x2000, 0x200a], [0x200b, 0x200f], [0x2028, 0x202f],
+  [0x205f, 0x205f], [0x2060, 0x2064], [0x3000, 0x3000], [0xfeff, 0xfeff],
+  [0x2600, 0x26ff], [0x2700, 0x27bf], [0xfe00, 0xfe0f],
+  [0x1f000, 0x1f02f], [0x1f0a0, 0x1f0ff], [0x1f100, 0x1f64f],
+  [0x1f300, 0x1f9ff], [0x1f680, 0x1f6ff], [0x1fa00, 0x1faff],
+];
+
+const PADRAO_DE_CARACTERES_DE_RUIDO = construirClasseDeExclusao(
+  FAIXAS_DE_CARACTERES_DE_RUIDO,
+  "gu",
+);
 
 function removerRuido(texto: string): string {
   const resultado = texto

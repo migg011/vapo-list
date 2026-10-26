@@ -1,13 +1,23 @@
+import { construirClasseDeExclusao } from "@/utilitarios/classeDeExclusao";
+
 export function removerAcentos(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-// Compilado uma única vez (a varredura por code point com `.some` sobre as
-// faixas era um dos pontos quentes do parser — um nome pagava 8 comparações
-// por caractere). O mapeamento é 1 para 1: cada caractere dessas faixas
-// vira espaço; `\t` (0x0009) fica fora e é tratado pela regra final.
-const PADRAO_DE_CARACTERES_INVISIVEIS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00A0\u200B-\u200F\u2028-\u202F\uFEFF]/g;
+// Compilado uma única vez a partir das faixas: era varredura por code point
+// com `.some` (8 comparações por caractere) — um dos pontos quentes do
+// parser. O mapeamento é 1 para 1: cada caractere dessas faixas vira
+// espaço; `\t` (0x0009) fica fora e é tratado pela regra final.
+const FAIXAS_DE_CARACTERES_INVISIVEIS: ReadonlyArray<readonly [number, number]> = [
+  [0x0000, 0x0008], [0x000b, 0x000b], [0x000c, 0x000c], [0x000e, 0x001f],
+  [0x007f, 0x007f], [0x00a0, 0x00a0],
+  [0x200b, 0x200f], [0x2028, 0x202f], [0xfeff, 0xfeff],
+];
+
+const PADRAO_DE_CARACTERES_INVISIVEIS = construirClasseDeExclusao(
+  FAIXAS_DE_CARACTERES_INVISIVEIS,
+  "g",
+);
 
 export function removerCaracteresInvisiveis(s: string): string {
   const resultado = s
