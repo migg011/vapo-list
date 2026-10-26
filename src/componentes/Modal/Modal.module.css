@@ -10,11 +10,18 @@
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  /* Fechado os ~7 modais do app ficam no DOM: sem o `visibility: hidden`
+     cada um mantém uma camada fullscreen COMPOSIZIONADA (`backdrop-filter`
+     rasteriza o fundo de trás). A transição de visibility é atrasada com
+     duration 0 até o fade terminar (ao abrir, sem atraso). */
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
 }
 .open {
   opacity: 1;
   pointer-events: all;
+  visibility: visible;
+  transition: opacity 0.25s ease;
 }
 .sheet {
   background: hsl(var(--card));
