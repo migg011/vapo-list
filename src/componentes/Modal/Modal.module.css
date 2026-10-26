@@ -11,7 +11,7 @@
   opacity: 0;
   pointer-events: none;
   /* Fechado os ~7 modais do app ficam no DOM: sem o `visibility: hidden`
-     cada um mantém uma camada fullscreen COMPOSIZIONADA (`backdrop-filter`
+     cada um mantém uma camada fullscreen composicionada (`backdrop-filter`
      rasteriza o fundo de trás). A transição de visibility é atrasada com
      duration 0 até o fade terminar (ao abrir, sem atraso). */
   visibility: hidden;
