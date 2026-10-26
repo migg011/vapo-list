@@ -44,9 +44,17 @@ export function calcularSubtotalDoItem(item: ItemParaRelatorio): number {
 }
 
 export function calcularEstatisticasDaLista(items: Item[]): EstatisticasDaLista {
-  const pending = items.filter((i) => i.status === STATUS_DO_ITEM.PENDENTE).length;
-  const bought = items.filter((i) => i.status === STATUS_DO_ITEM.COMPRADO).length;
-  const skip = items.filter((i) => i.status === STATUS_DO_ITEM.IGNORADO).length;
+  // Uma única varredura: os 3 `filter` completos a mais rodavam por item a
+  // cada mutação da lista (os predicados são os mesmos).
+  let pending = 0;
+  let bought = 0;
+  let skip = 0;
+
+  for (const item of items) {
+    if (item.status === STATUS_DO_ITEM.PENDENTE) pending++;
+    else if (item.status === STATUS_DO_ITEM.COMPRADO) bought++;
+    else if (item.status === STATUS_DO_ITEM.IGNORADO) skip++;
+  }
   const total = pending + bought;
 
   let spent = 0;
