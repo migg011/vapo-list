@@ -16,6 +16,8 @@ import { ROTULO_POR_ID_DE_CATEGORIA } from "@/constantes/categorias";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
 import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import type { ProdutoNormalizado } from "../semantico/normalizador";
+import type { ResultadoDaBuscaSemantica } from "../semantico/tipos";
 
 function sanitizarNomeBruto(nomeBruto: string): string {
   return removerHtml(nomeBruto)
@@ -82,7 +84,63 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
 
   const resultado: ItemAnalisado[] = [];
 
-  for (const item of semDuplicatas) {
+  // Mesma porta do laço de escrita (preço negativo desconta/taxa passa
+  // direto sem semântico). Extraída para criançagem única — o classificador
+  // da pré-leitura e o laço usam a MESMA expressão.
+  function casouPrecoNegativo(prod: ProdutoDaNfce & { rawName: string }): boolean {
+    return (
+      (prod.price !== undefined && prod.price !== null && Number.isFinite(prod.price) && prod.price < 0) ||
+      (prod.totalPrice !== undefined && prod.totalPrice !== null && Number.isFinite(prod.totalPrice) && prod.totalPrice < 0 &&
+       (prod.price === undefined || prod.price === null))
+    );
+  }
+
+  // ── Pré-leitura em paralelo ─────────────────────────────────────────────
+  // Cada item paga 2–3 idas de REDE em SÉRIE (mapeamento de produto +
+  // busca semântica). As leituras são PUREVAS (obterMapeamentoDeProduto,
+  // buscarSemantica: L1 + getDoc) e saem em Promise.all ENTRE itens;
+  // as ESCRITAS (dicionário, mapeamento) continuam no laço serial, na
+  // mesma ordem. Divergência aceita (aprovada na rodada): itens com o
+  // MESMO nome canônico dentro da própria nota podem reportar métrica
+  // diferente de "ausência registrada", porque o pré-promote do L1
+  // acontece antes do laço de escrita.
+  interface PreLeituraSemantica {
+    normalizado: ProdutoNormalizado | null;
+    busca: ResultadoDaBuscaSemantica;
+  }
+
+  const preLeituras: Array<PreLeituraSemantica | undefined> = await Promise.all(
+    semDuplicatas.map(async (item): Promise<PreLeituraSemantica | undefined> => {
+      if (!usarSemantico) return undefined;
+      if (casouPrecoNegativo(item as ProdutoDaNfce & { rawName: string })) return undefined;
+      if (!validarItemFinanceiro(item.price ?? undefined, item.qty).valid) return undefined;
+
+      const normalizado = await normalizarNomeDeProduto(item.name).catch((erro: unknown) => {
+        registrarMetricaSemantica("pipeline:normalizar:erro");
+        registrarDegradacao({
+          modulo: "Nfce",
+          mensagem: "Falha ao normalizar o nome do produto; o item segue com o nome original.",
+          causa: erro,
+        });
+        return null;
+      });
+
+      const nomeCanonico = normalizado && normalizado.nomeCanonico ? normalizado.nomeCanonico : item.name;
+      const busca = await buscarSemantica(nomeCanonico).catch((erro: unknown): ResultadoDaBuscaSemantica => {
+        // A busca semântica é enriquecimento: a conversão da nota continua.
+        registrarDegradacao({
+          modulo: "Nfce",
+          mensagem: "Falha ao buscar no dicionário semântico; o item segue sem enriquecimento.",
+          causa: erro,
+        });
+        return { acerto: false, entrada: undefined, fingerprint: "" };
+      });
+
+      return { normalizado, busca };
+    }),
+  );
+
+  semDuplicatas.forEach((item, indice) => {
     const nomeBruto = (item as ProdutoDaNfce & { rawName: string }).rawName;
     const ean = extrairEan(nomeBruto);
 
@@ -92,11 +150,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
 
     // Preços negativos (descontos, impostos, taxas de serviço): passam direto
     // sem validação, para que contribuam corretamente com o total da nota.
-    if (
-      (item.price !== undefined && item.price !== null && Number.isFinite(item.price) && item.price < 0) ||
-      (item.totalPrice !== undefined && item.totalPrice !== null && Number.isFinite(item.totalPrice) && item.totalPrice < 0 &&
-       (item.price === undefined || item.price === null))
-    ) {
+    if (casouPrecoNegativo(item as ProdutoDaNfce & { rawName: string })) {
       const precoEfetivo = item.price ?? item.totalPrice!;
       const idDaCategoria = categorizarParaId(item.name);
       resultado.push({
@@ -108,14 +162,14 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
         rawPrices: [precoEfetivo],
         categoryId: idDaCategoria,
       });
-      continue;
+      return;
     }
 
     const validacao = validarItemFinanceiro(
       item.price ?? undefined,
       item.qty
     );
-    if (!validacao.valid) continue;
+    if (!validacao.valid) return;
 
     const precosBrutos = montarPrecosBrutos(item.price, item.totalPrice);
 
@@ -135,37 +189,21 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     let rotuloDaCategoriaResolvido = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
     let semantico: ItemAnalisado["semantic"] | undefined = undefined;
 
-    if (usarSemantico) {
-      try {
-        const normalizado = await normalizarNomeDeProduto(item.name);
-        if (normalizado && normalizado.nomeCanonico) {
-          nomeCanonico = normalizado.nomeCanonico;
-          // Exibição separa número da unidade e a minúscula ("5 kg");
-          // o canonical permanece compacto ("5kg") para o fingerprint estável.
-          nomeDeExibicao = sanitizarNomeDeProduto(nomeCanonico);
-          if (normalizado.categoryId) {
-            idDaCategoriaResolvido = normalizado.categoryId;
-            rotuloDaCategoriaResolvido = normalizado.categoryLabel ?? rotuloDaCategoriaResolvido;
-          }
-        }
-      } catch (erro) {
-        registrarMetricaSemantica("pipeline:normalizar:erro");
-        registrarDegradacao({
-          modulo: "Nfce",
-          mensagem: "Falha ao normalizar o nome do produto; o item segue com o nome original.",
-          causa: erro,
-        });
-      }
+    const preLeitura = preLeituras[indice];
 
-      const busca = await buscarSemantica(nomeCanonico).catch((erro: unknown) => {
-        // A busca semântica é enriquecimento: a conversão da nota continua.
-        registrarDegradacao({
-          modulo: "Nfce",
-          mensagem: "Falha ao buscar no dicionário semântico; o item segue sem enriquecimento.",
-          causa: erro,
-        });
-        return { acerto: false, entrada: null, fingerprint: "" };
-      });
+    if (preLeitura) {
+      const { normalizado, busca } = preLeitura;
+
+      if (normalizado && normalizado.nomeCanonico) {
+        nomeCanonico = normalizado.nomeCanonico;
+        // Exibição separa número da unidade e a minúscula ("5 kg");
+        // o canonical permanece compacto ("5kg") para o fingerprint estável.
+        nomeDeExibicao = sanitizarNomeDeProduto(nomeCanonico);
+        if (normalizado.categoryId) {
+          idDaCategoriaResolvido = normalizado.categoryId;
+          rotuloDaCategoriaResolvido = normalizado.categoryLabel ?? rotuloDaCategoriaResolvido;
+        }
+      }
 
       if (busca.acerto && busca.entrada) {
         if (ean && (!busca.entrada.eans || !busca.entrada.eans.includes(ean))) {
@@ -230,7 +268,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
       categoryId: idDaCategoriaResolvido,
       semantic: semantico,
     });
-  }
+  });
 
   return resultado;
 }
