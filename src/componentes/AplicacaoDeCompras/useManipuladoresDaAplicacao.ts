@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import type { Item, Categoria } from '@/tipos';
 import type { ResultadoDaListaDeCompras } from '@/componentes/AplicacaoDeCompras/tipos';
-import { exportarListaDeComprasEmPdf } from '@/servicos/analises/exportacao';
 import { useFeedback } from '@/ganchos/ui/useFeedback';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
@@ -51,12 +50,15 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     }
   };
 
-  const handleExportPDF = useCallback(() => {
+  const handleExportPDF = useCallback(async () => {
     if (itens.length === 0) {
       showInfo('Adicione itens antes de exportar');
       return;
     }
     try {
+      // Dynamic import: jspdf+autotable (~110–125 kB gzip) sai do chunk
+      // da sala e só carrega quando o usuário clica em exportar.
+      const { exportarListaDeComprasEmPdf } = await import("@/servicos/analises/exportacao");
       exportarListaDeComprasEmPdf(itens, categorias);
       showSuccess('PDF gerado');
     } catch (erro) {

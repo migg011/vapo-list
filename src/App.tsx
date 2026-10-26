@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@/componentes/ui/tooltip";
@@ -15,12 +14,6 @@ const PaginaDeEntradaNaSala = lazy(() => import("./paginas/PaginaDeEntradaNaSala
 const PaginaDeFinalizarMes = lazy(() => import("./paginas/PaginaDeFinalizarMes"));
 const PaginaNaoEncontrada = lazy(() => import("./paginas/PaginaNaoEncontrada"));
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { staleTime: 1000 * 60 * 5, gcTime: 1000 * 60 * 10 },
-  },
-});
-
 function HidratacaoSegura({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -32,8 +25,7 @@ function HidratacaoSegura({ children }: { children: React.ReactNode }) {
 
 const App = () => {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ProvedorDeAutenticacao>
+    <ProvedorDeAutenticacao>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>
             <ProvedorDeAvisoSuperior>
@@ -65,7 +57,6 @@ const App = () => {
           </TooltipProvider>
         </ThemeProvider>
       </ProvedorDeAutenticacao>
-    </QueryClientProvider>
   );
 };
 

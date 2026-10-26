@@ -44,10 +44,14 @@ export default defineConfig(({ mode: _mode }) => ({
   build: {
     rollupOptions: {
       output: {
+        // Só entries VIVAS (toast/dropdown-menu morreram com o shadcn da
+        // fase 10 — referências mortas no mapa só confundem o Rollup) e
+        // só os fluxos estáveis entre releases, para preservar o cache
+        // dos chunks: firebase separado do vendedor, UI radix juntas.
         manualChunks: {
           firebase: ["firebase/app", "firebase/firestore", "firebase/auth"],
           vendor: ["react", "react-dom", "react-router-dom"],
-          ui: ["@radix-ui/react-dialog", "@radix-ui/react-dropdown-menu", "@radix-ui/react-toast"],
+          ui: ["@radix-ui/react-dialog", "@radix-ui/react-popover", "@radix-ui/react-select", "@radix-ui/react-slot", "@radix-ui/react-tooltip", "@radix-ui/react-alert-dialog"],
         },
       },
     },
