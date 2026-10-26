@@ -1,10 +1,10 @@
 import { memo } from 'react';
 import { Cloud, CloudOff, Loader2 } from 'lucide-react';
-import { useSyncStatus } from '@/ganchos/ui/useStatusDeSincronizacao';
+import { useStatusDaSincronizacao } from '@/ganchos/ui/useStatusDeSincronizacao';
 import styles from '@/componentes/IndicadorDeSincronizacao/IndicadorDeSincronizacao.module.css';
 
 function SyncIndicatorInner() {
-  const { state, pendingCount } = useSyncStatus();
+  const { state, pendingCount } = useStatusDaSincronizacao();
 
   if (state === 'synced') {
     return (

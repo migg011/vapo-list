@@ -1,4 +1,4 @@
-import { useEffect, useState, ReactNode } from "react";
+import { useEffect, useState, useMemo, ReactNode } from "react";
 import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth, firebaseEstaConfigurado } from "./firebase";
 import { ContextoDeAutenticacao } from "./contextoDeAutenticacao";
@@ -37,8 +37,15 @@ export function ProvedorDeAutenticacao({ children }: { children: ReactNode }) {
     return () => { estaMontado = false; cancelarInscricao(); };
   }, []);
 
+  // Value estável: consumo amplo (App inteiro usa useAutenticacao) — sem o
+  // memo, cada transição interna de loading re-renderizava a árvore toda.
+  const valorDoContexto = useMemo(
+    () => ({ user, uid, isAuthenticated, loading }),
+    [user, uid, isAuthenticated, loading],
+  );
+
   return (
-    <ContextoDeAutenticacao.Provider value={{ user, uid, isAuthenticated, loading }}>
+    <ContextoDeAutenticacao.Provider value={valorDoContexto}>
       {children}
     </ContextoDeAutenticacao.Provider>
   );

@@ -29,8 +29,11 @@ export function ModalDePreviaEmLote({ open, onOpenChange, items, onConfirm, onCa
   const [selectedItems, setSelectedItems] = useState<Set<number>>(() => new Set(items.map((_, i) => i)));
 
   useEffect(() => {
+    // Guard: com o modal fechado (ou vazio) não há seleção visível —
+    // o setState de Set novo por mudança de `items` era render à toa.
+    if (!open || items.length === 0) return;
     setSelectedItems(new Set(items.map((_, i) => i)));
-  }, [items]);
+  }, [open, items]);
 
   const toggleItem = useCallback((index: number) => {
     setSelectedItems((prev) => {

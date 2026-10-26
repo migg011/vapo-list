@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useCallback, useReducer, useRef, useEffect } from "react";
+import { createContext, useContext, useCallback, useReducer, useRef, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import styles from "@/contextos/ContextoDeAvisoSuperior.module.css";
 
@@ -134,8 +134,12 @@ export function ProvedorDeAvisoSuperior({ children }: { children: React.ReactNod
     };
   }, []);
 
+  // Value estável: novo a cada toast re-renderizaria TODA a árvore de
+  // consumidores (o portal recebe o estado aqui embaixo, fora do value).
+  const valorDoContexto = useMemo(() => ({ showToast, dismissToast }), [showToast, dismissToast]);
+
   return (
-    <TopToastContext.Provider value={{ showToast, dismissToast }}>
+    <TopToastContext.Provider value={valorDoContexto}>
       <TopToastPortal toasts={state} dismissToast={dismissToast} />
       {children}
     </TopToastContext.Provider>

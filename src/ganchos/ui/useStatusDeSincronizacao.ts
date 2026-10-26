@@ -2,21 +2,26 @@ import { useState, useEffect } from 'react';
 import { aoMudarDeConexao, obterEstadoDaConexao } from '@/servicos/foraLinha/conexao';
 import { obterQuantidadeDePendentes } from '@/servicos/foraLinha/fila';
 
-export type SyncState = 'synced' | 'syncing' | 'pending';
+export type EstadoDaSincronizacao = 'synced' | 'syncing' | 'pending';
 
-async function computeState(): Promise<{ state: SyncState; pendingCount: number }> {
+interface EstadoDoPoll {
+  state: EstadoDaSincronizacao;
+  pendingCount: number;
+}
+
+async function calcularEstadoDoPoll(): Promise<EstadoDoPoll> {
   const conn = obterEstadoDaConexao();
   const online = conn.estaOnline && conn.firestoreReachable;
   const count = await obterQuantidadeDePendentes();
-  let state: SyncState;
+  let state: EstadoDaSincronizacao;
   if (count > 0 && !online) state = 'pending';
   else if (count > 0) state = 'syncing';
   else state = 'synced';
   return { state, pendingCount: count };
 }
 
-export function useSyncStatus(): { state: SyncState; pendingCount: number } {
-  const [status, setStatus] = useState<{ state: SyncState; pendingCount: number }>({
+export function useStatusDaSincronizacao(): EstadoDoPoll {
+  const [status, setStatus] = useState<EstadoDoPoll>({
     state: 'synced',
     pendingCount: 0,
   });
@@ -25,8 +30,14 @@ export function useSyncStatus(): { state: SyncState; pendingCount: number } {
     let mounted = true;
 
     const check = () => {
-      computeState().then((s) => {
-        if (mounted) setStatus(s);
+      calcularEstadoDoPoll().then((s) => {
+        if (!mounted) return;
+        // Bail-out: o poll roda a cada 3s, mas o estado só muda quando o
+        // status/pendentes mudam de verdade — sem o guard, era um render
+        // novo do consumidor a cada tique com o MESMO conteúdo.
+        setStatus((anterior) =>
+          anterior.state === s.state && anterior.pendingCount === s.pendingCount ? anterior : s,
+        );
       });
     };
 

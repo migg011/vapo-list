@@ -69,6 +69,12 @@ const ScannerDeNfce = carregarPreguizosamente(async () => {
 
 type EtapaDoProcessamentoDaNfce = "ocioso" | "buscando" | "interpretando" | "exibindo";
 
+// Referências vazias de módulo: os `?? []` inline criavam um array novo a
+// cada render de um modal que recebe memo/efeito por prop — a referência
+// única evita o churn (prop vazia é imutável, não precisa de nova).
+const SEGMENTOS_EM_LOTE_VAZIOS: SegmentoDeItem[] = [];
+const ITENS_DE_IMPULSO_VAZIOS: ItemAnalisado[] = [];
+
 class LazyModalBoundary extends Component<{ children: ReactNode; name: string }, { hasError: boolean }> {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
@@ -201,10 +207,6 @@ export default function AplicacaoDeCompras() {
   }, [showToast]);
 
   const handlers = useShoppingAppHandlers(list);
-
-
-  useEffect(() => {
-  }, [list.itens]);
 
   // Semantic write-back: quando o dicionário é atualizado, aplica enrichment aos itens
   useEffect(() => {
@@ -754,7 +756,7 @@ export default function AplicacaoDeCompras() {
       <ModalDePreviaEmLote
         open={batchSegments !== null}
         onOpenChange={(open) => { if (!open) handleBatchCancel(); }}
-        items={batchSegments ?? []}
+        items={batchSegments ?? SEGMENTOS_EM_LOTE_VAZIOS}
         onConfirm={handleBatchConfirm}
         onCancel={handleBatchCancel}
       />
@@ -763,7 +765,7 @@ export default function AplicacaoDeCompras() {
           <ModalDeItensDeImpulso
             open={impulseItems !== null}
             onOpenChange={(open) => { if (!open && !isImportingImpulses) setImpulseItems(null); }}
-            items={impulseItems ?? []}
+            items={impulseItems ?? ITENS_DE_IMPULSO_VAZIOS}
             onAddToHistory={handleAddImpulses}
             onDiscard={handleDiscardImpulses}
           />

@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
@@ -17,12 +18,14 @@ import TelaDeHistorico from '@/componentes/TelaDeHistorico/TelaDeHistorico';
  */
 export default function PaginaDeFinalizarMes() {
   const { showToast } = useAvisoSuperior();
-  
+
+  // Lambdas inline a cada render invalidavam o memo de useListaDeCompras
+  // (os callbacks são dependências — estáveis = memo preservado).
+  const aoErro = useCallback((mensagem: string) => showToast(mensagem, 'erro'), [showToast]);
+  const aoSucesso = useCallback((mensagem: string) => showToast(mensagem), [showToast]);
+
   // Hook usado diretamente (não dentro de useEffect)
-  const list = useListaDeCompras({
-    onError: (error: string) => showToast(error, 'erro'),
-    onSuccess: (message: string) => showToast(message),
-  });
+  const list = useListaDeCompras({ onError: aoErro, onSuccess: aoSucesso });
 
   // Se ainda estiver inicializando, mostrar loading
   if (list.estaInicializando) {

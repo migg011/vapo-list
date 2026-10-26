@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useCallback, useRef, useState } from "react";
+import { createContext, useContext, useCallback, useRef, useState, useMemo } from "react";
 
 export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
 
@@ -45,8 +45,15 @@ export function ProvedorDeIntegridadeDeSessao({ children }: { children: React.Re
     setSession({ status: "active", reason: null });
   }, [clearSessionData]);
 
+  // Value estável: os 4 callbacks são referências fixas — sem o memo, o
+  // objeto novo derrubava a memoização de TODOS os consumidores a cada render.
+  const valorDoContexto = useMemo(
+    () => ({ session, sessionKey, endSession, resetSession, clearSessionData }),
+    [session, sessionKey, endSession, resetSession, clearSessionData],
+  );
+
   return (
-    <SessionIntegrityContext.Provider value={{ session, sessionKey, endSession, resetSession, clearSessionData }}>
+    <SessionIntegrityContext.Provider value={valorDoContexto}>
       {children}
     </SessionIntegrityContext.Provider>
   );
