@@ -9,6 +9,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { Button } from "@/componentes/ui/button";
 import { useScannerDeNfce, type EstadoDoScanner } from "@/ganchos/ui/useScannerDeNfce";
+import { validarQrCodeDaNfce } from "@/servicos/nfce/validarNfce";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 
 interface PropsDoScannerDeNfce {
@@ -45,11 +46,15 @@ export function ScannerDeNfce({
   const videoContainerRef = useRef<HTMLDivElement>(null);
   const [manualUrl, setManualUrl] = useState("");
   const [showManual, setShowManual] = useState(false);
+  const [erroManual, setErroManual] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       start();
     } else {
+      // O erro de digitação não sobrevive ao fechamento: na reabertura a
+      // mensagem antiga não faz mais sentido.
+      setErroManual(null);
       stop();
     }
   }, [open, start, stop]);
@@ -84,17 +89,23 @@ export function ScannerDeNfce({
   }, [state, attachVideo]);
 
   const handleManualSubmit = useCallback(() => {
-    if (!manualUrl.trim()) return;
-    const event = new CustomEvent<DadosDaNfce>("nfce-scanned", {
-      detail: {
-        accessKey: "",
-        state: "",
-        stateName: "",
-        url: manualUrl.trim(),
-        raw: manualUrl.trim(),
-      },
-    });
-    window.dispatchEvent(event);
+    const urlDigitada = manualUrl.trim();
+    if (!urlDigitada) return;
+
+    // O caminho manual passa pela MESMA validação do QR Code: despachar
+    // accessKey vazio furava o registro de duplicata e deixava texto
+    // arbitrário chegar à API como URL.
+    const validacao = validarQrCodeDaNfce(urlDigitada);
+    if (!validacao.valid) {
+      setErroManual(validacao.error);
+      return;
+    }
+    setErroManual(null);
+    window.dispatchEvent(
+      new CustomEvent<DadosDaNfce>("nfce-scanned", {
+        detail: validacao.data,
+      }),
+    );
   }, [manualUrl]);
 
   return (
@@ -187,23 +198,28 @@ export function ScannerDeNfce({
             </Button>
 
             {showManual && (
-              <div className="mt-2 flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Cole a URL da NFC-e aqui"
-                  value={manualUrl}
-                  onChange={(e) => setManualUrl(e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm border rounded-md bg-background"
-                  onKeyDown={(e) => e.key === "Enter" && handleManualSubmit()}
-                />
-                <Button
-                  size="sm"
-                  onClick={handleManualSubmit}
-                  disabled={!manualUrl.trim()}
-                >
-                  OK
-                </Button>
-              </div>
+              <>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Cole a URL da NFC-e aqui"
+                    value={manualUrl}
+                    onChange={(e) => setManualUrl(e.target.value)}
+                    className="flex-1 px-3 py-2 text-sm border rounded-md bg-background"
+                    onKeyDown={(e) => e.key === "Enter" && handleManualSubmit()}
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleManualSubmit}
+                    disabled={!manualUrl.trim()}
+                  >
+                    OK
+                  </Button>
+                </div>
+                {erroManual && (
+                  <p className="mt-2 text-xs text-red-400 text-center">{erroManual}</p>
+                )}
+              </>
             )}
           </div>
         </div>

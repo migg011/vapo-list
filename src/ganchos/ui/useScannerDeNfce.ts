@@ -25,6 +25,25 @@ export interface ResultadoDoScannerDeNfce {
 
 const FRAME_INTERVAL_MS = 120;
 const ACCESS_KEY_RE = /\b(\d{44})\b/;
+// Um QR de NFC-e sobrevive com folga a 1/3 da resolução de captura, e o
+// custo por moldura do fallback (getImageData + varredura do jsQR) é
+// proporcional aos pixels: decodificar em ~480px de lado maior deixa o
+// laço de câmera fora do caminho de renderização.
+const LADO_MAXIMO_DE_DECODIFICACAO = 480;
+
+/** Dimensões do canvas de decodificação, mantendo a proporção do vídeo. */
+function calcularDimensoesDeDecodificacao(
+  video: HTMLVideoElement
+): { largura: number; altura: number } {
+  const escala = Math.min(
+    1,
+    LADO_MAXIMO_DE_DECODIFICACAO / Math.max(video.videoWidth, video.videoHeight)
+  );
+  return {
+    largura: Math.max(1, Math.round(video.videoWidth * escala)),
+    altura: Math.max(1, Math.round(video.videoHeight * escala)),
+  };
+}
 
 function extractAccessKeyFromText(text: string): string | null {
   const match = text.match(ACCESS_KEY_RE);
@@ -59,11 +78,21 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
   const animFrameRef = useRef<number>(0);
   const activeRef = useRef(false);
   const decodedRef = useRef(false);
+  // Contador de geração: toda invalidação (stop, seção nova, unmount) avança
+  // o contador, e as promessas pendentes da câmera comparam a própria
+  // geração ao resolver. Sem isso, o usuário que fecha o modal com o
+  // getUserMedia no ar acabava com a câmera acesa em segundo plano quando
+  // a promessa resolvia depois do stop.
+  const geracaoRef = useRef(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  // O detector nativo é sem estado (formats fixa): recriá-lo por moldura
+  // só alimentava o GC no laço quente. A instância vive entre sessões.
+  const detectorRef = useRef<DetectorDeBarcode | null>(null);
 
   const cleanup = useCallback(() => {
+    geracaoRef.current++;
     activeRef.current = false;
     decodedRef.current = false;
 
@@ -80,8 +109,12 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
     canvasRef.current = null;
     ctxRef.current = null;
 
+    // O elemento sai do DOM antes de ser anulado: attachVideo só confere a
+    // ref nova, então um <video> morto que ficasse no container empilhava
+    // uma segunda imagem preta na reabertura do scanner.
     if (videoRef.current) {
       videoRef.current.srcObject = null;
+      videoRef.current.remove();
       videoRef.current = null;
     }
   }, []);
@@ -106,8 +139,29 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
   }, [hasTorch, torchOn]);
 
   const decodeLoop = useCallback(
-    async (video: HTMLVideoElement): Promise<void> => {
-      if (!activeRef.current || decodedRef.current) return;
+    async (video: HTMLVideoElement, geracao: number): Promise<void> => {
+      if (
+        !activeRef.current ||
+        decodedRef.current ||
+        geracaoRef.current !== geracao
+      ) {
+        return;
+      }
+
+      // O agendamento checa a geração nas duas pontas: uma moldura que
+      // termina DEPOIS de stop/restart não pode religar o laço da sessão
+      // antiga.
+      const agendaProximaMoldura = (): void => {
+        if (activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
+          animFrameRef.current = requestAnimationFrame(() => {
+            setTimeout(() => {
+              if (activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
+                decodeLoop(video, geracao);
+              }
+            }, FRAME_INTERVAL_MS);
+          });
+        }
+      };
 
       // BLINDAGEM 3: readyState + dimensões — impede frames pretos
       if (
@@ -115,17 +169,29 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         video.videoWidth === 0 ||
         video.videoHeight === 0
       ) {
-        animFrameRef.current = requestAnimationFrame(() => decodeLoop(video));
+        agendaProximaMoldura();
         return;
       }
 
       try {
         if (!canvasRef.current || !ctxRef.current) {
           const canvas = document.createElement("canvas");
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
+          const dimensoes = calcularDimensoesDeDecodificacao(video);
+          canvas.width = dimensoes.largura;
+          canvas.height = dimensoes.altura;
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
-          if (!ctx) return;
+          // Sem contexto o canvas é inútil — mas a falha pode ser
+          // transitória: melhor tentar a próxima moldura do que matar o
+          // laço em silêncio com o estado preso em "scanning".
+          if (!ctx) {
+            registrarDegradacao({
+              modulo: "ScannerDeNfce",
+              mensagem: "Contexto 2D do canvas indisponível; a decodificação volta a ser tentada na próxima moldura.",
+              chave: "contexto-do-canvas",
+            });
+            agendaProximaMoldura();
+            return;
+          }
           canvasRef.current = canvas;
           ctxRef.current = ctx;
         }
@@ -133,20 +199,36 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
 
-        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
+        const dimensoes = calcularDimensoesDeDecodificacao(video);
+        if (canvas.width !== dimensoes.largura || canvas.height !== dimensoes.altura) {
+          canvas.width = dimensoes.largura;
+          canvas.height = dimensoes.altura;
         }
 
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
         let rawData: string | null = null;
 
-        // ENGINE 1: BarcodeDetector nativo (GPU-accelerado)
+        // ENGINE 1: BarcodeDetector nativo (GPU-accelerado) — instância
+        // única: o construtor é sem estado (formats fixa), recriá-lo por
+        // moldura só alimentava o GC no laço quente.
         const DetectorDeBarcode = (window as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
-        if (DetectorDeBarcode) {
+        if (!detectorRef.current && DetectorDeBarcode) {
           try {
-            const detector = new DetectorDeBarcode({ formats: ["qr_code"] });
+            detectorRef.current = new DetectorDeBarcode({ formats: ["qr_code"] });
+          } catch (erro) {
+            detectorRef.current = null;
+            registrarDegradacao({
+              modulo: "ScannerDeNfce",
+              mensagem: "O detector nativo não aceitou a configuração; o scanner segue com o fallback em JavaScript.",
+              causa: erro,
+              chave: "configuracao-do-detector-nativo",
+            });
+          }
+        }
+        const detector = detectorRef.current;
+        if (detector) {
+          try {
             const barcodes = await detector.detect(canvas);
             for (const barcode of barcodes) {
               if (barcode.format === "qr_code" && barcode.rawValue) {
@@ -210,15 +292,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         });
       }
 
-      if (activeRef.current && !decodedRef.current) {
-        animFrameRef.current = requestAnimationFrame(() => {
-          setTimeout(() => {
-            if (activeRef.current && !decodedRef.current) {
-              decodeLoop(video);
-            }
-          }, FRAME_INTERVAL_MS);
-        });
-      }
+      agendaProximaMoldura();
     },
     [],
   );
@@ -229,10 +303,19 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
 
   const start = useCallback(async () => {
     cleanup();
+    const geracao = geracaoRef.current;
     setState("requesting");
     setErrorMessage(null);
     setHasTorch(false);
     setTorchOn(false);
+
+    // Sessão vencida: o stop/reinício aconteceu enquanto uma promessa
+    // pendia. As tracks do stream que acabou de chegar são paradas aqui
+    // (o cleanup não as viu — streamRef ainda era null) e nada do estado
+    // de uma sessão mais nova é sobrescrito.
+    const abandonarSessaoVencida = (streamVencida: MediaStream): void => {
+      streamVencida.getTracks().forEach((t) => t.stop());
+    };
 
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -248,6 +331,11 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         audio: false,
       });
 
+      if (geracaoRef.current !== geracao) {
+        abandonarSessaoVencida(stream);
+        return;
+      }
+
       streamRef.current = stream;
 
       const video = document.createElement("video");
@@ -257,6 +345,11 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
       videoRef.current = video;
 
       await video.play();
+
+      if (geracaoRef.current !== geracao) {
+        abandonarSessaoVencida(stream);
+        return;
+      }
 
       // BLINDAGEM 1: Foco contínuo pós-stream (macro em papel térmico)
       const track = stream.getVideoTracks()[0];
@@ -280,10 +373,17 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         }
       }
 
+      // Sem esta última checagem, o await das restrições de câmera seria
+      // o ponto onde um stop/reinício ressuscitaria a sessão antiga.
+      if (geracaoRef.current !== geracao) {
+        abandonarSessaoVencida(stream);
+        return;
+      }
+
       setState("scanning");
       activeRef.current = true;
 
-      decodeLoop(video);
+      decodeLoop(video, geracao);
     } catch (err: unknown) {
       cleanup();
       const errorName = err instanceof Error ? err.name : "";
