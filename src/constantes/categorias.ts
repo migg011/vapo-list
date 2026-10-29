@@ -1,3 +1,6 @@
+/** Categoria de reserva — fonte única do id usado quando nada casa. */
+export const CATEGORIA_DE_RESERVA = 'outros';
+
 export const CATEGORIAS_PADRAO = [
   { id: 'hortifruti',  name: 'Hortifrúti',  color: '#7CB342' },
   { id: 'laticinios',  name: 'Frios',       color: '#42A5F5' },
@@ -5,7 +8,7 @@ export const CATEGORIAS_PADRAO = [
   { id: 'limpeza',     name: 'Limpeza',     color: '#26C6DA' },
   { id: 'higiene',     name: 'Higiene',     color: '#AB47BC' },
   { id: 'bebidas',     name: 'Bebidas',     color: '#EF5350' },
-  { id: 'outros',      name: 'Extras',      color: '#8A867C' },
+  { id: CATEGORIA_DE_RESERVA, name: 'Extras', color: '#8A867C' },
 ];
 
 export const MAPEAMENTO_DE_CATEGORIAS_LEGADO: Record<string, string> = {

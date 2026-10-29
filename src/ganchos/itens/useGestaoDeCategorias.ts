@@ -3,7 +3,7 @@ import { doc, setDoc, serverTimestamp } from "@/servicos/persistencia/firestore"
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/servicos/persistencia/caminhos";
 import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
-import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
+import { CATEGORIAS_PADRAO, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { usePreferenciasDoUsuario } from "./usePreferenciasDoUsuario";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
@@ -135,14 +135,15 @@ export function useGestaoDeCategorias(
     const next = categoriesRef.current.filter((c) => c.id !== categoryId);
 
     // Reatribuição ATÔMICA: remover a categoria e reatribuir TODOS os itens
-    // órfãos para "outros" no MESMO lote. Sem isso, itens da categoria
-    // deletada ficariam órfãos (categoryId inexistente) e sumiriam da UI.
+    // órfãos para a categoria de reserva no MESMO lote. Sem isso, itens da
+    // categoria deletada ficariam órfãos (categoryId inexistente) e sumiriam
+    // da UI.
     const orphans = itemsRef.current.filter((it) => it.categoryId === categoryId);
     const orphanOps = orphans.map((it) => ({
       type: 'update' as const,
       path: caminhoDoItem(idDaSala, it.id),
       data: {
-        categoryId: 'outros',
+        categoryId: CATEGORIA_DE_RESERVA,
         updatedAt: marcarInstante(),
         editVersion: (it.editVersion ?? 0) + 1,
       },
@@ -161,7 +162,7 @@ export function useGestaoDeCategorias(
           ...orphans.map((it) => ({
             tipo: 'update' as const,
             referencia: itemDoc(idDaSala!, it.id),
-            dados: { categoryId: 'outros', updatedAt: serverTimestamp() } as Record<string, unknown>,
+            dados: { categoryId: CATEGORIA_DE_RESERVA, updatedAt: serverTimestamp() } as Record<string, unknown>,
           })),
         ];
         const { executarLoteEmPartes } = await import('@/biblioteca/utilitariosDeLote');

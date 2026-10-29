@@ -1,4 +1,4 @@
-import { categorizarParaId, CATEGORIA_DE_RESERVA } from "../categorizacao/categorizador";
+import { categorizarParaId } from "../categorizacao/categorizador";
 import { validarItemFinanceiro } from "@/utilitarios/validacao/nomeDoItem";
 import { inferirValoresFinanceiros } from "@/servicos/financeiro/invariantes";
 import type { ProdutoDaNfce } from "./tipos";
@@ -12,7 +12,7 @@ import { normalizarNomeDeProduto } from "../semantico/normalizador";
 import { buscarSemantica, registrarAPartirDoBruto } from "../semantico/dicionario";
 
 import { registrarMetricaSemantica } from "../semantico/metricas";
-import { ROTULO_POR_ID_DE_CATEGORIA } from "@/constantes/categorias";
+import { ROTULO_POR_ID_DE_CATEGORIA, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
 import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";

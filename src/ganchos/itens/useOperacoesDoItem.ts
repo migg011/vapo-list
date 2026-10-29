@@ -22,7 +22,7 @@ import { categorizar } from "@/servicos/categorizacao/categorizador";
 import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
 import { validarNomeDoItem, sanitizarPreco } from "@/utilitarios/validacao/nomeDoItem";
 import { criarPayloadDoItem } from "@/utilitarios/validacao/payloadDoItem";
-import { STATUS_DO_ITEM } from "@/constantes/categorias";
+import { STATUS_DO_ITEM, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { normalizarNomeDeProdutoSincrono } from "@/servicos/semantico/normalizador";
 import { salvarMapeamentoDeProduto } from "@/servicos/semantico/mapeamentosDeProduto";
@@ -183,7 +183,7 @@ export function useOperacoesDoItem(
 
       const userPref = categoriasCustomizadas[chaveDeCategoria(displayName) ?? ''];
       const guessed = userPref ?? categorizar(displayName, preferenciasDeCategorizacao).categoryId;
-      const rawCategoryId = guessed !== "outros" ? guessed : (fallbackCategoryId ?? "outros");
+      const rawCategoryId = guessed !== CATEGORIA_DE_RESERVA ? guessed : (fallbackCategoryId ?? CATEGORIA_DE_RESERVA);
       const categoryId = rawCategoryId.toLowerCase();
       const canonicalName = normalized.nomeCanonico || displayName;
       const canonicalKey = normalizarOrdenadoParaDeduplicar(canonicalName);
@@ -256,7 +256,7 @@ export function useOperacoesDoItem(
       const itemId = newItemRef.id;
 
       const finalQty = suggestedQty && suggestedQty > 0 ? suggestedQty : 1;
-      const payload = criarPayloadDoItem(itemId, displayName, categoryId ?? "outros", finalQty, STATUS_DO_ITEM.PENDENTE, undefined);
+      const payload = criarPayloadDoItem(itemId, displayName, categoryId ?? CATEGORIA_DE_RESERVA, finalQty, STATUS_DO_ITEM.PENDENTE, undefined);
       if (!payload) {
         errorToast("Falha ao normalizar item");
         return { kind: "error", error: "Falha ao normalizar dados" };
@@ -266,7 +266,7 @@ export function useOperacoesDoItem(
       applyPatch(itemId, {
         id: itemId,
         name: displayName,
-        categoryId: categoryId ?? "outros",
+        categoryId: categoryId ?? CATEGORIA_DE_RESERVA,
         qty: finalQty,
         status: STATUS_DO_ITEM.PENDENTE,
         createdAt: Date.now(),
@@ -297,8 +297,8 @@ export function useOperacoesDoItem(
 
       return {
         kind: "added",
-        item: { id: itemId, name: displayName, categoryId: categoryId ?? "outros", qty: finalQty, status: STATUS_DO_ITEM.PENDENTE, createdAt: Date.now(), price: undefined, totalPrice: undefined },
-        categoryId: categoryId ?? "outros",
+        item: { id: itemId, name: displayName, categoryId: categoryId ?? CATEGORIA_DE_RESERVA, qty: finalQty, status: STATUS_DO_ITEM.PENDENTE, createdAt: Date.now(), price: undefined, totalPrice: undefined },
+        categoryId: categoryId ?? CATEGORIA_DE_RESERVA,
         autoDetected: Boolean(guessed),
         fromUserPref: Boolean(userPref),
       };

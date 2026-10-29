@@ -1,9 +1,8 @@
 import { PONTUACOES_POR_TOKEN, PALAVRAS_DE_PARADA } from './dicionarioDeTokens';
 import { PADROES } from './dicionarioDePadroes';
 import { tokenizar, normalizarChave } from './normalizador';
+import { CATEGORIA_DE_RESERVA } from '@/constantes/categorias';
 import type { ResultadoDaCategorizacao, PontuacaoDaCategoria, PreferenciasDoUsuario } from './tipos';
-
-const CATEGORIA_DE_RESERVA = 'outros';
 
 function resultadoSemCategoria(): ResultadoDaCategorizacao {
   return {
@@ -96,5 +95,3 @@ export function categorizarParaId(
 ): string {
   return categorizar(nome, preferenciasExistentes).categoryId;
 }
-
-export { CATEGORIA_DE_RESERVA };

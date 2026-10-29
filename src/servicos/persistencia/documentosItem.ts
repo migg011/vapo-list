@@ -1,4 +1,4 @@
-import { STATUS_DO_ITEM, MAPEAMENTO_DE_CATEGORIAS_LEGADO } from "@/constantes/categorias";
+import { STATUS_DO_ITEM, MAPEAMENTO_DE_CATEGORIAS_LEGADO, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { paraMillisDeEpoch } from "@/utilitarios/tempo";
 import type { Item } from "@/tipos";
 
@@ -17,7 +17,7 @@ export function itemDoDocumento(
     totalPrice?: number | null;
   },
 ): Item {
-  const rawCategoryId = data.categoryId ?? "outros";
+  const rawCategoryId = data.categoryId ?? CATEGORIA_DE_RESERVA;
   return {
     id,
     name: data.name ?? "",
