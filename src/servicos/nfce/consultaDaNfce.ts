@@ -91,7 +91,11 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
     }
 
     const parseResult: ResultadoDaAnalise = analisarItensDaNfce(html);
-    registrarResultadoDaAnaliseDaNfce(parseResult.items.length, "columnar", html.length);
+    registrarResultadoDaAnaliseDaNfce(
+      parseResult.items.length,
+      parseResult.estrategia ?? "none",
+      html.length,
+    );
 
     if (parseResult.items.length === 0) {
       registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");

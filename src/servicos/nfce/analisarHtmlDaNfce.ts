@@ -2,7 +2,7 @@ import { converterNumeroBrasileiro, removerHtml, deduplicarPorChave, acumularPor
 import { QUANTIDADE_MAXIMA } from "./constantes";
 import { PADRAO_DE_EAN } from "@/servicos/ean/constantes";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
-import type { ProdutoDaNfce } from "./tipos";
+import type { ProdutoDaNfce, ResultadoDaAnalise } from "./tipos";
 
 
 const ITEM_NUM_RE = /^\d{1,3}$/;
@@ -14,11 +14,6 @@ interface ColumnGuess {
   qtyIdx: number;
   priceIdx: number;
   totalIdx: number;
-}
-
-interface ResultadoDaAnalise {
-  items: ProdutoDaNfce[];
-  totalValue?: number;
 }
 
 function guessColumns(sampleRow: string[]): ColumnGuess | null {
@@ -92,6 +87,12 @@ function guessColumns(sampleRow: string[]): ColumnGuess | null {
     for (let i = priceIdx - 1; i >= 0; i--) {
       if (i === priceIdx || i === totalIdx) continue;
       const val = sampleRow[i].trim();
+      // Guarda P4 (§11): número puro do tamanho de um código (EAN, código do
+      // produto, 4+ dígitos) não é quantidade — este fallback os aceitava e
+      // valores na faixa de capagem (1000–9999) saíam como qty 999. Inteiros
+      // de 1–3 dígitos continuam elegíveis (qty legítima, item-num não passa
+      // pelo escaneio principal).
+      if (val.length >= 4 && ONLY_NUM_RE.test(val)) continue;
       const numero = converterNumeroBrasileiro(val);
       if (numero !== null && numero >= 0.001 && numero <= 9999) {
         qtyIdx = i;
@@ -235,7 +236,12 @@ function extractRowWithSpanSelectors(row: Element): ProdutoDaNfce | null {
 
     // Extrai o totalPrice separadamente de TOTAL_SELECTORS
     let totalPrice: number | undefined;
-    const totalEl = row.querySelector(TOTAL_SELECTORS);
+    // Guarda §11: o primeiro hit da lista em ordem de documento é o span do
+    // PREÇO (span.valor), não o total — no React da SEFAZ 2026 o span do
+    // total vem depois do span do preço na linha. O total real é o último
+    // candidato que casa com a lista.
+    const totalCandidatos = row.querySelectorAll(TOTAL_SELECTORS);
+    const totalEl = totalCandidatos.length > 0 ? totalCandidatos[totalCandidatos.length - 1] : null;
     if (totalEl) {
       const raw = removerHtml(totalEl.textContent ?? "").trim();
       const parsed = converterNumeroBrasileiro(raw);
@@ -422,7 +428,11 @@ export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
   if (table) {
     const amResult = extractFromSefazAmTable(table);
 
-    const tableResult = extractFromTable(table);
+    // Guarda P3 (§11): quando a engine da SEFAZ-AM já extraiu a MESMA
+    // tabela, a colunar é pulada — rodar as duas re-extrai as mesmas linhas
+    // e o merge por nome acumula qty/total em duplicidade.
+    const tableResult: ResultadoDaAnalise =
+      amResult.items.length > 0 ? { items: [] } : extractFromTable(table);
 
     const merged: ProdutoDaNfce[] = [];
     const vistos = new Map<string, number>();
@@ -457,6 +467,7 @@ export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
       result = {
         items: merged,
         totalValue: amResult.totalValue ?? tableResult.totalValue,
+        estrategia: amResult.items.length > 0 ? "sefaz-am" : "columnar",
       };
     }
   }
@@ -469,13 +480,13 @@ export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
 
       const amResult = extractFromSefazAmTable(t);
       if (amResult.items.length > 0) {
-        result = amResult;
+        result = { ...amResult, estrategia: "sefaz-am" };
         break;
       }
 
       const tableResult = extractFromTable(t);
       if (tableResult.items.length > 0) {
-        result = tableResult;
+        result = { ...tableResult, estrategia: "columnar" };
         break;
       }
     }
@@ -485,7 +496,7 @@ export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
   if (result.items.length === 0) {
     const textFallback = extractFromTextContent(doc as unknown as Element);
     if (textFallback.length > 0) {
-      result = { items: textFallback };
+      result = { items: textFallback, estrategia: "none" };
     }
   }
 

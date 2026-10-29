@@ -272,6 +272,12 @@ describe("analisarItensDaNfce", () => {
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("ARROZ TIPO 1 5KG");
+    // Guarda P3 (§11): os spans e as células são extraíveis pelas DUAS
+    // engines — sem a guarda, o merge dobrava qty/total (qui 4/51,60).
+    expect(items[0].qty).toBe(2);
+    expect(items[0].price).toBe(12.9);
+    expect(items[0].totalPrice).toBe(25.8);
+    expect(result.estrategia).toBe("sefaz-am");
   });
 
   it("extrai da tabela role=grid", () => {
@@ -297,6 +303,13 @@ describe("analisarItensDaNfce", () => {
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("FEIJAO CARIOCA 1KG");
+    // Guarda P3: a AM extrai os spans e a colunar as células — sem a
+    // guarda o merge dobrava qty (6) e o total (53,94).
+    expect(items[0].qty).toBe(3);
+    expect(items[0].price).toBe(8.99);
+    // Sem span de total, a blindagem recalcula a partir de qty × price.
+    expect(items[0].totalPrice).toBe(26.97);
+    expect(result.estrategia).toBe("sefaz-am");
   });
 
   it("extrai do fallback baseado em texto (layout div-grid)", () => {
@@ -309,6 +322,9 @@ describe("analisarItensDaNfce", () => {
     const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
+    // Guarda P5: o fallback textual não é engine de tabela — não é
+    // "columnar": a métrica de análise reporta "none".
+    expect(result.estrategia).toBe("none");
     expect(items.some((i) => i.name.includes("ARROZ"))).toBe(true);
   });
 
@@ -330,5 +346,62 @@ describe("analisarItensDaNfce", () => {
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].name).toBe("FEIJ AO CARIOCA 1KG");
+  });
+
+  describe("guardas do parser (§11 auditoria NFC-e)", () => {
+    // Tabela híbrida: as células são legíveis pela engine colunar e pelas
+    // classes legíveis pela engine da SEFAZ-AM — ambas extraíam antes.
+    const hibrida = `<!DOCTYPE html><html><body>
+      <table class="resultado">
+        <tr><td class="descricao">ARROZ 5KG</td><td class="quantidade">2</td><td class="valor">10,00</td><td class="total">20,00</td></tr>
+        <tr><td class="descricao">FEIJÃO 1KG</td><td class="quantidade">1</td><td class="valor">9,00</td><td class="total">18,00</td></tr>
+      </table>
+    </body></html>`;
+
+    it("não acumula qty/total em duplicidade quando as duas engines extraem a MESMA tabela (P3)", () => {
+      const result = analisarItensDaNfce(hibrida);
+      const items = getItems(result);
+      // Sem a guarda, o merge acumulava (qty 4 / total 40 no ARROZ).
+      expect(items).toHaveLength(2);
+      expect(items[0].name).toBe("ARROZ 5KG");
+      expect(items[0].qty).toBe(2);
+      expect(items[0].totalPrice).toBe(20);
+      expect(items[1].name).toBe("FEIJÃO 1KG");
+      expect(items[1].qty).toBe(1);
+      expect(items[1].totalPrice).toBe(18);
+    });
+
+    it("reporta sefaz-am quando a engine AM extrai a tabela (P5)", () => {
+      expect(analisarItensDaNfce(hibrida).estrategia).toBe("sefaz-am");
+    });
+
+    it("reporta columnar quando só a engine colunar extrai (P5)", () => {
+      const html = tableHtml(
+        row(["1", "7891234567890", "ARROZ BRANCO 5KG", "2", "UN", "25,90", "51,80"]) +
+        row(["2", "7890987654321", "FEIJÃO PRETO 1KG", "3", "UN", "8,50", "25,50"])
+      );
+      expect(analisarItensDaNfce(html).estrategia).toBe("columnar");
+    });
+
+    it("fallback de qty recusa coluna de código com 4+ dígitos puros (P4): qty 1 em vez de 999", () => {
+      const html = `<!DOCTYPE html><html><body>
+        <table class="resultado">
+          <tr><td>1</td><td>001234</td><td>LEITE INTEGRAL</td><td>5,49</td><td>5,49</td></tr>
+          <tr><td>1</td><td>001235</td><td>CAFÉ TORRADO</td><td>12,90</td><td>12,90</td></tr>
+        </table>
+      </body></html>`;
+      const result = analisarItensDaNfce(html);
+      const items = getItems(result);
+      expect(items).toHaveLength(2);
+      // Antes da guarda, o fallback elege a coluna de código como qty
+      // (1234/1235 > 999 → capados em 999); agora sobra o número do item.
+      expect(items[0].name).toBe("LEITE INTEGRAL");
+      expect(items[0].qty).toBe(1);
+      expect(items[0].price).toBe(5.49);
+      expect(items[0].totalPrice).toBe(5.49);
+      expect(items[1].name).toBe("CAFÉ TORRADO");
+      expect(items[1].qty).toBe(1);
+      expect(items[1].totalPrice).toBe(12.9);
+    });
   });
 });

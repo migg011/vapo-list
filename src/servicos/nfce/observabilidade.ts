@@ -1,3 +1,5 @@
+import type { EstrategiaDeExtracaoDaNfce } from "./tipos";
+
 const DEBUG = typeof process !== "undefined"
   ? process.env?.NODE_ENV === "development"
   : false;
@@ -39,7 +41,7 @@ export function registrarEventoDaNfce(
 
 export function registrarResultadoDaAnaliseDaNfce(
   itemCount: number,
-  strategy: "sefaz-am" | "columnar" | "none",
+  strategy: EstrategiaDeExtracaoDaNfce,
   htmlLength: number
 ): void {
   registrarEventoDaNfce("analise:completa", {

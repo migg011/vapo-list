@@ -22,7 +22,12 @@ export interface ProdutoDaNfce {
 export interface ResultadoDaAnalise {
   items: ProdutoDaNfce[];
   totalValue?: number;
+  /** Engine que ganhou a extração — vocabulário das métricas (P5). */
+  estrategia?: EstrategiaDeExtracaoDaNfce;
 }
+
+/** Engine de extração do parser — valores das métricas de análise. */
+export type EstrategiaDeExtracaoDaNfce = "sefaz-am" | "columnar" | "none";
 
 export type ResultadoDaConsultaDaNfce =
   | { kind: "success"; items: ItemAnalisado[]; totalValue?: number; accessKey: string }
