@@ -1,8 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isIPv4, isIPv6 } from "node:net";
 
+// Fonte da verdade: `src/servicos/nfce/constantes.ts` (`REGEX_DE_HOST_DA_SEFAZ`) —
+// a cópia existe porque `api/` não resolve o alias `@/` do Vite; o teste
+// `regexDoHostDaSefaz` compara as duas fontes para a divergência não voltar.
+// O quantificador é `*` (e não `?`) porque a realidade exige: o portal de
+// consulta pública de SP vive em `www.nfce.fazenda.sp.gov.br` — dois rótulos
+// da lista eram recusados pela api com o `?` antigo. O allowlist segue
+// fechado: só os 7 rótulos repetem, o meio é fixo e a UF é `gov.br` ancorada.
 export const SEFAZ_HOST_RE =
-  /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)?(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;
+  /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)*(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;
 
 function normalizeIp(hostname: string): string | null {
   if (isIPv4(hostname)) return hostname;
