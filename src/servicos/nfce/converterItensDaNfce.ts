@@ -143,8 +143,14 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
   semDuplicatas.forEach((item, indice) => {
     const nomeBruto = (item as ProdutoDaNfce & { rawName: string }).rawName;
     const ean = extrairEan(nomeBruto);
+    const preLeitura = preLeituras[indice];
 
-    if (ean) {
+    // Com pré-leitura, o EAN é anexado à MESMA entrada canônica logo abaixo
+    // (`busca.entrada`): refazer a busca aqui custava uma leitura de rede por
+    // item com EAN e não trazia entrada nova. O registro autônomo fica para os
+    // itens que a pré-leitura pulou (preço negativo, inválido ou pipeline
+    // semântico desligado), preservando o comportamento deles.
+    if (ean && !preLeitura) {
       registrarMapeamentoDeEan(ean, item.name);
     }
 
@@ -188,8 +194,6 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     let idDaCategoriaResolvido = idDaCategoria;
     let rotuloDaCategoriaResolvido = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
     let semantico: ItemAnalisado["semantic"] | undefined = undefined;
-
-    const preLeitura = preLeituras[indice];
 
     if (preLeitura) {
       const { normalizado, busca } = preLeitura;
