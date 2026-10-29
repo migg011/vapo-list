@@ -74,6 +74,66 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const MAXIMO_DE_REDIRECIONAMENTOS = 3;
+
+/** Destino de redirecionamento recusado — a resposta sai como `redirect-blocked`. */
+class ErroDeDestinoRecusado extends Error {
+  constructor(readonly motivo: string) {
+    super(motivo);
+    this.name = "ErroDeDestinoRecusado";
+  }
+}
+
+interface OpcoesDaBusca {
+  timeout: number;
+  responseType: "text";
+  maxContentLength: number;
+  headers: Record<string, string>;
+  signal: AbortSignal;
+}
+
+/** Resolve o `Location` contra a URL atual e revalida com os guardas da entrada. */
+function validarDestinoDoRedirecionamento(localizacao: string, urlAtual: string): string {
+  const destino = new URL(localizacao, urlAtual); // relativo e protocol-relative resolvem aqui
+  if (destino.protocol !== "https:") throw new ErroDeDestinoRecusado("redirect-not-https");
+  if (isPrivateIp(destino.hostname)) throw new ErroDeDestinoRecusado("redirect-private-ip");
+  if (!SEFAZ_HOST_RE.test(destino.hostname)) {
+    throw new ErroDeDestinoRecusado("redirect-outside-sefaz");
+  }
+  return destino.toString();
+}
+
+function lerLocalizacao(cabecalhos: unknown): string | null {
+  if (typeof cabecalhos !== "object" || cabecalhos === null) return null;
+  const valor = (cabecalhos as Record<string, unknown>).location;
+  return typeof valor === "string" ? valor : null;
+}
+
+/**
+ * Segue os redirecionamentos À MÃO, revalidando cada destino com os mesmos
+ * guardas da URL inicial. Com `maxRedirects` do axios, um `Location` absoluto
+ * saía da allowlist sem passar por `isPrivateIp`/`SEFAZ_HOST_RE`.
+ */
+async function buscarSeguindoRedirecionamentos(
+  urlInicial: string,
+  opcoes: OpcoesDaBusca
+): Promise<{ status: number; data: unknown }> {
+  let urlAtual = urlInicial;
+  for (let salto = 0; salto <= MAXIMO_DE_REDIRECIONAMENTOS; salto++) {
+    const resposta = await axios.get(urlAtual, {
+      ...opcoes,
+      maxRedirects: 0,
+      validateStatus: (status) => status < 500,
+    });
+    const localizacao = lerLocalizacao(resposta.headers);
+    if (resposta.status < 300 || localizacao === null) {
+      return { status: resposta.status, data: resposta.data };
+    }
+    urlAtual = validarDestinoDoRedirecionamento(localizacao, urlAtual);
+  }
+  throw new ErroDeDestinoRecusado("too-many-redirects");
+}
+
 interface SuccessBody {
   html: string;
 }
@@ -168,10 +228,8 @@ export default async function handler(
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const response = await axios.get(url, {
+      const response = await buscarSeguindoRedirecionamentos(url, {
         timeout: FETCH_TIMEOUT_MS,
-        maxRedirects: 5,
-        validateStatus: (status) => status < 500,
         responseType: "text",
         maxContentLength: MAX_RESPONSE_BYTES,
         headers,
@@ -303,6 +361,21 @@ export default async function handler(
       return;
     } catch (err: unknown) {
       lastError = err;
+
+      // Redirecionamento recusado: nunca se retenta (o destino não vai mudar).
+      if (err instanceof ErroDeDestinoRecusado) {
+        if (err.motivo === "too-many-redirects") {
+          jsonError(res, 502, "Too many redirects from SEFAZ", "sefaz-http-error");
+          return;
+        }
+        jsonError(
+          res,
+          502,
+          `SEFAZ redirect refused (${err.motivo})`,
+          "redirect-blocked"
+        );
+        return;
+      }
 
       if (axios.isAxiosError(err)) {
         if (err.code === "ECONNABORTED" || err.code === "ETIMEDOUT") {

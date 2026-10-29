@@ -265,3 +265,92 @@ describe("handler da API da NFC-e (codigos de erro e orcamento de tempo)", () =>
     expect(maxDurationDaApi).toBe(30);
   });
 });
+
+// O `maxRedirects` do axios seguia qualquer `Location` — inclusive fora da
+// SEFAZ e para IP privado. O proxy agora segue à mão e revalida cada destino.
+describe("handler da API da NFC-e (redirecionamentos)", () => {
+  const DESTINO_DA_SEFAZ = `https://www4.nfce.fazenda.sp.gov.br/consulta?p=${CHAVE_44}`;
+
+  it("segue o redirecionamento para outro host da SEFAZ", async () => {
+    axiosMock.get
+      .mockResolvedValueOnce({
+        status: 302,
+        data: "",
+        headers: { location: DESTINO_DA_SEFAZ },
+      })
+      .mockResolvedValueOnce({ status: 200, data: construirHtmlPrincipal(), headers: {} });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).html).toContain("Produto do html principal");
+    expect(axiosMock.get).toHaveBeenCalledTimes(2);
+    expect(axiosMock.get).toHaveBeenNthCalledWith(2, DESTINO_DA_SEFAZ, expect.anything());
+  });
+
+  it("recusa redirecionamento para host fora da SEFAZ", async () => {
+    axiosMock.get.mockResolvedValueOnce({
+      status: 302,
+      data: "",
+      headers: { location: "https://evil.example.com/nota" },
+    });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(JSON.parse(res.body).code).toBe("redirect-blocked");
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa redirecionamento para IP privado (metadata da nuvem)", async () => {
+    axiosMock.get.mockResolvedValueOnce({
+      status: 302,
+      data: "",
+      headers: { location: "https://169.254.169.254/latest/meta-data/" },
+    });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(JSON.parse(res.body).code).toBe("redirect-blocked");
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa redirecionamento que rebaixa a conexao para http", async () => {
+    axiosMock.get.mockResolvedValueOnce({
+      status: 301,
+      data: "",
+      headers: { location: "http://www.nfce.fazenda.sp.gov.br/consulta" },
+    });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(JSON.parse(res.body).code).toBe("redirect-blocked");
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("desiste depois do limite de saltos", async () => {
+    axiosMock.get.mockResolvedValue({
+      status: 302,
+      data: "",
+      headers: { location: DESTINO_DA_SEFAZ },
+    });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(JSON.parse(res.body).code).toBe("sefaz-http-error");
+    expect(axiosMock.get).toHaveBeenCalledTimes(4);
+  });
+});

@@ -49,6 +49,12 @@ const RESPOSTAS_CONHECIDAS_DA_API: Record<string, RespostaConhecidaDaApi> = {
   "ssrf-blocked": {
     resultado: { kind: "error", error: "Este QR Code não aponta para um portal da SEFAZ" },
   },
+  "redirect-blocked": {
+    resultado: {
+      kind: "error",
+      error: "A SEFAZ redirecionou a consulta para um endereço não permitido.",
+    },
+  },
   "sefaz-http-error": {
     resultado: {
       kind: "error",

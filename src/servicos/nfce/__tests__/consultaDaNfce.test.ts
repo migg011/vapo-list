@@ -76,6 +76,7 @@ const CODIGOS_TRADUZIDOS: Array<[string, string]> = [
   ["not-found", "não encontrada na SEFAZ"],
   ["out-of-range", "muito extensos"],
   ["ssrf-blocked", "não aponta para um portal da SEFAZ"],
+  ["redirect-blocked", "redirecionou a consulta"],
   ["sefaz-http-error", "recusou a consulta da nota"],
   ["empty-response", "resposta vazia"],
   ["dns-error", "localizar o site da SEFAZ"],
