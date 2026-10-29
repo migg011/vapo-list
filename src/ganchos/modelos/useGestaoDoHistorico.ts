@@ -19,7 +19,13 @@ import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
 import type { Item, Categoria, RegistroDoHistorico, ItemDoHistorico, ResumoDoAno } from "@/tipos";
 
+/** Configuração única do hook (§4: objeto tipado em vez de 6 argumentos). */
 interface OpcoesDaGestaoDoHistorico {
+  items: Item[];
+  categories: Categoria[];
+  history: RegistroDoHistorico[];
+  idDaSala: string | null;
+  ready: boolean;
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
 }
@@ -118,15 +124,15 @@ function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categor
   return { id: monthKey, monthName: formatarMes(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== STATUS_DO_ITEM.IGNORADO).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
 }
 
-export function useGestaoDoHistorico(
-  items: Item[],
-  categories: Categoria[],
-  history: RegistroDoHistorico[],
-  idDaSala: string | null,
-  ready: boolean,
-  options?: OpcoesDaGestaoDoHistorico,
-): ResultadoDaGestaoDoHistorico {
-  const { onError, onSuccess } = options || {};
+export function useGestaoDoHistorico({
+  items,
+  categories,
+  history,
+  idDaSala,
+  ready,
+  onError,
+  onSuccess,
+}: OpcoesDaGestaoDoHistorico): ResultadoDaGestaoDoHistorico {
   const [mesAlterado, setMonthChanged] = useState(false);
   const [estaFinalizando, setIsFinalizing] = useState(false);
   const itemsRef = useRef(items);

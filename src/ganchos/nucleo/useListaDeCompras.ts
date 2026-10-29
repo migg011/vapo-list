@@ -126,14 +126,15 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     { onError, onSuccess },
   );
 
-  const historyMgmt = useGestaoDoHistorico(
-    stableItems,
-    stableCategories,
-    stableHistory,
-    roomMgmt.idDaSala,
+  const historyMgmt = useGestaoDoHistorico({
+    items: stableItems,
+    categories: stableCategories,
+    history: stableHistory,
+    idDaSala: roomMgmt.idDaSala,
     ready,
-    { onError, onSuccess },
-  );
+    onError,
+    onSuccess,
+  });
 
   const stats = useEstatisticasDaLista(itemOps.optimisticItems, stableCategories);
 
