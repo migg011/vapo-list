@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -72,18 +72,12 @@ function mockResponse(): ServerResponse & { body: string; headers: Record<string
   } as unknown as ServerResponse & { body: string; headers: Record<string, string> };
 }
 
-let handler: (requisicao: IncomingMessage, res: ServerResponse) => Promise<void>;
-// O sucesso exportado pela Function: com o teto padrão da Vercel (10s no
-// Hobby) o orçamento interno de 2 tentativas × 12s nunca caberia — a
-// declaração explícita é parte da correção.
-let maxDurationDaApi: unknown;
-// O `import` do módulo da API é pesado e, com a suíte carregada, o hookTimeout
-// padrão (10s) estoura sem aviso — o mesmo flaky da fase 0, aqui sem limite.
-beforeAll(async () => {
-  const mod = await import("../../../../api/lookup-nfce");
-  handler = mod.default;
-  maxDurationDaApi = mod.maxDuration;
-}, 30000);
+// O `import` do módulo da API é pesado (cheerio + axios). Ele é ESTÁTICO de
+// propósito: dentro de um `beforeAll` o custo cai no `hookTimeout` e, com a
+// suíte inteira carregada, o arquivo inteiro caía com os 18 testes "skipped"
+// (observado duas vezes em 29/10/2026). Na carga do módulo não há teto — o
+// `vi.mock` acima continua sendo içado antes deste import.
+import handler, { maxDuration as maxDurationDaApi } from "../../../../api/lookup-nfce";
 
 beforeEach(() => {
   axiosMock.get.mockReset();
