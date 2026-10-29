@@ -14,6 +14,11 @@ import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 import { obterFirestore } from "@/biblioteca/firebase";
 import { gerarChave } from "@/servicos/semantico/mapeamentosDeProduto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import {
+  gerarIdDeItemDaNfce,
+  gerarIdFugazDoItem,
+  gerarOrigemDeEscritaDaNfce,
+} from "./identidadeDoItem";
 
 export interface CorrespondenciaDaNfce {
   nfceItem: ItemAnalisado;
@@ -213,6 +218,7 @@ async function ensureProductMapping(rawName: string): Promise<void> {
 export async function adicionarItensDeImpulso(
   items: ItemAnalisado[],
   listId: string,
+  chaveDeAcesso?: string,
 ): Promise<void> {
   if (!db) throw new Error('Firestore não inicializado');
   await Promise.allSettled(
@@ -231,11 +237,23 @@ export async function adicionarItensDeImpulso(
 
   for (let i = 0; i < items.length; i += CHUNK_SIZE) {
     const lote = items.slice(i, i + CHUNK_SIZE);
+    // Identidade fixada UMA vez por índice da nota: o lote e o
+    // fallback de falha usam a MESMA (reimport idempotente, R4 do §11).
+    const identidades = lote.map((_, deslocamento) => {
+      const indiceDaLinha = i + deslocamento;
+      if (chaveDeAcesso) {
+        return {
+          id: gerarIdDeItemDaNfce(chaveDeAcesso, indiceDaLinha),
+          origem: gerarOrigemDeEscritaDaNfce(chaveDeAcesso, indiceDaLinha),
+        };
+      }
+      return { id: gerarIdFugazDoItem(), origem: `impulso-${Date.now()}-${Math.random().toString(36).slice(2, 9)}` };
+    });
     const batch = writeBatch(db);
 
-    for (const item of lote) {
-      const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    for (let deslocamento = 0; deslocamento < lote.length; deslocamento++) {
+      const item = lote[deslocamento];
+      const { id: itemId, origem: originId } = identidades[deslocamento];
 
       const carga = {
         id: itemId,
@@ -258,11 +276,14 @@ export async function adicionarItensDeImpulso(
     try {
       await batch.commit();
     } catch (error) {
-      console.error(`[addImpulseItems] Chunk ${Math.floor(i / CHUNK_SIZE)} failed:`, error);
+      registrarDegradacao({
+        modulo: "ReconciliacaoNfce",
+        mensagem: `A gravação em lote do bloco ${Math.floor(i / CHUNK_SIZE)} de itens de impulso falhou; cada item tenta novamente por escrita direta.`,
+        causa: error,
+      });
       const failedItems = lote;
-      const fallbackWrites = failedItems.map(async (item) => {
-        const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        const originId = `impulse-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const fallbackWrites = failedItems.map(async (item, deslocamento) => {
+        const { id: itemId, origem: originId } = identidades[deslocamento];
 
         const markerPayload: PayloadDeEscrita = {
           id: itemId,
@@ -290,7 +311,7 @@ export async function adicionarItensDeImpulso(
             if (!db) throw new Error('Firestore não inicializado');
             return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as Record<string, import('firebase/firestore').FieldValue>);
           },
-          ...{ prioridade: "critical", chaveDeDeduplicacao: `impulse:${itemId}` },
+          ...{ prioridade: "critical", chaveDeDeduplicacao: `impulso:${itemId}` },
         });
       });
       await Promise.allSettled(fallbackWrites);

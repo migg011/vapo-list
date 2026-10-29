@@ -207,6 +207,48 @@ describe("reconciliarListaComNfce — fluxo de reconciliação", () => {
       expect(mockWriteBatch).toHaveBeenCalledTimes(1);
       expect(mockTouchRoom).toHaveBeenCalledTimes(1);
     });
+
+    it("mesma chave em dois reimports devolve os MESMOS ids de documento (R4 do §11)", async () => {
+      const items = [
+        makeParsedItem({ name: "Item Novo 1" }),
+        makeParsedItem({ name: "Item Novo 2" }),
+      ];
+      const chave = "35211012345678900112000123456789123456789012";
+
+      const idsDosDocumentos = () =>
+        mockDoc.mock.calls
+          .filter((chamada) => String(chamada[chamada.length - 1]).startsWith("nfce-"))
+          .map((chamada) => String(chamada[chamada.length - 1]));
+
+      mockDoc.mockClear();
+      await adicionarItensDeImpulso(items, "room-1", chave);
+      const primeiraRodada = idsDosDocumentos();
+
+      mockDoc.mockClear();
+      await adicionarItensDeImpulso(items, "room-1", chave);
+      const segundaRodada = idsDosDocumentos();
+
+      // O segundo import reproduz exatamente os caminhos do primeiro: o setDoc
+      // sobrescreve as linhas da mesma nota em vez de duplicar documentos.
+      expect(segundaRodada).toEqual(primeiraRodada);
+      expect(primeiraRodada).toEqual([
+        `nfce-${chave}-L0`,
+        `nfce-${chave}-L1`,
+      ]);
+    });
+
+    it("sem chave os ids continuam aleatórios (comportamento atual do fallback)", async () => {
+      const items = [makeParsedItem({ name: "Item Novo 1" })];
+
+      mockDoc.mockClear();
+      await adicionarItensDeImpulso(items, "room-1");
+      const estruturado = mockDoc.mock.calls.filter((chamada) =>
+        String(chamada[chamada.length - 1]).startsWith("nfce-"),
+      );
+
+      expect(estruturado).toHaveLength(0);
+      expect(mockWriteBatch).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("Casos de borda", () => {

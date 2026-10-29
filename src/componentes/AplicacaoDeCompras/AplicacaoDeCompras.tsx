@@ -38,6 +38,7 @@ import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import { montarResumoDoLote } from '@/componentes/AplicacaoDeCompras/resumoDoLote';
 import { buscarHtmlDaNfce } from '@/servicos/nfce/consultaDaNfce';
+import { gerarIdDeItemDaNfce, gerarIdFugazDoItem } from '@/servicos/nfce/identidadeDoItem';
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
 import type { PayloadDeEscrita } from '@/tipos';
 import { db } from '@/biblioteca/firebase';
@@ -107,6 +108,9 @@ export default function AplicacaoDeCompras() {
   // Resumo da consulta que aguarda o destino quando a nota já é duplicata:
   // alimenta a ação "Atualizar Metadados" com o que a leitura DE AGORA acha.
   const consultaPendenteRef = useRef<{ totalValue?: number; itemCount: number } | null>(null);
+  // Chave de acesso da consulta em curso: alimenta os ids determinísticos
+  // dos itens da NFC-e (R4 do §11). Sem chave, os ids voltam ao aleatório.
+  const chaveDaConsultaAtivaRef = useRef<string | null>(null);
   const nfcProcessingRef = useRef(false);
 
   // Referencias estaveis para handleBulkImportItem: evita closure obsoleto
@@ -123,12 +127,15 @@ export default function AplicacaoDeCompras() {
   const handleQRScan = useCallback(async (data: DadosDaNfce) => {
     if (nfcProcessingRef.current) return;
     nfcProcessingRef.current = true;
+    // Consulta nova: a chave da nota anterior sai antes de qualquer tela.
+    chaveDaConsultaAtivaRef.current = null;
     setScannerOpen(false);
 
     setNfcProcessing("buscando");
     try {
       const result = await buscarHtmlDaNfce(data);
       if (result.kind === "success") {
+        chaveDaConsultaAtivaRef.current = data.accessKey;
         setNfcProcessing("interpretando");
         const listId = sharedListIdRef.current;
 
@@ -236,7 +243,7 @@ export default function AplicacaoDeCompras() {
     return unsub;
   }, []);
 
-  const handleBulkImportItem = useCallback(async (item: ItemAnalisado): Promise<SituacaoDeItemNoLote> => {
+  const handleBulkImportItem = useCallback(async (item: ItemAnalisado, indiceDaLinha?: number): Promise<SituacaoDeItemNoLote> => {
     const listId = sharedListIdRef.current;
     if (!listId || importLockRef.current) {
       registrarDegradacao({
@@ -338,7 +345,14 @@ export default function AplicacaoDeCompras() {
         }
         situacao = 'mesclado';
       } else {
-        const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+        // R4 (§11): com a chave da consulta em curso + o índice da linha, o
+        // reimport da mesma nota sobrescreve o mesmo documento em vez de
+        // duplicar; sem chave o id continua aleatório (comportamento atual).
+        const chave = chaveDaConsultaAtivaRef.current;
+        const itemId =
+          chave && indiceDaLinha !== undefined
+            ? gerarIdDeItemDaNfce(chave, indiceDaLinha)
+            : gerarIdFugazDoItem();
         const fin = reconciliar(
           { qty: 1, price: null, totalPrice: null },
           { qty: finalQty, price: finalPrice ?? null },
@@ -439,9 +453,9 @@ export default function AplicacaoDeCompras() {
     let importados = 0;
     let mesclados = 0;
     let recusados = 0;
-    for (const item of items) {
+    for (const [indice, item] of items.entries()) {
       try {
-        const situacao = await handleBulkImportItem(item);
+        const situacao = await handleBulkImportItem(item, indice);
         if (situacao === "importado") importados++;
         else if (situacao === "mesclado") mesclados++;
         else recusados++;
@@ -467,7 +481,7 @@ export default function AplicacaoDeCompras() {
     if (!listId || isImportingImpulses) return;
     setIsImportingImpulses(true);
     try {
-      await adicionarItensDeImpulso(items, listId);
+      await adicionarItensDeImpulso(items, listId, chaveDaConsultaAtivaRef.current ?? undefined);
       setReconcileVersion(v => v + 1);
       // Adia a atualizacao da interface para o proximo quadro: evita travadas com listas grandes
       requestAnimationFrame(() => {
@@ -502,6 +516,7 @@ export default function AplicacaoDeCompras() {
     if (data) {
       pendingNFCeDataRef.current = null;
       consultaPendenteRef.current = null;
+      chaveDaConsultaAtivaRef.current = null;
       setDuplicateInfo(null);
       const listId = sharedListIdRef.current;
       if (listId) {
@@ -515,6 +530,7 @@ export default function AplicacaoDeCompras() {
     setDuplicateDialogOpen(false);
     pendingNFCeDataRef.current = null;
     consultaPendenteRef.current = null;
+    chaveDaConsultaAtivaRef.current = null;
     setDuplicateInfo(null);
     showToast("Importação cancelada", "informacao", 2000);
   }, [showToast]);
@@ -525,6 +541,7 @@ export default function AplicacaoDeCompras() {
     const consultaPendente = consultaPendenteRef.current;
     pendingNFCeDataRef.current = null;
     consultaPendenteRef.current = null;
+    chaveDaConsultaAtivaRef.current = null;
     setDuplicateInfo(null);
 
     const listId = sharedListIdRef.current;
