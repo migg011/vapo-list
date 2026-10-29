@@ -11,7 +11,16 @@ import { marcarInstante } from "@/servicos/foraLinha/serializador";
 import type { Categoria, Item } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 
+/** Configuração única do hook (§4: objeto tipado em vez de 9 argumentos). */
 interface OpcoesDaGestaoDeCategorias {
+  items: Item[];
+  categories: Categoria[];
+  categoriasCustomizadas: Record<string, string>;
+  preferenciasDeCategorizacao: PreferenciasDoUsuario | null;
+  idDaSala: string | null;
+  ready: boolean;
+  onSetCustomCategories?: (updater: AtualizadorDeCategoriasCustomizadas) => void;
+  onSetPreferences?: (prefs: PreferenciasDoUsuario) => void;
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
 }
@@ -38,18 +47,18 @@ const itemDoc = (listId: string, itemId: string) => {
   return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
-export function useGestaoDeCategorias(
-  items: Item[],
-  categories: Categoria[],
-  categoriasCustomizadas: Record<string, string>,
-  preferenciasDeCategorizacao: PreferenciasDoUsuario | null,
-  idDaSala: string | null,
-  ready: boolean,
-  onSetCustomCategories?: (updater: AtualizadorDeCategoriasCustomizadas) => void,
-  onSetPreferences?: (prefs: PreferenciasDoUsuario) => void,
-  options?: OpcoesDaGestaoDeCategorias,
-): ResultadoDaGestaoDeCategorias {
-  const { onError, onSuccess } = options || {};
+export function useGestaoDeCategorias({
+  items,
+  categories,
+  categoriasCustomizadas,
+  preferenciasDeCategorizacao,
+  idDaSala,
+  ready,
+  onSetCustomCategories,
+  onSetPreferences,
+  onError,
+  onSuccess,
+}: OpcoesDaGestaoDeCategorias): ResultadoDaGestaoDeCategorias {
 
   // Refs estáveis: handlers mantêm identidade mesmo quando os arrays mudam,
   // evitando cascata de re-render (itemHandlers → CategorySection → LinhaDeItem).

@@ -115,17 +115,18 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     onSuccess,
   });
 
-  const categoryMgmt = useGestaoDeCategorias(
-    stableItems,
-    stableCategories,
-    localCustomCategories,
+  const categoryMgmt = useGestaoDeCategorias({
+    items: stableItems,
+    categories: stableCategories,
+    categoriasCustomizadas: localCustomCategories,
     preferenciasDeCategorizacao,
-    roomMgmt.idDaSala,
+    idDaSala: roomMgmt.idDaSala,
     ready,
-    setLocalCustomCategories,
-    setLocalPreferences,
-    { onError, onSuccess },
-  );
+    onSetCustomCategories: setLocalCustomCategories,
+    onSetPreferences: setLocalPreferences,
+    onError,
+    onSuccess,
+  });
 
   const historyMgmt = useGestaoDoHistorico({
     items: stableItems,

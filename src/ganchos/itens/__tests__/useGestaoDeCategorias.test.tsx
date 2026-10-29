@@ -86,7 +86,16 @@ const setup = (items: Item[], categories: Categoria[], categoriasCustomizadas: R
     }
   });
   const { result } = renderHook(() =>
-    useGestaoDeCategorias(items, categories, categoriasCustomizadas, null, SALA, true, onSetCustomCategories, vi.fn()),
+    useGestaoDeCategorias({
+      items,
+      categories,
+      categoriasCustomizadas,
+      preferenciasDeCategorizacao: null,
+      idDaSala: SALA,
+      ready: true,
+      onSetCustomCategories,
+      onSetPreferences: vi.fn(),
+    }),
   );
   return { result, onSetCustomCategories, getCustomCategories: () => categoriasCustomizadas };
 };
