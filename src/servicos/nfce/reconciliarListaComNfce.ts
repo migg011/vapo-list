@@ -173,17 +173,30 @@ export async function reconciliarListaComNfce(
 
 async function ensureProductMapping(rawName: string): Promise<void> {
   try {
-    const db = obterFirestore();
     const chave = gerarChave(rawName);
-    const docRef = doc(db, COLECAO_MAPEAMENTOS_DE_PRODUTO, chave);
+    const docRef = doc(obterFirestore(), COLECAO_MAPEAMENTOS_DE_PRODUTO, chave);
     const docSnap = await getDoc(docRef);
-    
+
     if (!docSnap.exists()) {
       const displayName = rawName.trim();
-      await setDoc(docRef, { 
-        displayName, 
-        updatedAt: Date.now() 
+      // Toda escrita passa pelo ponto único (§3.3): offline o mapeamento
+      // entra na fila e reaparece no replay, como os vizinhos do arquivo.
+      const result = await escreverNoFirestore({
+        caminho: docRef.path,
+        operacao: "setDoc",
+        dados: { displayName, updatedAt: Date.now() },
+        escritaDireta: () => setDoc(docRef, { displayName, updatedAt: Date.now() }),
+        prioridade: "low",
+        chaveDeDeduplicacao: `mapeamento:${chave}`,
       });
+      if (result.kind === "error") {
+        registrarDegradacao({
+          modulo: "ReconciliacaoNfce",
+          mensagem: `A gravação do mapeamento do produto "${rawName}" falhou na fila de escrita.`,
+          causa: result.error,
+          chave: "mapeamento-do-produto",
+        });
+      }
     }
   } catch (error) {
     // O mapeamento é enriquecimento opcional: sem ele a lista funciona

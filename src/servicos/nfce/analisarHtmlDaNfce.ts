@@ -508,18 +508,15 @@ export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
       const diff = Math.abs(itemsSum - result.totalValue);
       const pctDiff = (diff / result.totalValue) * 100;
 
-      // Se a divergência é pequena (<= 5 centavos ou <= 0.5%), aceitar sem correção
+      // Divergência grande NÃO corrige os itens: desconto, frete e estorno
+      // moram no total da nota, não nas linhas — escalar por aqui apagava o
+      // preço real de cada item (§9: a autoridade financeira é a nota, linha
+      // a linha). O total extraído segue na resposta, só para exibição.
       if (diff > 0.05 && pctDiff > 0.5) {
-        // Aplicar fator de correção proporcional para alinhar com o total da nota
-        const correctionFactor = result.totalValue / itemsSum;
-        for (const item of result.items) {
-          if (item.totalPrice !== undefined) {
-            item.totalPrice = Math.round(item.totalPrice * correctionFactor * 100) / 100;
-          } else if (item.price !== undefined) {
-            item.price = Math.round(item.price * correctionFactor * 100) / 100;
-            item.totalPrice = Math.round(item.qty * item.price * 100) / 100;
-          }
-        }
+        registrarDegradacao({
+          modulo: "ParserDeNfce",
+          mensagem: `A soma dos itens (${itemsSum.toFixed(2)}) diverge do total da nota (${result.totalValue.toFixed(2)}): ${pctDiff.toFixed(1)}%. Os itens mantêm o preço da nota; o total pode incluir desconto ou acréscimo.`,
+        });
       }
     }
   }

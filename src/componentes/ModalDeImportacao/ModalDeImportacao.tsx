@@ -12,13 +12,14 @@ import { Loader2, Edit3, FileText, Mic, Construction } from 'lucide-react';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { analisarLista, type ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
+import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 
 type ModalStep = 'choose' | 'text-input' | 'voice-warning' | 'preview';
 
 interface PropsDoModalDeImportacao {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddItem: (item: ItemAnalisado) => Promise<void>;
+  onAddItem: (item: ItemAnalisado) => Promise<SituacaoDeItemNoLote>;
 }
 
 export function ModalDeImportacao({ isOpen, onOpenChange, onAddItem }: PropsDoModalDeImportacao) {

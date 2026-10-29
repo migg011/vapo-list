@@ -1,6 +1,9 @@
 import type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno } from '@/tipos';
 import type { PreferenciasDoUsuario } from '@/servicos/categorizacao/tipos';
 
+/** Fonte única: `resumoDoLote.ts` define; aqui só se reexporta. */
+export type { SituacaoDeItemNoLote } from './resumoDoLote';
+
 export interface ResultadoDaListaDeCompras {
   idDaSala: string | null;
   estaInicializando: boolean;

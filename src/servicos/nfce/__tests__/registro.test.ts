@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   ehChaveDeAcessoDuplicada,
   registrarDocumentoDaNfce,
   atualizarMetadadosDaNfce,
+  dataDeEmissaoPelaChaveDeAcesso,
   registrarLoteDeImportacao,
   obterLotesPelaChaveDeAcesso,
   obterDocumentoDaNfce,
@@ -358,6 +359,95 @@ describe("NFC-e Registry", () => {
       expect(raw).not.toBeNull();
       const parsed = JSON.parse(raw!);
       expect(parsed[VALID_KEY].state).toBe("SP");
+    });
+  });
+
+  describe("dataDeEmissaoPelaChaveDeAcesso", () => {
+    // Layout da chave: "12" = UF, "26" = ano, "01" = mês; os 38 dígitos de
+    // "1" complementam os 44 do padrão sem interferir nos campos lidos.
+    const CAUDA_DE_44 = "1".repeat(38);
+    const CHAVE_COM_EMISSAO = "122601" + CAUDA_DE_44;
+
+    it("deriva o mês de emissão dos dígitos 3 a 6 da chave", () => {
+      expect(dataDeEmissaoPelaChaveDeAcesso(CHAVE_COM_EMISSAO)).toBe("2026-01");
+    });
+
+    it("recusa chave que não tem 44 dígitos", () => {
+      expect(dataDeEmissaoPelaChaveDeAcesso("12260")).toBeNull();
+      expect(dataDeEmissaoPelaChaveDeAcesso("")).toBeNull();
+    });
+
+    it("recusa mês fora do intervalo", () => {
+      // "131213": UF "13", ano "12", mês "13" — o décimo terceiro mês não existe.
+      const chaveComMes13 = "131213" + CAUDA_DE_44;
+      expect(dataDeEmissaoPelaChaveDeAcesso(chaveComMes13)).toBeNull();
+    });
+
+    it("recusa ano anterior ao layout de 44 dígitos (2006)", () => {
+      // "120512": UF "12", ano "05", mês "12" — a NF-e de 44 dígitos não anterior.
+      const chaveComAno05 = "120512" + CAUDA_DE_44;
+      expect(dataDeEmissaoPelaChaveDeAcesso(chaveComAno05)).toBeNull();
+    });
+  });
+
+  describe("atualizarMetadadosDaNfce (contagem de itens)", () => {
+    it("atualiza a contagem de itens junto com os metadados", () => {
+      registrarDocumentoDaNfce(ROOM_ID, {
+        accessKey: VALID_KEY,
+        state: "SP",
+        stateName: "São Paulo",
+        qrUrl: "https://example.com",
+        itemCount: 5,
+      });
+
+      const result = atualizarMetadadosDaNfce(ROOM_ID, VALID_KEY, {
+        itemCount: 12,
+        totalValue: 98.7,
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.document.itemCount).toBe(12);
+        expect(result.document.totalValue).toBe(98.7);
+      }
+    });
+  });
+
+  describe("registry corrompido", () => {
+    it("descarta o JSON corrompido, registra a degradação e reconstrói vazio", () => {
+      const spyDoWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        localStorage.setItem(`vapo_nfce_registry:${ROOM_ID}`, "{ não sou json válido");
+
+        expect(ehChaveDeAcessoDuplicada(ROOM_ID, VALID_KEY)).toEqual({ isDuplicate: false });
+
+        // A chamada anterior lê o registry corrompido: a degradação fica
+        // visível em console.warn e a chave é removida do storage para o
+        // estado não ficar meia-tombado.
+        const avisosDoRegistry = spyDoWarn.mock.calls
+          .map((chamada) => String(chamada[0]))
+          .filter((texto) => texto.includes("[NFCeRegistry]"));
+        expect(avisosDoRegistry.length).toBeGreaterThan(0);
+        expect(localStorage.getItem(`vapo_nfce_registry:${ROOM_ID}`)).toBeNull();
+      } finally {
+        spyDoWarn.mockRestore();
+      }
+    });
+
+    it("descarta lotes corrompidos e reconstrói vazio", () => {
+      const spyDoWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        localStorage.setItem(`vapo_nfce_batch:${ROOM_ID}`, "não-json");
+
+        registrarLoteDeImportacao(ROOM_ID, VALID_KEY, ["item1"]);
+
+        const avisosDoRegistry = spyDoWarn.mock.calls
+          .map((chamada) => String(chamada[0]))
+          .filter((texto) => texto.includes("[NFCeRegistry]"));
+        expect(avisosDoRegistry.length).toBeGreaterThan(0);
+      } finally {
+        spyDoWarn.mockRestore();
+      }
     });
   });
 });

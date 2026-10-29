@@ -5,7 +5,7 @@ import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessa
 import { ModalDeSessaoEncerrada } from '@/componentes/ModalDeSessaoEncerrada/ModalDeSessaoEncerrada';
 import { ModalDePreviaEmLote } from '@/componentes/ModalDePreviaEmLote/ModalDePreviaEmLote';
 import { reconciliarListaComNfce, adicionarItensDeImpulso } from '@/servicos/nfce/reconciliarListaComNfce';
-import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaNfce } from '@/servicos/nfce/registro';
+import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaNfce, atualizarMetadadosDaNfce, dataDeEmissaoPelaChaveDeAcesso } from '@/servicos/nfce/registro';
 import { cachearNormalizacao } from '@/servicos/nfce/cacheDeNormalizacao';
 import { caminhoDoItem, segmentosDoItem } from '@/servicos/persistencia/caminhos';
 
@@ -38,6 +38,8 @@ import {
 } from '@/componentes/ui/alert-dialog';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
+import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
+import { montarResumoDoLote } from '@/componentes/AplicacaoDeCompras/resumoDoLote';
 import { buscarHtmlDaNfce } from '@/servicos/nfce/consultaDaNfce';
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
 import type { PayloadDeEscrita } from '@/tipos';
@@ -105,6 +107,9 @@ export default function AplicacaoDeCompras() {
   const [nfcProcessing, setNfcProcessing] = useState<EtapaDoProcessamentoDaNfce>("ocioso");
   const [scannerOpen, setScannerOpen] = useState(false);
   const pendingNFCeDataRef = useRef<DadosDaNfce | null>(null);
+  // Resumo da consulta que aguarda o destino quando a nota já é duplicata:
+  // alimenta a ação "Atualizar Metadados" com o que a leitura DE AGORA acha.
+  const consultaPendenteRef = useRef<{ totalValue?: number; itemCount: number } | null>(null);
   const nfcProcessingRef = useRef(false);
 
   // Referencias estaveis para handleBulkImportItem: evita closure obsoleto
@@ -142,6 +147,10 @@ export default function AplicacaoDeCompras() {
               itemCount: dupStatus.existingItemCount,
             });
             pendingNFCeDataRef.current = data;
+            consultaPendenteRef.current = {
+              totalValue: result.totalValue,
+              itemCount: result.items.length,
+            };
             setDuplicateDialogOpen(true);
             return;
           }
@@ -241,15 +250,25 @@ export default function AplicacaoDeCompras() {
     return unsub;
   }, []);
 
-  const handleBulkImportItem = useCallback(async (item: ItemAnalisado): Promise<void> => {
+  const handleBulkImportItem = useCallback(async (item: ItemAnalisado): Promise<SituacaoDeItemNoLote> => {
     const listId = sharedListIdRef.current;
-    if (!listId || importLockRef.current) return;
+    if (!listId || importLockRef.current) {
+      registrarDegradacao({
+        modulo: "AplicacaoDeCompras",
+        mensagem: "A importação em lote foi ignorada: sem sala ativa ou com o lock de importação ocupado.",
+        chave: "lote-sem-sala",
+      });
+      return "recusado";
+    }
     importLockRef.current = true;
     try {
       const validation = validarItemFinanceiro(item.price, item.qty);
       if (!validation.valid) {
-        console.warn(`[handleBulkImportItem] Rejeitado: ${validation.error}`, item);
-        return;
+        registrarDegradacao({
+          modulo: "AplicacaoDeCompras",
+          mensagem: `Item do lote recusado pela validação financeira: ${validation.error}.`,
+        });
+        return "recusado";
       }
 
       let finalPrice = validation.price;
@@ -288,12 +307,16 @@ export default function AplicacaoDeCompras() {
         }
       }
 
+      let situacao: SituacaoDeItemNoLote;
       if (existing) {
         const causal = criarPatchCausal(existing, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
         const reconciled = reconciliarPatchCausal(existing, causal);
         if ('descartado' in reconciled) {
-          console.warn(`[handleBulkImportItem] Merge descartado para "${item.name}": ${reconciled.motivo}`);
-          return;
+          registrarDegradacao({
+            modulo: "AplicacaoDeCompras",
+            mensagem: `O lote descartou a atualização do item "${item.name}" (${reconciled.motivo}).`,
+          });
+          return "recusado";
         }
         const markerData: PayloadDeEscrita = {
           ...reconciled.payloadDeEscrita,
@@ -327,6 +350,7 @@ export default function AplicacaoDeCompras() {
         if (result.kind === 'error' && !String(result.error).includes('not found')) {
           console.warn(`[handleBulkImportItem] Erro ao atualizar "${item.name}"`, result.error);
         }
+        situacao = 'mesclado';
       } else {
         const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         const fin = reconciliar(
@@ -361,8 +385,10 @@ export default function AplicacaoDeCompras() {
         if (result.kind === 'error' && !String(result.error).includes('not found')) {
           console.warn(`[handleBulkImportItem] Erro ao adicionar "${item.name}"`, result.error);
         }
+        situacao = 'importado';
       }
       marcarSalaAtiva(listId);
+      return situacao;
     } finally {
       importLockRef.current = false;
     }
@@ -421,12 +447,18 @@ export default function AplicacaoDeCompras() {
   }, []);
 
   const handleBatchConfirm = useCallback(async (items: ItemAnalisado[]) => {
-    let successCount = 0;
-    let errorCount = 0;
+    // Cada situação é contada: o resumo denuncia os itens que a validação
+    // financeira recusou, em vez de contar tudo como importado (bug antigo
+    // do resumo do lote).
+    let importados = 0;
+    let mesclados = 0;
+    let recusados = 0;
     for (const item of items) {
       try {
-        await handleBulkImportItem(item);
-        successCount++;
+        const situacao = await handleBulkImportItem(item);
+        if (situacao === "importado") importados++;
+        else if (situacao === "mesclado") mesclados++;
+        else recusados++;
       } catch (erro) {
         // A falha de um item não interrompe o lote: o resumo avisa o usuário.
         registrarDegradacao({
@@ -434,11 +466,12 @@ export default function AplicacaoDeCompras() {
           mensagem: "Falha ao importar um item do lote.",
           causa: erro,
         });
-        errorCount++;
+        recusados++;
       }
     }
-    if (errorCount > 0) {
-      showToast(`${successCount} importado${successCount !== 1 ? 's' : ''}, ${errorCount} falha${errorCount !== 1 ? 's' : ''}`, "aviso", 4000);
+    const resumo = montarResumoDoLote({ importados, mesclados, recusados });
+    if (resumo) {
+      showToast(resumo.texto, resumo.tipo, 4000);
     }
     setBatchSegments(null);
   }, [handleBulkImportItem, showToast]);
@@ -482,6 +515,7 @@ export default function AplicacaoDeCompras() {
     const data = pendingNFCeDataRef.current;
     if (data) {
       pendingNFCeDataRef.current = null;
+      consultaPendenteRef.current = null;
       setDuplicateInfo(null);
       const listId = sharedListIdRef.current;
       if (listId) {
@@ -494,15 +528,46 @@ export default function AplicacaoDeCompras() {
   const handleDuplicateCancel = useCallback(() => {
     setDuplicateDialogOpen(false);
     pendingNFCeDataRef.current = null;
+    consultaPendenteRef.current = null;
     setDuplicateInfo(null);
     showToast("Importação cancelada", "informacao", 2000);
   }, [showToast]);
 
   const handleDuplicateUpdateMetadata = useCallback(() => {
     setDuplicateDialogOpen(false);
+    const data = pendingNFCeDataRef.current;
+    const consultaPendente = consultaPendenteRef.current;
     pendingNFCeDataRef.current = null;
+    consultaPendenteRef.current = null;
     setDuplicateInfo(null);
-    showToast("Metadados atualizados", "sucesso", 2000);
+
+    const listId = sharedListIdRef.current;
+    const atualizacao: { purchaseDate?: string; totalValue?: number; itemCount?: number } = {};
+    if (data) {
+      // A data de emissão vem da própria chave (mês): o que a nota completa
+      // teria de mais - nome do estabelecimento, dia - não é extraído aqui.
+      const dataDeEmissao = dataDeEmissaoPelaChaveDeAcesso(data.accessKey);
+      if (dataDeEmissao) atualizacao.purchaseDate = dataDeEmissao;
+    }
+    if (consultaPendente?.totalValue !== undefined) atualizacao.totalValue = consultaPendente.totalValue;
+    if (consultaPendente?.itemCount !== undefined) atualizacao.itemCount = consultaPendente.itemCount;
+
+    if (!data || !listId || Object.keys(atualizacao).length === 0) {
+      showToast("Nada a atualizar nos metadados", "informacao", 2000);
+      return;
+    }
+
+    const resultado = atualizarMetadadosDaNfce(listId, data.accessKey, atualizacao);
+    if (resultado.ok) {
+      showToast("Metadados atualizados", "sucesso", 2000);
+    } else {
+      registrarDegradacao({
+        modulo: "AplicacaoDeCompras",
+        mensagem: `A atualização de metadados da NFC-e ${data.accessKey} falhou: ${String(resultado.error)}.`,
+        causa: resultado.error,
+      });
+      showToast("Não foi possível atualizar os metadados", "erro", 3000);
+    }
   }, [showToast]);
 
   if (list.estaInicializando) {

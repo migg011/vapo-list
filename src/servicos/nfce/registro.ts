@@ -16,6 +16,7 @@ import type {
   SituacaoDeDuplicataDaNfce,
   ResultadoDoRegistroDaNfce,
 } from "./tiposDoRegistro";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 const STORAGE_PREFIX = "vapo_nfce_registry:";
 const BATCH_PREFIX = "vapo_nfce_batch:";
@@ -33,7 +34,25 @@ function loadRegistry(roomId: string): Record<string, DocumentoDaNfce> {
     const raw = localStorage.getItem(registryKey(roomId));
     if (!raw) return {};
     return JSON.parse(raw) as Record<string, DocumentoDaNfce>;
-  } catch {
+  } catch (erro) {
+    // Registry corrompido: máscara de duplicata perdida — reimportações vão
+    // passar como novas. A queda fica visível e a chave corrompida sai do
+    // storage para o estado ser reconstruído limpo, sem herança parcial.
+    registrarDegradacao({
+      modulo: "NFCeRegistry",
+      mensagem: `O registro de NFC-e da sala "${roomId}" não pôde ser lido e será reconstruído vazio.`,
+      causa: erro,
+    });
+    try {
+      localStorage.removeItem(registryKey(roomId));
+    } catch (erroDaRemocao) {
+      registrarDegradacao({
+        modulo: "NFCeRegistry",
+        mensagem: `A chave corrompida do registro da sala "${roomId}" não pôde ser removida do storage.`,
+        causa: erroDaRemocao,
+        chave: "registro-corrompido",
+      });
+    }
     return {};
   }
 }
@@ -41,8 +60,13 @@ function loadRegistry(roomId: string): Record<string, DocumentoDaNfce> {
 function saveRegistry(roomId: string, data: Record<string, DocumentoDaNfce>): void {
   try {
     localStorage.setItem(registryKey(roomId), JSON.stringify(data));
-  } catch {
-    console.warn("[NFCeRegistry] Falha ao persistir registry no localStorage");
+  } catch (erro) {
+    registrarDegradacao({
+      modulo: "NFCeRegistry",
+      mensagem: `Falha ao persistir o registro de NFC-e da sala "${roomId}" no localStorage (cota cheia ou storage indisponível).`,
+      causa: erro,
+      chave: "registro-do-storage",
+    });
   }
 }
 
@@ -51,7 +75,22 @@ function loadBatches(roomId: string): Record<string, LoteDeImportacaoDaNfce> {
     const raw = localStorage.getItem(batchKey(roomId));
     if (!raw) return {};
     return JSON.parse(raw) as Record<string, LoteDeImportacaoDaNfce>;
-  } catch {
+  } catch (erro) {
+    registrarDegradacao({
+      modulo: "NFCeRegistry",
+      mensagem: `Os lotes de importação da sala "${roomId}" não puderam ser lidos e serão reconstruídos vazios.`,
+      causa: erro,
+    });
+    try {
+      localStorage.removeItem(batchKey(roomId));
+    } catch (erroDaRemocao) {
+      registrarDegradacao({
+        modulo: "NFCeRegistry",
+        mensagem: `A chave corrompida dos lotes da sala "${roomId}" não pôde ser removida do storage.`,
+        causa: erroDaRemocao,
+        chave: "registro-corrompido",
+      });
+    }
     return {};
   }
 }
@@ -59,8 +98,13 @@ function loadBatches(roomId: string): Record<string, LoteDeImportacaoDaNfce> {
 function saveBatches(roomId: string, data: Record<string, LoteDeImportacaoDaNfce>): void {
   try {
     localStorage.setItem(batchKey(roomId), JSON.stringify(data));
-  } catch {
-    console.warn("[NFCeRegistry] Falha ao persistir batches no localStorage");
+  } catch (erro) {
+    registrarDegradacao({
+      modulo: "NFCeRegistry",
+      mensagem: `Falha ao persistir os lotes de importação da sala "${roomId}" no localStorage (cota cheia ou storage indisponível).`,
+      causa: erro,
+      chave: "registro-do-storage",
+    });
   }
 }
 
@@ -136,7 +180,7 @@ export function registrarDocumentoDaNfce(
 export function atualizarMetadadosDaNfce(
   roomId: string,
   accessKey: string,
-  updates: Partial<Pick<DocumentoDaNfce, "purchaseDate" | "storeName" | "totalValue">>,
+  updates: Partial<Pick<DocumentoDaNfce, "purchaseDate" | "storeName" | "totalValue" | "itemCount">>,
 ): ResultadoDoRegistroDaNfce {
   if (!accessKey || accessKey.length !== 44) {
     return { ok: false, error: "Chave de acesso inválida" };
@@ -159,6 +203,20 @@ export function atualizarMetadadosDaNfce(
   saveRegistry(roomId, registry);
 
   return { ok: true, document: updated, isUpdate: true };
+}
+
+/**
+ * Data de EMISSÃO derivada da chave de acesso: os dígitos 3–4 são o ano e os
+ * 5–6 o mês (o layout padrão da NF-e grava AA/MM logo após o código da UF).
+ * A precisão honesta é o mês — o dia não é derivável da chave.
+ */
+export function dataDeEmissaoPelaChaveDeAcesso(accessKey: string): string | null {
+  if (!/^\d{44}$/.test(accessKey)) return null;
+  const ano = Number(accessKey.slice(2, 4));
+  const mes = Number(accessKey.slice(4, 6));
+  // Ano plausível: a NF-e com layout de 44 dígitos começou a circular em 2006.
+  if (ano < 6 || mes < 1 || mes > 12) return null;
+  return `20${String(ano).padStart(2, "0")}-${String(mes).padStart(2, "0")}`;
 }
 
 /**

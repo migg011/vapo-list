@@ -4,7 +4,7 @@ import FormularioDeAdicao from '@/componentes/FormularioDeAdicao/FormularioDeAdi
 import CategorySection from '@/componentes/SecaoDeCategorias/SecaoDeCategorias';
 import EstadoVazio from '@/componentes/EstadoVazio/EstadoVazio';
 import { PainelInicial } from '@/componentes/PainelInicial/PainelInicial';
-import type { ResultadoDaListaDeCompras, ManipuladoresDoItem } from '@/componentes/AplicacaoDeCompras/tipos';
+import type { ResultadoDaListaDeCompras, ManipuladoresDoItem, SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import type { ResultadoDaAdicao, Item, Categoria } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
@@ -19,7 +19,7 @@ interface PropsDaAplicacaoDeComprasLista {
   onRequestClearAll: () => void;
   onRequestRemove: (item: Item) => void;
   itemHandlers: ManipuladoresDoItem;
-  onAddItem?: (item: ItemAnalisado) => Promise<void>;
+  onAddItem?: (item: ItemAnalisado) => Promise<SituacaoDeItemNoLote>;
   onMultiDetect?: (segments: SegmentoDeItem[]) => void;
   onFinalizeClick?: () => void;
   onReportClick: () => void;

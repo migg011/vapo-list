@@ -2,6 +2,7 @@ import { Upload, BarChart3, CalendarCheck, History, ScanLine } from 'lucide-reac
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { EstatisticasDaLista } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
+import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import { ModalDeImportacao } from '@/componentes/ModalDeImportacao/ModalDeImportacao';
 import { useState } from 'react';
 
@@ -15,7 +16,7 @@ interface AcaoRapida {
 
 interface PropsDoPainelInicial {
   stats: EstatisticasDaLista;
-  onAddItem?: (item: ItemAnalisado) => Promise<void>;
+  onAddItem?: (item: ItemAnalisado) => Promise<SituacaoDeItemNoLote>;
   onReportClick: () => void;
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
