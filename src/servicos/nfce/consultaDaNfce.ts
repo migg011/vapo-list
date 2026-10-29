@@ -3,6 +3,7 @@ import { converterItensDaNfce } from "./converterItensDaNfce";
 import type { ResultadoDaConsultaDaNfce, DadosDaNfce, ResultadoDaAnalise } from "./tipos";
 import { ENDPOINT_DA_API } from "./constantes";
 import { registrarTempoDaConsultaDaNfce, registrarResultadoDaAnaliseDaNfce } from "./observabilidade";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 // Espera máxima da consulta: precisa ficar abaixo do teto de 30s da Vercel
 // Function (maxDuration) para a interface não travar esperando o servidor.
@@ -17,6 +18,71 @@ function ehTempoEsgotado(erro: unknown): boolean {
     erro instanceof DOMException && (erro.name === "TimeoutError" || erro.name === "AbortError")
   );
 }
+
+const MENSAGEM_DE_ERRO_DESCONHECIDO = "Não foi possível consultar a NFC-e. Tente novamente.";
+const MENSAGEM_DE_ERRO_HTTP = "O servidor da NFC-e respondeu com um erro. Tente novamente.";
+
+interface RespostaConhecidaDaApi {
+  resultado: ResultadoDaConsultaDaNfce;
+  contaComoTempoEsgotado?: boolean;
+}
+
+/**
+ * Tradução dos `code` do protocolo (`api/lookup-nfce`) para o texto que o
+ * usuário lê. Os códigos em si não mudam — são contrato com a Function (§8.3);
+ * a mensagem em inglês que vem junto nunca é repassada.
+ */
+const RESPOSTAS_CONHECIDAS_DA_API: Record<string, RespostaConhecidaDaApi> = {
+  "invalid-argument": { resultado: { kind: "error", error: "QR Code NFC-e inválido" } },
+  unavailable: {
+    resultado: {
+      kind: "error",
+      error: "SEFAZ temporariamente indisponível. Tente novamente mais tarde.",
+    },
+  },
+  "deadline-exceeded": {
+    resultado: { kind: "error", error: MENSAGEM_DE_TEMPO_ESGOTADO },
+    contaComoTempoEsgotado: true,
+  },
+  "not-found": { resultado: { kind: "error", error: "Nota fiscal não encontrada na SEFAZ" } },
+  "out-of-range": { resultado: { kind: "error", error: "Dados da NFC-e muito extensos" } },
+  "ssrf-blocked": {
+    resultado: { kind: "error", error: "Este QR Code não aponta para um portal da SEFAZ" },
+  },
+  "sefaz-http-error": {
+    resultado: {
+      kind: "error",
+      error: "A SEFAZ recusou a consulta da nota. Tente novamente mais tarde.",
+    },
+  },
+  "empty-response": {
+    resultado: { kind: "error", error: "A SEFAZ devolveu uma resposta vazia. Tente novamente." },
+  },
+  "dns-error": {
+    resultado: {
+      kind: "error",
+      error: "Não foi possível localizar o site da SEFAZ. Verifique sua conexão.",
+    },
+  },
+  "connection-refused": {
+    resultado: { kind: "error", error: "A SEFAZ recusou a conexão. Tente novamente mais tarde." },
+  },
+  "connection-reset": {
+    resultado: {
+      kind: "error",
+      error: "A conexão com a SEFAZ foi interrompida. Tente novamente.",
+    },
+  },
+  "method-not-allowed": {
+    resultado: { kind: "error", error: "Consulta recusada pelo servidor da NFC-e." },
+  },
+  internal: {
+    resultado: {
+      kind: "unavailable",
+      error: "Não foi possível concluir a consulta agora. Tente novamente mais tarde.",
+    },
+  },
+};
 
 export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaConsultaDaNfce> {
   const startTime = Date.now();
@@ -46,39 +112,32 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
           return { kind: "error", error: statusText };
         }
         registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
-        return { kind: "error", error: `Erro HTTP ${resposta.status}: ${rawText.slice(0, 200)}` };
+        registrarDegradacao({
+          modulo: "ConsultaDaNfce",
+          mensagem: `Resposta HTTP ${resposta.status} fora do JSON`,
+          causa: rawText.slice(0, 200),
+        });
+        return { kind: "error", error: MENSAGEM_DE_ERRO_HTTP };
       }
 
-      const code = parsed.code ?? "unknown";
-      const msg = parsed.error ?? "Erro desconhecido ao consultar NFC-e";
+      const codigoDoErro = parsed.code ?? "desconhecido";
+      const mensagemDoServidor = parsed.error ?? "";
       registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
 
-      switch (code) {
-        case "invalid-argument":
-          return { kind: "error", error: "QR Code NFC-e inválido" };
-        case "unavailable":
-          return {
-            kind: "error",
-            error: "SEFAZ temporariamente indisponível. Tente novamente mais tarde.",
-          };
-        case "deadline-exceeded":
+      const respostaConhecida = RESPOSTAS_CONHECIDAS_DA_API[codigoDoErro];
+      if (respostaConhecida) {
+        if (respostaConhecida.contaComoTempoEsgotado) {
           registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "timeout");
-          return { kind: "error", error: MENSAGEM_DE_TEMPO_ESGOTADO };
-        case "not-found":
-          return {
-            kind: "error",
-            error: "Nota fiscal não encontrada na SEFAZ",
-          };
-        case "out-of-range":
-          return {
-            kind: "error",
-            error: "Dados da NFC-e muito extensos",
-          };
-        case "internal":
-          return { kind: "unavailable", error: msg };
-        default:
-          return { kind: "error", error: msg };
+        }
+        return respostaConhecida.resultado;
       }
+
+      registrarDegradacao({
+        modulo: "ConsultaDaNfce",
+        mensagem: `Código de erro não mapeado vindo da API: ${codigoDoErro}`,
+        causa: mensagemDoServidor === "" ? undefined : mensagemDoServidor,
+      });
+      return { kind: "error", error: MENSAGEM_DE_ERRO_DESCONHECIDO };
     }
 
     let result: { html?: string } = {};
@@ -146,10 +205,11 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
       return { kind: "error", error: MENSAGEM_DE_TEMPO_ESGOTADO };
     }
     registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
-    console.error("[nfceLookup] Fetch error:", {
-      name: err instanceof Error ? err.name : typeof err,
-      message: err instanceof Error ? err.message : String(err),
-      stack: err instanceof Error ? err.stack?.split("\n").slice(0, 3).join("\n") : undefined,
+    registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
+    registrarDegradacao({
+      modulo: "ConsultaDaNfce",
+      mensagem: "Falha de rede ao consultar a NFC-e",
+      causa: err,
     });
     return {
       kind: "error",

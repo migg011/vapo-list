@@ -23,12 +23,16 @@ const mockAnalisar = vi.hoisted(() => vi.fn());
 const mockConverter = vi.hoisted(() => vi.fn());
 const mockRegistrarTempo = vi.hoisted(() => vi.fn());
 const mockRegistrarAnalise = vi.hoisted(() => vi.fn());
+const mockRegistrarDegradacao = vi.hoisted(() => vi.fn());
 
 vi.mock("@/servicos/nfce/analisarHtmlDaNfce", () => ({ analisarItensDaNfce: mockAnalisar }));
 vi.mock("@/servicos/nfce/converterItensDaNfce", () => ({ converterItensDaNfce: mockConverter }));
 vi.mock("@/servicos/nfce/observabilidade", () => ({
   registrarTempoDaConsultaDaNfce: mockRegistrarTempo,
   registrarResultadoDaAnaliseDaNfce: mockRegistrarAnalise,
+}));
+vi.mock("@/utilitarios/registroDeDegradacao", () => ({
+  registrarDegradacao: mockRegistrarDegradacao,
 }));
 
 type ResultadoComSucesso = Extract<ResultadoDaConsultaDaNfce, { kind: "success" }>;
@@ -48,12 +52,38 @@ function exigirErro(resultado: ResultadoDaConsultaDaNfce): ResultadoComErro {
   return resultado;
 }
 
+/** Texto que o usuário veria — vazio no sucesso. */
+function mensagemDoResultado(resultado: ResultadoDaConsultaDaNfce): string {
+  return resultado.kind === "success" ? "" : (resultado.error ?? "");
+}
+
 /** Substitui o `fetch` global e devolve o espião, para inspecionar o que foi enviado. */
 function mockarFetch(responder: (url: string, opcoes: RequestInit) => Promise<Response>) {
   const espiado = vi.fn(responder);
   vi.stubGlobal("fetch", espiado);
   return espiado;
 }
+
+/** Resposta de erro da Function (JSON com `code` + `error` em inglês). */
+function respostaDeErro(codigo: string, mensagem = "SEFAZ returned a proxy error"): Response {
+  return new Response(JSON.stringify({ code: codigo, error: mensagem }), { status: 502 });
+}
+
+const CODIGOS_TRADUZIDOS: Array<[string, string]> = [
+  ["invalid-argument", "QR Code NFC-e inválido"],
+  ["unavailable", "temporariamente indisponível"],
+  ["deadline-exceeded", "não respondeu a tempo"],
+  ["not-found", "não encontrada na SEFAZ"],
+  ["out-of-range", "muito extensos"],
+  ["ssrf-blocked", "não aponta para um portal da SEFAZ"],
+  ["sefaz-http-error", "recusou a consulta da nota"],
+  ["empty-response", "resposta vazia"],
+  ["dns-error", "localizar o site da SEFAZ"],
+  ["connection-refused", "recusou a conexão"],
+  ["connection-reset", "conexão com a SEFAZ foi interrompida"],
+  ["method-not-allowed", "recusada pelo servidor da NFC-e"],
+  ["internal", "Não foi possível concluir a consulta agora"],
+];
 
 beforeEach(() => {
   vi.unstubAllGlobals();
@@ -67,6 +97,7 @@ beforeEach(() => {
   ]);
   mockRegistrarTempo.mockClear();
   mockRegistrarAnalise.mockClear();
+  mockRegistrarDegradacao.mockClear();
 });
 
 afterEach(() => {
@@ -119,14 +150,62 @@ describe("buscarHtmlDaNfce", () => {
     expect(resultado.error).toContain("tempo");
   });
 
-  it("mantém a mensagem de rede quando o fetch falha por conexão", async () => {
-    const erroDoConsole = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("registra degradação (e não log cru) quando o fetch falha por conexão", async () => {
     mockarFetch(() => Promise.reject(new TypeError("Failed to fetch")));
 
     const resultado = exigirErro(await buscarHtmlDaNfce(DADOS));
 
     expect(resultado.error).toContain("Erro de conexão");
     expect(mockRegistrarTempo).toHaveBeenCalledWith(DADOS.url, expect.any(Number), "error");
-    erroDoConsole.mockRestore();
+    expect(mockRegistrarDegradacao).toHaveBeenCalledWith(
+      expect.objectContaining({ modulo: "ConsultaDaNfce" }),
+    );
+  });
+
+  it("devolve `unavailable` para o código `internal` do servidor", async () => {
+    mockarFetch(async () => respostaDeErro("internal"));
+
+    const resultado = await buscarHtmlDaNfce(DADOS);
+
+    expect(resultado.kind).toBe("unavailable");
+    expect(mensagemDoResultado(resultado)).toContain("Tente novamente mais tarde");
+  });
+
+  describe("tradução dos códigos do protocolo (Q3 do §11)", () => {
+    it.each(CODIGOS_TRADUZIDOS)("traduz o código %s para português", async (codigo, trecho) => {
+      mockarFetch(async () => respostaDeErro(codigo));
+
+      const resultado = await buscarHtmlDaNfce(DADOS);
+
+      const mensagem = mensagemDoResultado(resultado);
+      expect(mensagem).toContain(trecho);
+      // A mensagem em inglês da Function nunca chega ao usuário.
+      expect(mensagem).not.toContain("SEFAZ returned");
+    });
+
+    it("não repassa mensagem crua quando o código é desconhecido", async () => {
+      mockarFetch(async () => respostaDeErro("codigo-novo-do-servidor", "SEFAZ exploded"));
+
+      const resultado = exigirErro(await buscarHtmlDaNfce(DADOS));
+
+      expect(resultado.error).toContain("Não foi possível consultar a NFC-e");
+      expect(resultado.error).not.toContain("SEFAZ exploded");
+      expect(mockRegistrarDegradacao).toHaveBeenCalledWith(
+        expect.objectContaining({
+          modulo: "ConsultaDaNfce",
+          mensagem: expect.stringContaining("codigo-novo-do-servidor"),
+        }),
+      );
+    });
+
+    it("não repassa o corpo cru quando o erro não é JSON nem página HTML", async () => {
+      mockarFetch(async () => new Response("erro inesperado do proxy", { status: 500 }));
+
+      const resultado = exigirErro(await buscarHtmlDaNfce(DADOS));
+
+      expect(resultado.error).not.toContain("erro inesperado do proxy");
+      expect(resultado.error).toContain("servidor da NFC-e respondeu com um erro");
+      expect(mockRegistrarDegradacao).toHaveBeenCalled();
+    });
   });
 });
