@@ -105,10 +105,23 @@ describe("converterItensDaNfce", () => {
     expect(items[0].qty).toBe(1);
   });
 
-  it("rounds fractional qty", async () => {
+  it("preserva a quantidade fracionária em vez de arredondar (P2, §11)", async () => {
+    // Comportamento novo, aprovado: os itens por peso da NFC-e (kg) chegavam
+    // como inteiro ("0,970" → 1) e a inferência financeira trabalhava em
+    // cima de qty mentirosa.
     const items = await converterItensDaNfce([makeItem({ qty: 1.5 })]);
     expect(items).toHaveLength(1);
-    expect(items[0].qty).toBe(2);
+    expect(items[0].qty).toBe(1.5);
+  });
+
+  it("mantém o kg fracionário com os preços coerentes da nota", async () => {
+    const items = await converterItensDaNfce([
+      makeItem({ name: "MELANCIA FATIADA", qty: 0.97, price: 12.5, totalPrice: 12.13 }),
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0].qty).toBe(0.97);
+    expect(items[0].price).toBe(12.5);
+    expect(items[0].totalPrice).toBe(12.13);
   });
 
   it("arredonda o price para 2 casas decimais", async () => {

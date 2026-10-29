@@ -242,13 +242,13 @@ describe("validarInvarianteFinanceira", () => {
     expect(resultado.qty).toBe(999);
   });
 
-  it("arredonda qty fracionário", () => {
+  it("mantém a qty fracionária (inversão aprovada: P2 do §11 — o kg chega com fração e o arredondamento para inteiro desconectava o preço do total da linha)", () => {
     const resultado = validarInvarianteFinanceira({
       qty: 2.7,
       precoUnitario: 5,
       totalPrice: 13.5,
     });
-    expect(resultado.qty).toBe(3);
+    expect(resultado.qty).toBe(2.7);
   });
 
   it("saneia precoUnitario negativo para 0", () => {

@@ -1,4 +1,4 @@
-import { converterNumeroBrasileiro, removerHtml, deduplicarPorChave, acumularPorNome } from "./utilitarios";
+import { converterNumeroBrasileiro, converterQuantidadeBrasileira, removerHtml, deduplicarPorChave, acumularPorNome } from "./utilitarios";
 import { QUANTIDADE_MAXIMA } from "./constantes";
 import { PADRAO_DE_EAN } from "@/servicos/ean/constantes";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -211,9 +211,12 @@ function extractRowWithSpanSelectors(row: Element): ProdutoDaNfce | null {
     const qtdEl = row.querySelector(QTY_SELECTORS);
     if (qtdEl) {
       const raw = removerHtml(qtdEl.textContent ?? "").replace(QTDE_PREFIX_RE, "").trim();
-      const qty = converterNumeroBrasileiro(raw);
+      // P2 (§11): itens por peso chegam fracionários ("0,970") — a fração
+      // segue; arredondar para inteiro mentia a quantidade e a inferência
+      // financeira.
+      const qty = converterQuantidadeBrasileira(raw);
       if (qty !== null && qty >= 0.001) {
-        qtyVal = Math.min(Math.round(qty), QUANTIDADE_MAXIMA);
+        qtyVal = Math.min(qty, QUANTIDADE_MAXIMA);
       }
     }
 
@@ -327,10 +330,11 @@ function extractFromTable(table: Element): ResultadoDaAnalise {
           ? cells[adivinho.totalIdx]
           : "";
 
-      const qty = converterNumeroBrasileiro(qtyRaw);
+      const qty = converterQuantidadeBrasileira(qtyRaw);
       let qtyVal: number;
+      // P2 (§11): a fração do kg segue (ver comentário na engine dos spans).
       if (qty !== null && qty >= 0.001) {
-        qtyVal = Math.min(Math.round(qty), QUANTIDADE_MAXIMA);
+        qtyVal = Math.min(qty, QUANTIDADE_MAXIMA);
       } else {
         qtyVal = 1;
       }
@@ -551,13 +555,13 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
       const m = LINE_PRODUCT_RE.exec(linha);
       if (m) {
         const name = m[2].trim();
-        const qty = converterNumeroBrasileiro(m[3]);
+        const qty = converterQuantidadeBrasileira(m[3]);
         const price = converterNumeroBrasileiro(m[4]);
         const totalPrice = converterNumeroBrasileiro(m[5]);
         if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
-            qty: Math.min(Math.round(qty), QUANTIDADE_MAXIMA),
+            qty: Math.min(qty, QUANTIDADE_MAXIMA),
             price,
             totalPrice: totalPrice ?? undefined,
           });
@@ -569,12 +573,12 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
       const correspondenciaSimples = LINE_PRODUCT_SIMPLE_RE.exec(linha);
       if (correspondenciaSimples) {
         const name = correspondenciaSimples[2].trim();
-        const qty = converterNumeroBrasileiro(correspondenciaSimples[3]);
+        const qty = converterQuantidadeBrasileira(correspondenciaSimples[3]);
         const price = converterNumeroBrasileiro(correspondenciaSimples[4]);
         if (name.length >= 3 && qty !== null && price !== null) {
           products.push({
             name,
-            qty: Math.min(Math.round(qty), QUANTIDADE_MAXIMA),
+            qty: Math.min(qty, QUANTIDADE_MAXIMA),
             price,
           });
         }
@@ -585,14 +589,14 @@ function extractFromTextContent(doc: Element): ProdutoDaNfce[] {
       const correspondenciaFormatada = SIMPLE_PRODUCT_RE.exec(linha);
       if (correspondenciaFormatada) {
         const name = correspondenciaFormatada[1].trim();
-        const qty = converterNumeroBrasileiro(correspondenciaFormatada[2]);
+        const qty = converterQuantidadeBrasileira(correspondenciaFormatada[2]);
         const price = converterNumeroBrasileiro(correspondenciaFormatada[3]);
         if (name.length >= 3 && qty !== null && price !== null) {
           const hasProductWord = /[a-záàâãéèêíïóôõöúç]{4,}/i.test(name);
           if (hasProductWord) {
             products.push({
               name,
-              qty: Math.min(Math.round(qty), QUANTIDADE_MAXIMA),
+              qty: Math.min(qty, QUANTIDADE_MAXIMA),
               price,
             });
           }

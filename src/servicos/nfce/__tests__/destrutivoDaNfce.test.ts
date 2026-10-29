@@ -195,12 +195,12 @@ describe("DESTRUTIVO: analisador — casos de borda", () => {
     }
   });
 
-  it("trata qty decimal (arredonda para o inteiro mais próximo em itens de kg)", async () => {
+  it("trata qty decimal em itens de kg (inversão aprovada: P2 do §11 — a fração segue em vez de arredondar para o inteiro)", async () => {
     const html = tableHtml(row(["1", "PRODUTO KG", "1,5", "KG", "10,00", "15,00"]));
     const result = analisarItensDaNfce(html);
     const items = getItems(result);
     expect(items.length).toBeGreaterThanOrEqual(1);
-    expect(items[0].qty).toBe(2);
+    expect(items[0].qty).toBe(1.5);
   });
 
   it("trata linhas com apenas 2 células (ignoradas)", async () => {

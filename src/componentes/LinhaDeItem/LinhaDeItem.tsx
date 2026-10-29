@@ -2,7 +2,9 @@ import { memo, useState } from 'react';
 import { CircleCheckBig, Circle, Trash2, Pause, Tag, Minus, Plus, ChevronDown } from 'lucide-react';
 import styles from '@/componentes/LinhaDeItem/LinhaDeItem.module.css';
 import { STATUS_DO_ITEM } from '@/constantes/categorias';
+import { PASSO_DE_QUANTIDADE_FRACIONARIA } from '@/constantes/financeiro';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
+import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
 import { PRECO_MAXIMO } from '@/utilitarios/validacao/nomeDoItem';
 import { compararCategorias, type PropsDaLinhaDeItem } from '@/servicos/analises/comparacaoDeCategorias';
 
@@ -56,12 +58,19 @@ function ComponenteLinhaDeItem({
     }
   };
 
+  // P2 (§11): itens de peso (kg) entram fracionários — o passo do +/−
+  // acompanha a unidade: 0,25 nos fracionários (remove entra só abaixo
+  // do próprio passo), 1 inteiro segue como sempre.
+  const passo = Math.abs(item.qty - Math.round(item.qty)) > 1e-9
+    ? PASSO_DE_QUANTIDADE_FRACIONARIA
+    : 1;
+
   const handleDecrement = () => {
-    if (item.qty <= 1) {
+    if (item.qty <= passo) {
       onRemove(item.id);
       return;
     }
-    onUpdateQty(item.id, -1);
+    onUpdateQty(item.id, -passo);
   };
 
   const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= PRECO_MAXIMO
@@ -149,14 +158,14 @@ function ComponenteLinhaDeItem({
           <button
             type="button"
             onClick={handleDecrement}
-            aria-label={item.qty <= 1 ? 'Remover item' : 'Diminuir quantidade'}
+            aria-label={item.qty <= passo ? 'Remover item' : 'Diminuir quantidade'}
           >
             <Minus className="h-3.5 w-3.5" strokeWidth={2.25} />
           </button>
-          <span>{item.qty}</span>
+          <span>{formatarQuantidade(item.qty)}</span>
           <button
             type="button"
-            onClick={() => onUpdateQty(item.id, +1)}
+            onClick={() => onUpdateQty(item.id, passo)}
             aria-label="Aumentar quantidade"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />

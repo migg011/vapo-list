@@ -15,9 +15,11 @@ import type {
 const EPSILON = 0.01;
 
 function saneQuantidade(bruto: number): number {
-  if (typeof bruto !== "number" || !Number.isFinite(bruto) || isNaN(bruto) || bruto < 1)
+  if (typeof bruto !== "number" || !Number.isFinite(bruto) || isNaN(bruto) || bruto <= 0)
     return 1;
-  return Math.min(Math.round(bruto), QUANTIDADE_MAXIMA);
+  // P2 (§11): a fração do kg (0,970) segue em 3 casas; aproximar para
+  // inteiro mentia a quantidade e desconectava o preço do total da linha.
+  return Math.min(Math.round(bruto * 1000) / 1000, QUANTIDADE_MAXIMA);
 }
 
 function sanePreco(bruto: number): number {
@@ -183,7 +185,15 @@ export function inferirValoresFinanceiros(
   entrada: EntradaDaInferenciaFinanceira,
 ): ResultadoDaInferenciaFinanceira {
   const { name } = entrada;
+  // Nos ramos COM preços, qty inválida (0, NaN, ∞, negativa) volta a 1 — a
+  // mesma coerção que os ramos antigos faziam — deixando as frações
+  // legítimas (0,970 kg) passarem intactas (P2, §11). O ramo SEM preços
+  // mantém o passe cru de qty (contrato do teste "NÃO saneia qty").
   const quantidadeOriginal = entrada.qty;
+  const quantidadeUtil =
+    typeof entrada.qty === "number" && Number.isFinite(entrada.qty) && entrada.qty > 0
+      ? entrada.qty
+      : entrada.rawPrices.length > 0 ? 1 : entrada.qty;
   const rawPrices = [...entrada.rawPrices];
   const precoUnitarioOriginal: number | null = entrada.price ?? null;
   const precoTotalOriginal: number | null =
@@ -222,7 +232,7 @@ export function inferirValoresFinanceiros(
   }
 
   // ── Preço único com qty=1 ────────────────────────────────
-  if (rawPrices.length === 1 && quantidadeOriginal <= 1) {
+  if (rawPrices.length === 1 && quantidadeUtil === 1) {
     const precoUnitario = sanePreco(rawPrices[0]);
     const totalPrice = Math.round(precoUnitario * 1 * 100) / 100;
     const resultado: ResultadoDaInferenciaFinanceira = {
@@ -255,14 +265,15 @@ export function inferirValoresFinanceiros(
     return resultado;
   }
 
-  // ── HEURÍSTICA: preço único com qty > 1 ──────────────────
+  // ── HEURÍSTICA: preço único com qty ≠ 1 ──────────────────
   // Com preferirInferenciaDeTotal true (modo NFC-e / OCR), um preço único
-  // com qty > 1 é tratado como o TOTAL da linha e o precoUnitario é derivado.
+  // com qty diferente de 1 (multiplicado ou fracionário, ex.: 0,970 kg) é
+  // tratado como o TOTAL da linha e o precoUnitario é derivado.
   // Com false (modo texto manual), o preço único é tratado como precoUnitario.
-  if (rawPrices.length === 1 && quantidadeOriginal > 1) {
+  if (rawPrices.length === 1 && quantidadeUtil !== 1) {
     if (entrada.preferirInferenciaDeTotal) {
       const precoUnico = sanePreco(rawPrices[0]);
-      const precoUnitarioDerivado = sanePreco(precoUnico / quantidadeOriginal);
+      const precoUnitarioDerivado = sanePreco(precoUnico / quantidadeUtil);
 
       registrarMetricaFinanceira("inferenciasDePrecoUnico");
 
@@ -334,7 +345,7 @@ export function inferirValoresFinanceiros(
 
   const invariante = validarInvarianteFinanceira({
     name,
-    qty: quantidadeOriginal,
+    qty: quantidadeUtil,
     precoUnitario: suposicaoDePrecoUnitario,
     totalPrice: suposicaoDePrecoTotal,
   });

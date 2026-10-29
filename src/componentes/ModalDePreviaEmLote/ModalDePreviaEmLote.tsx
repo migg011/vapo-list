@@ -11,6 +11,7 @@ import { Button } from "@/componentes/ui/button";
 import { Loader2, Check, X } from "lucide-react";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 
@@ -118,7 +119,7 @@ export function ModalDePreviaEmLote({ open, onOpenChange, items, onConfirm, onCa
                   <div className="flex-1 min-w-0">
                     <div className="font-medium capitalize truncate">{item.parsed.name}</div>
                   </div>
-                  <div className="shrink-0 text-xs text-muted-foreground">qtd {item.parsed.qty}</div>
+                  <div className="shrink-0 text-xs text-muted-foreground">qtd {formatarQuantidade(item.parsed.qty)}</div>
                   <div className={`shrink-0 font-mono tabular-nums text-xs ${item.parsed.price ? "text-foreground" : "text-muted-foreground/50"}`}>
                     {item.parsed.price ? formatarMoeda(item.parsed.price) : "—"}
                   </div>

@@ -12,6 +12,7 @@ import { Loader2, Edit3, FileText, Mic, Construction } from 'lucide-react';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { analisarLista, type ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
+import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
 import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 
 type ModalStep = 'choose' | 'text-input' | 'voice-warning' | 'preview';
@@ -58,7 +59,9 @@ export function ModalDeImportacao({ isOpen, onOpenChange, onAddItem }: PropsDoMo
 
     try {
       for (const item of parsedItems) {
-        if (!item.name || item.qty < 1) continue;
+        // P2 (§11): itens por peso chegam fracionários (0,970 kg) — o
+        // piso é a menor quantidade significativa, não o inteiro 1.
+        if (!item.name || item.qty <= 0) continue;
         try {
           await onAddItem(item);
           successCount++;
@@ -240,7 +243,7 @@ export function ModalDeImportacao({ isOpen, onOpenChange, onAddItem }: PropsDoMo
                   {parsedItems.map((item, i) => (
                     <tr key={i} className={`${!item.price ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}`}>
                       <td className="px-3 py-2 capitalize truncate max-w-0 min-w-0">{item.name}</td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">{item.qty}</td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">{formatarQuantidade(item.qty)}</td>
                       <td className={`px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap ${item.price ? '' : 'text-muted-foreground/50'}`}>
                         {item.price ? formatarMoeda(item.price) : '\u2014'}
                       </td>

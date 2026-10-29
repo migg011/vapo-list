@@ -149,6 +149,34 @@ describe("rules da janela de migracao", () => {
     );
   });
 
+  it("aceita a quantidade fracionária do kg (P2, §11)", async () => {
+    await ambiente.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`salas/${ID_DA_SALA}/itens/item-kg`).delete();
+    });
+
+    const db = ambiente.authenticatedContext(auth.uid).firestore();
+    await assertSucceeds(
+      db.doc(`salas/${ID_DA_SALA}/itens/item-kg`).set({
+        nome: "Melancia",
+        quantidade: 0.97,
+        status: "pendente",
+        preco: 12.5,
+        precoTotal: 12.13,
+      }),
+    );
+  });
+
+  it("recusa a quantidade negativa", async () => {
+    const db = ambiente.authenticatedContext(auth.uid).firestore();
+    await assertFails(
+      db.doc(`salas/${ID_DA_SALA}/itens/item-quantidade-negativa`).set({
+        nome: "Leite",
+        quantidade: -1,
+        status: "pendente",
+      }),
+    );
+  });
+
   it("recusa o precoTotal incoerente com o preco e a quantidade", async () => {
     const db = ambiente.authenticatedContext(auth.uid).firestore();
     await assertFails(

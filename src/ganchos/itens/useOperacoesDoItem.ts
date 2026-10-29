@@ -335,10 +335,14 @@ export function useOperacoesDoItem(
     if (!ready) return;
     const item = itemsRef.current.find((it) => it.id === id);
     if (!item) return;
-    const causal = criarPatchCausal(item, 'qty_change', { qty: item.qty + delta });
+    // P2 (§11): com o passo fracionário a soma flutuante decai
+    // (1,22 + 0,25 → 1,4700000000000002); quantizar em 3 casas mantém o
+    // patch e a coerência preço × quantidade.
+    const novaQuantidade = Math.round((item.qty + delta) * 1000) / 1000;
+    const causal = criarPatchCausal(item, 'qty_change', { qty: novaQuantidade });
     const reconciled = reconciliarPatchCausal(item, causal);
     if ('descartado' in reconciled) return;
-    const patch: Partial<Item> = { qty: item.qty + delta, editVersion: nextEditVersion(item) };
+    const patch: Partial<Item> = { qty: novaQuantidade, editVersion: nextEditVersion(item) };
     if (reconciled.payloadDeEscrita.totalPrice !== undefined && reconciled.payloadDeEscrita.totalPrice !== null) {
       patch.totalPrice = reconciled.payloadDeEscrita.totalPrice as number;
     }

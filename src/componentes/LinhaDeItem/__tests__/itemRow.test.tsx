@@ -138,3 +138,39 @@ describe("LinhaDeItem memo render", () => {
     expect(view.container.textContent).toContain("2");
   });
 });
+
+describe("LinhaDeItem passo fracionário (P2 do §11)", () => {
+  it("quantidade fracionária aparece no padrão brasileiro (1,5)", () => {
+    const view = render(<LinhaDeItem {...props(makeItem("a", { qty: 1.5 }))} />);
+    expect(view.container.textContent).toContain("1,5");
+  });
+
+  it("menos em item fracionário devolve −0,25 ao gancho", () => {
+    const onUpdateQty = vi.fn();
+    const view = render(
+      <LinhaDeItem {...props(makeItem("a", { qty: 1.5 }), { onUpdateQty })} />,
+    );
+    view.getByRole("button", { name: "Diminuir quantidade" }).click();
+    expect(onUpdateQty).toHaveBeenCalledWith("a", -0.25);
+  });
+
+  it("menos abaixo do próprio passo remove o item (qty 0,25)", () => {
+    const onRemove = vi.fn();
+    const onUpdateQty = vi.fn();
+    const view = render(
+      <LinhaDeItem {...props(makeItem("a", { qty: 0.25 }), { onRemove, onUpdateQty })} />,
+    );
+    view.getByRole("button", { name: "Remover item" }).click();
+    expect(onRemove).toHaveBeenCalledWith("a");
+    expect(onUpdateQty).not.toHaveBeenCalled();
+  });
+
+  it("mais em item fracionário devolve +0,25 ao gancho", () => {
+    const onUpdateQty = vi.fn();
+    const view = render(
+      <LinhaDeItem {...props(makeItem("a", { qty: 0.97 }), { onUpdateQty })} />,
+    );
+    view.getByRole("button", { name: "Aumentar quantidade" }).click();
+    expect(onUpdateQty).toHaveBeenCalledWith("a", 0.25);
+  });
+});

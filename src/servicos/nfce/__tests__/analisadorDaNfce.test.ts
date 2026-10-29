@@ -404,4 +404,45 @@ describe("analisarItensDaNfce", () => {
       expect(items[1].totalPrice).toBe(12.9);
     });
   });
+
+  describe("frações de quantidade (P2, §11)", () => {
+    it("mantém a fração do kg na engine da SEFAZ-AM (td.quantidade)", () => {
+      const html = `<!DOCTYPE html><html><body>
+        <table class="resultado">
+          <tr><td class="descricao">MELANCIA FATIADA</td><td class="quantidade">0,970</td><td class="valor">12,50</td><td class="total">12,13</td></tr>
+        </table>
+      </body></html>`;
+      const result = analisarItensDaNfce(html);
+      const items = getItems(result);
+      expect(items).toHaveLength(1);
+      expect(items[0].qty).toBe(0.97);
+      expect(items[0].price).toBe(12.5);
+      expect(items[0].totalPrice).toBe(12.13);
+    });
+
+    it("mantém a fração do kg na engine colunar (coluna de Qtde)", () => {
+      const html = tableHtml(
+        row(["1", "001", "MELANCIA FATIADA", "0,970", "KG", "12,50", "12,13"])
+      );
+      const result = analisarItensDaNfce(html);
+      const items = getItems(result);
+      expect(items).toHaveLength(1);
+      expect(items[0].qty).toBe(0.97);
+      expect(items[0].price).toBe(12.5);
+      expect(items[0].totalPrice).toBe(12.13);
+    });
+
+    it("mantém a fração do kg no fallback textual", () => {
+      const html = `<!DOCTYPE html><html><body>
+1 - PÃO FRANCÊS 0,970 x 12,50 KG R$ 12,13
+      </body></html>`;
+      const result = analisarItensDaNfce(html);
+      const items = getItems(result);
+      expect(items.length).toBeGreaterThanOrEqual(1);
+      expect(items[0].name).toBe("PÃO FRANCÊS");
+      expect(items[0].qty).toBe(0.97);
+      expect(items[0].price).toBe(12.5);
+      expect(items[0].totalPrice).toBe(12.13);
+    });
+  });
 });

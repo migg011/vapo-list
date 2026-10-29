@@ -9,6 +9,7 @@ import {
 import { Button } from "@/componentes/ui/button";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 
 interface PropsDoModalDeItensDeImpulso {
@@ -70,7 +71,7 @@ export function ModalDeItensDeImpulso({
                 <div className="flex-1 min-w-0">
                   <div className="font-medium capitalize truncate">{item.name}</div>
                 </div>
-                <div className="shrink-0 text-xs text-muted-foreground">qtd {item.qty}</div>
+                <div className="shrink-0 text-xs text-muted-foreground">qtd {formatarQuantidade(item.qty)}</div>
                 <div className="shrink-0 font-mono tabular-nums text-xs">
                   {item.price ? formatarMoeda(item.price) : "—"}
                 </div>

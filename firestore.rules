@@ -45,9 +45,11 @@ service cloud.firestore {
           (isValidName(valorDe(dados, 'nome', 'name')) &&
            hasNoHtmlTags(valorDe(dados, 'nome', 'name')))) &&
 
-        // quantidade
+        // quantidade — inteiro (esquema antigo) ou fracionário de 3 casas
+        // (kg da NFC-e, P2 do §11). Embora aceitem fração, zero/negativo
+        // continuam recusados.
         (!afetou(dados, anterior, 'quantidade', 'qty') ||
-          (isInt(valorDe(dados, 'quantidade', 'qty')) && valorDe(dados, 'quantidade', 'qty') > 0)) &&
+          (isNumber(valorDe(dados, 'quantidade', 'qty')) && valorDe(dados, 'quantidade', 'qty') > 0)) &&
 
         // status (o conjunto novo e o antigo)
         (!afetou(dados, anterior, 'status', 'status') ||

@@ -15,6 +15,17 @@ export function converterNumeroBrasileiro(raw: string): number | null {
   return Math.round(val * 100) / 100;
 }
 
+export function converterQuantidadeBrasileira(raw: string): number | null {
+  const cleaned = raw.trim().replace(/\s+/g, "");
+  if (!cleaned) return null;
+  const normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  const val = Number(normalized);
+  if (!Number.isFinite(val)) return null;
+  // 3 casas: os itens por peso da NFC-e (kg) chegam com até 3 decimais
+  // ("0,970"); arredondar para inteiro mentia a quantidade (P2, §11).
+  return Math.round(val * 1000) / 1000;
+}
+
 export function removerHtml(raw: string): string {
   return raw
     .replace(/<[^>]*>/g, "")
