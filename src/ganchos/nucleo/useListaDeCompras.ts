@@ -105,14 +105,15 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const stableCategories = useStableCategories(categories);
   const stableHistory = useStableHistory(firebaseSync.historico);
 
-  const itemOps = useOperacoesDoItem(
-    stableItems,
-    localCustomCategories,
+  const itemOps = useOperacoesDoItem({
+    items: stableItems,
+    categoriasCustomizadas: localCustomCategories,
     preferenciasDeCategorizacao,
-    roomMgmt.idDaSala,
+    idDaSala: roomMgmt.idDaSala,
     ready,
-    { onError, onSuccess },
-  );
+    onError,
+    onSuccess,
+  });
 
   const categoryMgmt = useGestaoDeCategorias(
     stableItems,

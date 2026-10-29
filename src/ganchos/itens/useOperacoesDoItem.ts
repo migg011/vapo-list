@@ -34,6 +34,11 @@ import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeText
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 interface OpcoesDasOperacoesDoItem {
+  items: Item[];
+  categoriasCustomizadas: Record<string, string>;
+  preferenciasDeCategorizacao: PreferenciasDoUsuario | null;
+  idDaSala: string | null;
+  ready: boolean;
   onError?: (error: string) => void;
   onSuccess?: (message: string) => void;
 }
@@ -63,15 +68,15 @@ function isServerRejection(error: string): boolean {
   return /permission|denied|PERMISSION_DENIED/i.test(error);
 }
 
-export function useOperacoesDoItem(
-  items: Item[],
-  categoriasCustomizadas: Record<string, string>,
-  preferenciasDeCategorizacao: PreferenciasDoUsuario | null,
-  idDaSala: string | null,
-  ready: boolean,
-  options?: OpcoesDasOperacoesDoItem,
-): ResultadoDasOperacoesDoItem {
-  const { onError, onSuccess } = options || {};
+export function useOperacoesDoItem({
+  items,
+  categoriasCustomizadas,
+  preferenciasDeCategorizacao,
+  idDaSala,
+  ready,
+  onError,
+  onSuccess,
+}: OpcoesDasOperacoesDoItem): ResultadoDasOperacoesDoItem {
   const [idDestacado, setHighlightedId] = useState<string | null>(null);
   const [pendingPatches, setPendingPatches] = useState<Record<string, Partial<Item>>>({});
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
