@@ -1,8 +1,47 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+// A fronteira de rede da Function é SEMPRE mockada (§10): a suíte nunca
+// depende de ambiente online.
+const axiosMock = vi.hoisted(() => ({
+  get: vi.fn(),
+  isAxiosError: (valor: unknown): boolean =>
+    typeof valor === "object" &&
+    valor !== null &&
+    (valor as { isAxiosError?: boolean }).isAxiosError === true,
+}));
+
+vi.mock("axios", () => ({ default: axiosMock }));
+
 const CHAVE_44 = "35200627089397000106550010000012341876543210";
+const URL_VALIDA = `https://www.nfce.fazenda.sp.gov.br/NFCE?p=${CHAVE_44}`;
+
+// Fixtures > MIN_HTML_LENGTH (200) e sem substring da regex de captcha
+// (captcha | recaptcha | g-recaptcha | verificacao | anti-robot |
+// verificar humanos) — qualquer uma delas desviaria o fluxo para o erro
+// captcha-blocked.
+function construirHtmlPrincipal(origemDoIframe?: string): string {
+  const iframe = origemDoIframe ? `<iframe src="${origemDoIframe}"></iframe>` : "";
+  return (
+    `<html><body>` +
+    `<div class="tituloNota">Nota Fiscal Eletronica de Consumo</div>` +
+    iframe +
+    `<table class="tabResult"><tbody><tr><td class="txtTit">Produto do html principal</td></tr></tbody></table>` +
+    `<div class="totalNota">Valor total 0,00</div>` +
+    `</body></html>`
+  );
+}
+
+function construirHtmlInterno(): string {
+  return (
+    `<html><body>` +
+    `<div class="tituloNota">Nota Fiscal Eletronica de Consumo</div>` +
+    `<table class="tabResult"><tbody><tr><td class="txtTit">Produto da nota dentro do iframe</td></tr></tbody></table>` +
+    `<div class="totalNota">Valor total 0,00</div>` +
+    `</body></html>`
+  );
+}
 
 function mockRequest(method = "POST", contentType = "application/json", body: unknown = {}) {
   const chunks: Buffer[] = [];
@@ -34,14 +73,24 @@ function mockResponse(): ServerResponse & { body: string; headers: Record<string
 }
 
 let handler: (requisicao: IncomingMessage, res: ServerResponse) => Promise<void>;
+// O sucesso exportado pela Function: com o teto padrão da Vercel (10s no
+// Hobby) o orçamento interno de 2 tentativas × 12s nunca caberia — a
+// declaração explícita é parte da correção.
+let maxDurationDaApi: unknown;
 // O `import` do módulo da API é pesado e, com a suíte carregada, o hookTimeout
 // padrão (10s) estoura sem aviso — o mesmo flaky da fase 0, aqui sem limite.
 beforeAll(async () => {
   const mod = await import("../../../../api/lookup-nfce");
   handler = mod.default;
+  maxDurationDaApi = mod.maxDuration;
 }, 30000);
 
-describe("handler da API da NFC-e (testes unitarios)", () => {
+beforeEach(() => {
+  axiosMock.get.mockReset();
+  axiosMock.get.mockResolvedValue({ status: 200, data: construirHtmlPrincipal() });
+});
+
+describe("handler da API da NFC-e (validacoes de entrada)", () => {
   it("rejeita metodos diferentes de POST", async () => {
     const requisicao = mockRequest("GET");
     const res = mockResponse();
@@ -78,7 +127,9 @@ describe("handler da API da NFC-e (testes unitarios)", () => {
     const requisicao = mockRequest("POST", "application/json", { url: "http://sefaz.sp.gov.br/NFCE" });
     const res = mockResponse();
     await handler(requisicao, res);
-    expect(res.statusCode).not.toBe(400);
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.html).toContain("tabResult");
   });
 
   it("rejeita host malicioso HTTP depois da normalizacao", async () => {
@@ -126,12 +177,97 @@ describe("handler da API da NFC-e (testes unitarios)", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("aceita URL valida da SEFAZ (falha no fetch, mas valida corretamente)", async () => {
+  it("valida URL da SEFAZ e devolve o html com sucesso", async () => {
     const requisicao = mockRequest("POST", "application/json", {
       url: `https://www.sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`,
     });
     const res = mockResponse();
     await handler(requisicao, res);
-    expect(res.statusCode).not.toBe(400);
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.html).toContain("tabResult");
+  });
+});
+
+describe("handler da API da NFC-e (iframe da resposta)", () => {
+  it("segue iframe relativo e devolve o html interno da nota", async () => {
+    axiosMock.get
+      .mockResolvedValueOnce({ status: 200, data: construirHtmlPrincipal("/consulta/NFCE.do") })
+      .mockResolvedValueOnce({ status: 200, data: construirHtmlInterno() });
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(axiosMock.get).toHaveBeenCalledTimes(2);
+    const urlDaBuscaInterna = String(axiosMock.get.mock.calls[1][0]);
+    expect(urlDaBuscaInterna).toBe(
+      "https://www.nfce.fazenda.sp.gov.br/consulta/NFCE.do"
+    );
+    const corpo = JSON.parse(res.body);
+    expect(corpo.html).toContain("Produto da nota dentro do iframe");
+  });
+
+  it("nao segue iframe com esquema estranho e devolve o html principal", async () => {
+    axiosMock.get.mockResolvedValue({
+      status: 200,
+      data: construirHtmlPrincipal("data:text/html;base64,QUJD"),
+    });
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+    expect(res.statusCode).toBe(200);
+    const corpo = JSON.parse(res.body);
+    expect(corpo.html).toContain("Produto do html principal");
+  });
+
+  it("recusa iframe protocol-relative para host fora da SEFAZ", async () => {
+    axiosMock.get.mockResolvedValue({
+      status: 200,
+      data: construirHtmlPrincipal("//evil.com/nota"),
+    });
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(400);
+    const corpo = JSON.parse(res.body);
+    expect(corpo.code).toBe("ssrf-blocked");
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa iframe relativo que resolve para IP privado", async () => {
+    axiosMock.get.mockResolvedValue({
+      status: 200,
+      data: construirHtmlPrincipal("//192.168.1.1/nota"),
+    });
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(400);
+    const corpo = JSON.parse(res.body);
+    expect(corpo.code).toBe("ssrf-blocked");
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("handler da API da NFC-e (codigos de erro e orcamento de tempo)", () => {
+  it("devolve 404 com codigo not-found quando a SEFAZ responde 404, sem tentativa extra", async () => {
+    axiosMock.get.mockResolvedValue({ status: 404, data: construirHtmlPrincipal() });
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(404);
+    const corpo = JSON.parse(res.body);
+    expect(corpo.code).toBe("not-found");
+    expect(axiosMock.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("declara maxDuration de 30s coerente com o orcamento interno de tentativas", () => {
+    expect(maxDurationDaApi).toBe(30);
   });
 });

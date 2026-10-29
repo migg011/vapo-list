@@ -3,11 +3,18 @@ import axios from "axios";
 import * as cheerio from "cheerio";
 import { isPrivateIp, SEFAZ_HOST_RE, jsonError } from "./_utils.js";
 
-const FETCH_TIMEOUT_MS = 30_000;
+// Orçamento de tempo: precisa CABER no teto da Function (maxDuration
+// abaixo). Antes eram 30s × 3 tentativas ≈ 93s — a Vercel matava a função
+// no teto de 10s muito antes do primeiro timeout do axios, e as duas
+// tentativas de reserva nunca rodavam.
+const FETCH_TIMEOUT_MS = 12_000;
 const MAX_RESPONSE_BYTES = 512_000;
 const MIN_HTML_LENGTH = 200;
-const MAX_RETRIES = 2;
+const MAX_RETRIES = 1;
 const RETRY_BASE_DELAY_MS = 1_000;
+
+// Caso pior interno: 12s + 1s de backoff + 12s ≈ 25s (< 30s declarado).
+export const maxDuration = 30;
 
 const UF_IBGE: Record<string, string> = {
   "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",
@@ -172,6 +179,13 @@ export default async function handler(
       });
 
       if (response.status >= 400) {
+        // 404 é nota inexistente/fora do prazo de consulta na SEFAZ: um
+        // código próprio, que o cliente traduz para "Nota fiscal não
+        // encontrada" — o 502 genérico escondia a diferença.
+        if (response.status === 404) {
+          jsonError(res, 404, "SEFAZ returned HTTP 404 (document not found)", "not-found");
+          return;
+        }
         jsonError(
           res,
           502,
@@ -202,7 +216,9 @@ export default async function handler(
 
       const captchaRe =
         /captcha|recaptcha|g-recaptcha|verificacao|anti-robot|verificar[\s-]*humanos/i;
-      if (captchaRe.test($.html())) {
+      // A regex roda sobre a string crua: testar $.html() re-serializava o
+      // DOM inteiro só para encontrar os mesmos substrings.
+      if (captchaRe.test(rawHtml)) {
         jsonError(
           res,
           502,
@@ -213,46 +229,67 @@ export default async function handler(
       }
 
       const iframeSrc = ($("iframe").attr("src") ?? "").trim();
-      if (iframeSrc && /^https?:\/\//i.test(iframeSrc)) {
-        try {
-          const iframeUrl = iframeSrc.startsWith("http://")
+      if (iframeSrc) {
+        let iframeUrl: string | null = null;
+        if (/^https?:\/\//i.test(iframeSrc)) {
+          iframeUrl = iframeSrc.startsWith("http://")
             ? "https://" + iframeSrc.slice(7)
             : iframeSrc;
-          const iframeParsed = new URL(iframeUrl);
-          if (isPrivateIp(iframeParsed.hostname)) {
-            jsonError(res, 400, "iframe URL points to private IP", "ssrf-blocked");
-            return;
+        } else {
+          // Relativo (/caminho) e protocol-relative (//host) também são
+          // seguidos: portais da SEFAZ usam os três formatos, e o antigo
+          // guard só aceitava o absoluto — era a origem dos "0 itens"
+          // intermitentes com a nota inteira dentro do iframe. Esquemas
+          // estranhos (data:, javascript:, resolução inválida) NÃO são
+          // seguidos: o fluxo cai no HTML principal, como antes.
+          try {
+            const resolvida = new URL(iframeSrc, parsed);
+            if (resolvida.protocol === "https:") {
+              iframeUrl = resolvida.toString();
+            }
+          } catch {
+            iframeUrl = null;
           }
-          if (!SEFAZ_HOST_RE.test(iframeParsed.hostname)) {
-            jsonError(res, 400, "iframe URL does not belong to SEFAZ", "ssrf-blocked");
-            return;
-          }
-          const iframeResp = await axios.get(iframeUrl, {
-            timeout: FETCH_TIMEOUT_MS,
-            maxRedirects: 5,
-            validateStatus: (status) => status < 500,
-            responseType: "text",
-            maxContentLength: MAX_RESPONSE_BYTES,
-            headers: buildBrowserHeaders(url),
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-          });
-          if (
-            iframeResp.status < 400 &&
-            typeof iframeResp.data === "string" &&
-            iframeResp.data.length > MIN_HTML_LENGTH
-          ) {
-            const $inner = cheerio.load(iframeResp.data);
-            $inner("script, style, noscript").remove();
-            const innerHtml = $inner.html();
-            if (innerHtml && innerHtml.length > MIN_HTML_LENGTH) {
-              res.statusCode = 200;
-              res.setHeader("content-type", "application/json; charset=utf-8");
-              res.end(JSON.stringify({ html: innerHtml }));
+        }
+
+        if (iframeUrl) {
+          try {
+            const iframeParsed = new URL(iframeUrl);
+            if (isPrivateIp(iframeParsed.hostname)) {
+              jsonError(res, 400, "iframe URL points to private IP", "ssrf-blocked");
               return;
             }
+            if (!SEFAZ_HOST_RE.test(iframeParsed.hostname)) {
+              jsonError(res, 400, "iframe URL does not belong to SEFAZ", "ssrf-blocked");
+              return;
+            }
+            const iframeResp = await axios.get(iframeUrl, {
+              timeout: FETCH_TIMEOUT_MS,
+              maxRedirects: 5,
+              validateStatus: (status) => status < 500,
+              responseType: "text",
+              maxContentLength: MAX_RESPONSE_BYTES,
+              headers: buildBrowserHeaders(url),
+              signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            });
+            if (
+              iframeResp.status < 400 &&
+              typeof iframeResp.data === "string" &&
+              iframeResp.data.length > MIN_HTML_LENGTH
+            ) {
+              const $inner = cheerio.load(iframeResp.data);
+              $inner("script, style, noscript").remove();
+              const innerHtml = $inner.html();
+              if (innerHtml && innerHtml.length > MIN_HTML_LENGTH) {
+                res.statusCode = 200;
+                res.setHeader("content-type", "application/json; charset=utf-8");
+                res.end(JSON.stringify({ html: innerHtml }));
+                return;
+              }
+            }
+          } catch {
+            // Fall through to main HTML processing
           }
-        } catch {
-          // Fall through to main HTML processing
         }
       }
 
