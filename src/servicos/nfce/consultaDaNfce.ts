@@ -4,6 +4,20 @@ import type { ResultadoDaConsultaDaNfce, DadosDaNfce, ResultadoDaAnalise } from 
 import { ENDPOINT_DA_API } from "./constantes";
 import { registrarTempoDaConsultaDaNfce, registrarResultadoDaAnaliseDaNfce } from "./observabilidade";
 
+// Espera máxima da consulta: precisa ficar abaixo do teto de 30s da Vercel
+// Function (maxDuration) para a interface não travar esperando o servidor.
+const ESPERA_MAXIMA_DA_CONSULTA_MS = 25_000;
+
+/** Mensagem única do tempo esgotado — o mesmo texto vale no cliente e no servidor. */
+const MENSAGEM_DE_TEMPO_ESGOTADO = "SEFAZ não respondeu a tempo. Verifique sua conexão.";
+
+/** `AbortSignal.timeout` aborta com `TimeoutError`; o polyfill do jsdom usa `AbortError`. */
+function ehTempoEsgotado(erro: unknown): boolean {
+  return (
+    erro instanceof DOMException && (erro.name === "TimeoutError" || erro.name === "AbortError")
+  );
+}
+
 export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaConsultaDaNfce> {
   const startTime = Date.now();
   try {
@@ -11,6 +25,7 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: data.url }),
+      signal: AbortSignal.timeout(ESPERA_MAXIMA_DA_CONSULTA_MS),
     });
 
     const rawText = await resposta.text();
@@ -48,10 +63,7 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
           };
         case "deadline-exceeded":
           registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "timeout");
-          return {
-            kind: "error",
-            error: "SEFAZ não respondeu a tempo. Verifique sua conexão.",
-          };
+          return { kind: "error", error: MENSAGEM_DE_TEMPO_ESGOTADO };
         case "not-found":
           return {
             kind: "error",
@@ -128,6 +140,11 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
     registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "success");
     return { kind: "success", items, totalValue: parseResult.totalValue, accessKey: data.accessKey };
   } catch (err: unknown) {
+    // Tempo esgotado no cliente: o fetch foi abortado (AbortSignal.timeout).
+    if (ehTempoEsgotado(err)) {
+      registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "timeout");
+      return { kind: "error", error: MENSAGEM_DE_TEMPO_ESGOTADO };
+    }
     registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "error");
     console.error("[nfceLookup] Fetch error:", {
       name: err instanceof Error ? err.name : typeof err,
