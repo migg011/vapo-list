@@ -353,4 +353,54 @@ describe("handler da API da NFC-e (redirecionamentos)", () => {
     expect(JSON.parse(res.body).code).toBe("sefaz-http-error");
     expect(axiosMock.get).toHaveBeenCalledTimes(4);
   });
+
+  it("segue o redirecionamento relativo do iframe e devolve o html da nota", async () => {
+    axiosMock.get
+      .mockResolvedValueOnce({
+        status: 200,
+        data: construirHtmlPrincipal("/consulta/NFCE.do"),
+        headers: {},
+      })
+      .mockResolvedValueOnce({
+        status: 302,
+        data: "",
+        headers: { location: "/consulta/NFCE2.do" },
+      })
+      .mockResolvedValueOnce({ status: 200, data: construirHtmlInterno(), headers: {} });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).html).toContain("Produto da nota dentro do iframe");
+    expect(axiosMock.get).toHaveBeenCalledTimes(3);
+    expect(axiosMock.get).toHaveBeenNthCalledWith(
+      3,
+      "https://www.nfce.fazenda.sp.gov.br/consulta/NFCE2.do",
+      expect.anything()
+    );
+  });
+
+  it("recusa redirecionamento do iframe para host fora da SEFAZ", async () => {
+    axiosMock.get
+      .mockResolvedValueOnce({
+        status: 200,
+        data: construirHtmlPrincipal("/consulta/NFCE.do"),
+        headers: {},
+      })
+      .mockResolvedValueOnce({
+        status: 302,
+        data: "",
+        headers: { location: "https://evil.example.com/nota" },
+      });
+
+    const requisicao = mockRequest("POST", "application/json", { url: URL_VALIDA });
+    const res = mockResponse();
+    await handler(requisicao, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(JSON.parse(res.body).code).toBe("redirect-blocked");
+    expect(axiosMock.get).toHaveBeenCalledTimes(2);
+  });
 });

@@ -321,10 +321,8 @@ export default async function handler(
               jsonError(res, 400, "iframe URL does not belong to SEFAZ", "ssrf-blocked");
               return;
             }
-            const iframeResp = await axios.get(iframeUrl, {
+            const iframeResp = await buscarSeguindoRedirecionamentos(iframeUrl, {
               timeout: FETCH_TIMEOUT_MS,
-              maxRedirects: 5,
-              validateStatus: (status) => status < 500,
               responseType: "text",
               maxContentLength: MAX_RESPONSE_BYTES,
               headers: buildBrowserHeaders(url),
@@ -345,7 +343,10 @@ export default async function handler(
                 return;
               }
             }
-          } catch {
+          } catch (err: unknown) {
+            // Destino recusado não é "iframe quebrado": sobe para a resposta
+            // de erro em vez de cair no HTML principal e esconder a recusa.
+            if (err instanceof ErroDeDestinoRecusado) throw err;
             // Fall through to main HTML processing
           }
         }
