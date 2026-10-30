@@ -23,7 +23,7 @@ import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
 import { validarNomeDoItem, sanitizarPreco } from "@/utilitarios/validacao/nomeDoItem";
 import { criarPayloadDoItem } from "@/utilitarios/validacao/payloadDoItem";
 import { STATUS_DO_ITEM, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
-import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
+import { marcarSalaAtiva } from "@/servicos/salas/atividadeDaSala";
 import { normalizarNomeDeProdutoSincrono } from "@/servicos/semantico/normalizador";
 import { salvarMapeamentoDeProduto } from "@/servicos/semantico/mapeamentosDeProduto";
 import { reconciliarPatchCausal } from "@/servicos/financeiro/reconciliador";

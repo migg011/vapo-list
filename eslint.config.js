@@ -38,10 +38,6 @@ export default tseslint.config(
             message: "Componentes de UI não devem importar o Firebase direto. Use a camada de ganchos.",
           },
           {
-            name: "@/biblioteca/utilitariosDoFirebase",
-            message: "Componentes de UI não devem importar os utilitários do Firebase direto. Use a camada de ganchos.",
-          },
-          {
             name: "firebase/firestore",
             message: "Componentes de UI não devem importar o Firestore direto. Use a camada de ganchos.",
           },

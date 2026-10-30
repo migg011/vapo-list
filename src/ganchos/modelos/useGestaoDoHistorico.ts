@@ -15,7 +15,7 @@ import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
 import { obterChaveDoMesAtual, formatarMes, ehMesFuturo } from "@/utilitarios/formatacao/mes";
 import { armazenamento } from "@/utilitarios/armazenamento";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
-import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
+import { marcarSalaAtiva } from "@/servicos/salas/atividadeDaSala";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
 import type { Item, Categoria, RegistroDoHistorico, ItemDoHistorico, ResumoDoAno } from "@/tipos";
 

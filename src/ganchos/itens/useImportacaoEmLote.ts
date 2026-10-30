@@ -6,7 +6,7 @@ import { doc, increment, serverTimestamp, setDoc, updateDoc, type DocumentData }
 import { caminhoDoItem, segmentosDoItem } from '@/servicos/persistencia/caminhos';
 import { escreverNoFirestore } from '@/servicos/foraLinha/escritaNoFirestore';
 import { marcarIncremento, marcarInstante } from '@/servicos/foraLinha/serializador';
-import { marcarSalaAtiva } from '@/biblioteca/utilitariosDoFirebase';
+import { marcarSalaAtiva } from '@/servicos/salas/atividadeDaSala';
 import { criarPatchCausal } from '@/servicos/financeiro/patchCausal';
 import { reconciliar, reconciliarPatchCausal } from '@/servicos/financeiro/reconciliador';
 import { inferirValoresFinanceiros } from '@/servicos/financeiro/invariantes';

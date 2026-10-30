@@ -24,7 +24,7 @@ vi.mock("@/biblioteca/firebase", () => ({
   db: "db-mock",
 }));
 
-vi.mock("@/biblioteca/utilitariosDoFirebase", () => ({
+vi.mock("@/servicos/salas/atividadeDaSala", () => ({
   marcarSalaAtiva: mockTouchRoom,
 }));
 

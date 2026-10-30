@@ -6,7 +6,7 @@ import {
   segmentosDoItem,
 } from "@/servicos/persistencia/caminhos";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
-import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
+import { marcarSalaAtiva } from "@/servicos/salas/atividadeDaSala";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import type { Item, PayloadDeEscrita } from "@/tipos";

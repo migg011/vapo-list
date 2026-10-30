@@ -37,7 +37,7 @@ vi.mock("@/servicos/foraLinha/escritaNoFirestore", () => ({
   },
 }));
 
-vi.mock("@/biblioteca/utilitariosDoFirebase", () => ({ marcarSalaAtiva: touchRoomSpy }));
+vi.mock("@/servicos/salas/atividadeDaSala", () => ({ marcarSalaAtiva: touchRoomSpy }));
 
 vi.mock("@/biblioteca/utilitariosDeLote", () => ({
   executarLoteEmPartes: vi.fn(async (_db: unknown, batch: unknown[]) => {

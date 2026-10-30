@@ -28,7 +28,7 @@ vi.mock('@/servicos/persistencia/firestore', () => ({
   increment: (valor: number) => ({ incremento: valor }),
 }));
 
-vi.mock('@/biblioteca/utilitariosDoFirebase', () => ({
+vi.mock('@/servicos/salas/atividadeDaSala', () => ({
   marcarSalaAtiva: marcarSalaAtivaSpy,
 }));
 

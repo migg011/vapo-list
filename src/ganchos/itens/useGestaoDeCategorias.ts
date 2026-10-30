@@ -5,7 +5,7 @@ import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/
 import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
 import { CATEGORIAS_PADRAO, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { usePreferenciasDoUsuario } from "./usePreferenciasDoUsuario";
-import { marcarSalaAtiva } from "@/biblioteca/utilitariosDoFirebase";
+import { marcarSalaAtiva } from "@/servicos/salas/atividadeDaSala";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
 import { marcarInstante } from "@/servicos/foraLinha/serializador";
 import type { Categoria, Item } from "@/tipos";
