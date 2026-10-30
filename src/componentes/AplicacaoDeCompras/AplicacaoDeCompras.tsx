@@ -6,7 +6,6 @@ import { ModalDeSessaoEncerrada } from '@/componentes/ModalDeSessaoEncerrada/Mod
 import { ModalDePreviaEmLote } from '@/componentes/ModalDePreviaEmLote/ModalDePreviaEmLote';
 import { reconciliarListaComNfce, adicionarItensDeImpulso } from '@/servicos/nfce/reconciliarListaComNfce';
 import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaNfce, atualizarMetadadosDaNfce, dataDeEmissaoPelaChaveDeAcesso } from '@/servicos/nfce/registro';
-import { caminhoDoItem, segmentosDoItem } from '@/servicos/persistencia/caminhos';
 
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import BarraLateral from '@/componentes/BarraLateral/BarraLateral';
@@ -35,24 +34,11 @@ import {
 } from '@/componentes/ui/alert-dialog';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
-import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import { montarResumoDoLote } from '@/componentes/AplicacaoDeCompras/resumoDoLote';
 import { buscarHtmlDaNfce } from '@/servicos/nfce/consultaDaNfce';
-import { gerarIdDeItemDaNfce, gerarIdFugazDoItem } from '@/servicos/nfce/identidadeDoItem';
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
-import type { PayloadDeEscrita } from '@/tipos';
-import { db } from '@/biblioteca/firebase';
-import { doc, setDoc, updateDoc, serverTimestamp, increment, type DocumentData } from '@/servicos/persistencia/firestore';
-import { escreverNoFirestore } from '@/servicos/foraLinha/escritaNoFirestore';
-import { marcarIncremento, marcarInstante } from '@/servicos/foraLinha/serializador';
+import { useImportacaoEmLote } from '@/ganchos/itens/useImportacaoEmLote';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
-import { marcarSalaAtiva } from '@/biblioteca/utilitariosDoFirebase';
-import { validarItemFinanceiro } from '@/utilitarios/validacao/nomeDoItem';
-import { inferirValoresFinanceiros } from '@/servicos/financeiro/invariantes';
-import { reconciliar, reconciliarPatchCausal } from '@/servicos/financeiro/reconciliador';
-import { criarPatchCausal } from '@/servicos/financeiro/patchCausal';
-
-import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import { aoAtualizarDicionario } from "@/servicos/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import { enriquecerItemDoDicionario } from "@/servicos/semantico/gravacaoDeRetorno";
@@ -243,156 +229,12 @@ export default function AplicacaoDeCompras() {
     return unsub;
   }, []);
 
-  const handleBulkImportItem = useCallback(async (item: ItemAnalisado, indiceDaLinha?: number): Promise<SituacaoDeItemNoLote> => {
-    const listId = sharedListIdRef.current;
-    if (!listId || importLockRef.current) {
-      registrarDegradacao({
-        modulo: "AplicacaoDeCompras",
-        mensagem: "A importação em lote foi ignorada: sem sala ativa ou com o lock de importação ocupado.",
-        chave: "lote-sem-sala",
-      });
-      return "recusado";
-    }
-    importLockRef.current = true;
-    try {
-      const validation = validarItemFinanceiro(item.price, item.qty);
-      if (!validation.valid) {
-        registrarDegradacao({
-          modulo: "AplicacaoDeCompras",
-          mensagem: `Item do lote recusado pela validação financeira: ${validation.error}.`,
-        });
-        return "recusado";
-      }
-
-      let finalPrice = validation.price;
-      let finalQty = validation.qty;
-      let totalPrice: number | null = item.totalPrice ?? null;
-
-      if (totalPrice === null && item.rawPrices && item.rawPrices.length > 0) {
-        const inferred = inferirValoresFinanceiros({
-          name: item.name,
-          qty: validation.qty,
-          rawPrices: item.rawPrices,
-          price: validation.price ?? undefined,
-        });
-        finalPrice = inferred.precoUnitario ?? finalPrice;
-        finalQty = inferred.quantidade;
-        totalPrice = inferred.totalPrice;
-      }
-
-      const key = normalizarOrdenadoParaDeduplicar(item.name);
-      const existing = itemsRef.current.find((it) => normalizarOrdenadoParaDeduplicar(it.name) === key);
-
-      if (
-        totalPrice !== null &&
-        finalPrice !== null &&
-        Number.isFinite(finalPrice) &&
-        finalPrice >= 0 &&
-        Number.isFinite(finalQty) &&
-        finalQty > 0
-      ) {
-        const recomputed = finalPrice * finalQty;
-        if (Math.abs(recomputed - totalPrice) > 0.02) {
-          console.warn(
-            `[FinancialAssertion] Pre-persist invariant violation: qty×price=${recomputed} ≠ totalPrice=${totalPrice}`,
-            { item, finalPrice, finalQty, totalPrice },
-          );
-        }
-      }
-
-      let situacao: SituacaoDeItemNoLote;
-      if (existing) {
-        const causal = criarPatchCausal(existing, 'bulk_import', { qty: existing.qty + finalQty, price: finalPrice ?? null });
-        const reconciled = reconciliarPatchCausal(existing, causal);
-        if ('descartado' in reconciled) {
-          registrarDegradacao({
-            modulo: "AplicacaoDeCompras",
-            mensagem: `O lote descartou a atualização do item "${item.name}" (${reconciled.motivo}).`,
-          });
-          return "recusado";
-        }
-        const markerData: PayloadDeEscrita = {
-          ...reconciled.payloadDeEscrita,
-          qty: marcarIncremento(finalQty) as unknown as number,
-          status: 'pending',
-        };
-        if (markerData.authorityVersion !== undefined) {
-          markerData.authorityVersion = causal.authorityVersion;
-        }
-        markerData.originId = causal.originId;
-
-        const result = await escreverNoFirestore({
-          caminho: caminhoDoItem(listId, existing.id),
-          operacao: 'updateDoc',
-          dados: markerData,
-          escritaDireta: () => {
-            const directUpdate: PayloadDeEscrita = {
-              qty: increment(finalQty) as unknown as number,
-              price: reconciled.payloadDeEscrita.price as number | null ?? null,
-              totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null ?? null,
-              status: 'pending',
-              authorityVersion: causal.authorityVersion,
-              originId: causal.originId,
-              updatedAt: serverTimestamp(),
-            };
-            if (!db) throw new Error('Firestore não inicializado');
-            return updateDoc(doc(db, ...segmentosDoItem(listId, existing.id)), directUpdate as DocumentData);
-          },
-          ...{ prioridade: 'critical', chaveDeDeduplicacao: `merge:${existing.id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
-        });
-        if (result.kind === 'error' && !String(result.error).includes('not found')) {
-          console.warn(`[handleBulkImportItem] Erro ao atualizar "${item.name}"`, result.error);
-        }
-        situacao = 'mesclado';
-      } else {
-        // R4 (§11): com a chave da consulta em curso + o índice da linha, o
-        // reimport da mesma nota sobrescreve o mesmo documento em vez de
-        // duplicar; sem chave o id continua aleatório (comportamento atual).
-        const chave = chaveDaConsultaAtivaRef.current;
-        const itemId =
-          chave && indiceDaLinha !== undefined
-            ? gerarIdDeItemDaNfce(chave, indiceDaLinha)
-            : gerarIdFugazDoItem();
-        const fin = reconciliar(
-          { qty: 1, price: null, totalPrice: null },
-          { qty: finalQty, price: finalPrice ?? null },
-        );
-        const markerPayload: PayloadDeEscrita = {
-          id: itemId, name: item.name, categoryId: item.categoryId,
-          qty: finalQty, price: finalPrice,
-          status: 'pending', createdAt: marcarInstante(),
-        };
-        if (fin.totalPrice !== null) markerPayload.totalPrice = fin.totalPrice;
-        if (item.rawName) markerPayload.rawName = item.rawName;
-
-        const result = await escreverNoFirestore({
-          caminho: caminhoDoItem(listId, itemId),
-          operacao: 'setDoc',
-          dados: markerPayload,
-          escritaDireta: () => {
-            const directPayload: PayloadDeEscrita = {
-              id: itemId, name: item.name, categoryId: item.categoryId,
-              qty: finalQty, price: finalPrice,
-              status: 'pending', createdAt: serverTimestamp(),
-            };
-            if (fin.totalPrice !== null) directPayload.totalPrice = fin.totalPrice;
-            if (item.rawName) directPayload.rawName = item.rawName;
-            if (!db) throw new Error('Firestore não inicializado');
-            return setDoc(doc(db, ...segmentosDoItem(listId, itemId)), directPayload as DocumentData);
-          },
-          ...{ prioridade: 'critical', chaveDeDeduplicacao: `item:${itemId}` },
-        });
-        if (result.kind === 'error' && !String(result.error).includes('not found')) {
-          console.warn(`[handleBulkImportItem] Erro ao adicionar "${item.name}"`, result.error);
-        }
-        situacao = 'importado';
-      }
-      marcarSalaAtiva(listId);
-      return situacao;
-    } finally {
-      importLockRef.current = false;
-    }
-  }, []);
+  const handleBulkImportItem = useImportacaoEmLote({
+    idDaSalaRef: sharedListIdRef,
+    itensRef: itemsRef,
+    travaDeImportacaoRef: importLockRef,
+    chaveDaNotaRef: chaveDaConsultaAtivaRef,
+  });
 
   const handleConfirmDelete = async () => {
     const ok = await list.apagarSala();

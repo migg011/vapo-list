@@ -30,7 +30,6 @@ export default tseslint.config(
   },
   {
     files: ["src/componentes/**/*.tsx"],
-    ignores: ["src/componentes/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
     rules: {
       "no-restricted-imports": ["error", {
         paths: [
@@ -50,30 +49,9 @@ export default tseslint.config(
             name: "firebase/auth",
             message: "Componentes de UI não devem importar o Auth do Firebase direto. Use a camada de ganchos.",
           },
-        ],
-      }],
-    },
-  },
-  {
-    files: ["src/componentes/AplicacaoDeCompras/AplicacaoDeCompras.tsx"],
-    rules: {
-      "no-restricted-imports": ["warn", {
-        paths: [
-          {
-            name: "@/biblioteca/firebase",
-            message: "PENDENTE: mover as escritas no Firestore para a camada de ganchos. ShoppingApp.tsx tem handleBulkImportItem chamando o Firestore direto.",
-          },
-          {
-            name: "@/biblioteca/utilitariosDoFirebase",
-            message: "PENDENTE: mover as chamadas de marcarSalaAtiva para a camada de ganchos.",
-          },
-          {
-            name: "firebase/firestore",
-            message: "PENDENTE: mover as operações no Firestore para a camada de ganchos.",
-          },
           {
             name: "@/servicos/persistencia/firestore",
-            message: "PENDENTE: mover as escritas no Firestore para a camada de ganchos. O componente escreve direto no banco pela fronteira de persistência.",
+            message: "Componentes de UI não devem escrever pela fronteira de persistência direto. Use a camada de ganchos.",
           },
         ],
       }],

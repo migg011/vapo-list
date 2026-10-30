@@ -85,6 +85,9 @@ export type ResultadoDaAdicao =
       fromUserPref: boolean;
     };
 
+/** Situação de um item submetido à importação em lote. */
+export type SituacaoDeItemNoLote = 'importado' | 'mesclado' | 'recusado';
+
 /** Resumo financeiro por categoria. */
 export interface RelatorioDeCategoria {
   categoryId: string;

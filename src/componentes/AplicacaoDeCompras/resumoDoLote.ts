@@ -1,11 +1,8 @@
 /**
  * Resumo do lote de importação: contagem por situação com texto em PT-BR.
- * Helper puro de leitura do orquestrador — nada toca Firestore nem regra
- * financeira; a fonte dos valores é a união `SituacaoDeItemNoLote`.
+ * Helper puro de leitura do orquestrador - nada toca Firestore nem regra
+ * financeira; a fonte dos valores é a união `SituacaoDeItemNoLote` (global).
  */
-
-/** Situação de um item submetido à importação em lote. */
-export type SituacaoDeItemNoLote = "importado" | "mesclado" | "recusado";
 
 export interface ContagensDoLote {
   importados: number;
