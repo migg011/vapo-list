@@ -239,9 +239,11 @@ describe("detectarSegmentosDeItem - casos de borda", () => {
 });
 
 describe("detectarSegmentosDeItem - desempenho", () => {
-  // Limite generoso (250ms) + aquecimento: o objetivo é pegar regressão de
-  // complexidade (segundos), não variância de máquina em CI (flaky histórico).
-  const LIMITE_MS = 250;
+  // Limite generoso + aquecimento: a operação custa microssegundos, então o
+  // objetivo é pegar regressão de ordem de grandeza (segundos), não variância
+  // de máquina. 250ms já era ~250x a folga e ainda assim apertado para um
+  // runner de CI lento; 1500ms mantém o mesmo poder de detecção sem flakear.
+  const LIMITE_MS = 1500;
 
   it("processa lista longa de varias linhas rapido", () => {
     const lines = Array(50).fill(0).map((_, i) => `arroz${i} ${i + 1}`).join("\n");

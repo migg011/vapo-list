@@ -544,31 +544,43 @@ describe("analisarLista - Estrutura de Retorno", () => {
 // ============================================================================
 
 describe("analisarLista - Performance", () => {
-  it("deve processar 1000 items rapidamente", () => {
-    const largeList = Array(1000)
+  const montarLista = (quantidade: number): string =>
+    Array(quantidade)
       .fill(0)
-      .map((_, i) => `item${i} ${Math.floor(Math.random() * 10)}`)
+      .map((_, i) => `item${i} ${(i % 10) + 1}`)
       .join("\n");
 
-    // O limite de tempo é medido em estado estacionário: o aquecimento compila o
-    // JIT (≈320ms do custo total) e a menor de três amostras é a menos afetada
-    // pela contenção de CPU da máquina. Sem isso o teste oscilava entre 210ms
-    // (máquina livre) e mais de 2s (suíte completa carregada) — flaky de CI.
-    // 1500ms é ~7x o tempo estável isolado (≈210ms): ainda reprova uma
-    // regressão de ordem de grandeza, sem variar com a máquina.
-    analisarLista(largeList); // aquecimento (JIT)
+  /** Menor de N amostras: a menos afetada por contenção de CPU (JIT aquecido antes). */
+  function menorTempoDe(executar: () => void, amostras = 3): number {
     const duracoes: number[] = [];
-    let result = analisarLista(largeList);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < amostras; i++) {
       const inicio = performance.now();
-      result = analisarLista(largeList);
+      executar();
       duracoes.push(performance.now() - inicio);
     }
-    // A menor amostra é a menos afetada pela contenção de CPU da máquina.
-    const menorTempo = Math.min(...duracoes);
+    return Math.min(...duracoes);
+  }
 
-    expect(result.items.length).toBeGreaterThan(0);
-    expect(menorTempo).toBeLessThan(1500); // Menos de 1500ms (apos aquecimento)
+  it("cresce linearmente de 100 para 1000 linhas (complexidade, não velocidade)", () => {
+    // Limiar RELATIVO: 10x mais linhas custando menos de 30x prova custo
+    // linear mesmo num runner 4x mais lento (o absoluto de 1500ms media a
+    // máquina, não o algoritmo — foi o flake de CI).
+    analisarLista(montarLista(100)); // aquecimento (JIT)
+    analisarLista(montarLista(1000));
+
+    const tempoCentena = menorTempoDe(() => analisarLista(montarLista(100)));
+    const tempoMilhar = menorTempoDe(() => analisarLista(montarLista(1000)));
+
+    expect(analisarLista(montarLista(1000)).items.length).toBeGreaterThan(0);
+    // Piso de 0,5ms evita razão explosiva quando o cronômetro resolve grosseiro.
+    expect(tempoMilhar / Math.max(tempoCentena, 0.5)).toBeLessThan(30);
+  });
+
+  it("não estoura um teto absoluto grosseiro em 1000 linhas", () => {
+    // rede de segurança para regressão de ordem de grandeza (segundos)
+    analisarLista(montarLista(1000));
+    const duracao = menorTempoDe(() => analisarLista(montarLista(1000)));
+    expect(duracao).toBeLessThan(5000);
   });
 
   it("deve retornar no máximo O(n) items", () => {
