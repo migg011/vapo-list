@@ -402,7 +402,7 @@ export function useOperacoesDoItem({
         return;
       }
       try {
-        await salvarMapeamentoDeProduto(oldName, trimmedName);
+        await salvarMapeamentoDeProduto({ nomeBruto: oldName, nomeDeExibicao: trimmedName });
         successToast(`Sistema aprendeu o novo nome: ${trimmedName}`);
       } catch (erro) {
         // O item foi renomeado; só o mapeamento do novo nome não foi salvo.

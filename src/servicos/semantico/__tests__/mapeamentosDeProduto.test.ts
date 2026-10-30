@@ -55,13 +55,18 @@ describe("mapeamentos de produto", () => {
   });
 
   it("não grava quando o nome de origem é igual ao de exibição", async () => {
-    await salvarMapeamentoDeProduto("arroz", "arroz");
+    await salvarMapeamentoDeProduto({ nomeBruto: "arroz", nomeDeExibicao: "arroz" });
 
     expect(mockSetDoc).not.toHaveBeenCalled();
   });
 
   it("grava o mapeamento quando os nomes são diferentes", async () => {
-    await salvarMapeamentoDeProduto("arroz tp1", "Arroz Tipo 1", "graos", "Grãos");
+    await salvarMapeamentoDeProduto({
+      nomeBruto: "arroz tp1",
+      nomeDeExibicao: "Arroz Tipo 1",
+      idDaCategoria: "graos",
+      rotuloDaCategoria: "Grãos",
+    });
 
     expect(mockSetDoc).toHaveBeenCalledTimes(1);
   });

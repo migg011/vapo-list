@@ -72,20 +72,28 @@ export async function obterMapeamentoDeProduto(
   }
 }
 
-export async function salvarMapeamentoDeProduto(
-  rawName: string,
-  displayName: string,
-  categoryId?: string,
-  categoryLabel?: string,
-): Promise<void> {
-  if (!rawName || !displayName) return;
-  const chave = gerarChave(rawName);
-  if (chave === gerarChave(displayName)) return;
+/** Configuração única da gravação (§4: objeto tipado em vez de 4 argumentos). */
+export interface DadosDoMapeamentoDeProduto {
+  nomeBruto: string;
+  nomeDeExibicao: string;
+  idDaCategoria?: string;
+  rotuloDaCategoria?: string;
+}
+
+export async function salvarMapeamentoDeProduto({
+  nomeBruto,
+  nomeDeExibicao,
+  idDaCategoria,
+  rotuloDaCategoria,
+}: DadosDoMapeamentoDeProduto): Promise<void> {
+  if (!nomeBruto || !nomeDeExibicao) return;
+  const chave = gerarChave(nomeBruto);
+  if (chave === gerarChave(nomeDeExibicao)) return;
   const ref = mappingRef(chave);
   try {
-    const carga: Record<string, unknown> = { displayName, updatedAt: Date.now() };
-    if (categoryId) carga.categoryId = categoryId;
-    if (categoryLabel) carga.categoryLabel = categoryLabel;
+    const carga: Record<string, unknown> = { displayName: nomeDeExibicao, updatedAt: Date.now() };
+    if (idDaCategoria) carga.categoryId = idDaCategoria;
+    if (rotuloDaCategoria) carga.categoryLabel = rotuloDaCategoria;
     await setDoc(ref, carga);
   } catch (error) {
     console.error("[MapeamentosDeProduto] Falha ao salvar o mapeamento:", ref.path, error);
@@ -97,6 +105,6 @@ export async function salvarMapeamentoDeProduto(
         "  }"
       );
     }
-    throw new ErroDePersistencia(`Falha ao salvar o mapeamento de produto (${rawName}).`, error);
+    throw new ErroDePersistencia(`Falha ao salvar o mapeamento de produto (${nomeBruto}).`, error);
   }
 }

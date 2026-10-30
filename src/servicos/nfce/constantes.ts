@@ -1,6 +1,7 @@
 import { PRECO_MAXIMO, QUANTIDADE_MAXIMA } from "@/constantes/financeiro";
+import { REGEX_DE_HOST_DA_SEFAZ } from "./hostDaSefaz";
 
-export { PRECO_MAXIMO, QUANTIDADE_MAXIMA };
+export { PRECO_MAXIMO, QUANTIDADE_MAXIMA, REGEX_DE_HOST_DA_SEFAZ };
 export const TAMANHO_DA_CHAVE_DE_ACESSO = 44;
 export const ENDPOINT_DA_API = "/api/lookup-nfce";
 
@@ -25,6 +26,3 @@ export const NOMES_DAS_UFS: Record<string, string> = {
   SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe",
   TO: "Tocantins",
 };
-
-export const REGEX_DE_HOST_DA_SEFAZ =
-  /^(?:(?:www|www4|nfce|sistemas|app|sat|sistemas1)\.)*(?:sefaz|fazenda|dfe|sefa|sefaznet)\.([a-z]{2})\.gov\.br$/i;

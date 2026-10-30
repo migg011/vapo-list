@@ -3,10 +3,12 @@ import { SEFAZ_HOST_RE } from "../../../../api/_utils";
 import { REGEX_DE_HOST_DA_SEFAZ } from "../constantes";
 
 /**
- * A api (Vercel Function) não resolve o alias `@/`, então a regex do host
- * da SEFAZ existe em dois arquivos por necessidade de bundling. O que não
- * pode voltar a acontecer é as duas fontes divergirem silenciosamente
- * (a divergência `?` × `*` da fase 5 recusava o portal real de SP).
+ * A regex do host da SEFAZ tem UMA fonte (`nfce/hostDaSefaz.ts`): o cliente
+ * reexporta por `constantes.ts` e a Function importa o mesmo módulo por
+ * caminho relativo (o bundler da Vercel não resolve o alias `@/`). A
+ * comparação abaixo continua valendo como guarda contra alguém voltar a
+ * copiar o literal para `api/_utils.ts` — a divergência `?` × `*` da fase 5
+ * recusava o portal real de SP.
  */
 describe("regex do host da SEFAZ (api e cliente)", () => {
   it("api e cliente usam a MESMA regex (guarda contra divergência)", () => {
