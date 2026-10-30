@@ -48,8 +48,14 @@ export default defineConfig(({ mode: _mode }) => ({
         // fase 10 — referências mortas no mapa só confundem o Rollup) e
         // só os fluxos estáveis entre releases, para preservar o cache
         // dos chunks: firebase separado do vendedor, UI radix juntas.
+        // O SDK do Firebase sai em três chunks porque cada pacote muda em
+        // cadência própria (auth quase nunca; firestore a cada upgrade):
+        // assim um release novo invalida só o pedaço que mudou, e os três
+        // baixam em paralelo.
         manualChunks: {
-          firebase: ["firebase/app", "firebase/firestore", "firebase/auth"],
+          "firebase-app": ["firebase/app"],
+          "firebase-auth": ["firebase/auth"],
+          "firebase-firestore": ["firebase/firestore"],
           vendor: ["react", "react-dom", "react-router-dom"],
           ui: ["@radix-ui/react-dialog", "@radix-ui/react-popover", "@radix-ui/react-select", "@radix-ui/react-slot", "@radix-ui/react-tooltip", "@radix-ui/react-alert-dialog"],
         },
