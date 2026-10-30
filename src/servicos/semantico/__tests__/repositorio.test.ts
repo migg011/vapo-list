@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const { mockGetDoc, mockSetDoc, mockGetDocs } = vi.hoisted(() => ({
+const { mockGetDoc, mockSetDoc } = vi.hoisted(() => ({
   mockGetDoc: vi.fn(),
   mockSetDoc: vi.fn(),
-  mockGetDocs: vi.fn(),
 }));
 
 vi.mock("@/biblioteca/firebase", () => ({
@@ -14,17 +13,10 @@ vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, colecao: string, id: string) => ({ id, path: `${colecao}/${id}` }),
   getDoc: mockGetDoc,
   setDoc: mockSetDoc,
-  getDocs: mockGetDocs,
-  collection: () => ({}),
-  query: () => ({}),
-  where: () => ({}),
-  orderBy: () => ({}),
-  limit: () => ({}),
 }));
 
 import {
   buscarNoFirestore,
-  buscarNoFirestorePorEan,
   atualizarOuInserirNoFirestore,
 } from "../repositorio";
 import { definirBandeira, reiniciarBandeiras } from "../bandeirasDeFuncionalidade";
@@ -55,7 +47,6 @@ describe("repositorio do dicionario semantico", () => {
     limparMetricasSemanticas();
     mockGetDoc.mockReset();
     mockSetDoc.mockReset();
-    mockGetDocs.mockReset();
     mockSetDoc.mockResolvedValue(undefined);
   });
 
@@ -92,42 +83,6 @@ describe("repositorio do dicionario semantico", () => {
 
       expect(encontrada).toBeNull();
       expect(mockGetDoc).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("buscarNoFirestorePorEan", () => {
-    it("devolve a entrada quando a consulta encontra documentos", async () => {
-      const esperada = entrada();
-      mockGetDocs.mockResolvedValue({ empty: false, docs: [{ data: () => esperada }] });
-
-      const encontrada = await buscarNoFirestorePorEan("7891000315507");
-
-      expect(encontrada?.categoryId).toBe("graos");
-    });
-
-    it("devolve nulo quando a consulta nao encontra documentos", async () => {
-      mockGetDocs.mockResolvedValue({ empty: true, docs: [] });
-
-      const encontrada = await buscarNoFirestorePorEan("0000000000000");
-
-      expect(encontrada).toBeNull();
-    });
-
-    it("rejeita com ErroDePersistencia quando a consulta falha", async () => {
-      // A falha de leitura não pode virar "não existe": o domínio precisa
-      // distinguir o dicionário vazio da consulta que não deu certo (§6).
-      mockGetDocs.mockRejectedValue(new Error("rede indisponivel"));
-
-      await expect(buscarNoFirestorePorEan("7891000315507")).rejects.toThrow(ErroDePersistencia);
-    });
-
-    it("nao consulta o Firestore com a funcionalidade desligada", async () => {
-      definirBandeira("HABILITAR_DICIONARIO_NO_FIRESTORE", false);
-
-      const encontrada = await buscarNoFirestorePorEan("7891000315507");
-
-      expect(encontrada).toBeNull();
-      expect(mockGetDocs).not.toHaveBeenCalled();
     });
   });
 

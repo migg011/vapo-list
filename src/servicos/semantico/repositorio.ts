@@ -1,5 +1,5 @@
 import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
-import { doc, getDoc, setDoc, getDocs, collection, query, where, limit as fbLimit } from "@/servicos/persistencia/firestore";
+import { doc, getDoc, setDoc } from "@/servicos/persistencia/firestore";
 import { obterFirestore } from "@/biblioteca/firebase";
 import type { EntradaDoDicionarioSemantico } from "./tipos";
 import { funcionalidadeEstaAtiva } from "./bandeirasDeFuncionalidade";
@@ -35,19 +35,6 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
     // A falha nao pode virar "nao existe": o dominio precisa distinguir o
     // dicionario vazio da consulta que nao deu certo.
     throw new ErroDePersistencia(`Falha ao consultar o dicionário semântico (${fingerprint}).`, err);
-  }
-}
-
-export async function buscarNoFirestorePorEan(ean: string): Promise<EntradaDoDicionarioSemantico | null> {
-  if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return null;
-  try {
-    const q = query(collection(obterFirestore(), COLECAO_DICIONARIO_SEMANTICO), where("eans", "array-contains", ean), fbLimit(1));
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
-    return snap.docs[0].data() as EntradaDoDicionarioSemantico;
-  } catch (err) {
-    registrarMetricaSemantica("firestore:consulta:ean:erro", { ean, error: String(err) });
-    throw new ErroDePersistencia(`Falha ao consultar o dicionário semântico pelo EAN ${ean}.`, err);
   }
 }
 

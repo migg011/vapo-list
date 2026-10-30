@@ -48,13 +48,10 @@ export function registrarMetricaSemantica(
   if (evento === "firestore:bloqueio:limite") escritasEvitadas++;
 }
 
-// As consultas por EAN (`consulta:ean:*`) são outra via de busca: sem a
-// exclusão, elas entravam no denominador sem acerto correspondente no
-// numerador, diluindo a taxa da via semântica.
+// As consultas semânticas são as da via por nome (`consulta:*`). O filtro
+// deixou de excluir `consulta:ean:*` quando a via do EAN foi removida.
 function filtrarConsultasSemanticas(): typeof metricas {
-  return metricas.filter(
-    (m) => m.evento.startsWith("consulta:") && !m.evento.startsWith("consulta:ean:"),
-  );
+  return metricas.filter((m) => m.evento.startsWith("consulta:"));
 }
 
 export function obterTaxaDeAcertoSemantico(): number {
