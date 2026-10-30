@@ -1,6 +1,5 @@
 import { writeBatch, type Firestore, type DocumentReference, type FieldValue } from '@/servicos/persistencia/firestore';
-
-const LIMITE_DE_LOTE = 500;
+import { LIMITE_DE_OPERACOES_POR_LOTE } from '@/servicos/persistencia/limites';
 
 /**
  * Operação de um lote atômico. União discriminada por `tipo`: set/update
@@ -22,8 +21,8 @@ export async function executarLoteEmPartes(
   db: Firestore,
   operacoes: OperacaoDeLote[],
 ): Promise<void> {
-  for (let i = 0; i < operacoes.length; i += LIMITE_DE_LOTE) {
-    const parte = operacoes.slice(i, i + LIMITE_DE_LOTE);
+  for (let i = 0; i < operacoes.length; i += LIMITE_DE_OPERACOES_POR_LOTE) {
+    const parte = operacoes.slice(i, i + LIMITE_DE_OPERACOES_POR_LOTE);
     const batch = writeBatch(db);
     for (const operacao of parte) {
       switch (operacao.tipo) {

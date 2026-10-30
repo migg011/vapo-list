@@ -1,10 +1,9 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO } from "@/servicos/persistencia/caminhos";
+import { LIMITE_DE_OPERACOES_POR_LOTE } from "@/servicos/persistencia/limites";
 
 const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO] as const;
-
-const LIMITE_DE_LOTE = 500;
 
 async function excluirSubcolecaoEmLotes(
   idDaSala: string,
@@ -21,14 +20,14 @@ async function excluirSubcolecaoEmLotes(
     let quantidade = 0;
 
     for (const docSnap of snap.docs) {
-      if (quantidade >= LIMITE_DE_LOTE) break;
+      if (quantidade >= LIMITE_DE_OPERACOES_POR_LOTE) break;
       batch.delete(docSnap.ref);
       quantidade++;
     }
 
     await batch.commit();
 
-    if (quantidade < LIMITE_DE_LOTE) return;
+    if (quantidade < LIMITE_DE_OPERACOES_POR_LOTE) return;
   }
 }
 

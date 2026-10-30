@@ -12,6 +12,7 @@ import type { EntradaDeLoteEnfileirada, OperacaoDeEscrita } from './tipos';
 import type { ResultadoDaReconciliacao } from './reconciliacao';
 import { calcularHashDeIntegridade } from './integridade';
 import { ErroDeValidacao } from '@/servicos/erros/erros';
+import { LIMITE_DE_OPERACOES_POR_LOTE } from '@/servicos/persistencia/limites';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 let running = false;
@@ -19,7 +20,6 @@ let pollingTimer: ReturnType<typeof setTimeout> | null = null;
 const POLL_INTERVAL_MS = 3000;
 const MAX_CONCURRENT = 5;
 const DEAD_LETTER_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
-const BATCH_CHUNK_SIZE = 500;
 
 /**
  * Valida o lote lido da fila — o IndexedDB é entrada externa, então o payload
@@ -50,8 +50,8 @@ export function validarEntradasDeLote(dados: unknown): EntradaDeLoteEnfileirada[
 
 async function commitBatchChunked(entries: EntradaDeLoteEnfileirada[]): Promise<void> {
   if (!db) return;
-  for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
-    const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
+  for (let i = 0; i < entries.length; i += LIMITE_DE_OPERACOES_POR_LOTE) {
+    const chunk = entries.slice(i, i + LIMITE_DE_OPERACOES_POR_LOTE);
     const batch = writeBatch(db);
     for (const entry of chunk) {
       const segments = parsePath(entry.path);
