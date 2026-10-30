@@ -3,6 +3,7 @@ import { inferirValoresFinanceiros } from "@/servicos/financeiro/invariantes";
 import { coletarCandidatosSemanticos, anexarSituacaoSemantica } from "@/servicos/semantico/preparacao";
 import type { CandidatoSemantico } from "@/servicos/semantico/preparacao";
 import type { SituacaoSemantica } from "@/servicos/semantico/preparacao";
+import { PADRAO_DE_PRECO, extrairTodosOsPrecos, valorDoTokenDePreco } from "./precos";
 
 export interface ItemAnalisado {
   name: string;
@@ -56,8 +57,6 @@ const PALAVRAS_DE_UNIDADE_TECNICA = new Set([
   "g", "kg", "mg", "ml", "l", "lt", "lts", "%",
   "litro", "litros", "grama", "gramas",
 ]);
-
-export const PADRAO_DE_PRECO = /(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+)[.,]\d{2})\b/g;
 
 function limparMarcadoresVisuais(line: string): string {
   return line
@@ -117,34 +116,17 @@ function sanitizarNome(name: string): string {
     .trim();
 }
 
-function normalizarMoeda(value: string): string {
-  if (value.includes(",")) {
-    return value.replace(/\./g, "").replace(",", ".");
-  }
-  const parts = value.split(".");
-  if (parts.length === 2 && parts[1].length <= 2 && parts[1].length > 0) {
-    return value;
-  }
-  return value.replace(/\./g, "");
-}
-
 function extrairPreco(tokens: string[]): { price: number | undefined; remaining: string[] } {
   const remaining: string[] = [];
   let price: number | undefined;
   let priceIndex = -1;
 
   for (let i = tokens.length - 1; i >= 0; i--) {
-    const raw = tokens[i].replace(/^[Rr]\$\s*/, "").trim();
-    const normalized = normalizarMoeda(raw);
-    const num = parseFloat(normalized);
-
-    if (!isNaN(num) && normalized.includes(".")) {
-      const decimalPart = normalized.split(".")[1];
-      if (decimalPart && decimalPart.length === 2 && num >= 0) {
-        price = num;
-        priceIndex = i;
-        break;
-      }
+    const valor = valorDoTokenDePreco(tokens[i]);
+    if (valor !== undefined) {
+      price = valor;
+      priceIndex = i;
+      break;
     }
   }
 
@@ -156,22 +138,6 @@ function extrairPreco(tokens: string[]): { price: number | undefined; remaining:
   }
 
   return { price, remaining };
-}
-
-function extrairTodosOsPrecos(tokens: string[]): number[] {
-  const prices: number[] = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const raw = tokens[i].replace(/^[Rr]\$\s*/, "").trim();
-    const normalized = normalizarMoeda(raw);
-    const num = parseFloat(normalized);
-    if (!isNaN(num) && normalized.includes(".")) {
-      const decimalPart = normalized.split(".")[1];
-      if (decimalPart && decimalPart.length === 2 && num >= 0) {
-        prices.push(num);
-      }
-    }
-  }
-  return prices;
 }
 
 function ehSufixoDeQuantidadeCurto(token: string): boolean {

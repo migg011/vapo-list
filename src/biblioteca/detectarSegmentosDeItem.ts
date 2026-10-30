@@ -1,4 +1,5 @@
-import { analisarLista, PADRAO_DE_PRECO, type ItemAnalisado } from "./analisarListaDeCompras";
+import { analisarLista, type ItemAnalisado } from "./analisarListaDeCompras";
+import { encontrarPrecos } from "./precos";
 
 export interface SegmentoDeItem {
   raw: string;
@@ -14,21 +15,6 @@ interface ResultadoDaSegmentacao {
 const PALAVRAS_DE_PONTE = new Set(["em", "de", "do", "da", "dos", "das", "e", "ou", "para", "por", "com", "sem"]);
 
 const UNIDADES_TECNICAS = new Set(["g", "kg", "mg", "ml", "l", "lt", "lts", "%"]);
-
-function encontrarPrecos(text: string): Array<{ value: number; index: number; end: number; raw: string }> {
-  const results: Array<{ value: number; index: number; end: number; raw: string }> = [];
-  let match: RegExpExecArray | null;
-  PADRAO_DE_PRECO.lastIndex = 0;
-  while ((match = PADRAO_DE_PRECO.exec(text)) !== null) {
-    const raw = match[1];
-    const normalized = raw.replace(",", ".");
-    const value = parseFloat(normalized);
-    if (!isNaN(value) && value > 0 && value <= 99999) {
-      results.push({ value, index: match.index, end: match.index + match[0].length, raw });
-    }
-  }
-  return results;
-}
 
 function ehContextoTecnico(tokens: string[], numIndex: number): boolean {
   const token = tokens[numIndex] || "";
@@ -56,11 +42,11 @@ function segmentarPorPrecos(text: string): string[] {
 
   for (let i = 0; i < prices.length; i++) {
     const price = prices[i];
-    const segment = text.slice(cursor, price.end).trim();
+    const segment = text.slice(cursor, price.fim).trim();
     if (segment.length > 0) {
       segments.push(segment);
     }
-    cursor = price.end;
+    cursor = price.fim;
   }
 
   const remainder = text.slice(cursor).trim();
