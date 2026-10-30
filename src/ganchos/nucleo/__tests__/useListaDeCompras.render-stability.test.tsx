@@ -40,8 +40,8 @@ vi.mock("@/ganchos/nucleo/useGestaoDaSala", () => ({ useGestaoDaSala: () => room
 vi.mock("@/ganchos/nucleo/usePosseDaSala", () => ({
   usePosseDaSala: () => ({ ehDono: true, estaApagando: false, apagarSala: mocks.apagarSala }),
 }));
-vi.mock("@/ganchos/ui/useFeedback", () => ({
-  useFeedback: () => ({ estaOnline: true }),
+vi.mock("@/contextos/ContextoDeAvisoSuperior", () => ({
+  useAvisoSuperior: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
 }));
 vi.mock("@/servicos/foraLinha/reproducao", () => ({
   iniciarAgendadorDeReproducao: mocks.iniciarAgendadorDeReproducao,

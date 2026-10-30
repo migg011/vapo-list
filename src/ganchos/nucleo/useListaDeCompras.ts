@@ -10,7 +10,8 @@ import { useOperacoesDoItem } from "../itens/useOperacoesDoItem";
 import { useGestaoDeCategorias } from "../itens/useGestaoDeCategorias";
 import { useGestaoDoHistorico } from "../modelos/useGestaoDoHistorico";
 import { useEstatisticasDaLista } from "../calculados/useEstatisticasDaLista";
-import { useFeedback } from "../ui/useFeedback";
+import { useEstaOnline } from "../ui/useEstaOnline";
+import { useAvisosDeConexao } from "../ui/useAvisosDeConexao";
 import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/servicos/foraLinha/reproducao";
 import {
@@ -29,7 +30,8 @@ interface OpcoesDaListaDeCompras {
 
 export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const { onError, onSuccess, onSessionEnd } = options || {};
-  const { estaOnline } = useFeedback();
+  const estaOnline = useEstaOnline();
+  useAvisosDeConexao();
   const { uid } = useAutenticacao();
   const { nomeDeExibicao, definirNomeDeExibicao } = useNomeDeExibicao();
 
