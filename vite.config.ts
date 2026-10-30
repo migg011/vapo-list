@@ -20,6 +20,15 @@ export default defineConfig(({ mode: _mode }) => ({
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         skipWaiting: true,
         clientsClaim: true,
+        // O PDF (jspdf + html2canvas + dompurify, ~655 kB) só é usado quando
+        // o usuário exporta um mês: sai do precache de instalação e passa a
+        // ser baixado sob demanda. Trade-off aceito: exportar PDF offline
+        // exige um uso online antes (o resto do app segue offline-first).
+        globIgnores: [
+          "**/exportacao-*.js",
+          "**/html2canvas*.js",
+          "**/purify*.js",
+        ],
       },
       cleanupOutdatedCaches: true,
       manifest: {
