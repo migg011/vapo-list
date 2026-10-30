@@ -113,7 +113,7 @@ export async function reprocessarParaPendente(): Promise<number> {
     const store = tx.objectStore(STORE_NAME);
     const index = store.index('status');
     const req = index.openCursor('processing');
-    let count = 0;
+    let contagem = 0;
     req.onsuccess = () => {
       const cursor = req.result;
       if (cursor) {
@@ -121,11 +121,11 @@ export async function reprocessarParaPendente(): Promise<number> {
         op.status = 'pending';
         op.lastError = 'reset_after_restart';
         cursor.update(op);
-        count++;
+        contagem++;
         cursor.continue();
       }
     };
-    tx.oncomplete = () => resolve(count);
+    tx.oncomplete = () => resolve(contagem);
     tx.onerror = () => reject(tx.error);
   });
 }
@@ -149,19 +149,19 @@ export async function removerEscritasMortasMaisAntigasQue(ageMs: number): Promis
     const index = store.index('status');
     const req = index.openCursor('dead');
     const cutoff = Date.now() - ageMs;
-    let count = 0;
+    let contagem = 0;
     req.onsuccess = () => {
       const cursor = req.result;
       if (cursor) {
         const op = cursor.value as OperacaoDeEscrita;
         if (op.createdAt < cutoff) {
           cursor.delete();
-          count++;
+          contagem++;
         }
         cursor.continue();
       }
     };
-    tx.oncomplete = () => resolve(count);
+    tx.oncomplete = () => resolve(contagem);
     tx.onerror = () => reject(tx.error);
   });
 }

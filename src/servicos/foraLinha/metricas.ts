@@ -204,9 +204,9 @@ export function obterMetricasDeEscrita(): InstantaneoDeMetricasDeEscrita {
 
 export function obterEventosDeEscritaRecentes(limit = 50): ReadonlyArray<EventoDeEscrita> {
   descarregarMetricasDeEscrita();
-  const count = Math.min(limit, ringSize);
+  const quantidade = Math.min(limit, ringSize);
   const result: EventoDeEscrita[] = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < quantidade; i++) {
     const event = ring[(ringHead + i) % MAX_EVENTS];
     if (event) result.push(event);
   }
