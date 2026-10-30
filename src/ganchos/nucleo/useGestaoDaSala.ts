@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
 import { db, auth } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
-import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
@@ -52,19 +52,10 @@ export function useGestaoDaSala(
     let isMounted = true;
 
     const init = async () => {
-      try {
-        const stored = localStorage.getItem("sharedListId");
-        if (isMounted) {
-          setSharedListId(stored ?? null);
-        }
-      } catch (erro) {
-        registrarDegradacao({
-          modulo: "GestaoDaSala",
-          mensagem: "Falha ao ler a sala salva no armazenamento local.",
-          causa: erro,
-        });
-      } finally {
-        if (isMounted) setIsInitializing(false);
+      const stored = armazenamento.lerTexto("sharedListId");
+      if (isMounted) {
+        setSharedListId(stored ?? null);
+        setIsInitializing(false);
       }
     };
 
@@ -106,7 +97,7 @@ export function useGestaoDaSala(
     // Sessão local SOMENTE após a confirmação do lote pelo servidor.
     await batch.commit();
 
-    localStorage.setItem("sharedListId", listId);
+    armazenamento.gravarTexto("sharedListId", listId);
     setSharedListId(listId);
     onRoomCreated?.(listId);
     return listId;
@@ -144,14 +135,14 @@ export function useGestaoDaSala(
       throw new Error("Lista não encontrada");
     }
 
-    localStorage.setItem("sharedListId", trimmed);
+    armazenamento.gravarTexto("sharedListId", trimmed);
     setSharedListId(trimmed);
     onRoomJoined?.(trimmed);
     return trimmed;
   }, [uid, displayName, onRoomJoined]);
 
   const sairDaSala = useCallback(() => {
-    localStorage.removeItem("sharedListId");
+    armazenamento.removerTexto("sharedListId");
     setSharedListId(null);
     onRoomLeft?.();
   }, [onRoomLeft]);

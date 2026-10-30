@@ -5,6 +5,7 @@ import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS } from "@/servicos/persistencia/caminhos";
 import { excluirSalaEmCascata } from "@/servicos/salas/limpezaDaSala";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 export function usePosseDaSala(
   idDaSala: string | null,
@@ -17,7 +18,7 @@ export function usePosseDaSala(
   const ehDono = Boolean(currentUserId && roomOwnerId && currentUserId === roomOwnerId);
 
   const sairDaSala = useCallback(() => {
-    localStorage.removeItem("sharedListId");
+    armazenamento.removerTexto("sharedListId");
   }, []);
 
   const verifyOwnership = useCallback(async (): Promise<boolean> => {
@@ -55,7 +56,7 @@ export function usePosseDaSala(
         console.error("[PosseDaSala] Falha ao excluir a sala:", result.erro);
         return false;
       }
-      localStorage.removeItem("sharedListId");
+      armazenamento.removerTexto("sharedListId");
       return true;
     } finally {
       deletingRef.current = false;

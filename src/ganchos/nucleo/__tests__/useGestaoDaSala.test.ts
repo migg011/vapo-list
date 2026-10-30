@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useGestaoDaSala } from "../useGestaoDaSala";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 /* ────────────────────────── Mocks ────────────────────────── */
 
@@ -37,12 +38,14 @@ function trackOrder() {
     set: vi.fn(() => { order.push("batch.set"); }),
     commit: vi.fn().mockImplementation(async () => { order.push("batch.commit"); }),
   }));
-  // localStorage pode ser o polyfill do setup (objeto plano) — espiona a instância
-  const storage = globalThis.localStorage as Storage;
-  const originalSetItem = storage.setItem.bind(storage);
-  const spy = vi.spyOn(storage, "setItem").mockImplementation((key, value) => {
+  // Espiona a FRONTEIRA de armazenamento, não o objeto global: qual
+  // `localStorage` o ambiente instala (jsdom, polyfill do setup, experimental
+  // do Node) variou entre a máquina local e o CI, e o espião na instância
+  // deixava de ver a escrita lá.
+  const gravarOriginal = armazenamento.gravarTexto.bind(armazenamento);
+  const spy = vi.spyOn(armazenamento, "gravarTexto").mockImplementation((key, value) => {
     order.push(`localStorage.${key}`);
-    originalSetItem(key, value);
+    gravarOriginal(key, value);
   });
   return { order, spy };
 }
@@ -124,7 +127,7 @@ describe("useGestaoDaSala — criarSala (atomicidade)", () => {
     expect(mockSetDoc).not.toHaveBeenCalled();
     expect(mockWriteBatch).toHaveBeenCalledTimes(1);
     // A sessão NÃO foi persistida — consistência cliente/servidor preservada
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(onRoomCreated).not.toHaveBeenCalled();
     expect(result.current.idDaSala).toBeNull();
   });
@@ -143,7 +146,7 @@ describe("useGestaoDaSala — criarSala (atomicidade)", () => {
     ).rejects.toThrow();
 
     expect(mockSetDoc).not.toHaveBeenCalled();
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
   });
 });
@@ -174,7 +177,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     expect(participantRef._path).toEqual(["salas", "ABCD-EFGH", "participantes", "user-2"]);
     expect(participantData).toMatchObject({ uid: "user-2", name: "Bia" });
 
-    expect(localStorage.getItem("sharedListId")).toBe("ABCD-EFGH");
+    expect(armazenamento.lerTexto("sharedListId")).toBe("ABCD-EFGH");
     expect(onRoomJoined).toHaveBeenCalledWith("ABCD-EFGH");
     expect(result.current.idDaSala).toBe("ABCD-EFGH");
   });
@@ -190,7 +193,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     ).rejects.toThrow("Lista não encontrada");
 
     expect(mockSetDoc).not.toHaveBeenCalled();
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
   });
 
@@ -210,7 +213,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     ).rejects.toThrow("Lista não encontrada");
 
     // Sessão NÃO persiste — a navegação não acontece
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
   });
 
@@ -226,7 +229,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
       act(async () => { await result.current.entrarNaSala("ABCD-EFGH"); }),
     ).rejects.toThrow("Lista não encontrada");
 
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
   });
 
   it("falha de permissão ao gravar o participante é PROPAGADA (não engolida)", async () => {
@@ -241,7 +244,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     ).rejects.toThrow("Missing or insufficient permissions");
 
     // Sem confirmação → sem sessão local
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
   });
 
@@ -260,7 +263,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     });
 
     expect(joined).toBe("ABCD-EFGH");
-    expect(localStorage.getItem("sharedListId")).toBe("ABCD-EFGH");
+    expect(armazenamento.lerTexto("sharedListId")).toBe("ABCD-EFGH");
     expect(result.current.idDaSala).toBe("ABCD-EFGH");
   });
 });

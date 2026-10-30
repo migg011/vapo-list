@@ -17,6 +17,7 @@ import type {
   ResultadoDoRegistroDaNfce,
 } from "./tiposDoRegistro";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 const STORAGE_PREFIX = "vapo_nfce_registry:";
 const BATCH_PREFIX = "vapo_nfce_batch:";
@@ -31,7 +32,7 @@ function batchKey(roomId: string): string {
 
 function loadRegistry(roomId: string): Record<string, DocumentoDaNfce> {
   try {
-    const raw = localStorage.getItem(registryKey(roomId));
+    const raw = armazenamento.lerTexto(registryKey(roomId));
     if (!raw) return {};
     return JSON.parse(raw) as Record<string, DocumentoDaNfce>;
   } catch (erro) {
@@ -44,7 +45,7 @@ function loadRegistry(roomId: string): Record<string, DocumentoDaNfce> {
       causa: erro,
     });
     try {
-      localStorage.removeItem(registryKey(roomId));
+      armazenamento.removerTexto(registryKey(roomId));
     } catch (erroDaRemocao) {
       registrarDegradacao({
         modulo: "NFCeRegistry",
@@ -59,7 +60,7 @@ function loadRegistry(roomId: string): Record<string, DocumentoDaNfce> {
 
 function saveRegistry(roomId: string, data: Record<string, DocumentoDaNfce>): void {
   try {
-    localStorage.setItem(registryKey(roomId), JSON.stringify(data));
+    armazenamento.gravarTexto(registryKey(roomId), JSON.stringify(data));
   } catch (erro) {
     registrarDegradacao({
       modulo: "NFCeRegistry",
@@ -72,7 +73,7 @@ function saveRegistry(roomId: string, data: Record<string, DocumentoDaNfce>): vo
 
 function loadBatches(roomId: string): Record<string, LoteDeImportacaoDaNfce> {
   try {
-    const raw = localStorage.getItem(batchKey(roomId));
+    const raw = armazenamento.lerTexto(batchKey(roomId));
     if (!raw) return {};
     return JSON.parse(raw) as Record<string, LoteDeImportacaoDaNfce>;
   } catch (erro) {
@@ -82,7 +83,7 @@ function loadBatches(roomId: string): Record<string, LoteDeImportacaoDaNfce> {
       causa: erro,
     });
     try {
-      localStorage.removeItem(batchKey(roomId));
+      armazenamento.removerTexto(batchKey(roomId));
     } catch (erroDaRemocao) {
       registrarDegradacao({
         modulo: "NFCeRegistry",
@@ -97,7 +98,7 @@ function loadBatches(roomId: string): Record<string, LoteDeImportacaoDaNfce> {
 
 function saveBatches(roomId: string, data: Record<string, LoteDeImportacaoDaNfce>): void {
   try {
-    localStorage.setItem(batchKey(roomId), JSON.stringify(data));
+    armazenamento.gravarTexto(batchKey(roomId), JSON.stringify(data));
   } catch (erro) {
     registrarDegradacao({
       modulo: "NFCeRegistry",

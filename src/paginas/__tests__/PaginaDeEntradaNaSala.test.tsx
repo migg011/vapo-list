@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import { PaginaDeEntradaNaSala } from "../PaginaDeEntradaNaSala";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 /* ────────────────────────── Mocks ────────────────────────── */
 
@@ -127,7 +128,7 @@ describe("PaginaDeEntradaNaSala — fluxo determinístico sem timers", () => {
       expect(screen.getByText("Sala não encontrada")).toBeInTheDocument(),
     );
     expect(mockNavigate).toHaveBeenCalledWith("/");
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
   });
 
   it("erro de rede/offline → estado de erro específico, sem navegar", async () => {
@@ -152,7 +153,7 @@ describe("PaginaDeEntradaNaSala — fluxo determinístico sem timers", () => {
       expect(screen.getByText("Erro ao conectar")).toBeInTheDocument(),
     );
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(localStorage.getItem("sharedListId")).toBeNull();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
   });
 
   it("retry após erro re-executa o join (participante confirmado agora → navega)", async () => {

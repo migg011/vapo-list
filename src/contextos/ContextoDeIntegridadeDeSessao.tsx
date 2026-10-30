@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useCallback, useRef, useState, useMemo } from "react";
+import { armazenamento } from "@/utilitarios/armazenamento";
 
 export type MotivoDeFimDeSessao = "owner_deleted" | "not_found";
 
@@ -24,7 +25,7 @@ export function ProvedorDeIntegridadeDeSessao({ children }: { children: React.Re
   const cancelledRef = useRef<{ current: boolean } | null>(null);
 
   const clearSessionData = useCallback(() => {
-    localStorage.removeItem("sharedListId");
+    armazenamento.removerTexto("sharedListId");
   }, []);
 
   const endSession = useCallback((reason: MotivoDeFimDeSessao) => {
