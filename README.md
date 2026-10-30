@@ -49,7 +49,7 @@ npm run dev                   # http://localhost:8080
 |---|---|
 | `npm run dev` | servidor de desenvolvimento (gera a versão no build) |
 | `npm run build` | build de produção |
-| `npm run test` | suíte completa (65 arquivos, 1.151 testes) |
+| `npm run test` | suíte completa (71 arquivos, 1.211 testes) |
 | `npm run test:watch` | suíte em modo watch |
 | `npm run lint` | ESLint (sem `any`, com a regra de imports restritos) |
 | `npm run typecheck` | `tsc` no modo estrito |
@@ -127,8 +127,8 @@ pulada e registrada, as demais linhas continuam.
 ## Testes
 
 ```bash
-npm run test          # 65 arquivos, 1.151 testes
-npm run validar:regras # 9 testes de rule no Firestore emulator
+npm run test          # 71 arquivos, 1.211 testes
+npm run validar:regras # 11 testes de rule no Firestore emulator
 ```
 
 A suíte cobre as invariantes do domínio: fila offline, reconciliação

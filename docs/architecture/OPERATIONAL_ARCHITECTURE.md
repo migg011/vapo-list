@@ -198,7 +198,7 @@ São dois registros de propósito: domínios distintos, com funções distintas
 
 | O que | Onde |
 |---|---|
-| Suíte do domínio | `src/**/__tests__/` — 65 arquivos, 1.151 testes |
+| Suíte do domínio | `src/**/__tests__/` — 71 arquivos, 1.211 testes |
 | Regras do Firestore | `servicos/persistencia/__tests__/regrasDaJanela.test.ts` — roda no emulator |
 | Migração do schema | `servicos/persistencia/__tests__/traducao.test.ts` |
 
