@@ -8,9 +8,10 @@ import { desenfileirarProxima, concluirEscrita, falharEscrita, obterQuantidadeDe
 import { reprocessarParaPendente, obterEstatisticasDaFila, removerEscritasMortasMaisAntigasQue, contarEscritasMortas } from './armazenamento';
 import { desserializarParaFirestore } from './serializador';
 import { detectarEReconciliar, definirEstadoDeSincronizacao } from './reconciliacao';
-import type { OperacaoDeEscrita } from './tipos';
+import type { EntradaDeLoteEnfileirada, OperacaoDeEscrita } from './tipos';
 import type { ResultadoDaReconciliacao } from './reconciliacao';
 import { calcularHashDeIntegridade } from './integridade';
+import { ErroDeValidacao } from '@/servicos/erros/erros';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 let running = false;
@@ -20,9 +21,34 @@ const MAX_CONCURRENT = 5;
 const DEAD_LETTER_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
 const BATCH_CHUNK_SIZE = 500;
 
-type BatchEntry = { type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> };
+/**
+ * Valida o lote lido da fila — o IndexedDB é entrada externa, então o payload
+ * é conferido antes de virar writeBatch. Sem isso, uma entrada malformada era
+ * ignorada em silêncio (ou aplicada pela metade) no replay.
+ */
+export function validarEntradasDeLote(dados: unknown): EntradaDeLoteEnfileirada[] {
+  if (!Array.isArray(dados)) {
+    throw new ErroDeValidacao('O lote enfileirado não é uma lista de operações.');
+  }
+  return dados.map((entrada, indice) => {
+    if (typeof entrada !== 'object' || entrada === null) {
+      throw new ErroDeValidacao(`A entrada ${indice} do lote não é um objeto.`);
+    }
+    const { type, path, data } = entrada as Record<string, unknown>;
+    if (type !== 'set' && type !== 'update' && type !== 'delete') {
+      throw new ErroDeValidacao(`A entrada ${indice} do lote tem um tipo de operação inválido.`);
+    }
+    if (typeof path !== 'string' || path.length === 0) {
+      throw new ErroDeValidacao(`A entrada ${indice} do lote não tem caminho.`);
+    }
+    if (data !== undefined && (typeof data !== 'object' || data === null || Array.isArray(data))) {
+      throw new ErroDeValidacao(`Os dados da entrada ${indice} do lote não são um mapa de campos.`);
+    }
+    return { type, path, data: data as Record<string, unknown> | undefined };
+  });
+}
 
-async function commitBatchChunked(entries: BatchEntry[]): Promise<void> {
+async function commitBatchChunked(entries: EntradaDeLoteEnfileirada[]): Promise<void> {
   if (!db) return;
   for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
     const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
@@ -157,8 +183,11 @@ async function replayOperation(op: OperacaoDeEscrita): Promise<void> {
       }
     }
 
+    const entradasDoLote =
+      op.operation === 'writeBatch' ? validarEntradasDeLote(op.data) : [];
+
     if (funcionalidadeOfflineEstaAtiva('HABILITAR_RECONCILIACAO') && op.operation === 'writeBatch') {
-      const entries = op.data as Array<{ type: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> }>;
+      const entries = entradasDoLote;
       const results = await Promise.all(entries.map(entry => {
         const fields = entry.data ? Object.keys(entry.data) : [];
         const av = entry.data?.authorityVersion as number | undefined;
@@ -223,8 +252,7 @@ async function replayOperation(op: OperacaoDeEscrita): Promise<void> {
         break;
       }
       case 'writeBatch': {
-        const entries = op.data as BatchEntry[];
-        await commitBatchChunked(entries);
+        await commitBatchChunked(entradasDoLote);
         break;
       }
     }

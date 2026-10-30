@@ -2,11 +2,21 @@ import { writeBatch, type Firestore, type DocumentReference, type FieldValue } f
 
 const LIMITE_DE_LOTE = 500;
 
-export interface OperacaoDeLote {
-  tipo: 'set' | 'update' | 'delete';
-  referencia: DocumentReference;
-  dados?: Record<string, unknown>;
-}
+/**
+ * Operação de um lote atômico. União discriminada por `tipo`: set/update
+ * exigem payload, delete não o aceita — o compilador impede um delete com
+ * dados e um update sem eles.
+ */
+export type OperacaoDeLote =
+  | {
+      tipo: 'set' | 'update';
+      referencia: DocumentReference;
+      dados: Record<string, unknown>;
+    }
+  | {
+      tipo: 'delete';
+      referencia: DocumentReference;
+    };
 
 export async function executarLoteEmPartes(
   db: Firestore,
@@ -18,10 +28,10 @@ export async function executarLoteEmPartes(
     for (const operacao of parte) {
       switch (operacao.tipo) {
         case 'set':
-          batch.set(operacao.referencia, operacao.dados!);
+          batch.set(operacao.referencia, operacao.dados);
           break;
         case 'update':
-          batch.update(operacao.referencia, operacao.dados! as Record<string, FieldValue>);
+          batch.update(operacao.referencia, operacao.dados as Record<string, FieldValue>);
           break;
         case 'delete':
           batch.delete(operacao.referencia);

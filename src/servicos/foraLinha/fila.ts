@@ -1,4 +1,9 @@
-import type { OperacaoDeEscrita, PrioridadeDeOperacaoDeEscrita, TipoDeOperacaoDeEscrita } from './tipos';
+import type {
+  DadosDeEscrita,
+  OperacaoDeEscrita,
+  PrioridadeDeOperacaoDeEscrita,
+  TipoDeOperacaoDeEscrita,
+} from './tipos';
 import { registrarEventoDeEscrita } from './metricas';
 import { funcionalidadeOfflineEstaAtiva } from './bandeirasDeFuncionalidade';
 import { MARCADOR_DE_INCREMENTO } from './serializador';
@@ -34,7 +39,7 @@ function priorityValue(p: PrioridadeDeOperacaoDeEscrita): number {
   }
 }
 
-function sumIncrementDeltas(dataA: unknown, dataB: unknown): unknown {
+function sumIncrementDeltas(dataA: DadosDeEscrita, dataB: DadosDeEscrita): DadosDeEscrita {
   if (typeof dataA !== 'object' || typeof dataB !== 'object' || !dataA || !dataB) return dataB;
   const a = dataA as Record<string, unknown>;
   const b = dataB as Record<string, unknown>;
@@ -58,7 +63,7 @@ function sumIncrementDeltas(dataA: unknown, dataB: unknown): unknown {
  * Diferente de sumIncrementDeltas, campos presentes APENAS no payload anterior
  * não são descartados.
  */
-function mergeUpdatePayloads(existingData: unknown, nextData: unknown): unknown {
+function mergeUpdatePayloads(existingData: DadosDeEscrita, nextData: DadosDeEscrita): DadosDeEscrita {
   if (typeof existingData !== 'object' || existingData === null) return nextData;
   if (typeof nextData !== 'object' || nextData === null) return existingData;
   const a = existingData as Record<string, unknown>;
@@ -80,7 +85,7 @@ function mergeUpdatePayloads(existingData: unknown, nextData: unknown): unknown 
 export async function enfileirarEscrita(
   path: string,
   operation: TipoDeOperacaoDeEscrita,
-  data: unknown,
+  data: DadosDeEscrita,
   options?: {
     priority?: PrioridadeDeOperacaoDeEscrita;
     deduplicationKey?: string;

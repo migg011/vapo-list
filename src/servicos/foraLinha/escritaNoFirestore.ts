@@ -3,23 +3,19 @@ import { enfileirarEscrita } from './fila';
 import { registrarEventoDeEscrita } from './metricas';
 import { obterEstadoDaConexao } from './conexao';
 import { difundirEscrita } from './difusao';
-import type { TipoDeOperacaoDeEscrita, PrioridadeDeOperacaoDeEscrita } from './tipos';
+import type {
+  DadosDeEscrita,
+  EntradaDeLoteEnfileirada,
+  PrioridadeDeOperacaoDeEscrita,
+} from './tipos';
 
 export type ResultadoDaEscritaNoFirestore =
   | { kind: 'direct' }
   | { kind: 'queued'; id: string }
   | { kind: 'error'; error: string };
 
-/**
- * Ponto único de escrita no Firestore.
- *
- * Toda escrita passa por aqui: tenta direto quando online, enfileira quando
- * offline, e a fila é reprocessada pelo agendador de reprodução.
- */
-export interface ConfiguracaoDeEscritaNoFirestore {
+interface BaseDaConfiguracaoDeEscrita {
   caminho: string;
-  operacao: TipoDeOperacaoDeEscrita;
-  dados: unknown;
   /** Escrita direta no Firestore; o callback recebe a fila como fallback. */
   escritaDireta: () => Promise<void>;
   prioridade?: PrioridadeDeOperacaoDeEscrita;
@@ -29,19 +25,48 @@ export interface ConfiguracaoDeEscritaNoFirestore {
   deveEnfileirarNoErro?: (erro: unknown) => boolean;
 }
 
+interface EscritaDeLote extends BaseDaConfiguracaoDeEscrita {
+  operacao: 'writeBatch';
+  dados: EntradaDeLoteEnfileirada[];
+}
+
+interface EscritaDeDocumento extends BaseDaConfiguracaoDeEscrita {
+  operacao: 'setDoc' | 'updateDoc';
+  dados: Record<string, unknown>;
+}
+
+interface RemocaoDeDocumento extends BaseDaConfiguracaoDeEscrita {
+  operacao: 'deleteDoc';
+  dados?: null;
+}
+
+/**
+ * Ponto único de escrita no Firestore.
+ *
+ * Toda escrita passa por aqui: tenta direto quando online, enfileira quando
+ * offline, e a fila é reprocessada pelo agendador de reprodução. O payload é
+ * discriminado pela operação — o lote exige a lista tipada, o que impede um
+ * writeBatch de chegar à fila sem contrato.
+ */
+export type ConfiguracaoDeEscritaNoFirestore =
+  | EscritaDeLote
+  | EscritaDeDocumento
+  | RemocaoDeDocumento;
+
 export async function escreverNoFirestore(
   configuracao: ConfiguracaoDeEscritaNoFirestore,
 ): Promise<ResultadoDaEscritaNoFirestore> {
   const {
     caminho,
     operacao,
-    dados,
     escritaDireta,
     prioridade,
     chaveDeDeduplicacao,
     grupoDeOrdenacao,
     deveEnfileirarNoErro,
   } = configuracao;
+  const dados: DadosDeEscrita =
+    configuracao.operacao === 'deleteDoc' ? null : configuracao.dados;
 
   const inicio = performance.now();
   const opcoesDaFila = { priority: prioridade, deduplicationKey: chaveDeDeduplicacao, orderingGroup: grupoDeOrdenacao };

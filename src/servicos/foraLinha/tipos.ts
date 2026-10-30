@@ -2,11 +2,28 @@ export type SituacaoDeOperacaoDeEscrita = 'pending' | 'processing' | 'completed'
 export type PrioridadeDeOperacaoDeEscrita = 'critical' | 'high' | 'medium' | 'low';
 export type TipoDeOperacaoDeEscrita = 'setDoc' | 'updateDoc' | 'deleteDoc' | 'writeBatch';
 
+/**
+ * Entrada de um writeBatch pronta para a fila: o caminho do documento e o
+ * payload serializável da operação. É o formato que a reprodução valida antes
+ * de reaplicar (nenhum lote entra na fila sem este contrato).
+ */
+export interface EntradaDeLoteEnfileirada {
+  type: 'set' | 'update' | 'delete';
+  path: string;
+  data?: Record<string, unknown>;
+}
+
+/** Dados aceitos pelo ponto único de escrita, por tipo de operação. */
+export type DadosDeEscrita =
+  | Record<string, unknown>
+  | EntradaDeLoteEnfileirada[]
+  | null;
+
 export interface OperacaoDeEscrita {
   id: string;
   path: string;
   operation: TipoDeOperacaoDeEscrita;
-  data: unknown;
+  data: DadosDeEscrita;
   priority: PrioridadeDeOperacaoDeEscrita;
   status: SituacaoDeOperacaoDeEscrita;
   createdAt: number;
