@@ -262,25 +262,34 @@ describe("NFC-e Registry", () => {
       expect(listarDocumentosDaNfce(ROOM_ID)).toEqual([]);
     });
 
-    it("retorna documentos ordenados por importedAt desc", async () => {
-      registrarDocumentoDaNfce(ROOM_ID, {
-        accessKey: VALID_KEY,
-        state: "SP",
-        stateName: "São Paulo",
-        qrUrl: "https://example.com/1",
-        itemCount: 1,
-      });
+    it("retorna documentos ordenados por importedAt desc", () => {
+      // Relógio controlado: a ordenação depende de importedAt, e dormir 15ms
+      // para "garantir" timestamps diferentes era flake (timer de máquina
+      // carregada/relógio grosseiro). Com Date.now incremental o teste fica
+      // determinístico e instantâneo.
+      let agora = 1_700_000_000_000;
+      const relogio = vi.spyOn(Date, "now").mockImplementation(() => agora);
+      try {
+        registrarDocumentoDaNfce(ROOM_ID, {
+          accessKey: VALID_KEY,
+          state: "SP",
+          stateName: "São Paulo",
+          qrUrl: "https://example.com/1",
+          itemCount: 1,
+        });
 
-      // Aguarda para garantir timestamps diferentes (Date.now() em ms)
-      await new Promise((r) => setTimeout(r, 15));
+        agora += 1;
 
-      registrarDocumentoDaNfce(ROOM_ID, {
-        accessKey: VALID_KEY_2,
-        state: "MG",
-        stateName: "Minas Gerais",
-        qrUrl: "https://example.com/2",
-        itemCount: 2,
-      });
+        registrarDocumentoDaNfce(ROOM_ID, {
+          accessKey: VALID_KEY_2,
+          state: "MG",
+          stateName: "Minas Gerais",
+          qrUrl: "https://example.com/2",
+          itemCount: 2,
+        });
+      } finally {
+        relogio.mockRestore();
+      }
 
       const docs = listarDocumentosDaNfce(ROOM_ID);
       expect(docs).toHaveLength(2);
