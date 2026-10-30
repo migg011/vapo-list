@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { ChevronLeft, Calendar, History } from 'lucide-react';
 import type { RegistroDoHistorico } from '@/tipos';
+import { formatarMes, obterChaveDoMes, obterChaveDoMesAtual } from '@/utilitarios/formatacao/mes';
 import styles from './DialogoDeMes.module.css';
 
 interface PropsDoDialogoDeMes {
@@ -10,20 +11,13 @@ interface PropsDoDialogoDeMes {
   open: boolean;
 }
 
-function getPreviousMonthKeys(current: string, count: number): string[] {
-  const [y, m] = current.split('-').map(Number);
-  const keys: string[] = [];
-  for (let i = 1; i <= count; i++) {
-    const d = new Date(y, m - 1 - i, 1);
-    keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+function obterChavesDosMesesAnteriores(chaveAtual: string, quantidade: number): string[] {
+  const [ano, mes] = chaveAtual.split('-').map(Number);
+  const chaves: string[] = [];
+  for (let i = 1; i <= quantidade; i++) {
+    chaves.push(obterChaveDoMes(new Date(ano, mes - 1 - i, 1)));
   }
-  return keys;
-}
-
-function formatMonthKey(key: string): string {
-  const [y, m] = key.split('-');
-  const date = new Date(Number(y), Number(m) - 1, 1);
-  return date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return chaves;
 }
 
 export default function DialogoDeMes({
@@ -36,9 +30,7 @@ export default function DialogoDeMes({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const retroMonths = useMemo(() => {
-    const current = new Date();
-    const currentKey = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`;
-    return getPreviousMonthKeys(currentKey, 3);
+    return obterChavesDosMesesAnteriores(obterChaveDoMesAtual(), 3);
   }, []);
 
   const existingKeys = useMemo(() => {
@@ -50,9 +42,7 @@ export default function DialogoDeMes({
   if (!open) return null;
 
   const handleSelectCurrent = () => {
-    const current = new Date();
-    const key = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`;
-    onSelect(key);
+    onSelect(obterChaveDoMesAtual());
   };
 
   const handleConfirmRetro = () => {
@@ -133,7 +123,7 @@ export default function DialogoDeMes({
                     onClick={() => setSelectedKey(key)}
                   >
                     <div>
-                      <div className={styles.monthName}>{formatMonthKey(key)}</div>
+                      <div className={styles.monthName}>{formatarMes(key)}</div>
                       <div className={styles.monthKey}>{key}</div>
                     </div>
                     {isDisabled && <span className={styles.disabledTag}>Já finalizado</span>}

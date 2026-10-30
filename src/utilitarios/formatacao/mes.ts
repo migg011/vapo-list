@@ -1,7 +1,9 @@
-export const obterChaveDoMesAtual = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+/** Chave YYYY-MM de uma data — o mesmo formato do id do documento do histórico. */
+export const obterChaveDoMes = (data: Date) => {
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
 };
+
+export const obterChaveDoMesAtual = () => obterChaveDoMes(new Date());
 
 export const formatarMes = (key = obterChaveDoMesAtual()) => {
   const [y, m] = key.split('-');
