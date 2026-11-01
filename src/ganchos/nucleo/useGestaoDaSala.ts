@@ -36,6 +36,7 @@ export function useGestaoDaSala(
   currentUserId: string | null;
   criarSala: () => Promise<string>;
   entrarNaSala: (listId: string) => Promise<string>;
+  definirSalaAtiva: (listId: string) => void;
   sairDaSala: () => void;
 } {
   const { onRoomCreated, onRoomJoined, onRoomLeft } = options || {};
@@ -143,12 +144,28 @@ export function useGestaoDaSala(
     onRoomLeft?.();
   }, [onRoomLeft]);
 
+  /**
+   * Troca a sala ativa sem passar pela tela de convite. A sessão local só
+   * muda aqui: o `onSnapshot` re-assina sozinho quando o id muda.
+   */
+  const definirSalaAtiva = useCallback((listId: string) => {
+    const codigo = normalizarCodigoDeSala(listId);
+    if (!ehCodigoDeSalaValido(codigo)) {
+      throw new ErroDeValidacao(
+        "Código inválido — use apenas letras, números e hífens",
+      );
+    }
+    armazenamento.gravarTexto("sharedListId", codigo);
+    setSharedListId(codigo);
+  }, []);
+
   return {
     idDaSala,
     estaInicializando,
     currentUserId: auth?.currentUser?.uid ?? null,
     criarSala,
     entrarNaSala,
+    definirSalaAtiva,
     sairDaSala,
   };
 }

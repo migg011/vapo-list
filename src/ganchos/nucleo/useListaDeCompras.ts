@@ -5,6 +5,7 @@ import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { useNomeDeExibicao } from "./useNomeDeExibicao";
 import { usePosseDaSala } from "./usePosseDaSala";
 import { useGestaoDaSala } from "./useGestaoDaSala";
+import { useIndiceDeSalas } from "./useIndiceDeSalas";
 import { useSincronizacaoFirebase, type MotivoDeFimDeSessao } from "./useSincronizacaoFirebase";
 import { useOperacoesDoItem } from "../itens/useOperacoesDoItem";
 import { useGestaoDeCategorias } from "../itens/useGestaoDeCategorias";
@@ -36,6 +37,10 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const { nomeDeExibicao, definirNomeDeExibicao } = useNomeDeExibicao();
 
   const roomMgmt = useGestaoDaSala(uid, nomeDeExibicao, { onError, onSuccess });
+  const indice = useIndiceDeSalas({
+    usuarioId: uid ?? roomMgmt.currentUserId,
+    idDaSalaAtiva: roomMgmt.idDaSala,
+  });
   const firebaseSync = useSincronizacaoFirebase(roomMgmt.idDaSala, onSessionEnd);
 
   const ownership = usePosseDaSala(
@@ -149,13 +154,40 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     return `${baseUrl}/join/${listId}`;
   }, []);
 
+  const criarSalaNaSessao = roomMgmt.criarSala;
+  const sairDaSessao = roomMgmt.sairDaSala;
+  const idDaSalaDaSessao = roomMgmt.idDaSala;
+  const registrarNoIndice = indice.registrar;
+  const esquecerDoIndice = indice.esquecer;
+
+  const criarSala = useCallback(
+    async (rotulo?: string): Promise<string> => {
+      const id = await criarSalaNaSessao();
+      registrarNoIndice({ idDaSala: id, rotulo, papel: "dono" });
+      return id;
+    },
+    [criarSalaNaSessao, registrarNoIndice],
+  );
+
+  // Sair da sala também a esquece do índice: ela deixa de aparecer no seletor.
+  const sairDaSala = useCallback(() => {
+    const salaAtiva = idDaSalaDaSessao;
+    sairDaSessao();
+    if (salaAtiva) esquecerDoIndice(salaAtiva);
+  }, [idDaSalaDaSessao, sairDaSessao, esquecerDoIndice]);
+
   return useMemo(() => ({
     idDaSala: roomMgmt.idDaSala,
     estaInicializando: roomMgmt.estaInicializando,
     idDoDono: roomMgmt.currentUserId,
-    criarSala: roomMgmt.criarSala,
+    criarSala,
     entrarNaSala: roomMgmt.entrarNaSala,
-    sairDaSala: roomMgmt.sairDaSala,
+    sairDaSala,
+    trocarDeSala: roomMgmt.definirSalaAtiva,
+    salas: indice.salas,
+    salasDoDono: indice.salasDoDono,
+    renomearSala: indice.renomear,
+    esquecerSala: indice.esquecer,
     gerarLinkDeConvite,
 
     nomeDeExibicao,
@@ -203,7 +235,9 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     estaOnline,
   }), [
     roomMgmt.idDaSala, roomMgmt.estaInicializando, roomMgmt.currentUserId,
-    roomMgmt.criarSala, roomMgmt.entrarNaSala, roomMgmt.sairDaSala,
+    roomMgmt.entrarNaSala, roomMgmt.definirSalaAtiva,
+    criarSala, sairDaSala,
+    indice.salas, indice.salasDoDono, indice.renomear, indice.esquecer,
     gerarLinkDeConvite, nomeDeExibicao, definirNomeDeExibicao,
     ownership.ehDono, ownership.estaApagando, ownership.apagarSala,
     firebaseSync.nomeDoDonoDaSala,

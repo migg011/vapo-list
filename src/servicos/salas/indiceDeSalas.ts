@@ -108,7 +108,8 @@ export function normalizarIndiceDoArmazenamento(
 export interface EntradaDoIndice {
   idDaSala: string;
   rotulo?: string;
-  papel: PapelNaSala;
+  /** Ausente = mantém o papel atual (ou "participante" na criação). */
+  papel?: PapelNaSala;
   agora: number;
 }
 
@@ -142,7 +143,7 @@ export function registrarSala(
           entrada.rotulo === undefined
             ? rotuloPadraoDaSala(idDaSala)
             : validarRotuloDeSala(entrada.rotulo),
-        papel: entrada.papel,
+        papel: entrada.papel ?? "participante",
         criadaEm: entrada.agora,
         atualizadaEm: entrada.agora,
       },
@@ -153,8 +154,9 @@ export function registrarSala(
     entrada.rotulo === undefined
       ? existente.rotulo
       : validarRotuloDeSala(entrada.rotulo);
+  const papel = entrada.papel ?? existente.papel;
 
-  if (rotulo === existente.rotulo && entrada.papel === existente.papel) {
+  if (rotulo === existente.rotulo && papel === existente.papel) {
     // Mesmo conteúdo: devolver a mesma referência evita re-render e
     // re-gravação desnecessária.
     return salas;
@@ -163,7 +165,7 @@ export function registrarSala(
   const atualizada: SalaDoIndice = {
     ...existente,
     rotulo,
-    papel: entrada.papel,
+    papel,
     // A versão só avança — nunca retrocede, mesmo com relógio atrasado.
     atualizadaEm: Math.max(entrada.agora, existente.atualizadaEm),
   };

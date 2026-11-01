@@ -114,6 +114,17 @@ describe("registrarSala", () => {
     expect(salas[0].criadaEm).toBe(1);
   });
 
+  it("sem papel informado cria como participante e preserva o papel existente", () => {
+    const criada = registrarSala([], { idDaSala: "ABCD-EFGH", agora: 10 });
+    expect(criada[0].papel).toBe("participante");
+
+    const comDono = [sala("ABCD-EFGH", "mercado", 50)];
+    const mantida = registrarSala(comDono, { idDaSala: "ABCD-EFGH", agora: 90 });
+
+    expect(mantida).toBe(comDono);
+    expect(mantida[0].papel).toBe("dono");
+  });
+
   it("com o mesmo conteúdo devolve a mesma referência (sem churn)", () => {
     const inicial = [sala("ABCD-EFGH", "mercado", 50)];
 

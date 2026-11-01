@@ -1,5 +1,6 @@
 import type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno } from '@/tipos';
 import type { PreferenciasDoUsuario } from '@/servicos/categorizacao/tipos';
+import type { SalaDoIndice } from '@/servicos/salas/indiceDeSalas';
 
 /** Fonte única: `src/tipos.ts` define; aqui só se reexporta. */
 export type { SituacaoDeItemNoLote } from '@/tipos';
@@ -8,9 +9,14 @@ export interface ResultadoDaListaDeCompras {
   idDaSala: string | null;
   estaInicializando: boolean;
   idDoDono: string | null;
-  criarSala: () => Promise<string>;
+  criarSala: (rotulo?: string) => Promise<string>;
   entrarNaSala: (code: string) => Promise<string>;
   sairDaSala: () => void;
+  trocarDeSala: (idDaSala: string) => void;
+  salas: SalaDoIndice[];
+  salasDoDono: SalaDoIndice[];
+  renomearSala: (idDaSala: string, rotulo: string) => void;
+  esquecerSala: (idDaSala: string) => void;
   apagarSala: () => Promise<boolean>;
   gerarLinkDeConvite: (listId: string) => string;
 
@@ -77,4 +83,4 @@ export interface ManipuladoresDoItem {
   onUpdateName: (id: string, newName: string) => void;
 }
 
-export type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno };
+export type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno, SalaDoIndice };

@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import { useListaDeCompras } from "@/ganchos/nucleo/useListaDeCompras";
 import type { Item, Categoria, RegistroDoHistorico } from "@/tipos";
 
-const { syncState, roomMgmt, mocks } = vi.hoisted(() => ({
+const { syncState, roomMgmt, indice, mocks } = vi.hoisted(() => ({
   syncState: {
     itens: [] as Item[],
     categorias: [] as Categoria[],
@@ -22,7 +22,28 @@ const { syncState, roomMgmt, mocks } = vi.hoisted(() => ({
     currentUserId: "u1",
     criarSala: vi.fn(),
     entrarNaSala: vi.fn(),
+    definirSalaAtiva: vi.fn(),
     sairDaSala: vi.fn(),
+  },
+  indice: {
+    salas: [] as Array<{
+      idDaSala: string;
+      rotulo: string;
+      papel: "dono" | "participante";
+      criadaEm: number;
+      atualizadaEm: number;
+    }>,
+    salasDoDono: [] as Array<{
+      idDaSala: string;
+      rotulo: string;
+      papel: "dono" | "participante";
+      criadaEm: number;
+      atualizadaEm: number;
+    }>,
+    estaCarregando: false,
+    registrar: vi.fn(),
+    renomear: vi.fn(),
+    esquecer: vi.fn(),
   },
   mocks: {
     definirNomeDeExibicao: vi.fn(),
@@ -37,6 +58,7 @@ vi.mock("@/ganchos/nucleo/useNomeDeExibicao", () => ({
   useNomeDeExibicao: () => ({ displayName: "User", definirNomeDeExibicao: mocks.definirNomeDeExibicao }),
 }));
 vi.mock("@/ganchos/nucleo/useGestaoDaSala", () => ({ useGestaoDaSala: () => roomMgmt }));
+vi.mock("@/ganchos/nucleo/useIndiceDeSalas", () => ({ useIndiceDeSalas: () => indice }));
 vi.mock("@/ganchos/nucleo/usePosseDaSala", () => ({
   usePosseDaSala: () => ({ ehDono: true, estaApagando: false, apagarSala: mocks.apagarSala }),
 }));
