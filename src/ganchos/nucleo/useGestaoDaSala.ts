@@ -4,6 +4,12 @@ import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "@/servicos/per
 import { db, auth } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
 import { armazenamento } from "@/utilitarios/armazenamento";
+import {
+  ehCodigoDeSalaValido,
+  gerarCodigoDeSala,
+  normalizarCodigoDeSala,
+} from "@/servicos/salas/codigoDaSala";
+import { ErroDeValidacao } from "@/servicos/erros/erros";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
@@ -13,24 +19,12 @@ interface UseRoomManagementOptions {
   onRoomLeft?: () => void;
 }
 
-const generateListId = () => {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const array = new Uint8Array(8);
-  crypto.getRandomValues(array);
-  let id = "";
-  for (let i = 0; i < 8; i++) {
-    id += alphabet[array[i] % alphabet.length];
-  }
-  return `${id.slice(0, 4)}-${id.slice(4, 8)}`;
-};
-
 /**
  * Validação de formato no CLIENTE antes de qualquer leitura do Firestore.
  * Rejeita caracteres que corromperiam o caminho do documento (espaços,
  * barras, pontos) ou formariam IDs inválidos — a falha é silenciosa nas
  * Security Rules, então o erro deve acontecer aqui, com mensagem clara.
  */
-const LIST_ID_PATTERN = /^[A-Z0-9-]{4,16}$/;
 
 export function useGestaoDaSala(
   uid: string | null,
@@ -68,7 +62,7 @@ export function useGestaoDaSala(
     if (!idDoDono) throw new Error("Autenticação necessária para criar lista");
     if (!db) throw new Error("Firebase não disponível");
 
-    const listId = generateListId();
+    const listId = gerarCodigoDeSala();
     const ownerName = displayName || "Sem nome";
 
     // Gravação ATÔMICA: sala + participante no MESMO writeBatch.
@@ -104,10 +98,12 @@ export function useGestaoDaSala(
   }, [uid, displayName, onRoomCreated]);
 
   const entrarNaSala = useCallback(async (listId: string): Promise<string> => {
-    const trimmed = listId.trim().toUpperCase();
-    if (!trimmed) throw new Error("Código inválido");
-    if (!LIST_ID_PATTERN.test(trimmed)) {
-      throw new Error("Código inválido — use apenas letras, números e hífens");
+    const trimmed = normalizarCodigoDeSala(listId);
+    if (!trimmed) throw new ErroDeValidacao("Código inválido");
+    if (!ehCodigoDeSalaValido(trimmed)) {
+      throw new ErroDeValidacao(
+        "Código inválido — use apenas letras, números e hífens",
+      );
     }
     if (!db) throw new Error("Firebase não disponível");
     const snap = await getDoc(doc(db, COLECAO_SALAS, trimmed));

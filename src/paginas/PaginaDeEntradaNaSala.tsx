@@ -8,6 +8,10 @@ import { Alert, AlertDescription } from "@/componentes/ui/alert";
 import { Button } from "@/componentes/ui/button";
 import { Badge } from "@/componentes/ui/badge";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
+import {
+  ehCodigoDeSalaValido,
+  normalizarCodigoDeSala,
+} from "@/servicos/salas/codigoDaSala";
 
 /**
  * Estados possíveis da página de convite
@@ -58,15 +62,6 @@ export function PaginaDeEntradaNaSala() {
   listRef.current = list;
 
   /**
-   * Valida o formato do ID
-   * IDs válidos: "ABCD-EFGH" (4 chars, hífen, 4 chars)
-   */
-  const validateRoomId = (id: string): boolean => {
-    const roomIdRegex = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
-    return roomIdRegex.test(id.trim().toUpperCase());
-  };
-
-  /**
    * Detecta erros de rede/offline do SDK Firestore (código "unavailable"
    * ou mensagens de offline/network).
    */
@@ -100,10 +95,10 @@ export function PaginaDeEntradaNaSala() {
         } as ErroDeEntradaNaSala;
       }
 
-      const trimmedId = id.trim().toUpperCase();
+      const trimmedId = normalizarCodigoDeSala(id);
 
-      // Valida formato
-      if (!validateRoomId(trimmedId)) {
+      // Valida formato (contrato único do §9, o mesmo do hook de sala)
+      if (!ehCodigoDeSalaValido(trimmedId)) {
         throw {
           code: "invalid_id",
           message: "Formato de ID inválido",
