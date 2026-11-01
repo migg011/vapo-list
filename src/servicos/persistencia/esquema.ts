@@ -37,6 +37,13 @@ export const COLECAO_DE_DICIONARIO: NomeDeColecao = {
   antigo: "semanticDictionary",
 };
 
+/**
+ * O índice PRIVADO de salas do usuário (`perfis/{uid}/salas/{salaId}`).
+ * A coleção nasceu já em PT-BR — não existe esquema antigo para migrar.
+ */
+export const COLECAO_DE_PERFIS = "perfis";
+export const SUBCOLECAO_DE_SALAS_DO_PERFIL = "salas";
+
 /* ---------- documento do item ---------- */
 
 export const CAMPOS_DO_ITEM: MapeamentoDeCampos = {
@@ -82,6 +89,20 @@ export const CAMPOS_DO_PARTICIPANTE: MapeamentoDeCampos = {
   uid: "uid",
   name: "nome",
   joinedAt: "entrouEm",
+};
+
+/* ---------- documento da sala no perfil privado ---------- */
+
+/**
+ * O rótulo é metainformação privada: vive só aqui, nunca no documento da
+ * sala (compartilhado com os participantes). O mapa nasceu em PT-BR e existe
+ * para o domínio poder evoluir sem tocar no que já foi gravado.
+ */
+export const CAMPOS_DA_SALA_DO_USUARIO: MapeamentoDeCampos = {
+  rotulo: "rotulo",
+  papel: "papel",
+  criadaEm: "criadaEm",
+  atualizadaEm: "atualizadaEm",
 };
 
 /* ---------- documento do histórico ---------- */
@@ -170,6 +191,7 @@ export const MAPAS_POR_DOCUMENTO: Record<string, MapeamentoDeCampos> = {
   item: CAMPOS_DO_ITEM,
   sala: CAMPOS_DA_SALA,
   participante: CAMPOS_DO_PARTICIPANTE,
+  salaDoUsuario: CAMPOS_DA_SALA_DO_USUARIO,
   historico: CAMPOS_DO_HISTORICO,
   itemDoHistorico: CAMPOS_DO_ITEM_HISTORICO,
   totalDeCategoria: CAMPOS_DO_TOTAL_DE_CATEGORIA,

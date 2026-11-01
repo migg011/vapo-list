@@ -19,6 +19,9 @@ import {
   segmentosDaSubcolecao,
   segmentosDaColecaoDeItens,
   segmentosDaColecaoDeHistorico,
+  segmentosDasSalasDoPerfil,
+  segmentosDaSalaDoPerfil,
+  caminhoDaSalaDoPerfil,
 } from "../caminhos";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
 
@@ -79,6 +82,19 @@ describe("caminhos do adaptador de persistencia", () => {
     ]);
   });
 
+  it("monta o caminho do índice privado de salas", () => {
+    expect(segmentosDasSalasDoPerfil("u1")).toEqual(["perfis", "u1", "salas"]);
+    expect(segmentosDaSalaDoPerfil("u1", "ABCD-EFGH")).toEqual([
+      "perfis",
+      "u1",
+      "salas",
+      "ABCD-EFGH",
+    ]);
+    expect(caminhoDaSalaDoPerfil("u1", "ABCD-EFGH")).toBe(
+      "perfis/u1/salas/ABCD-EFGH",
+    );
+  });
+
   it("reproduz null/undefined como string, igual aos template literals de antes", () => {
     expect(caminhoDaSala(null)).toBe("salas/null");
     expect(caminhoDaSala(undefined)).toBe("salas/undefined");
@@ -89,11 +105,16 @@ describe("caminhos do adaptador de persistencia", () => {
     expect(() => caminhoDaSala("")).toThrow(ErroDeValidacao);
     expect(() => caminhoDoItem("s1", "")).toThrow(ErroDeValidacao);
     expect(() => segmentosDaSubcolecao("s1", "")).toThrow(ErroDeValidacao);
+    expect(() => caminhoDaSalaDoPerfil("u1", "")).toThrow(ErroDeValidacao);
+    expect(() => segmentosDasSalasDoPerfil("")).toThrow(ErroDeValidacao);
   });
 
   it("lanca ErroDeValidacao em segmento com barra (quebraria o parse do caminho)", () => {
     expect(() => caminhoDoItem("s1/x", "i1")).toThrow(ErroDeValidacao);
     expect(() => caminhoDoMapeamentoDeProduto("chave/com/barra")).toThrow(
+      ErroDeValidacao,
+    );
+    expect(() => caminhoDaSalaDoPerfil("u1", "ABCD/EFGH")).toThrow(
       ErroDeValidacao,
     );
   });

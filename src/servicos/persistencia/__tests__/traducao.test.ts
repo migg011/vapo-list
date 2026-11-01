@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 import {
   CAMPOS_DO_ITEM,
   CAMPOS_DA_SALA,
+  CAMPOS_DA_SALA_DO_USUARIO,
   COLECAO_DE_ITENS,
 } from "../esquema";
 import {
@@ -88,6 +89,26 @@ describe("traducao do schema persistido", () => {
     expect(mapaDoCaminho(`salas/abc/${COLECAO_DE_ITENS.antigo}/xyz`)).toBe(CAMPOS_DO_ITEM);
     expect(mapaDoCaminho("salas/abc")).toBe(CAMPOS_DA_SALA);
     expect(mapaDoCaminho("outro/xyz")).toBeNull();
+  });
+
+  it("deduz o mapa da sala no perfil privado (só o documento, não a coleção)", () => {
+    expect(mapaDoCaminho("perfis/u1/salas/ABCD-EFGH")).toBe(CAMPOS_DA_SALA_DO_USUARIO);
+    expect(mapaDoCaminho("perfis/u1/salas")).toBeNull();
+    expect(mapaDoCaminho("perfis/u1/outra/ABCD-EFGH")).toBeNull();
+  });
+
+  it("a ida e a volta da sala no perfil preserva rótulo e papel", () => {
+    const caminho = "perfis/u1/salas/ABCD-EFGH";
+    const dominio = {
+      rotulo: "contas da casa",
+      papel: "dono",
+      criadaEm: 10,
+      atualizadaEm: 20,
+    };
+
+    expect(documentoParaODominio(caminho, payloadParaODocumento(caminho, dominio))).toEqual(
+      dominio,
+    );
   });
 
   it("lê um documento no schema novo ou no antigo", () => {

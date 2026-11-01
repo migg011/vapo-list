@@ -1,5 +1,5 @@
 import { ErroDeValidacao } from "@/servicos/erros/erros";
-import { validarCodigoDeSala } from "./codigoDaSala";
+import { ehCodigoDeSalaValido, validarCodigoDeSala } from "./codigoDaSala";
 
 /** Limite do rótulo privado — casa com a validação das rules do perfil. */
 export const LIMITE_DO_ROTULO_DE_SALA = 40;
@@ -43,6 +43,66 @@ export function validarRotuloDeSala(rotulo: string): string {
 /** Sem rótulo informado, o próprio código identifica a sala no seletor. */
 export function rotuloPadraoDaSala(idDaSala: string): string {
   return idDaSala;
+}
+
+function numeroFinito(valor: unknown): number | null {
+  return typeof valor === "number" && Number.isFinite(valor) ? valor : null;
+}
+
+/** Rótulo persistido válido ou o código da sala (nunca lança na leitura). */
+function rotuloDoDocumento(valor: unknown, idDaSala: string): string {
+  if (typeof valor !== "string") return idDaSala;
+  const normalizado = normalizarRotuloDeSala(valor);
+  const valido =
+    normalizado.length > 0 &&
+    normalizado.length <= LIMITE_DO_ROTULO_DE_SALA &&
+    !/[<>]/.test(normalizado);
+  return valido ? normalizado : idDaSala;
+}
+
+/**
+ * Documento do índice -> entrada do domínio. Dado corrompido ou adulterado
+ * (id fora do contrato, rótulo inválido, data não numérica) não derruba a
+ * leitura: o que não dá para aproveitar cai no padrão.
+ *
+ * `agora` só é usado quando a data de criação não existe — a entrada nunca
+ * nasce sem uma referência temporal para o merge LWW.
+ */
+export function salaDoIndiceDoDocumento(
+  idDaSala: string,
+  dados: Record<string, unknown>,
+  agora: number,
+): SalaDoIndice | null {
+  if (!ehCodigoDeSalaValido(idDaSala)) return null;
+  const criadaEm = numeroFinito(dados.criadaEm) ?? agora;
+  return {
+    idDaSala,
+    rotulo: rotuloDoDocumento(dados.rotulo, idDaSala),
+    papel: dados.papel === "dono" ? "dono" : "participante",
+    criadaEm,
+    atualizadaEm: numeroFinito(dados.atualizadaEm) ?? criadaEm,
+  };
+}
+
+/**
+ * Normaliza o índice lido do armazenamento local (que não tem garantia de
+ * forma): entradas inválidas são descartadas e ids repetidos ficam com a
+ * primeira ocorrência.
+ */
+export function normalizarIndiceDoArmazenamento(
+  bruto: unknown,
+  agora: number,
+): SalaDoIndice[] {
+  if (!Array.isArray(bruto)) return [];
+  const porId = new Map<string, SalaDoIndice>();
+  for (const entrada of bruto) {
+    if (!entrada || typeof entrada !== "object") continue;
+    const registro = entrada as Record<string, unknown>;
+    if (typeof registro.idDaSala !== "string") continue;
+    const sala = salaDoIndiceDoDocumento(registro.idDaSala, registro, agora);
+    if (sala && !porId.has(sala.idDaSala)) porId.set(sala.idDaSala, sala);
+  }
+  return ordenarSalas([...porId.values()]);
 }
 
 export interface EntradaDoIndice {

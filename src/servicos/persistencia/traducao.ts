@@ -8,6 +8,7 @@
 
 import {
   CAMPOS_DA_SALA,
+  CAMPOS_DA_SALA_DO_USUARIO,
   CAMPOS_DO_DICIONARIO,
   CAMPOS_DO_HISTORICO,
   CAMPOS_DO_ITEM,
@@ -18,6 +19,8 @@ import {
   COLECAO_DE_DICIONARIO,
   COLECAO_DE_ITENS,
   COLECAO_DE_MAPEAMENTOS,
+  COLECAO_DE_PERFIS,
+  SUBCOLECAO_DE_SALAS_DO_PERFIL,
   SUBDOCUMENTOS,
   VALOR_DA_ORIGEM,
   VALOR_DO_STATUS,
@@ -146,6 +149,15 @@ export function mapaDoCaminho(caminho: string): MapeamentoDeCampos | null {
     return CAMPOS_DO_DICIONARIO;
   }
 
+  // perfis/{usuario}/salas/{sala} — o índice privado de salas
+  if (
+    segmentos[0] === COLECAO_DE_PERFIS &&
+    segmentos.length === 4 &&
+    segmentos[2] === SUBCOLECAO_DE_SALAS_DO_PERFIL
+  ) {
+    return CAMPOS_DA_SALA_DO_USUARIO;
+  }
+
   // salas/{sala}/...
   if (segmentos[0] !== "salas" || segmentos.length < 2) return null;
 
@@ -226,6 +238,7 @@ const CHAVE_DO_TIPO = new Map<MapeamentoDeCampos, string>([
   [CAMPOS_DO_ITEM, "item"],
   [CAMPOS_DA_SALA, "sala"],
   [CAMPOS_DO_PARTICIPANTE, "participante"],
+  [CAMPOS_DA_SALA_DO_USUARIO, "salaDoUsuario"],
   [CAMPOS_DO_HISTORICO, "historico"],
   [CAMPOS_DO_ITEM_HISTORICO, "itemDoHistorico"],
   [CAMPOS_DO_TOTAL_DE_CATEGORIA, "totalDeCategoria"],

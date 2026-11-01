@@ -1,4 +1,8 @@
 import { ErroDeValidacao } from "@/servicos/erros/erros";
+import {
+  COLECAO_DE_PERFIS,
+  SUBCOLECAO_DE_SALAS_DO_PERFIL,
+} from "./esquema";
 
 /**
  * Único ponto que conhece os caminhos persistidos do Firestore (AGENTS §3.4).
@@ -104,6 +108,24 @@ export const segmentosDaColecaoDeHistorico = (
   SUBCOLECAO_HISTORICO,
 ];
 
+/* ---------- índice privado de salas (perfil do usuário) ---------- */
+
+export const segmentosDasSalasDoPerfil = (
+  usuarioId: string | null | undefined,
+): [string, string, string] => [
+  COLECAO_DE_PERFIS,
+  montarSegmento(usuarioId, "segmentosDasSalasDoPerfil"),
+  SUBCOLECAO_DE_SALAS_DO_PERFIL,
+];
+
+export const segmentosDaSalaDoPerfil = (
+  usuarioId: string | null | undefined,
+  salaId: string | null | undefined,
+): [string, string, string, string] => [
+  ...segmentosDasSalasDoPerfil(usuarioId),
+  montarSegmento(salaId, "segmentosDaSalaDoPerfil"),
+];
+
 /* ---------- caminhos em string (fila offline, métricas, batches) ---------- */
 
 export const caminhoDaSala = (salaId: string | null | undefined): string =>
@@ -145,4 +167,16 @@ export const caminhoDoDicionarioSemantico = (
     "caminhoDoDicionarioSemantico",
     COLECAO_DICIONARIO_SEMANTICO,
     impressaoDigital,
+  );
+
+export const caminhoDaSalaDoPerfil = (
+  usuarioId: string | null | undefined,
+  salaId: string | null | undefined,
+): string =>
+  montarCaminho(
+    "caminhoDaSalaDoPerfil",
+    COLECAO_DE_PERFIS,
+    usuarioId,
+    SUBCOLECAO_DE_SALAS_DO_PERFIL,
+    salaId,
   );
