@@ -1,0 +1,172 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, act, cleanup } from "@testing-library/react";
+import { useSincronizacaoFirebase } from "../useSincronizacaoFirebase";
+import type { Item } from "@/tipos";
+
+/* ────────────────────────── Mocks ────────────────────────── */
+
+const mockDoc = vi.hoisted(() => vi.fn((_db: unknown, ...parts: string[]) => ({ path: parts.join("/"), kind: "doc" })));
+const mockCollection = vi.hoisted(() => vi.fn((_db: unknown, ...parts: string[]) => ({ path: parts.join("/"), kind: "collection" })));
+const mockGetDoc = vi.hoisted(() => vi.fn(async () => ({ exists: () => true, data: () => ({ status: "active" }) })));
+const listeners = vi.hoisted(() => new Map<string, (snap: unknown) => void>());
+const mockOnSnapshot = vi.hoisted(() => vi.fn(
+  (ref: { path: string }, cb: (snap: unknown) => void) => {
+    listeners.set(ref.path, cb);
+    return () => { listeners.delete(ref.path); };
+  },
+));
+
+vi.mock("@/biblioteca/firebase", () => ({
+  db: "db-mock",
+}));
+
+vi.mock("firebase/firestore", () => ({
+  doc: mockDoc,
+  collection: mockCollection,
+  onSnapshot: mockOnSnapshot,
+  getDoc: mockGetDoc,
+}));
+
+/* ────────────────────────── Helpers ──────────────────────── */
+
+const SALA = {
+  idDoDono: "u1",
+  ownerName: "Ana",
+  status: "active",
+  categories: [{ id: "mercado", name: "Mercado", color: "#f00" }],
+  categoriasCustomizadas: { arroz: "mercado" },
+  preferenciasDeCategorizacao: { defaultCategory: "mercado" },
+};
+
+const ITEM_DA_SALA_A = {
+  id: "a",
+  name: "Arroz",
+  categoryId: "mercado",
+  qty: 1,
+  status: "pending",
+  createdAt: 1000,
+  price: 5,
+  totalPrice: 5,
+  authorityVersion: 1,
+  originId: "t1",
+};
+
+const ITEM_DA_SALA_B = {
+  id: "b",
+  name: "Sabão",
+  categoryId: "mercado",
+  qty: 2,
+  status: "pending",
+  createdAt: 2000,
+  price: 3,
+  totalPrice: 6,
+  authorityVersion: 1,
+  originId: "t2",
+};
+
+function emitSala(sala: string) {
+  act(() => {
+    listeners.get(`salas/${sala}`)!({
+      exists: () => true,
+      data: () => SALA,
+      ref: { path: `salas/${sala}` },
+      metadata: { fromCache: false, hasPendingWrites: false },
+    });
+  });
+}
+
+function emitItens(sala: string, itens: Array<Record<string, unknown> & { id: string }>) {
+  act(() => {
+    listeners.get(`salas/${sala}/items`)!({
+      docs: itens.map((item) => ({ id: item.id, data: () => item })),
+      metadata: { fromCache: false, hasPendingWrites: false },
+    });
+  });
+}
+
+interface EstadoObservado {
+  itens: Item[];
+  estaPronto: boolean;
+  estaCarregando: boolean;
+  idDoDonoDaSala: string | null;
+  nomeDoDonoDaSala: string | null;
+}
+
+let estado: EstadoObservado | null = null;
+
+function Harness({ sala }: { sala: string | null }) {
+  const sync = useSincronizacaoFirebase(sala);
+  estado = {
+    itens: sync.itens,
+    estaPronto: sync.estaPronto,
+    estaCarregando: sync.estaCarregando,
+    idDoDonoDaSala: sync.idDoDonoDaSala,
+    nomeDoDonoDaSala: sync.nomeDoDonoDaSala,
+  };
+  return null;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listeners.clear();
+  cleanup();
+  estado = null;
+});
+
+/* ────────────────────────── Tests ────────────────────────── */
+
+describe("useSincronizacaoFirebase — troca de sala", () => {
+  it("descarta o estado da sala anterior no instante da troca (sem misturar contextos)", () => {
+    const view = render(<Harness sala="room-1" />);
+    emitSala("room-1");
+    emitItens("room-1", [ITEM_DA_SALA_A]);
+
+    expect(estado?.itens).toHaveLength(1);
+    expect(estado?.estaPronto).toBe(true);
+    expect(estado?.idDoDonoDaSala).toBe("u1");
+
+    view.rerender(<Harness sala="room-2" />);
+
+    // O estado da sala A não sobrevive nem por um render: nada de item de A
+    // com o caminho de B ativo.
+    expect(estado?.itens).toEqual([]);
+    expect(estado?.estaPronto).toBe(false);
+    expect(estado?.estaCarregando).toBe(true);
+    expect(estado?.idDoDonoDaSala).toBeNull();
+    expect(estado?.nomeDoDonoDaSala).toBeNull();
+
+    // Os listeners da sala antiga foram cancelados.
+    expect(listeners.has("salas/room-1")).toBe(false);
+    expect(listeners.has("salas/room-1/items")).toBe(false);
+    expect(listeners.has("salas/room-1/historico")).toBe(false);
+  });
+
+  it("a sala nova popula o estado sem herdar nada da anterior", () => {
+    const view = render(<Harness sala="room-1" />);
+    emitSala("room-1");
+    emitItens("room-1", [ITEM_DA_SALA_A]);
+
+    view.rerender(<Harness sala="room-2" />);
+    emitSala("room-2");
+    emitItens("room-2", [ITEM_DA_SALA_B]);
+
+    expect(estado?.itens).toHaveLength(1);
+    expect(estado?.itens[0].id).toBe("b");
+    expect(estado?.estaPronto).toBe(true);
+    expect(estado?.estaCarregando).toBe(false);
+    expect(estado?.idDoDonoDaSala).toBe("u1");
+  });
+
+  it("voltar para nulo também limpa tudo e encerra o carregamento", () => {
+    const view = render(<Harness sala="room-1" />);
+    emitSala("room-1");
+    emitItens("room-1", [ITEM_DA_SALA_A]);
+
+    view.rerender(<Harness sala={null} />);
+
+    expect(estado?.itens).toEqual([]);
+    expect(estado?.estaPronto).toBe(false);
+    expect(estado?.estaCarregando).toBe(false);
+    expect(listeners.size).toBe(0);
+  });
+});

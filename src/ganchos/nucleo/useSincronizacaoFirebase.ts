@@ -76,16 +76,21 @@ export function useSincronizacaoFirebase(
   sharedListIdRef.current = idDaSala;
 
   useEffect(() => {
+    // Isolamento de contexto: o estado da sala ANTERIOR é descartado antes de
+    // assinar a nova. Sem este reset, uma troca A -> B mantinha os itens de A
+    // na tela com `estaPronto` verdadeiro — janela em que uma edição usaria o
+    // caminho da sala B sobre dados de A.
+    setEstaPronto(false);
+    setItens([]);
+    setCategorias([]);
+    setCustomCategories({});
+    setCategorizationPreferences(null);
+    setHistorico([]);
+    setIdDoDonoDaSala(null);
+    setRoomOwnerName(null);
+
     if (!idDaSala || !db) {
-      setEstaPronto(false);
       setIsLoading(false);
-      setItens([]);
-      setCategorias([]);
-      setCustomCategories({});
-      setCategorizationPreferences(null);
-      setHistorico([]);
-      setIdDoDonoDaSala(null);
-      setRoomOwnerName(null);
       return;
     }
 
@@ -94,7 +99,6 @@ export function useSincronizacaoFirebase(
     let bootstrapConfirmed = false;
     let cancelled = false;
     setIsLoading(true);
-    setCategorizationPreferences(null);
 
     const triggerSessionEnd = (reason: MotivoDeFimDeSessao) => {
       if (isMounted && !sessionEnded && sharedListIdRef.current) {
