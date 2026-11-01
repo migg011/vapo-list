@@ -13,13 +13,14 @@ export function AcoesDoCabecalho({ list }: PropsDasAcoesDoCabecalho) {
         <DialogoDeCompartilhamento
           key="share-dialog"
           roomId={list.idDaSala}
+          salas={list.salasDoDono}
           gerarLinkDeConvite={list.gerarLinkDeConvite}
           triggerLabel="Compartilhar Lista"
           variant="icon"
         />
       ),
     }),
-    [list.idDaSala, list.gerarLinkDeConvite],
+    [list.idDaSala, list.salasDoDono, list.gerarLinkDeConvite],
   );
 
   return (
