@@ -1,6 +1,8 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/componentes/ui/sheet';
 import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser, CheckSquare } from 'lucide-react';
 import { formatarMes } from '@/utilitarios/formatacao/mes';
+import GerenciadorDeSalas from '@/componentes/GerenciadorDeSalas/GerenciadorDeSalas';
+import type { SalaDoIndice } from '@/servicos/salas/indiceDeSalas';
 
 export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
 
@@ -19,6 +21,10 @@ interface PropsDaBarraLateral {
   onResetItems?: () => void;
   onClearAllItems?: () => void;
   onMarkAllBought?: () => void;
+  salas: SalaDoIndice[];
+  onTrocarDeSala: (idDaSala: string) => void;
+  onRenomearSala: (idDaSala: string, rotulo: string) => void;
+  onCriarSala: (rotulo?: string) => Promise<void>;
 }
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
@@ -29,7 +35,7 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
-export default function BarraLateral({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, ehDono, ownerName, onResetItems, onClearAllItems, onMarkAllBought }: PropsDaBarraLateral) {
+export default function BarraLateral({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, ehDono, ownerName, onResetItems, onClearAllItems, onMarkAllBought, salas, onTrocarDeSala, onRenomearSala, onCriarSala }: PropsDaBarraLateral) {
   const handleExit = () => {
     onOpenChange(false);
     if (ehDono) {
@@ -77,6 +83,14 @@ export default function BarraLateral({ open, onOpenChange, current, onNavigate, 
             </div>
           </div>
         )}
+
+        <GerenciadorDeSalas
+          salas={salas}
+          idDaSalaAtiva={listId ?? null}
+          onTrocarDeSala={onTrocarDeSala}
+          onRenomearSala={onRenomearSala}
+          onCriarSala={onCriarSala}
+        />
 
         <nav className="flex-1 p-3 space-y-1">
           {NAV_ITEMS.map(({ id, label, Icon }) => {

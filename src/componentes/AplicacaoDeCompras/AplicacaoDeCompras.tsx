@@ -75,6 +75,8 @@ export default function AplicacaoDeCompras() {
   const { endSession } = useIntegridadeDeSessao();
   const state = useShoppingAppState();
   const list = useListaDeCompras({ onSessionEnd: endSession });
+  const definirVista = state.views.set;
+  const definirBarraLateralAberta = state.sidebar.setOpen;
   const importLockRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
@@ -264,6 +266,43 @@ export default function AplicacaoDeCompras() {
       setIsCreating(false);
     }
   };
+
+  /**
+   * Troca de sala dentro da SPA: o estado transitório da sala anterior não
+   * pode atravessar a fronteira (modais de lote/NFC-e, consulta pendente).
+   * O snapshot em si é re-assinado pelo `useSincronizacaoFirebase` quando o
+   * id muda, e ele já zera o que é da sala.
+   */
+  const prepararTrocaDeSala = useCallback(() => {
+    definirVista('list');
+    definirBarraLateralAberta(false);
+    setBatchSegments(null);
+    setImpulseItems(null);
+    setIsImportingImpulses(false);
+    setNfcTotalValue(null);
+    setDuplicateDialogOpen(false);
+    setScannerOpen(false);
+    setClearAllItemsOpen(false);
+    setDeleteDialogOpen(false);
+    setLeaveDialogOpen(false);
+    consultaPendenteRef.current = null;
+    chaveDaConsultaAtivaRef.current = null;
+    setReconcileVersion((versao) => versao + 1);
+  }, [definirVista, definirBarraLateralAberta]);
+
+  const trocarDeSala = list.trocarDeSala;
+  const criarSala = list.criarSala;
+  const idDaSalaAtual = list.idDaSala;
+
+  const handleSwitchRoom = useCallback((idDaSala: string) => {
+    if (idDaSala !== idDaSalaAtual) trocarDeSala(idDaSala);
+    prepararTrocaDeSala();
+  }, [idDaSalaAtual, trocarDeSala, prepararTrocaDeSala]);
+
+  const handleCreateRoomWithLabel = useCallback(async (rotulo?: string) => {
+    await criarSala(rotulo);
+    prepararTrocaDeSala();
+  }, [criarSala, prepararTrocaDeSala]);
 
   const handleJoinRoom = async (code: string) => {
     if (isJoining) return;
@@ -489,6 +528,10 @@ export default function AplicacaoDeCompras() {
         onResetItems={() => state.modals.reset.setOpen(true)}
         onClearAllItems={() => setClearAllItemsOpen(true)}
         onMarkAllBought={() => list.marcarTudoComoComprado()}
+        salas={list.salas}
+        onTrocarDeSala={handleSwitchRoom}
+        onRenomearSala={list.renomearSala}
+        onCriarSala={handleCreateRoomWithLabel}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
