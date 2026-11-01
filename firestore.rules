@@ -107,6 +107,19 @@ service cloud.firestore {
              get(/databases/$(database)/documents/salas/$(salaId)).data.ownerId == request.auth.uid;
     }
 
+    // --- ÍNDICE PRIVADO DE SALAS (perfil do usuário) ---
+    // Metainformação local do dono: o rótulo curto e sem HTML é o que o menu
+    // lateral exibe. O resto do documento é a versão do índice (LWW).
+    function isValidRoomIndexEntry(dados) {
+      return dados.rotulo is string &&
+        dados.rotulo.size() >= 1 &&
+        dados.rotulo.size() <= 40 &&
+        hasNoHtmlTags(dados.rotulo) &&
+        dados.papel in ['dono', 'participante'] &&
+        isNumber(dados.criadaEm) &&
+        isNumber(dados.atualizadaEm);
+    }
+
     // Verifica se o usuário é participante da sala
     function isParticipant(salaId) {
       return exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(request.auth.uid));
@@ -228,6 +241,25 @@ service cloud.firestore {
         allow update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
 
         allow delete: if isAuthenticated() && isAppCheckValid() && isRoomOwner(salaId);
+      }
+    }
+
+    // --- PERFIL PRIVADO DO USUÁRIO ---
+    // O índice de salas é metainformação do dono. Ninguém além dele lê ou
+    // escreve este caminho — nem os participantes das salas que ele possui.
+    // É esse isolamento que impede o compartilhamento seletivo de vazar as
+    // demais salas.
+    match /perfis/{usuarioId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == usuarioId;
+
+      match /salas/{salaId} {
+        allow read: if isAuthenticated() && request.auth.uid == usuarioId;
+
+        allow create, update: if isAuthenticated() && request.auth.uid == usuarioId &&
+          isAppCheckValid() && isValidRoomIndexEntry(request.resource.data);
+
+        allow delete: if isAuthenticated() && request.auth.uid == usuarioId &&
+          isAppCheckValid();
       }
     }
   }

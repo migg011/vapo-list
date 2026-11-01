@@ -12,13 +12,21 @@
  * antigo, e continuam barrando o que precisam barrar.
  */
 
-import { describe, it, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import {
   assertFails,
   assertSucceeds,
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+} from "firebase/firestore";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -56,23 +64,23 @@ async function regrasParaOEmulador(): Promise<string> {
   );
 }
 
+beforeAll(async () => {
+  ambiente = await initializeTestEnvironment({
+    projectId: "demo-vapolist",
+    firestore: {
+      host: HOST,
+      port: PORTA,
+      rules: await regrasParaOEmulador(),
+    },
+  });
+  await criarSala();
+});
+
+afterAll(async () => {
+  await ambiente.cleanup();
+});
+
 describe("rules da janela de migracao", () => {
-  beforeAll(async () => {
-    ambiente = await initializeTestEnvironment({
-      projectId: "demo-vapolist",
-      firestore: {
-        host: HOST,
-        port: PORTA,
-        rules: await regrasParaOEmulador(),
-      },
-    });
-    await criarSala();
-  });
-
-  afterAll(async () => {
-    await ambiente.cleanup();
-  });
-
   it("aceita o item no schema novo", async () => {
     await ambiente.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc(`salas/${ID_DA_SALA}/itens/${ID_DO_ITEM}`).delete();
@@ -209,5 +217,137 @@ describe("rules da janela de migracao", () => {
   it("recusa a leitura da sala por quem nao participa", async () => {
     const db = ambiente.authenticatedContext("estranho").firestore();
     await assertFails(db.doc(`salas/${ID_DA_SALA}`).get());
+  });
+});
+
+/* ────────────────────────── Perfil privado ────────────────────────── */
+
+function entradaDoIndice(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    rotulo: "mercado",
+    papel: "dono",
+    criadaEm: 100,
+    atualizadaEm: 100,
+    ...overrides,
+  };
+}
+
+describe("indice privado de salas do perfil", () => {
+  const dono = auth.uid;
+
+  it("o dono cria, le e lista a propria entrada", async () => {
+    const db = ambiente.authenticatedContext(dono).firestore();
+
+    await assertSucceeds(
+      setDoc(
+        doc(db, "perfis", dono, "salas", "AAAA-AAAA"),
+        entradaDoIndice(),
+      ),
+    );
+    await assertSucceeds(getDoc(doc(db, "perfis", dono, "salas", "AAAA-AAAA")));
+
+    const lista = await getDocs(collection(db, "perfis", dono, "salas"));
+    expect(lista.size).toBeGreaterThan(0);
+  });
+
+  it("o dono atualiza o rotulo (renomeio offline sobe no replay)", async () => {
+    const db = ambiente.authenticatedContext(dono).firestore();
+
+    await assertSucceeds(
+      setDoc(doc(db, "perfis", dono, "salas", "AAAA-AAAA"), {
+        rotulo: "mercado da semana",
+        papel: "dono",
+        criadaEm: 100,
+        atualizadaEm: 200,
+      }),
+    );
+
+    const instantaneo = await getDoc(
+      doc(db, "perfis", dono, "salas", "AAAA-AAAA"),
+    );
+    expect(instantaneo.data()?.rotulo).toBe("mercado da semana");
+  });
+
+  it("outro usuario nao le nem lista o indice alheio", async () => {
+    const db = ambiente.authenticatedContext("estranho").firestore();
+
+    await assertFails(getDoc(doc(db, "perfis", dono, "salas", "AAAA-AAAA")));
+    await assertFails(getDocs(collection(db, "perfis", dono, "salas")));
+  });
+
+  it("nem quem participa da sala le o indice privado do dono", async () => {
+    await ambiente.withSecurityRulesDisabled(async (ctx) => {
+      await ctx
+        .firestore()
+        .doc(`salas/${ID_DA_SALA}/participantes/participante-1`)
+        .set({ uid: "participante-1", nome: "Participante", entrouEm: 1 });
+    });
+
+    const db = ambiente.authenticatedContext("participante-1").firestore();
+
+    // A sala ele acessa (é membro); o perfil do dono, nunca.
+    await assertSucceeds(db.doc(`salas/${ID_DA_SALA}`).get());
+    await assertFails(getDoc(doc(db, "perfis", dono, "salas", "AAAA-AAAA")));
+  });
+
+  it("recusa rotulo vazio, com HTML ou acima de 40 caracteres", async () => {
+    const db = ambiente.authenticatedContext(dono).firestore();
+
+    await assertFails(
+      setDoc(
+        doc(db, "perfis", dono, "salas", "ROTULO-VAZIO"),
+        entradaDoIndice({ rotulo: "" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "perfis", dono, "salas", "ROTULO-HTML"),
+        entradaDoIndice({ rotulo: "<b>mercado</b>" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "perfis", dono, "salas", "ROTULO-LONGO"),
+        entradaDoIndice({ rotulo: "a".repeat(41) }),
+      ),
+    );
+  });
+
+  it("recusa papel fora do contrato e versao nao numerica", async () => {
+    const db = ambiente.authenticatedContext(dono).firestore();
+
+    await assertFails(
+      setDoc(
+        doc(db, "perfis", dono, "salas", "PAPEL-ERRADO"),
+        entradaDoIndice({ papel: "chefe" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "perfis", dono, "salas", "VERSAO-ERRADA"),
+        entradaDoIndice({ criadaEm: "ontem" }),
+      ),
+    );
+  });
+
+  it("o dono apaga a propria entrada; outro usuario nao", async () => {
+    const donoDb = ambiente.authenticatedContext(dono).firestore();
+    const estranhoDb = ambiente.authenticatedContext("estranho").firestore();
+
+    await ambiente.withSecurityRulesDisabled(async (ctx) => {
+      await ctx
+        .firestore()
+        .doc(`perfis/${dono}/salas/BBBB-BBBB`)
+        .set(entradaDoIndice());
+    });
+
+    await assertFails(
+      deleteDoc(doc(estranhoDb, "perfis", dono, "salas", "BBBB-BBBB")),
+    );
+    await assertSucceeds(
+      deleteDoc(doc(donoDb, "perfis", dono, "salas", "BBBB-BBBB")),
+    );
   });
 });
