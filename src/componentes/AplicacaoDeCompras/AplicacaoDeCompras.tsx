@@ -464,7 +464,7 @@ export default function AplicacaoDeCompras() {
         <div className="min-h-screen flex items-center justify-center bg-background">
           <div className="animate-pulse text-muted-foreground">Carregando...</div>
         </div>
-        <ModalDeSessaoEncerrada />
+        <ModalDeSessaoEncerrada proximaSala={list.salas[0] ?? null} />
       </>
     );
   }
@@ -482,8 +482,10 @@ export default function AplicacaoDeCompras() {
           isCreating={isCreating}
           isJoining={isJoining}
           canCreate={Boolean(list.nomeDeExibicao)}
+          salas={list.salas}
+          onSelecionarSala={list.trocarDeSala}
         />
-        <ModalDeSessaoEncerrada />
+        <ModalDeSessaoEncerrada proximaSala={list.salas[0] ?? null} />
       </>
     );
   }
@@ -705,7 +707,7 @@ export default function AplicacaoDeCompras() {
         onClearAllItemsClose={() => setClearAllItemsOpen(false)}
         onClearAllItemsConfirm={handleConfirmClearAll}
       />
-      <ModalDeSessaoEncerrada />
+      <ModalDeSessaoEncerrada proximaSala={list.salas[0] ?? null} />
       <ModalDePreviaEmLote
         open={batchSegments !== null}
         onOpenChange={(open) => { if (!open) handleBatchCancel(); }}

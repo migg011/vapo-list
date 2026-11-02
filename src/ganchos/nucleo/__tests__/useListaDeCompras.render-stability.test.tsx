@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { renderHook, act } from "@testing-library/react";
 import { useListaDeCompras } from "@/ganchos/nucleo/useListaDeCompras";
 import type { Item, Categoria, RegistroDoHistorico } from "@/tipos";
 
-const { syncState, roomMgmt, indice, mocks } = vi.hoisted(() => ({
+const { syncState, roomMgmt, indice, mocks, capturado } = vi.hoisted(() => ({
   syncState: {
     itens: [] as Item[],
     categorias: [] as Categoria[],
@@ -51,6 +51,9 @@ const { syncState, roomMgmt, indice, mocks } = vi.hoisted(() => ({
     iniciarAgendadorDeReproducao: vi.fn(),
     pararAgendadorDeReproducao: vi.fn(),
   },
+  capturado: {
+    onSessionEnd: undefined as undefined | ((motivo: string) => void),
+  },
 }));
 
 vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => ({ uid: "u1" }) }));
@@ -69,7 +72,15 @@ vi.mock("@/servicos/foraLinha/reproducao", () => ({
   iniciarAgendadorDeReproducao: mocks.iniciarAgendadorDeReproducao,
   pararAgendadorDeReproducao: mocks.pararAgendadorDeReproducao,
 }));
-vi.mock("@/ganchos/nucleo/useSincronizacaoFirebase", () => ({ useSincronizacaoFirebase: () => syncState }));
+vi.mock("@/ganchos/nucleo/useSincronizacaoFirebase", () => ({
+  useSincronizacaoFirebase: (
+    _idDaSala: string,
+    onSessionEnd?: (motivo: string) => void,
+  ) => {
+    capturado.onSessionEnd = onSessionEnd;
+    return syncState;
+  },
+}));
 
 const CATEGORY: Categoria = { id: "mercado", name: "Mercado", color: "#f00" };
 
@@ -107,6 +118,7 @@ beforeEach(() => {
   syncState.preferenciasDeCategorizacao = null;
   syncState.historico = [];
   roomMgmt.idDaSala = "ROOM";
+  capturado.onSessionEnd = undefined;
   vi.clearAllMocks();
 });
 
@@ -156,6 +168,21 @@ describe("useListaDeCompras render stability", () => {
     expect(result.current.definirCategoriaDoItem).toBe(first.definirCategoriaDoItem);
     expect(result.current.nomeDeExibicao).toBe(first.nomeDeExibicao);
     expect(result.current.idDaSala).toBe(first.idDaSala);
+  });
+
+  it("fim de sessão esquece a sala encerrada no índice e repassa o motivo", () => {
+    const aoEncerrar = vi.fn();
+    renderHook(() => useListaDeCompras({ onSessionEnd: aoEncerrar }));
+
+    expect(capturado.onSessionEnd).toBeTypeOf("function");
+
+    act(() => {
+      capturado.onSessionEnd?.("owner_deleted");
+    });
+
+    // A sala encerrada não pode voltar na tela de iniciação nem no seletor.
+    expect(aoEncerrar).toHaveBeenCalledWith("owner_deleted");
+    expect(indice.esquecer).toHaveBeenCalledWith("ROOM");
   });
 
   it("status de item muda (bought): stats.pending/spent refletem, demais refs estáveis", () => {

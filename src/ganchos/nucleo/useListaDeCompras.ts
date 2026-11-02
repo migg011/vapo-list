@@ -41,7 +41,27 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     usuarioId: uid ?? roomMgmt.currentUserId,
     idDaSalaAtiva: roomMgmt.idDaSala,
   });
-  const firebaseSync = useSincronizacaoFirebase(roomMgmt.idDaSala, onSessionEnd);
+
+  const idDaSalaDaSessao = roomMgmt.idDaSala;
+  const esquecerDoIndice = indice.esquecer;
+
+  /**
+   * Fim de sessão (sala excluída pelo dono ou inexistente): a sala sai do
+   * índice imediatamente — ela não pode reaparecer na tela de iniciação nem
+   * no compartilhamento. A remoção também sobe para o perfil.
+   */
+  const encerrarSessao = useCallback(
+    (motivo: MotivoDeFimDeSessao) => {
+      onSessionEnd?.(motivo);
+      if (idDaSalaDaSessao) esquecerDoIndice(idDaSalaDaSessao);
+    },
+    [onSessionEnd, idDaSalaDaSessao, esquecerDoIndice],
+  );
+
+  const firebaseSync = useSincronizacaoFirebase(
+    roomMgmt.idDaSala,
+    encerrarSessao,
+  );
 
   const ownership = usePosseDaSala(
     roomMgmt.idDaSala,
@@ -156,9 +176,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
 
   const criarSalaNaSessao = roomMgmt.criarSala;
   const sairDaSessao = roomMgmt.sairDaSala;
-  const idDaSalaDaSessao = roomMgmt.idDaSala;
   const registrarNoIndice = indice.registrar;
-  const esquecerDoIndice = indice.esquecer;
 
   const criarSala = useCallback(
     async (rotulo?: string): Promise<string> => {

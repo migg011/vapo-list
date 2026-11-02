@@ -13,7 +13,11 @@ interface SessionIntegrityValue {
   session: SessionState;
   sessionKey: number;
   endSession: (reason: MotivoDeFimDeSessao) => void;
-  resetSession: () => void;
+  /**
+   * Reabre a sessão. Com `proximaSalaId`, o app remonta já na sala indicada
+   * (fim de sessão com outra sala disponível); o id já vem validado do índice.
+   */
+  resetSession: (proximaSalaId?: string) => void;
   clearSessionData: () => void;
 }
 
@@ -39,9 +43,10 @@ export function ProvedorDeIntegridadeDeSessao({ children }: { children: React.Re
     });
   }, [clearSessionData]);
 
-  const resetSession = useCallback(() => {
+  const resetSession = useCallback((proximaSalaId?: string) => {
     if (cancelledRef.current) cancelledRef.current.current = true;
     clearSessionData();
+    if (proximaSalaId) armazenamento.gravarTexto("sharedListId", proximaSalaId);
     setSessionKey((k) => k + 1);
     setSession({ status: "active", reason: null });
   }, [clearSessionData]);

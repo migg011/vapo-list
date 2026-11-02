@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowLeft, LifeBuoy } from "lucide-react";
 import { useIntegridadeDeSessao } from "@/contextos/ContextoDeIntegridadeDeSessao";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
+import type { SalaDoIndice } from "@/servicos/salas/indiceDeSalas";
 import styles from "@/componentes/ModalDeSessaoEncerrada/ModalDeSessaoEncerrada.module.css";
 
 const MESSAGES: Record<string, { title: string; body: string }> = {
@@ -16,7 +17,17 @@ const MESSAGES: Record<string, { title: string; body: string }> = {
   },
 };
 
-export function ModalDeSessaoEncerrada() {
+interface PropsDoModalDeSessaoEncerrada {
+  /**
+   * Sala que assume a sessão depois do encerramento. Ausente = tela de
+   * início. A sala encerrada já saiu do índice antes de o modal aparecer.
+   */
+  proximaSala?: SalaDoIndice | null;
+}
+
+export function ModalDeSessaoEncerrada({
+  proximaSala,
+}: PropsDoModalDeSessaoEncerrada) {
   const { session, resetSession } = useIntegridadeDeSessao();
   const { showToast } = useAvisoSuperior();
   const [visible, setVisible] = useState(false);
@@ -30,8 +41,8 @@ export function ModalDeSessaoEncerrada() {
   }, [session.status]);
 
   const handleGoHome = useCallback(() => {
-    resetSession();
-  }, [resetSession]);
+    resetSession(proximaSala?.idDaSala);
+  }, [resetSession, proximaSala]);
 
   const handleSupport = useCallback(() => {
     showToast("Suporte em desenvolvimento — estará disponível em breve 👷", "informacao");
@@ -56,7 +67,7 @@ export function ModalDeSessaoEncerrada() {
           </button>
           <button type="button" className={styles.btnPrimary} onClick={handleGoHome}>
             <ArrowLeft className={styles.btnIcon} />
-            Ir para início
+            {proximaSala ? `Ir para ${proximaSala.rotulo}` : "Ir para início"}
           </button>
         </div>
       </div>

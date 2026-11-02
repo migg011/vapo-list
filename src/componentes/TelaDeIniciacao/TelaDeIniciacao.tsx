@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
-import { Plus, LogIn } from 'lucide-react';
+import { ArrowRight, Plus, LogIn } from 'lucide-react';
 import { Button } from '@/componentes/ui/button';
+import type { SalaDoIndice } from '@/servicos/salas/indiceDeSalas';
 
 interface PropsDaTelaDeIniciacao {
   onCreate: () => void;
@@ -8,6 +9,9 @@ interface PropsDaTelaDeIniciacao {
   isCreating: boolean;
   isJoining: boolean;
   canCreate: boolean;
+  /** Salas do índice privado: retomar uma delas sem digitar o código. */
+  salas: SalaDoIndice[];
+  onSelecionarSala: (idDaSala: string) => void;
 }
 
 export function TelaDeIniciacao({
@@ -16,6 +20,8 @@ export function TelaDeIniciacao({
   isCreating,
   isJoining,
   canCreate,
+  salas,
+  onSelecionarSala,
 }: PropsDaTelaDeIniciacao) {
   const [joinCode, setJoinCode] = useState('');
 
@@ -48,6 +54,37 @@ export function TelaDeIniciacao({
             {isCreating ? 'Criando...' : 'Criar nova lista'}
           </Button>
 
+          {salas.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Suas salas
+              </p>
+              <ul className="space-y-1.5 max-h-48 overflow-y-auto">
+                {salas.map((sala) => (
+                  <li key={sala.idDaSala}>
+                    <button
+                      type="button"
+                      onClick={() => onSelecionarSala(sala.idDaSala)}
+                      className="w-full rounded-xl border border-border bg-background px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium truncate">
+                          {sala.rotulo}
+                        </span>
+                        {sala.rotulo !== sala.idDaSala && (
+                          <span className="block text-[10px] font-mono text-muted-foreground truncate">
+                            {sala.idDaSala}
+                          </span>
+                        )}
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t" />
@@ -70,6 +107,7 @@ export function TelaDeIniciacao({
             <Button
               onClick={handleJoin}
               disabled={!joinCode.trim() || isJoining}
+              aria-label="Entrar na sala"
               className="h-12 px-5 gap-2 rounded-xl"
             >
               <LogIn className="h-5 w-5" />
