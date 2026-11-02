@@ -1,6 +1,10 @@
 import { memo, useMemo } from 'react';
+import { Check, Minus } from 'lucide-react';
 import styles from './SecaoDeCategorias.module.css';
 import LinhaDeItem from '@/componentes/LinhaDeItem/LinhaDeItem';
+import {
+  descreverLoteDaCategoria,
+} from '@/servicos/analises/loteDaCategoria';
 import type { Item, Categoria } from '@/tipos';
 
 interface PropsDaSecaoDeCategorias {
@@ -17,6 +21,7 @@ interface PropsDaSecaoDeCategorias {
     onChangeCategory: (id: string, categoryId: string) => void;
     onUpdatePrice: (id: string, price: number | undefined) => void;
     onUpdateName: (id: string, newName: string) => void;
+    onAlternarCompradoDaCategoria: (categoryId: string) => Promise<void>;
   };
 }
 
@@ -33,9 +38,30 @@ const CategorySectionComponent = ({
     [categories]
   );
 
+  const situacaoDoLote = useMemo(() => descreverLoteDaCategoria(items), [items]);
+  const loteVazio = situacaoDoLote === 'vazio';
+  const ariaChecked = situacaoDoLote === 'comprado'
+    ? true
+    : situacaoDoLote === 'parcial'
+      ? 'mixed'
+      : false;
+
   return (
     <section className={styles.section}>
       <div className={styles.head}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={ariaChecked}
+          aria-label={`Marcar ou desmarcar itens de ${category.name}`}
+          data-estado={situacaoDoLote}
+          disabled={loteVazio}
+          onClick={() => void handlers.onAlternarCompradoDaCategoria(category.id)}
+          className={styles.checkbox}
+        >
+          {situacaoDoLote === 'comprado' && <Check className="h-3 w-3" />}
+          {situacaoDoLote === 'parcial' && <Minus className="h-3 w-3" />}
+        </button>
         <span className={styles.dot} style={{ background: category.color }} />
         <span className={styles.name}>{category.name}</span>
         <span className={styles.count}>{items.length}</span>

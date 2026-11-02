@@ -242,6 +242,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     redefinirTudo: itemOps.redefinirTudo,
     limparTudo: itemOps.limparTudo,
     marcarTudoComoComprado: itemOps.marcarTudoComoComprado,
+    alternarCompradoDaCategoria: itemOps.alternarCompradoDaCategoria,
 
     redefinirCategoriasCustomizadas: categoryMgmt.redefinirCategoriasCustomizadas,
     redefinirPreferencias: categoryMgmt.redefinirPreferencias,
@@ -270,6 +271,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     itemOps.adicionarItem, itemOps.removerItem, itemOps.atualizarQuantidade, itemOps.atualizarPreco, itemOps.updateName,
     itemOps.alternarComprado, itemOps.alternarIgnorado,
     itemOps.redefinirTudo, itemOps.limparTudo, itemOps.marcarTudoComoComprado,
+    itemOps.alternarCompradoDaCategoria,
     categoryMgmt.redefinirCategoriasCustomizadas, categoryMgmt.redefinirPreferencias,
     categoryMgmt.adicionarCategoria, categoryMgmt.removerCategoria, categoryMgmt.definirCategoriaDoItem,
     estaCarregando, estaOnline,

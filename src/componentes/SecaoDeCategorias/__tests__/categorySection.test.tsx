@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { render, fireEvent, screen } from "@testing-library/react";
 import SecaoDeCategorias from "@/componentes/SecaoDeCategorias/SecaoDeCategorias";
 import type { Item, Categoria } from "@/tipos";
 import type { PropsDaLinhaDeItem } from "@/servicos/analises/comparacaoDeCategorias";
@@ -43,6 +43,7 @@ const ITEM_HANDLERS = {
   onChangeCategory: vi.fn(),
   onUpdatePrice: vi.fn(),
   onUpdateName: vi.fn(),
+  onAlternarCompradoDaCategoria: vi.fn(async () => undefined),
 };
 
 function renderSection(items: Item[], handlers = ITEM_HANDLERS, idDestacado: string | null = null) {
@@ -132,6 +133,7 @@ describe("SecaoDeCategorias memo", () => {
       onChangeCategory: vi.fn(),
       onUpdatePrice: vi.fn(),
       onUpdateName: vi.fn(),
+      onAlternarCompradoDaCategoria: vi.fn(async () => undefined),
     });
 
     const view = renderSection(items, freshHandlers());
@@ -189,5 +191,66 @@ describe("SecaoDeCategorias memo", () => {
     );
 
     expect(rowRenderCalls).toEqual([]);
+  });
+});
+
+describe("SecaoDeCategorias — checkbox de lote por categoria", () => {
+  function checkboxDoLote() {
+    return screen.getByRole("checkbox", {
+      name: "Marcar ou desmarcar itens de Mercado",
+    });
+  }
+
+  it("nenhum comprado: desmarcado (aria-checked=false)", () => {
+    renderSection([makeItem("a"), makeItem("b")]);
+
+    expect(checkboxDoLote()).toHaveAttribute("aria-checked", "false");
+    expect(checkboxDoLote()).not.toBeDisabled();
+  });
+
+  it("misto: estado parcial (aria-checked=mixed)", () => {
+    renderSection([
+      makeItem("a", { status: "bought" }),
+      makeItem("b", { status: "pending" }),
+    ]);
+
+    expect(checkboxDoLote()).toHaveAttribute("aria-checked", "mixed");
+  });
+
+  it("todos comprados: marcado (aria-checked=true)", () => {
+    renderSection([
+      makeItem("a", { status: "bought" }),
+      makeItem("b", { status: "bought" }),
+    ]);
+
+    expect(checkboxDoLote()).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("só itens ignorados: desabilitado e não participa do lote", () => {
+    renderSection([makeItem("a", { status: "skip" })]);
+
+    expect(checkboxDoLote()).toBeDisabled();
+    expect(checkboxDoLote()).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("clique dispara a mutação do lote com o id da categoria", () => {
+    const onAlternarCompradoDaCategoria = vi.fn(async () => undefined);
+    renderSection([makeItem("a")], {
+      ...ITEM_HANDLERS,
+      onAlternarCompradoDaCategoria,
+    });
+
+    fireEvent.click(checkboxDoLote());
+
+    expect(onAlternarCompradoDaCategoria).toHaveBeenCalledTimes(1);
+    expect(onAlternarCompradoDaCategoria).toHaveBeenCalledWith("mercado");
+  });
+
+  it("checkbox desabilitado não dispara a mutação", () => {
+    renderSection([makeItem("a", { status: "skip" })]);
+
+    fireEvent.click(checkboxDoLote());
+
+    expect(ITEM_HANDLERS.onAlternarCompradoDaCategoria).not.toHaveBeenCalled();
   });
 });

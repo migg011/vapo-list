@@ -153,6 +153,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     onChangeCategory: list.definirCategoriaDoItem,
     onUpdatePrice: list.atualizarPreco,
     onUpdateName: list.atualizarNomeDoItem,
+    onAlternarCompradoDaCategoria: list.alternarCompradoDaCategoria,
   }), [
     list.alternarComprado,
     list.alternarIgnorado,
@@ -161,6 +162,7 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     list.definirCategoriaDoItem,
     list.atualizarPreco,
     list.atualizarNomeDoItem,
+    list.alternarCompradoDaCategoria,
     onRequestRemove,
   ]);
 

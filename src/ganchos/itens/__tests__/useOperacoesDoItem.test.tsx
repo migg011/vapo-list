@@ -1,0 +1,312 @@
+/**
+ * useOperacoesDoItem — lote por categoria: todos os itens elegíveis de um
+ * tópico mudam de status numa ÚNICA mutação atômica (um writeBatch pelo
+ * ponto único de escrita). Ignorados e itens de outras categorias ficam de
+ * fora; a decisão (completar marcação × desmarcar) vem do MESMO serviço que
+ * desenha o checkbox. Rejeição do servidor reverte o patch otimista;
+ * falha de rede não (enfileira — contrato do write-through).
+ *
+ * Mocks na fronteira (ponto único de escrita, Firebase, marcarSalaAtiva,
+ * dicionário semântico); descrição do lote e o payload são REAIS.
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import type { Item } from '@/tipos';
+
+const captura = vi.hoisted(() => {
+  const operacoesDeLote: Array<{ tipo: string; referencia: unknown; dados?: unknown }> = [];
+  let commits = 0;
+  let respostaDeRede: { kind: string; error?: string } = { kind: 'direct' };
+
+  return {
+    operacoesDeLote,
+    zerar: () => {
+      operacoesDeLote.length = 0;
+      commits = 0;
+      respostaDeRede = { kind: 'direct' };
+    },
+    obterCommits: () => commits,
+    definirRespostaDeRede: (resposta: { kind: string; error?: string }) => {
+      respostaDeRede = resposta;
+    },
+    consumirRespostaDeRede: () => respostaDeRede,
+    novoBatch: () => ({
+      set: (referencia: unknown, dados: unknown) => {
+        operacoesDeLote.push({ tipo: 'set', referencia, dados });
+      },
+      update: (referencia: unknown, dados: unknown) => {
+        operacoesDeLote.push({ tipo: 'update', referencia, dados });
+      },
+      delete: (referencia: unknown) => {
+        operacoesDeLote.push({ tipo: 'delete', referencia });
+      },
+      commit: async () => {
+        commits += 1;
+      },
+    }),
+  };
+});
+
+const escreverSpy = vi.hoisted(() => vi.fn());
+const marcarSalaAtivaSpy = vi.hoisted(() => vi.fn());
+
+vi.mock('@/biblioteca/firebase', () => ({ db: 'banco-de-teste' }));
+
+vi.mock('@/servicos/persistencia/firestore', () => ({
+  doc: (_banco: unknown, ...caminho: string[]) => ({ caminho: caminho.join('/') }),
+  collection: (...segmentos: string[]) => ({ caminho: segmentos.join('/') }),
+  setDoc: vi.fn(async () => undefined),
+  updateDoc: vi.fn(async () => undefined),
+  deleteDoc: vi.fn(async () => undefined),
+  serverTimestamp: () => 'INSTANTE_DO_SERVIDOR',
+  increment: (valor: number) => ({ incremento: valor }),
+  writeBatch: () => captura.novoBatch(),
+}));
+
+vi.mock('@/servicos/salas/atividadeDaSala', () => ({
+  marcarSalaAtiva: marcarSalaAtivaSpy,
+}));
+
+vi.mock('@/servicos/semantico/mapeamentosDeProduto', () => ({
+  salvarMapeamentoDeProduto: vi.fn(async () => undefined),
+  obterMapeamentoDeProduto: vi.fn(async () => null),
+}));
+
+vi.mock('@/servicos/foraLinha/escritaNoFirestore', () => ({
+  escreverNoFirestore: async (configuracao: {
+    escritaDireta?: () => Promise<void>;
+  }) => {
+    escreverSpy(configuracao);
+    const resposta = captura.consumirRespostaDeRede();
+    if (resposta.kind === 'error') return resposta;
+    if (typeof configuracao.escritaDireta === 'function') {
+      await configuracao.escritaDireta();
+    }
+    return resposta;
+  },
+}));
+
+import { useOperacoesDoItem } from '../useOperacoesDoItem';
+
+const SALA = 'AI3B-7C3Z';
+
+function item(id: string, status: Item['status'], categoryId = 'mercado'): Item {
+  return {
+    id,
+    name: `Item ${id}`,
+    categoryId,
+    qty: 1,
+    status,
+    createdAt: 1,
+    editVersion: 0,
+  };
+}
+
+interface CenarioDoTeste {
+  itens: Item[];
+  idDaSala?: string | null;
+  ready?: boolean;
+}
+
+function montarNoCenario(cenario: CenarioDoTeste) {
+  const onSuccess = vi.fn();
+  const onError = vi.fn();
+  const { result } = renderHook(() =>
+    useOperacoesDoItem({
+      items: cenario.itens,
+      categoriasCustomizadas: {},
+      preferenciasDeCategorizacao: null,
+      idDaSala: cenario.idDaSala === undefined ? SALA : cenario.idDaSala,
+      ready: cenario.ready ?? true,
+      onError,
+      onSuccess,
+    }),
+  );
+  return { result, onSuccess, onError };
+}
+
+function configuracaoDoLote(indice: number) {
+  return escreverSpy.mock.calls[indice][0] as {
+    caminho: string;
+    operacao: string;
+    dados: Array<{ type: string; path: string; data: Record<string, unknown> }>;
+    prioridade: string;
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  captura.zerar();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('useOperacoesDoItem — alternarCompradoDaCategoria', () => {
+  it('muda só os elegíveis da categoria NUM ÚNICO writeBatch atômico', async () => {
+    const m1 = item('m1', 'pending');
+    const m2 = item('m2', 'pending');
+    const ignorado = item('m3', 'skip');
+    const deOutra = item('b1', 'pending', 'bebidas');
+    const { result, onSuccess } = montarNoCenario({ itens: [m1, m2, ignorado, deOutra] });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    expect(escreverSpy).toHaveBeenCalledTimes(1);
+    const configuracao = configuracaoDoLote(0);
+    expect(configuracao.operacao).toBe('writeBatch');
+    expect(configuracao.caminho).toBe(`salas/${SALA}/items`);
+    expect(configuracao.prioridade).toBe('medium');
+    expect(configuracao.dados).toHaveLength(2);
+    expect(configuracao.dados.map((op) => op.path).sort()).toEqual([
+      `salas/${SALA}/items/m1`,
+      `salas/${SALA}/items/m2`,
+    ]);
+    expect(configuracao.dados[0].data).toMatchObject({
+      status: 'bought',
+      editVersion: 1,
+    });
+
+    // Caminho direto: UM commit cobre os dois updates (atômico de verdade).
+    expect(captura.obterCommits()).toBe(1);
+    expect(captura.operacoesDeLote).toHaveLength(2);
+    expect(
+      captura.operacoesDeLote.every((op) => op.tipo === 'update'),
+    ).toBe(true);
+
+    expect(marcarSalaAtivaSpy).toHaveBeenCalledWith(SALA);
+    expect(onSuccess).toHaveBeenCalledWith('2 itens marcados como comprados');
+  });
+
+  it('patch otimista imutável: o status vira comprado SEM esperar a rede', async () => {
+    const m1 = item('m1', 'pending');
+    const { result } = montarNoCenario({ itens: [m1] });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    const otimista = result.current.optimisticItems.find((it) => it.id === 'm1');
+    expect(otimista?.status).toBe('bought');
+    expect(otimista).not.toBe(m1);
+    expect(m1.status).toBe('pending');
+  });
+
+  it('parcial completa a marcação só no que falta (ignorados de fora)', async () => {
+    const comprado = item('m1', 'bought');
+    const pendente = item('m2', 'pending');
+    const ignorado = item('m3', 'skip');
+    const { result, onSuccess } = montarNoCenario({ itens: [comprado, pendente, ignorado] });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    const configuracao = configuracaoDoLote(0);
+    expect(configuracao.dados).toHaveLength(1);
+    expect(configuracao.dados[0].path).toBe(`salas/${SALA}/items/m2`);
+    expect(onSuccess).toHaveBeenCalledWith('1 item marcado como comprados');
+  });
+
+  it('grupo todo comprado volta tudo para pendente', async () => {
+    const m1 = item('m1', 'bought');
+    const m2 = item('m2', 'bought');
+    const { result, onSuccess } = montarNoCenario({ itens: [m1, m2] });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    const configuracao = configuracaoDoLote(0);
+    expect(configuracao.dados).toHaveLength(2);
+    expect(
+      configuracao.dados.every((op) => op.data.status === 'pending'),
+    ).toBe(true);
+    expect(onSuccess).toHaveBeenCalledWith('2 itens desmarcados');
+  });
+
+  it('categoria sem elegíveis (vazio) não grava nem avisa', async () => {
+    const { result, onSuccess } = montarNoCenario({
+      itens: [item('m1', 'skip'), item('b1', 'pending', 'bebidas')],
+    });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    expect(escreverSpy).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(marcarSalaAtivaSpy).not.toHaveBeenCalled();
+  });
+
+  it('lotes de categorias diferentes são independentes (não se misturam)', async () => {
+    const { result } = montarNoCenario({
+      itens: [
+        item('m1', 'pending'),
+        item('b1', 'pending', 'bebidas'),
+        item('b2', 'pending', 'bebidas'),
+      ],
+    });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+      await result.current.alternarCompradoDaCategoria('bebidas');
+    });
+
+    expect(escreverSpy).toHaveBeenCalledTimes(2);
+    const caminhos = [
+      ...configuracaoDoLote(0).dados.map((op) => op.path),
+      ...configuracaoDoLote(1).dados.map((op) => op.path),
+    ];
+    expect(caminhos.sort()).toEqual([
+      `salas/${SALA}/items/b1`,
+      `salas/${SALA}/items/b2`,
+      `salas/${SALA}/items/m1`,
+    ]);
+    expect(captura.obterCommits()).toBe(2);
+  });
+
+  it('sem ready (sala indisponível): nada é gravado', async () => {
+    const { result } = montarNoCenario({
+      itens: [item('m1', 'pending')],
+      ready: false,
+    });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    expect(escreverSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejeição do servidor reverte o patch otimista e avisa o erro', async () => {
+    captura.definirRespostaDeRede({ kind: 'error', error: 'permission denied' });
+    const { result, onSuccess, onError } = montarNoCenario({ itens: [item('m1', 'pending')] });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    expect(result.current.optimisticItems.find((it) => it.id === 'm1')?.status).toBe('pending');
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalled();
+    expect(marcarSalaAtivaSpy).not.toHaveBeenCalled();
+  });
+
+  it('falha de rede NÃO reverte (o write-through enfileira e a UI segue otimista)', async () => {
+    captura.definirRespostaDeRede({ kind: 'error', error: 'network unavailable' });
+    const { result, onError } = montarNoCenario({ itens: [item('m1', 'pending')] });
+
+    await act(async () => {
+      await result.current.alternarCompradoDaCategoria('mercado');
+    });
+
+    expect(result.current.optimisticItems.find((it) => it.id === 'm1')?.status).toBe('bought');
+    expect(onError).toHaveBeenCalled();
+  });
+});

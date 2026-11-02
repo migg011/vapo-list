@@ -61,6 +61,7 @@ export interface ResultadoDaListaDeCompras {
   redefinirTudo: () => Promise<void>;
   limparTudo: () => Promise<void>;
   marcarTudoComoComprado: () => Promise<void>;
+  alternarCompradoDaCategoria: (categoryId: string) => Promise<void>;
 
   redefinirCategoriasCustomizadas: () => void;
   redefinirPreferencias: () => void;
@@ -81,6 +82,7 @@ export interface ManipuladoresDoItem {
   onChangeCategory: (itemId: string, categoryId: string) => void;
   onUpdatePrice: (id: string, price: number | undefined) => void;
   onUpdateName: (id: string, newName: string) => void;
+  onAlternarCompradoDaCategoria: (categoryId: string) => Promise<void>;
 }
 
 export type { Item, Categoria, EstatisticasDaLista, ResultadoDaAdicao, RelatorioDeCategoria, RegistroDoHistorico, ResumoDoAno, SalaDoIndice };

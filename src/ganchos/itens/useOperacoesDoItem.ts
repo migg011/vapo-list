@@ -28,6 +28,10 @@ import { normalizarNomeDeProdutoSincrono } from "@/servicos/semantico/normalizad
 import { salvarMapeamentoDeProduto } from "@/servicos/semantico/mapeamentosDeProduto";
 import { reconciliarPatchCausal } from "@/servicos/financeiro/reconciliador";
 import { criarPatchCausal } from "@/servicos/financeiro/patchCausal";
+import {
+  descreverLoteDaCategoria,
+  proximoStatusDoLote,
+} from "@/servicos/analises/loteDaCategoria";
 import type { Item, ResultadoDaAdicao, PayloadDeEscrita } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
@@ -55,7 +59,9 @@ interface ResultadoDasOperacoesDoItem {
   alternarIgnorado: (id: string) => void;
   redefinirTudo: () => Promise<void>;
   limparTudo: () => Promise<void>;
-  marcarTudoComoComprado: () => Promise<void>;}
+  marcarTudoComoComprado: () => Promise<void>;
+  alternarCompradoDaCategoria: (categoryId: string) => Promise<void>;
+}
 
 const itemDoc = (listId: string, itemId: string) => {
   if (!db) throw new Error('Firestore não inicializado');
@@ -66,6 +72,13 @@ const itemDoc = (listId: string, itemId: string) => {
 // Falhas de rede/offline enfileiram na fila IndexedDB e NÃO revertem a UI.
 function isServerRejection(error: string): boolean {
   return /permission|denied|PERMISSION_DENIED/i.test(error);
+}
+
+interface ConfiguracaoDoLoteDeStatus {
+  itens: Item[];
+  status: Item["status"];
+  mensagemDeErro: string;
+  mensagemDeSucesso: string;
 }
 
 export function useOperacoesDoItem({
@@ -579,28 +592,32 @@ const redefinirTudo = useCallback(async () => {
     marcarSalaAtiva(idDaSala!);
   }, [idDaSala, ready, errorToast, successToast, items, removeOptimistically]);
 
-  const marcarTudoComoComprado = useCallback(async () => {
-    if (!ready) return;
-    const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
-    if (pendingItems.length === 0) return;
+  /**
+   * Núcleo único de um lote de status: patch otimista imutável →
+   * UM `writeBatch` pelo ponto único de escrita → rollback e aviso de erro
+   * apenas em rejeição explícita do servidor (offline enfileira e segue).
+   */
+  const aplicarStatusEmLote = useCallback(async (config: ConfiguracaoDoLoteDeStatus): Promise<void> => {
+    const { itens, status, mensagemDeErro, mensagemDeSucesso } = config;
 
-    // Patch otimista imutável: cada item ganha NOVO objeto { ...it, status: BOUGHT }
-    // via applyPatch → setPendingPatches → optimisticItems re-renderiza de novo no clique.
-    for (const it of pendingItems) {
-      applyPatch(it.id, { status: STATUS_DO_ITEM.COMPRADO, editVersion: nextEditVersion(it) });
+    // Patch otimista imutável: cada item ganha NOVO objeto { ...it, status }
+    // via applyPatch → setPendingPatches → optimisticItems re-renderiza de
+    // novo no clique, sem esperar o round-trip do snapshot.
+    for (const it of itens) {
+      applyPatch(it.id, { status, editVersion: nextEditVersion(it) });
     }
 
-    const batchOps = pendingItems.map((it) => ({
+    const batchOps = itens.map((it) => ({
       type: 'update' as const,
       path: caminhoDoItem(idDaSala, it.id),
-      data: { status: STATUS_DO_ITEM.COMPRADO, editVersion: nextEditVersion(it) },
+      data: { status, editVersion: nextEditVersion(it) },
     }));
     const result = await escreverNoFirestore({
       caminho: caminhoDaColecaoDeItens(idDaSala),
       operacao: 'writeBatch',
       dados: batchOps,
       escritaDireta: () => {
-        const dbOps = pendingItems.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala!, it.id), dados: { status: STATUS_DO_ITEM.COMPRADO, updatedAt: serverTimestamp() } }));
+        const dbOps = itens.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala!, it.id), dados: { status, updatedAt: serverTimestamp() } }));
         if (!db) throw new Error('Firestore não inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
@@ -608,14 +625,61 @@ const redefinirTudo = useCallback(async () => {
     });
     if (result.kind === 'error') {
       if (isServerRejection(result.error)) {
-        for (const it of pendingItems) revertPatch(it.id);
+        for (const it of itens) revertPatch(it.id);
       }
-      errorToast("Erro ao marcar todos como comprados", new Error(result.error));
+      errorToast(mensagemDeErro, new Error(result.error));
       return;
     }
-    successToast(`${pendingItems.length} ${pendingItems.length === 1 ? 'item marcado' : 'itens marcados'} como comprados`);
+    successToast(mensagemDeSucesso);
     marcarSalaAtiva(idDaSala!);
-  }, [idDaSala, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
+  }, [idDaSala, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
-  return { idDestacado, optimisticItems, adicionarItem, removerItem, atualizarQuantidade, atualizarPreco, updateName, alternarComprado, alternarIgnorado, redefinirTudo, limparTudo, marcarTudoComoComprado };
+  const marcarTudoComoComprado = useCallback(async () => {
+    if (!ready) return;
+    const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
+    if (pendingItems.length === 0) return;
+    const total = pendingItems.length;
+
+    await aplicarStatusEmLote({
+      itens: pendingItems,
+      status: STATUS_DO_ITEM.COMPRADO,
+      mensagemDeErro: "Erro ao marcar todos como comprados",
+      mensagemDeSucesso: `${total} ${total === 1 ? 'item marcado' : 'itens marcados'} como comprados`,
+    });
+  }, [ready, aplicarStatusEmLote]);
+
+  /**
+   * Lote do cabeçalho de categoria: TODOS os itens elegíveis do tópico mudam
+   * de status numa única mutação atômica (um writeBatch). Ignorados ficam de
+   * fora. A decisão parte de `descreverLoteDaCategoria`/`proximoStatusDoLote`
+   * — a MESMA fonte que desenha o checkbox — para estado visual e mutação
+   * nunca divergirem.
+   */
+  const alternarCompradoDaCategoria = useCallback(async (categoryId: string): Promise<void> => {
+    if (!ready) return;
+    const doGrupo = itemsRef.current.filter((it) => it.categoryId === categoryId);
+    const situacao = descreverLoteDaCategoria(doGrupo);
+    if (situacao === 'vazio') return;
+
+    const alvo = proximoStatusDoLote(situacao);
+    const mudaveis = doGrupo.filter(
+      (it) => it.status !== STATUS_DO_ITEM.IGNORADO && it.status !== alvo,
+    );
+    if (mudaveis.length === 0) return;
+
+    const total = mudaveis.length;
+    const comprando = alvo === STATUS_DO_ITEM.COMPRADO;
+    await aplicarStatusEmLote({
+      itens: mudaveis,
+      status: alvo,
+      mensagemDeErro: comprando
+        ? "Erro ao marcar os itens da categoria"
+        : "Erro ao desmarcar os itens da categoria",
+      mensagemDeSucesso: comprando
+        ? `${total} ${total === 1 ? 'item marcado' : 'itens marcados'} como comprados`
+        : `${total} ${total === 1 ? 'item desmarcado' : 'itens desmarcados'}`,
+    });
+  }, [ready, aplicarStatusEmLote]);
+
+  return { idDestacado, optimisticItems, adicionarItem, removerItem, atualizarQuantidade, atualizarPreco, updateName, alternarComprado, alternarIgnorado, redefinirTudo, limparTudo, marcarTudoComoComprado, alternarCompradoDaCategoria };
 }
