@@ -292,6 +292,7 @@ export default function AplicacaoDeCompras() {
 
   const trocarDeSala = list.trocarDeSala;
   const criarSala = list.criarSala;
+  const entrarNaSala = list.entrarNaSala;
   const idDaSalaAtual = list.idDaSala;
 
   const handleSwitchRoom = useCallback((idDaSala: string) => {
@@ -322,6 +323,17 @@ export default function AplicacaoDeCompras() {
       setIsJoining(false);
     }
   };
+
+  /**
+   * Entrada pelo diálogo do menu lateral: o ERRO é propagado (o diálogo
+   * exibe a causa em PT-BR e registra a degradação), diferente do
+   * `handleJoinRoom`, que avisa por toast porque vem da tela de iniciação.
+   */
+  const handleEnterRoom = useCallback(async (codigo: string) => {
+    await entrarNaSala(codigo);
+    prepararTrocaDeSala();
+    showToast("Conectado à sala", "sucesso");
+  }, [entrarNaSala, prepararTrocaDeSala, showToast]);
 
   const handleMultiDetect = useCallback((segments: SegmentoDeItem[]) => {
     setBatchSegments(segments);
@@ -534,6 +546,7 @@ export default function AplicacaoDeCompras() {
         onTrocarDeSala={handleSwitchRoom}
         onRenomearSala={list.renomearSala}
         onCriarSala={handleCreateRoomWithLabel}
+        onEntrarNaSala={handleEnterRoom}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

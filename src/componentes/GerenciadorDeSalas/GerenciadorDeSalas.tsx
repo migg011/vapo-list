@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, X } from "lucide-react";
 import { Input } from "@/componentes/ui/input";
-import { DialogoDeNovaSala } from "@/componentes/DialogoDeNovaSala/DialogoDeNovaSala";
+import { DialogoCriarOuEntrarNaSala } from "@/componentes/DialogoCriarOuEntrarNaSala/DialogoCriarOuEntrarNaSala";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
 import {
   LIMITE_DO_ROTULO_DE_SALA,
@@ -14,6 +14,7 @@ interface PropsDoGerenciadorDeSalas {
   onTrocarDeSala: (idDaSala: string) => void;
   onRenomearSala: (idDaSala: string, rotulo: string) => void;
   onCriarSala: (rotulo?: string) => Promise<void>;
+  onEntrarNaSala: (codigo: string) => Promise<void>;
 }
 
 /**
@@ -27,6 +28,7 @@ export function GerenciadorDeSalas({
   onTrocarDeSala,
   onRenomearSala,
   onCriarSala,
+  onEntrarNaSala,
 }: PropsDoGerenciadorDeSalas) {
   const [dialogoAberto, setDialogoAberto] = useState(false);
   const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
@@ -168,13 +170,14 @@ export function GerenciadorDeSalas({
         className="w-full rounded-lg border border-dashed border-border px-2 py-2 flex items-center justify-center gap-2 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/60 transition-colors"
       >
         <Plus className="h-3.5 w-3.5" />
-        Nova sala
+        Nova sala ou entrar
       </button>
 
-      <DialogoDeNovaSala
+      <DialogoCriarOuEntrarNaSala
         aberto={dialogoAberto}
         onOpenChange={setDialogoAberto}
         onConfirmar={onCriarSala}
+        onEntrar={onEntrarNaSala}
       />
     </div>
   );

@@ -33,6 +33,7 @@ function props(overrides: Record<string, unknown> = {}) {
     onTrocarDeSala: vi.fn(),
     onRenomearSala: vi.fn(),
     onCriarSala: vi.fn(async () => undefined),
+    onEntrarNaSala: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -133,7 +134,7 @@ describe("GerenciadorDeSalas — criação", () => {
     const onCriarSala = vi.fn(async () => undefined);
     render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
     fireEvent.change(screen.getByLabelText("Nome da sala"), {
       target: { value: "documentos" },
     });
@@ -151,7 +152,7 @@ describe("GerenciadorDeSalas — criação", () => {
     const onCriarSala = vi.fn(async () => undefined);
     render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
     fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
 
     await waitFor(() => {
@@ -163,7 +164,7 @@ describe("GerenciadorDeSalas — criação", () => {
     const onCriarSala = vi.fn(async () => undefined);
     render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
     fireEvent.change(screen.getByLabelText("Nome da sala"), {
       target: { value: "<b>mercado</b>" },
     });
@@ -181,14 +182,14 @@ describe("GerenciadorDeSalas — criação", () => {
     });
     render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
     fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível criar a sala. Tente novamente.",
     );
     expect(mockRegistrarDegradacao).toHaveBeenCalledWith(
-      expect.objectContaining({ modulo: "DialogoDeNovaSala" }),
+      expect.objectContaining({ modulo: "DialogoCriarOuEntrarNaSala" }),
     );
     expect(screen.getByLabelText("Nome da sala")).toBeInTheDocument();
   });
