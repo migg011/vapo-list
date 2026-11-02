@@ -118,7 +118,7 @@ export default function BarraLateral({ open, onOpenChange, current, onNavigate, 
                   className="w-full text-left rounded-lg px-3 py-2.5 flex items-center gap-3 transition-colors hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-500"
                 >
                   <CheckSquare className="h-4 w-4 shrink-0" />
-                  <span className="text-sm font-medium">Marcar todos como comprados</span>
+                  <span className="text-sm font-medium">Marcar toda a lista como comprada</span>
                 </button>
               )}
               {onResetItems && (
