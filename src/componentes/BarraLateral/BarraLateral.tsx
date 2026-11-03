@@ -24,8 +24,7 @@ interface PropsDaBarraLateral {
   salas: SalaDoIndice[];
   onTrocarDeSala: (idDaSala: string) => void;
   onRenomearSala: (idDaSala: string, rotulo: string) => void;
-  onCriarSala: (rotulo?: string) => Promise<void>;
-  onEntrarNaSala: (codigo: string) => Promise<void>;
+  onAbrirDialogoNovaSala: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
@@ -36,7 +35,7 @@ const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCa
   { id: 'settings', label: 'Configurações', Icon: Settings },
 ];
 
-export default function BarraLateral({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, ehDono, ownerName, onResetItems, onClearAllItems, onMarkAllBought, salas, onTrocarDeSala, onRenomearSala, onCriarSala, onEntrarNaSala }: PropsDaBarraLateral) {
+export default function BarraLateral({ open, onOpenChange, current, onNavigate, onExportPDF, listId, onCopyCode, onDeleteList, onLeaveList, ehDono, ownerName, onResetItems, onClearAllItems, onMarkAllBought, salas, onTrocarDeSala, onRenomearSala, onAbrirDialogoNovaSala }: PropsDaBarraLateral) {
   const handleExit = () => {
     onOpenChange(false);
     if (ehDono) {
@@ -90,8 +89,7 @@ export default function BarraLateral({ open, onOpenChange, current, onNavigate, 
           idDaSalaAtiva={listId ?? null}
           onTrocarDeSala={onTrocarDeSala}
           onRenomearSala={onRenomearSala}
-          onCriarSala={onCriarSala}
-          onEntrarNaSala={onEntrarNaSala}
+          onAbrirDialogoNovaSala={onAbrirDialogoNovaSala}
         />
 
         <nav className="flex-1 p-3 space-y-1">

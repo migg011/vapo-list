@@ -1,14 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { GerenciadorDeSalas } from "@/componentes/GerenciadorDeSalas/GerenciadorDeSalas";
 import type { SalaDoIndice } from "@/servicos/salas/indiceDeSalas";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
-
-const mockRegistrarDegradacao = vi.hoisted(() => vi.fn());
-
-vi.mock("@/utilitarios/registroDeDegradacao", () => ({
-  registrarDegradacao: mockRegistrarDegradacao,
-}));
 
 function sala(
   idDaSala: string,
@@ -32,8 +26,7 @@ function props(overrides: Record<string, unknown> = {}) {
     idDaSalaAtiva: "AAAA-AAAA",
     onTrocarDeSala: vi.fn(),
     onRenomearSala: vi.fn(),
-    onCriarSala: vi.fn(async () => undefined),
-    onEntrarNaSala: vi.fn(async () => undefined),
+    onAbrirDialogoNovaSala: vi.fn(),
     ...overrides,
   };
 }
@@ -130,67 +123,15 @@ describe("GerenciadorDeSalas — renomeio", () => {
 });
 
 describe("GerenciadorDeSalas — criação", () => {
-  it("cria a sala com o rótulo informado e fecha o diálogo", async () => {
-    const onCriarSala = vi.fn(async () => undefined);
-    render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
+  it("o botão de nova sala delega a abertura do diálogo ao nível da aplicação", () => {
+    const onAbrirDialogoNovaSala = vi.fn();
+    render(<GerenciadorDeSalas {...props({ onAbrirDialogoNovaSala })} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
-    fireEvent.change(screen.getByLabelText("Nome da sala"), {
-      target: { value: "documentos" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
 
-    await waitFor(() => {
-      expect(onCriarSala).toHaveBeenCalledWith("documentos");
-    });
-    await waitFor(() => {
-      expect(screen.queryByLabelText("Nome da sala")).not.toBeInTheDocument();
-    });
-  });
-
-  it("sem rótulo cria com undefined (o seletor usa o código)", async () => {
-    const onCriarSala = vi.fn(async () => undefined);
-    render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
-
-    await waitFor(() => {
-      expect(onCriarSala).toHaveBeenCalledWith(undefined);
-    });
-  });
-
-  it("rótulo com HTML é recusado ANTES de criar", async () => {
-    const onCriarSala = vi.fn(async () => undefined);
-    render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
-    fireEvent.change(screen.getByLabelText("Nome da sala"), {
-      target: { value: "<b>mercado</b>" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "não pode conter < ou >",
-    );
-    expect(onCriarSala).not.toHaveBeenCalled();
-  });
-
-  it("falha da criação vira mensagem em PT-BR, registra a degradação e mantém o diálogo", async () => {
-    const onCriarSala = vi.fn(async () => {
-      throw new Error("Firebase não disponível");
-    });
-    render(<GerenciadorDeSalas {...props({ onCriarSala })} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Nova sala ou entrar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível criar a sala. Tente novamente.",
-    );
-    expect(mockRegistrarDegradacao).toHaveBeenCalledWith(
-      expect.objectContaining({ modulo: "DialogoCriarOuEntrarNaSala" }),
-    );
-    expect(screen.getByLabelText("Nome da sala")).toBeInTheDocument();
+    expect(onAbrirDialogoNovaSala).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByLabelText("Nome da sala"),
+    ).not.toBeInTheDocument();
   });
 });

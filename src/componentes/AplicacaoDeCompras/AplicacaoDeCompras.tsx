@@ -10,6 +10,7 @@ import { registrarDocumentoDaNfce, ehChaveDeAcessoDuplicada, removerDocumentoDaN
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import BarraLateral from '@/componentes/BarraLateral/BarraLateral';
 import { ModalDeNomeDeExibicao } from '@/componentes/ModalDeNomeDeExibicao/ModalDeNomeDeExibicao';
+import { DialogoCriarOuEntrarNaSala } from '@/componentes/DialogoCriarOuEntrarNaSala/DialogoCriarOuEntrarNaSala';
 import { TelaDeIniciacao } from '@/componentes/TelaDeIniciacao/TelaDeIniciacao';
 import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import { useShoppingAppState } from '@/componentes/AplicacaoDeCompras/useEstadoDaAplicacao';
@@ -81,6 +82,10 @@ export default function AplicacaoDeCompras() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [clearAllItemsOpen, setClearAllItemsOpen] = useState(false);
+  // Fora do Sheet: o diálogo de sala vive no nível da aplicação — dentro do
+  // SheetContent ele ficava atrás do overlay do menu (z-50 vs z-[100]/z-[102])
+  // e nunca aparecia.
+  const [dialogoNovaSalaAberto, setDialogoNovaSalaAberto] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [batchSegments, setBatchSegments] = useState<SegmentoDeItem[] | null>(null);
@@ -335,6 +340,17 @@ export default function AplicacaoDeCompras() {
     showToast("Conectado à sala", "sucesso");
   }, [entrarNaSala, prepararTrocaDeSala, showToast]);
 
+  /**
+   * O diálogo de sala é montado fora do menu lateral: abrir o diálogo com o
+   * menu ainda aberto deixava o Dialog (z-50) atrás do Sheet (z-[100]/z-[102])
+   * — invisível para o usuário. Fechar o menu antes revela o diálogo no nível
+   * da aplicação.
+   */
+  const handleAbrirDialogoNovaSala = useCallback(() => {
+    definirBarraLateralAberta(false);
+    setDialogoNovaSalaAberto(true);
+  }, [definirBarraLateralAberta]);
+
   const handleMultiDetect = useCallback((segments: SegmentoDeItem[]) => {
     setBatchSegments(segments);
   }, []);
@@ -545,8 +561,14 @@ export default function AplicacaoDeCompras() {
         salas={list.salas}
         onTrocarDeSala={handleSwitchRoom}
         onRenomearSala={list.renomearSala}
-        onCriarSala={handleCreateRoomWithLabel}
-        onEntrarNaSala={handleEnterRoom}
+        onAbrirDialogoNovaSala={handleAbrirDialogoNovaSala}
+      />
+
+      <DialogoCriarOuEntrarNaSala
+        aberto={dialogoNovaSalaAberto}
+        onOpenChange={setDialogoNovaSalaAberto}
+        onConfirmar={handleCreateRoomWithLabel}
+        onEntrar={handleEnterRoom}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
