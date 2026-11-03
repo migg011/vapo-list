@@ -93,8 +93,6 @@ export function useOperacoesDoItem({
   const [idDestacado, setHighlightedId] = useState<string | null>(null);
   const [pendingPatches, setPendingPatches] = useState<Record<string, Partial<Item>>>({});
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
 
   // Trava de época: toda mutação manual incrementa editVersion, invalidando
   // respostas assíncronas da IA agendadas antes da edição.
@@ -178,6 +176,13 @@ export function useOperacoesDoItem({
     return orphans.length === 0 ? patched : [...patched, ...orphans];
   }, [items, pendingPatches, pendingRemovals]);
 
+  // Handlers precisam enxergar a MESMA lista que a UI desenha: itens otimistas
+  // (inclui órfãos ainda não confirmados pelo snapshot) não existem em
+  // `itemsRef` e as ações — checkbox, preço, quantidade, exclusão — ficavam
+  // mudas até o snapshot chegar. Espelha `optimisticItems` a cada render.
+  const itensVisiveisRef = useRef<Item[]>(items);
+  itensVisiveisRef.current = optimisticItems;
+
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
   const errorToast = useCallback((msg: string, err?: unknown) => {
     const message = err instanceof Error ? err.message : String(err ?? msg);
@@ -206,7 +211,7 @@ export function useOperacoesDoItem({
       const canonicalName = normalized.nomeCanonico || displayName;
       const canonicalKey = normalizarOrdenadoParaDeduplicar(canonicalName);
 
-      const existing = itemsRef.current.find((it) => {
+      const existing = itensVisiveisRef.current.find((it) => {
         const itCanonical = it.canonicalName || it.name;
         const itKey = normalizarOrdenadoParaDeduplicar(itCanonical);
         return itKey === canonicalKey && it.categoryId.toLowerCase() === categoryId;
@@ -326,7 +331,7 @@ export function useOperacoesDoItem({
 
   const removerItem = useCallback((id: string): Promise<void> => {
     if (!ready) return Promise.resolve();
-    const item = itemsRef.current.find((it) => it.id === id);
+    const item = itensVisiveisRef.current.find((it) => it.id === id);
     if (!item) return Promise.resolve();
     removeOptimistically(id);
     return escreverNoFirestore({
@@ -351,7 +356,7 @@ export function useOperacoesDoItem({
 
   const atualizarQuantidade = useCallback((id: string, delta: number) => {
     if (!ready) return;
-    const item = itemsRef.current.find((it) => it.id === id);
+    const item = itensVisiveisRef.current.find((it) => it.id === id);
     if (!item) return;
     // P2 (§11): com o passo fracionário a soma flutuante decai
     // (1,22 + 0,25 → 1,4700000000000002); quantizar em 3 casas mantém o
@@ -393,7 +398,7 @@ export function useOperacoesDoItem({
 
   const updateName = useCallback((id: string, newName: string) => {
     if (!ready) return;
-    const item = itemsRef.current.find((it) => it.id === id);
+    const item = itensVisiveisRef.current.find((it) => it.id === id);
     if (!item || !newName.trim() || newName.trim() === item.name) return;
     const oldName = item.name;
     const trimmedName = newName.trim();
@@ -433,7 +438,7 @@ export function useOperacoesDoItem({
   const atualizarPreco = useCallback((id: string, price: number | undefined) => {
     if (!ready) return;
     const safe = sanitizarPreco(price);
-    const item = itemsRef.current.find((it) => it.id === id);
+    const item = itensVisiveisRef.current.find((it) => it.id === id);
     if (!item) return;
     const causal = criarPatchCausal(item, 'price_change', { price: safe });
     const reconciled = reconciliarPatchCausal(item, causal);
@@ -471,7 +476,7 @@ export function useOperacoesDoItem({
 
   const alternarComprado = useCallback((id: string) => {
     if (!ready) return;
-    const item = itemsRef.current.find((it) => it.id === id);
+    const item = itensVisiveisRef.current.find((it) => it.id === id);
     if (!item || item.status === STATUS_DO_ITEM.IGNORADO) return;
     const newStatus = item.status === STATUS_DO_ITEM.COMPRADO ? STATUS_DO_ITEM.PENDENTE : STATUS_DO_ITEM.COMPRADO;
     const editVersion = nextEditVersion(item);
@@ -497,7 +502,7 @@ export function useOperacoesDoItem({
 
   const alternarIgnorado = useCallback((id: string) => {
     if (!ready) return;
-    const item = itemsRef.current.find((it) => it.id === id);
+    const item = itensVisiveisRef.current.find((it) => it.id === id);
     if (!item) return;
     const newStatus = item.status === STATUS_DO_ITEM.IGNORADO ? STATUS_DO_ITEM.PENDENTE : STATUS_DO_ITEM.IGNORADO;
     const editVersion = nextEditVersion(item);
@@ -528,12 +533,12 @@ const redefinirTudo = useCallback(async () => {
     // ({ ...it, status: pending }) via setPendingPatches → optimisticItems.
     // Sem isso, a UI dependia do round-trip do snapshot (que é descartado com
     // hasPendingWrites) e os itens permaneciam visualmente marcados até reload.
-    const touched = itemsRef.current.filter((it) => it.status !== STATUS_DO_ITEM.PENDENTE);
+    const touched = itensVisiveisRef.current.filter((it) => it.status !== STATUS_DO_ITEM.PENDENTE);
     for (const it of touched) {
       applyPatch(it.id, { status: STATUS_DO_ITEM.PENDENTE, editVersion: nextEditVersion(it) });
     }
 
-    const batchOps = itemsRef.current.map((it) => ({
+    const batchOps = itensVisiveisRef.current.map((it) => ({
       type: 'update' as const,
       path: caminhoDoItem(idDaSala, it.id),
       data: { status: STATUS_DO_ITEM.PENDENTE, editVersion: nextEditVersion(it) },
@@ -543,7 +548,7 @@ const redefinirTudo = useCallback(async () => {
       operacao: 'writeBatch',
       dados: batchOps,
       escritaDireta: () => {
-        const dbOps = items.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala!, it.id), dados: { status: STATUS_DO_ITEM.PENDENTE } }));
+        const dbOps = itensVisiveisRef.current.map((it) => ({ tipo: 'update' as const, referencia: itemDoc(idDaSala!, it.id), dados: { status: STATUS_DO_ITEM.PENDENTE } }));
         if (!db) throw new Error('Firestore não inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
@@ -558,18 +563,18 @@ const redefinirTudo = useCallback(async () => {
     }
     successToast("Lista resetada");
     marcarSalaAtiva(idDaSala!);
-  }, [idDaSala, ready, errorToast, successToast, items, applyPatch, revertPatch, nextEditVersion]);
+  }, [idDaSala, ready, errorToast, successToast, applyPatch, revertPatch, nextEditVersion]);
 
   const limparTudo = useCallback(async () => {
     if (!ready) return;
 
     // Remoção otimista imutável: cada item ganha NOVA referência em pendingRemovals
     // (Set novo) → optimisticItems filtra antes de qualquer round-trip de rede.
-    for (const it of itemsRef.current) {
+    for (const it of itensVisiveisRef.current) {
       removeOptimistically(it.id);
     }
 
-    const batchOps = itemsRef.current.map((it) => ({
+    const batchOps = itensVisiveisRef.current.map((it) => ({
       type: 'delete' as const,
       path: caminhoDoItem(idDaSala, it.id),
     }));
@@ -578,7 +583,7 @@ const redefinirTudo = useCallback(async () => {
       operacao: 'writeBatch',
       dados: batchOps,
       escritaDireta: () => {
-        const dbOps = items.map((it) => ({ tipo: 'delete' as const, referencia: itemDoc(idDaSala!, it.id) }));
+        const dbOps = itensVisiveisRef.current.map((it) => ({ tipo: 'delete' as const, referencia: itemDoc(idDaSala!, it.id) }));
         if (!db) throw new Error('Firestore não inicializado');
         return executarLoteEmPartes(db, dbOps);
       },
@@ -590,7 +595,7 @@ const redefinirTudo = useCallback(async () => {
     }
     successToast("Lista limpa");
     marcarSalaAtiva(idDaSala!);
-  }, [idDaSala, ready, errorToast, successToast, items, removeOptimistically]);
+  }, [idDaSala, ready, errorToast, successToast, removeOptimistically]);
 
   /**
    * Núcleo único de um lote de status: patch otimista imutável →
@@ -636,7 +641,7 @@ const redefinirTudo = useCallback(async () => {
 
   const marcarTudoComoComprado = useCallback(async () => {
     if (!ready) return;
-    const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
+    const pendingItems = itensVisiveisRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
     if (pendingItems.length === 0) return;
     const total = pendingItems.length;
 
@@ -657,7 +662,7 @@ const redefinirTudo = useCallback(async () => {
    */
   const alternarCompradoDaCategoria = useCallback(async (categoryId: string): Promise<void> => {
     if (!ready) return;
-    const doGrupo = itemsRef.current.filter((it) => it.categoryId === categoryId);
+    const doGrupo = itensVisiveisRef.current.filter((it) => it.categoryId === categoryId);
     const situacao = descreverLoteDaCategoria(doGrupo);
     if (situacao === 'vazio') return;
 

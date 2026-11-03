@@ -54,7 +54,12 @@ const marcarSalaAtivaSpy = vi.hoisted(() => vi.fn());
 vi.mock('@/biblioteca/firebase', () => ({ db: 'banco-de-teste' }));
 
 vi.mock('@/servicos/persistencia/firestore', () => ({
-  doc: (_banco: unknown, ...caminho: string[]) => ({ caminho: caminho.join('/') }),
+  doc: (_banco: unknown, ...caminho: string[]) => ({
+    caminho: caminho.join('/'),
+    // doc sem segmentos é o gerador de id da adição (doc(collection)): id
+    // determinístico para o teste afirmar a identidade do item órfão.
+    ...(caminho.length === 0 ? { id: 'ITEM_NOVO_DA_ADICAO' } : {}),
+  }),
   collection: (...segmentos: string[]) => ({ caminho: segmentos.join('/') }),
   setDoc: vi.fn(async () => undefined),
   updateDoc: vi.fn(async () => undefined),
@@ -308,5 +313,90 @@ describe('useOperacoesDoItem — alternarCompradoDaCategoria', () => {
 
     expect(result.current.optimisticItems.find((it) => it.id === 'm1')?.status).toBe('bought');
     expect(onError).toHaveBeenCalled();
+  });
+});
+
+describe('useOperacoesDoItem — item órfão (Bug #1: interações inertes)', () => {
+  /**
+   * Órfão = item cujo patch otimista existe mas o snapshot do servidor ainda
+   * não o trouxe (escrita enfileirada offline). Antes do conserto os handlers
+   * procuravam o id na lista do snapshot e voltavam MUDOS: checkbox, preço,
+   * quantidade e exclusão não faziam nada até o snapshot chegar.
+   */
+  it('alternarComprado enxerga o órfão criado pela adição e grava a mutação', async () => {
+    const { result } = montarNoCenario({ itens: [] });
+
+    await act(async () => {
+      await result.current.adicionarItem('Arroz', 'mercado');
+    });
+
+    const orfao = result.current.optimisticItems[0];
+    expect(orfao?.id).toBe('ITEM_NOVO_DA_ADICAO');
+    expect(orfao?.name).toBe('Arroz');
+    expect(orfao?.status).toBe('pending');
+
+    await act(async () => {
+      result.current.alternarComprado(orfao!.id);
+    });
+
+    expect(
+      result.current.optimisticItems.find((it) => it.id === 'ITEM_NOVO_DA_ADICAO')?.status,
+    ).toBe('bought');
+    expect(escreverSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caminho: `salas/${SALA}/items/ITEM_NOVO_DA_ADICAO`,
+        operacao: 'updateDoc',
+      }),
+    );
+  });
+
+  it('removerItem enxerga o órfão: some da UI na hora e o delete vai pelo ponto único', async () => {
+    const { result } = montarNoCenario({ itens: [] });
+
+    await act(async () => {
+      await result.current.adicionarItem('Feijão', 'mercado');
+    });
+
+    const orfao = result.current.optimisticItems[0];
+    expect(orfao).toBeDefined();
+
+    await act(async () => {
+      await result.current.removerItem(orfao!.id);
+    });
+
+    expect(result.current.optimisticItems).toHaveLength(0);
+    expect(escreverSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caminho: `salas/${SALA}/items/ITEM_NOVO_DA_ADICAO`,
+        operacao: 'deleteDoc',
+      }),
+    );
+  });
+
+  it('atualizarPreco também alcança o órfão (patch financeiro pelo caminho canônico)', async () => {
+    const { result } = montarNoCenario({ itens: [] });
+
+    await act(async () => {
+      await result.current.adicionarItem('Café', 'mercado');
+    });
+
+    const orfao = result.current.optimisticItems[0];
+    expect(orfao).toBeDefined();
+
+    await act(async () => {
+      result.current.atualizarPreco(orfao!.id, 12.9);
+    });
+
+    const precificado = result.current.optimisticItems.find(
+      (it) => it.id === 'ITEM_NOVO_DA_ADICAO',
+    );
+    expect(precificado?.price).toBe(12.9);
+    expect(precificado?.totalPrice).toBeCloseTo(12.9);
+    expect(escreverSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caminho: `salas/${SALA}/items/ITEM_NOVO_DA_ADICAO`,
+        operacao: 'updateDoc',
+      }),
+    );
   });
 });
