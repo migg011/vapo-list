@@ -4,7 +4,7 @@
  * Cenários:
  *   1. Invariante central: precoTotal = round(preco × qty, 2)
  *   2. Invariante: preco null → precoTotal null
- *   3. Invariante: qty limitada a [1, ∞)
+ *   3. Invariante: quantidade positiva preserva até três casas decimais
  *   4. Incremento de qty → precoTotal derivado
  *   5. Mudança de preco → precoTotal derivado
  *   6. qty e preco mudam simultaneamente
@@ -85,7 +85,7 @@ describe('Invariante: preco null → precoTotal null', () => {
   });
 });
 
-describe('Invariante: qty limitada a [1, ∞)', () => {
+describe('Invariante: quantidade positiva com precisão de três casas', () => {
   it('qty = 0 → limitada a 1', () => {
     const resultado = reconciliar(criarEstado(5), { qty: 0 });
     expect(resultado.qty).toBe(1);
@@ -96,9 +96,36 @@ describe('Invariante: qty limitada a [1, ∞)', () => {
     expect(resultado.qty).toBe(1);
   });
 
-  it('qty fracionário → arredondado', () => {
-    const resultado = reconciliar(criarEstado(5), { qty: 3.7 });
-    expect(resultado.qty).toBe(4);
+  it('preserva a quantidade fracionária e deriva o total correspondente', () => {
+    // O arredondamento inteiro anterior contrariava o contrato de produtos
+    // por peso: 3,7 kg não podem ser cobrados como 4 kg (P2 do AGENTS §11).
+    const resultado = reconciliar(criarEstado(5, 10), { qty: 3.7 });
+    expect(resultado.qty).toBe(3.7);
+    expect(resultado.totalPrice).toBe(37);
+  });
+
+  it('deriva o total de quantidade menor que um sem patch', () => {
+    expect(reconciliar(criarEstado(0.97, 10))).toEqual({
+      qty: 0.97, price: 10, totalPrice: 9.7,
+    });
+  });
+
+  it('preserva três casas na alteração de quantidade e duas no total', () => {
+    expect(reconciliar(criarEstado(1, 7.5), { qty: 0.125 })).toEqual({
+      qty: 0.125, price: 7.5, totalPrice: 0.94,
+    });
+  });
+
+  it('remove o ruído de ponto flutuante da quantidade após incremento fracionário', () => {
+    expect(reconciliar(criarEstado(0.1, 10), { qty: 0.1 + 0.2 })).toEqual({
+      qty: 0.3, price: 10, totalPrice: 3,
+    });
+  });
+
+  it('recalcula o total ao editar o preço de um item por peso', () => {
+    expect(reconciliar(criarEstado(0.97, 10, 9.7), { price: 20 })).toEqual({
+      qty: 0.97, price: 20, totalPrice: 19.4,
+    });
   });
 });
 

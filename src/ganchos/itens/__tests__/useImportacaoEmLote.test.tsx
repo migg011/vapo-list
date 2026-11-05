@@ -197,4 +197,88 @@ describe('useImportacaoEmLote', () => {
 
     expect(travaDeImportacaoRef.current).toBe(false);
   });
+
+  it('libera a trava após falha de gravação e permite tentar novamente', async () => {
+    const falha = new Error('Gravação indisponível');
+    const travaDeImportacaoRef = { current: false };
+    const { result } = renderHook(() => useImportacaoEmLote({
+      idDaSalaRef: { current: SALA },
+      itensRef: { current: [] },
+      travaDeImportacaoRef,
+      chaveDaNotaRef: { current: CHAVE_DA_NOTA },
+    }));
+    setDocSpy.mockRejectedValueOnce(falha);
+
+    await expect(result.current(criarItemDoLote(), 0)).rejects.toBe(falha);
+    expect(travaDeImportacaoRef.current).toBe(false);
+    expect(marcarSalaAtivaSpy).not.toHaveBeenCalled();
+
+    await expect(result.current(criarItemDoLote(), 0)).resolves.toBe('importado');
+    expect(setDocSpy).toHaveBeenCalledTimes(2);
+    expect(setDocSpy.mock.calls[0]).toEqual(setDocSpy.mock.calls[1]);
+    expect(marcarSalaAtivaSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('recusa uma segunda importação enquanto a primeira aguarda a gravação', async () => {
+    let concluirGravacao: () => void = () => { throw new Error('Gravação não iniciada'); };
+    setDocSpy.mockImplementationOnce(() => new Promise<void>((resolver) => {
+      concluirGravacao = resolver;
+    }));
+    const importar = importarNoCenario({});
+    const primeiraImportacao = importar(criarItemDoLote());
+
+    try {
+      await expect(importar(criarItemDoLote())).resolves.toBe('recusado');
+      expect(escreverSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      concluirGravacao();
+      await primeiraImportacao;
+    }
+    await expect(importar(criarItemDoLote())).resolves.toBe('importado');
+  });
+
+  it('usa a sala e os itens atuais após trocar de sala sem remontar o gancho', async () => {
+    const idDaSalaRef = { current: SALA };
+    const itensRef = { current: [criarItemExistente()] };
+    const { result } = renderHook(() => useImportacaoEmLote({
+      idDaSalaRef,
+      itensRef,
+      travaDeImportacaoRef: { current: false },
+      chaveDaNotaRef: { current: CHAVE_DA_NOTA },
+    }));
+    const importar = result.current;
+    idDaSalaRef.current = 'NOVA-1234';
+    itensRef.current = [];
+
+    await expect(importar(criarItemDoLote({ name: 'Arroz 5kg' }), 0)).resolves.toBe('importado');
+
+    expect(escreverSpy).toHaveBeenCalledWith(expect.objectContaining({
+      caminho: `salas/NOVA-1234/items/nfce-${CHAVE_DA_NOTA}-L0`,
+      operacao: 'setDoc',
+    }));
+    expect(updateDocSpy).not.toHaveBeenCalled();
+    expect(marcarSalaAtivaSpy).toHaveBeenCalledWith('NOVA-1234');
+  });
+
+  it('preserva a quantidade fracionária e o total na fila e na gravação direta', async () => {
+    const importar = importarNoCenario({});
+
+    await expect(importar(criarItemDoLote({ qty: 0.97, price: 10 }))).resolves.toBe('importado');
+
+    const valoresEsperados = { qty: 0.97, price: 10, totalPrice: 9.7 };
+    expect(escreverSpy).toHaveBeenCalledWith(expect.objectContaining({
+      dados: expect.objectContaining(valoresEsperados),
+    }));
+    expect(setDocSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(valoresEsperados));
+  });
+
+  it('libera a trava após recusar um item inválido e aceita o próximo item', async () => {
+    const importar = importarNoCenario({});
+
+    await expect(importar(criarItemDoLote({ price: -1 }))).resolves.toBe('recusado');
+    await expect(importar(criarItemDoLote())).resolves.toBe('importado');
+
+    expect(escreverSpy).toHaveBeenCalledTimes(1);
+    expect(marcarSalaAtivaSpy).toHaveBeenCalledTimes(1);
+  });
 });

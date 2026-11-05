@@ -57,7 +57,7 @@ export interface RegistroDaReconciliacao {
  * Regras:
  * 1. Parte dos valores atuais
  * 2. Aplica o patch (qty e/ou price) se fornecido
- * 3. Deriva precoTotal = round(preco × qty, 2) APENAS quando price é número >= 0 e qty >= 1
+ * 3. Deriva precoTotal = round(preco × qty, 2) quando price >= 0 e qty > 0
  * 4. Se price é null (removido), precoTotal = null
  * 5. Se o patch não altera qty nem price, retorna o estado atual inalterado
  *
@@ -74,14 +74,16 @@ export function reconciliarEstadoFinanceiro(
   const precoTotalAnterior = estadoAtual.totalPrice;
 
   const quantidadeNova = patch?.qty !== undefined && patch.qty !== null
-    ? Math.max(Math.round(patch.qty), 1)
+    ? Number.isFinite(patch.qty) && patch.qty > 0
+      ? Math.max(Math.round(patch.qty * 1000) / 1000, 0.001)
+      : 1
     : quantidadeAnterior;
 
   const precoNovo = patch !== undefined && 'price' in patch
     ? patch.price ?? null
     : (precoAnterior ?? null);
 
-  const precoTotalNovo = precoNovo !== null && precoNovo >= 0 && quantidadeNova >= 1
+  const precoTotalNovo = precoNovo !== null && precoNovo >= 0 && quantidadeNova > 0
     ? Math.round(precoNovo * quantidadeNova * 100) / 100
     : null;
 
