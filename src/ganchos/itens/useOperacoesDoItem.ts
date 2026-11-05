@@ -132,12 +132,8 @@ export function useOperacoesDoItem({
       for (const [id, patch] of Object.entries(next)) {
         const serverItem = items.find((it) => it.id === id);
         if (!serverItem) continue;
-        const reflects =
-          (patch.status !== undefined && serverItem.status === patch.status) ||
-          (patch.qty !== undefined && serverItem.qty === patch.qty) ||
-          (patch.price !== undefined && serverItem.price === patch.price) ||
-          (patch.totalPrice !== undefined && serverItem.totalPrice === patch.totalPrice) ||
-          (patch.name !== undefined && serverItem.name === patch.name);
+        const camposAlterados: Array<keyof Item> = ['status', 'qty', 'price', 'totalPrice', 'name', 'categoryId'];
+        const reflects = camposAlterados.every((campo) => !(campo in patch) || Object.is(serverItem[campo], patch[campo]));
         if (reflects) {
           delete next[id];
           changed = true;
@@ -185,9 +181,8 @@ export function useOperacoesDoItem({
 
   const successToast = useCallback((message: string) => onSuccess?.(message), [onSuccess]);
   const errorToast = useCallback((msg: string, err?: unknown) => {
-    const message = err instanceof Error ? err.message : String(err ?? msg);
-    console.error(message, err);
-    onError?.(message);
+    registrarDegradacao({ modulo: 'OperacoesDoItem', mensagem: msg, causa: err });
+    onError?.(msg);
   }, [onError]);
 
   const adicionarItem = useCallback(

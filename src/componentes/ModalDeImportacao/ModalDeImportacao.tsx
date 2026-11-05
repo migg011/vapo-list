@@ -14,6 +14,7 @@ import { analisarLista, type ItemAnalisado } from '@/biblioteca/analisarListaDeC
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
 import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 
 type ModalStep = 'choose' | 'text-input' | 'voice-warning' | 'preview';
 
@@ -63,9 +64,11 @@ export function ModalDeImportacao({ isOpen, onOpenChange, onAddItem }: PropsDoMo
         // piso é a menor quantidade significativa, não o inteiro 1.
         if (!item.name || item.qty <= 0) continue;
         try {
-          await onAddItem(item);
-          successCount++;
-        } catch {
+          const situacao = await onAddItem(item);
+          if (situacao === 'recusado') errorCount++;
+          else successCount++;
+        } catch (erro) {
+          registrarDegradacao({ modulo: 'ImportacaoPorTexto', mensagem: 'Não foi possível importar um item.', causa: erro });
           errorCount++;
         }
       }

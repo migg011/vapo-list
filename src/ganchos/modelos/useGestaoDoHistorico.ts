@@ -1,3 +1,5 @@
+import { montarRegistroDoMes } from "@/servicos/analises/calculos";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { payloadParaODocumento } from "@/servicos/persistencia/traducao";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,12 +14,12 @@ import {
   segmentosDoHistorico,
 } from "@/servicos/persistencia/caminhos";
 import { executarLoteEmPartes } from "@/biblioteca/utilitariosDeLote";
-import { obterChaveDoMesAtual, formatarMes, ehMesFuturo } from "@/utilitarios/formatacao/mes";
+import { obterChaveDoMesAtual, ehMesFuturo } from "@/utilitarios/formatacao/mes";
 import { armazenamento } from "@/utilitarios/armazenamento";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { marcarSalaAtiva } from "@/servicos/salas/atividadeDaSala";
 import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
-import type { Item, Categoria, RegistroDoHistorico, ItemDoHistorico, ResumoDoAno } from "@/tipos";
+import type { Item, Categoria, RegistroDoHistorico, ResumoDoAno } from "@/tipos";
 
 /** Configuração única do hook (§4: objeto tipado em vez de 6 argumentos). */
 interface OpcoesDaGestaoDoHistorico {
@@ -68,62 +70,6 @@ const itemDoc = (listId: string, itemId: string) => {
   return doc(db, ...segmentosDoItem(listId, itemId));
 };
 
-function buildMonthSnapshot(monthKey: string, items: Item[], categories: Categoria[]): RegistroDoHistorico {
-  const categoryTotals: RegistroDoHistorico["categoryTotals"] = {};
-  let totalSpent = 0, totalProjected = 0;
-  const frozenItems: ItemDoHistorico[] = [];
-
-  items.forEach((it) => {
-    const frozen: ItemDoHistorico = {
-      id: it.id, name: it.name, categoryId: it.categoryId,
-      qty: it.qty, status: it.status, price: it.price,
-      totalPrice: it.totalPrice,
-    };
-    frozenItems.push(frozen);
-
-    if (it.status === STATUS_DO_ITEM.IGNORADO) return;
-    const sub = typeof it.totalPrice === "number" && Number.isFinite(it.totalPrice) && it.totalPrice >= 0
-      ? it.totalPrice
-      : (() => {
-          const price = typeof it.price === "number" && Number.isFinite(it.price) && it.price >= 0 ? it.price : 0;
-          const qty = typeof it.qty === "number" && Number.isFinite(it.qty) && it.qty > 0 ? it.qty : 1;
-          return price * qty;
-        })();
-    if (!Number.isFinite(sub)) return;
-    if (
-      import.meta.env.DEV &&
-      typeof it.totalPrice === "number" &&
-      typeof it.price === "number" &&
-      Number.isFinite(it.price) &&
-      it.price >= 0 &&
-      typeof it.qty === "number" &&
-      it.qty > 0
-    ) {
-      const recomputed = it.price * it.qty;
-      if (Math.abs(recomputed - it.totalPrice) > 0.02) {
-        console.warn(
-          `[FinancialAssertion] History subtotal mismatch: totalPrice=${it.totalPrice} vs price*qty=${recomputed}`,
-          it,
-        );
-      }
-    }
-    totalProjected += sub;
-    if (it.status === STATUS_DO_ITEM.COMPRADO) totalSpent += sub;
-
-    const cat = categories.find((c) => c.id === it.categoryId);
-    const bucket = categoryTotals[it.categoryId] ?? (categoryTotals[it.categoryId] = { name: cat?.name ?? it.categoryId, color: cat?.color ?? "#8A867C", spent: 0, projected: 0 });
-    bucket.projected += sub;
-    if (it.status === STATUS_DO_ITEM.COMPRADO) bucket.spent += sub;
-  });
-
-  let topCategoryId: string | undefined, topCategoryName: string | undefined, topSpent = -1;
-  Object.entries(categoryTotals).forEach(([id, b]) => {
-    if (b.spent > topSpent) { topSpent = b.spent; topCategoryId = id; topCategoryName = b.name; }
-  });
-
-  return { id: monthKey, monthName: formatarMes(monthKey), finalizedAt: Date.now(), totalSpent, totalProjected, itemsCount: items.filter((i) => i.status !== STATUS_DO_ITEM.IGNORADO).length, items: frozenItems, categoryTotals, topCategoryId: topSpent > 0 ? topCategoryId : undefined, topCategoryName: topSpent > 0 ? topCategoryName : undefined };
-}
-
 export function useGestaoDoHistorico({
   items,
   categories,
@@ -135,6 +81,7 @@ export function useGestaoDoHistorico({
 }: OpcoesDaGestaoDoHistorico): ResultadoDaGestaoDoHistorico {
   const [mesAlterado, setMonthChanged] = useState(false);
   const [estaFinalizando, setIsFinalizing] = useState(false);
+  const finalizacaoEmCursoRef = useRef(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const categoriesRef = useRef(categories);
@@ -178,22 +125,25 @@ export function useGestaoDoHistorico({
   }, [idDaSala, ready, errorToast]);
 
   const finalizarMesAtual = useCallback(async (options?: { force?: boolean; monthKey?: string }): Promise<ResultadoDaFinalizacao> => {
-    if (estaFinalizando) return { kind: "error", error: "Fechamento em andamento" };
-    if (!ready || !idDaSala) return { kind: "empty" };
+    if (finalizacaoEmCursoRef.current) return { kind: "error", error: "Fechamento em andamento" };
+    if (!ready || !idDaSala) return { kind: "error", error: "Aguarde a sala carregar antes de finalizar o mês." };
+    if (!navigator.onLine) return { kind: "error", error: "Conecte-se à internet para salvar o mês com segurança." };
 
     const monthKey = options?.monthKey ?? obterChaveDoMesAtual();
 
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)) return { kind: "error", error: "Selecione um mês válido." };
     if (ehMesFuturo(monthKey)) return { kind: "future" };
 
     const pendingItems = itemsRef.current.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE);
     if (pendingItems.length > 0) return { kind: "pending_items", pendingCount: pendingItems.length };
 
-    const snapshot = buildMonthSnapshot(monthKey, itemsRef.current, categoriesRef.current);
+    const snapshot = montarRegistroDoMes({ chaveDoMes: monthKey, itens: itemsRef.current, categorias: categoriesRef.current });
     if (snapshot.itemsCount === 0) return { kind: "empty" };
 
     const existing = historyRef.current.find((h) => h.id === monthKey);
     if (existing && !options?.force) return { kind: "exists", record: existing };
 
+    finalizacaoEmCursoRef.current = true;
     setIsFinalizing(true);
     try {
       if (!db) throw new Error('Firestore não inicializado');
@@ -212,13 +162,14 @@ export function useGestaoDoHistorico({
       if (err instanceof ErroDeRegistroExistente) {
         return { kind: "exists", record: err.record };
       }
-      const message = err instanceof Error ? err.message : "Erro desconhecido ao salvar histórico";
-      errorToast(`Falha ao fechar mês: ${message}`);
+      registrarDegradacao({ modulo: "GestaoDoHistorico", mensagem: "Não foi possível salvar o mês.", causa: err });
+      const message = "Não foi possível salvar o mês. Verifique a conexão e tente novamente.";
       return { kind: "error", error: message };
     } finally {
+      finalizacaoEmCursoRef.current = false;
       setIsFinalizing(false);
     }
-  }, [idDaSala, ready, estaFinalizando, errorToast, successToast]);
+  }, [idDaSala, ready, successToast]);
 
   const removerRegistroDoHistorico = useCallback((id: string) => {
     if (!ready || !idDaSala) return;

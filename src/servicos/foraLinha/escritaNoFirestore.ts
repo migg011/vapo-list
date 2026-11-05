@@ -92,14 +92,8 @@ export async function escreverNoFirestore(
       registrarEventoDeEscrita({ operationId: `direct-${Date.now()}`, path: caminho, operation: operacao, timestamp: Date.now(), status: 'succeeded', latencyMs: performance.now() - inicio });
       difundirEscrita({ type: 'committed', path: caminho, deduplicationKey: chaveDeDeduplicacao, timestamp: Date.now() });
 
-      // Sempre enfileira depois de uma escrita direta bem-sucedida. A camada de
-      // reconciliação da reprodução compara a authorityVersion enfileirada com a do
-      // documento no servidor: se a escrita já chegou, as versões batem e a
-      // reprodução pula; se a escrita no servidor falhou (ex.: transição para
-      // offline), a reprodução aplica a escrita pendente.
-      const id = await enfileirarEscrita(caminho, operacao, dados, opcoesDaFila);
-      registrarEventoDeEscrita({ operationId: id, path: caminho, operation: operacao, timestamp: Date.now(), status: 'submitted' });
-
+      // O SDK só resolve após confirmar no servidor. Reenfileirar esse
+      // sucesso repetia incrementos e restaurava o status da criação antiga.
       return { kind: 'direct' };
     } catch (erro) {
       if (deveEnfileirarNoErro && !deveEnfileirarNoErro(erro)) {

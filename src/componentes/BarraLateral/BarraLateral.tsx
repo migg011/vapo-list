@@ -47,7 +47,7 @@ export default function BarraLateral({ open, onOpenChange, current, onNavigate, 
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-[280px] p-0 bg-background flex flex-col">
+      <SheetContent side="left" className="w-[280px] p-0 bg-background flex flex-col overflow-y-auto">
         <SheetHeader className="p-6 pb-4 border-b">
           <SheetTitle className="text-lg">Menu</SheetTitle>
         </SheetHeader>

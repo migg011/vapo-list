@@ -108,17 +108,12 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     } else if (r.kind === 'overwritten') {
       onSetClear({ monthName: r.record.monthName });
     } else if (r.kind === 'error') {
-      // O aviso de erro ja foi mostrado por useGestaoDoHistorico
+      avisarErro(r.error);
     }
   };
 
-  const handleConfirmOverwrite = async () => {
-    const r = await list.finalizarMesAtual({ force: true });
-    if (r.kind === 'overwritten') {
-      avisarSucesso(`${r.record.monthName} sobrescrito`);
-    } else if (r.kind === 'error') {
-      // O aviso de erro ja foi mostrado
-    }
+  const handleConfirmOverwrite = async (chaveDoMes: string) => {
+    return list.finalizarMesAtual({ force: true, monthKey: chaveDoMes });
   };
 
   const handleConfirmClearAfterFinalize = async () => {

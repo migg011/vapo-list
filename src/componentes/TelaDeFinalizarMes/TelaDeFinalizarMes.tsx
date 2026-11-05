@@ -135,7 +135,7 @@ export default function TelaDeFinalizarMes({
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-emerald-600 mt-0.5">✓</span>
-                    <span>Todos os itens retornam ao status "Pendente"</span>
+                    <span>A lista só será limpa se você confirmar depois de salvar</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-emerald-600 mt-0.5">✓</span>

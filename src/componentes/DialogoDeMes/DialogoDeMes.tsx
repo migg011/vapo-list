@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, Calendar, History } from 'lucide-react';
 import type { RegistroDoHistorico } from '@/tipos';
 import { formatarMes, obterChaveDoMes, obterChaveDoMesAtual } from '@/utilitarios/formatacao/mes';
@@ -28,6 +29,12 @@ export default function DialogoDeMes({
 }: PropsDoDialogoDeMes) {
   const [step, setStep] = useState<'first' | 'retro'>('first');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) {
+      setStep('first');
+      setSelectedKey(null);
+    }
+  }, [open]);
 
   const retroMonths = useMemo(() => {
     return obterChavesDosMesesAnteriores(obterChaveDoMesAtual(), 3);
@@ -49,9 +56,9 @@ export default function DialogoDeMes({
     if (selectedKey) onSelect(selectedKey);
   };
 
-  return (
+  return createPortal(
     <div className={styles.overlay} onClick={onCancel}>
-      <div className={styles.dialog} onClick={(e) => e.stopPropagation()}>
+      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="Fechamento de mês" onClick={(e) => e.stopPropagation()}>
         {step === 'first' ? (
           <>
             <h2 className={styles.title}>Fechamento de Mês</h2>
@@ -119,14 +126,13 @@ export default function DialogoDeMes({
                     key={key}
                     type="button"
                     className={`${styles.monthItem} ${isSelected ? styles.monthItemSelected : ''}`}
-                    disabled={isDisabled}
                     onClick={() => setSelectedKey(key)}
                   >
                     <div>
                       <div className={styles.monthName}>{formatarMes(key)}</div>
                       <div className={styles.monthKey}>{key}</div>
                     </div>
-                    {isDisabled && <span className={styles.disabledTag}>Já finalizado</span>}
+                    {isDisabled && <span className={styles.disabledTag}>Já registrado</span>}
                   </button>
                 );
               })}
@@ -151,6 +157,7 @@ export default function DialogoDeMes({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

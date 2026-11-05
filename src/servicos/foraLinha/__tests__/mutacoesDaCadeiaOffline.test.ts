@@ -129,6 +129,31 @@ describe("Fluxo 2 — mutações encadeadas offline com ID determinístico", () 
     while (await desenfileirarProxima()) { /* drena a fila residual */ }
   });
 
+  it('não reproduz uma criação já confirmada sobre as edições seguintes', async () => {
+    setOnline();
+    const criarNoServidor = vi.fn(async () => {
+      mockDocs.set(ITEM_PATH, { name: 'Arroz', qty: 1, status: 'pending' });
+    });
+    const comprarNoServidor = vi.fn(async () => {
+      mockDocs.set(ITEM_PATH, { name: 'Arroz', qty: 1, status: 'bought', price: 12.5, totalPrice: 12.5 });
+    });
+
+    await expect(escreverNoFirestore({
+      caminho: ITEM_PATH, operacao: 'setDoc',
+      dados: { name: 'Arroz', qty: 1, status: 'pending' }, escritaDireta: criarNoServidor,
+    })).resolves.toEqual({ kind: 'direct' });
+    await expect(escreverNoFirestore({
+      caminho: ITEM_PATH, operacao: 'updateDoc',
+      dados: { status: 'bought', price: 12.5, totalPrice: 12.5 }, escritaDireta: comprarNoServidor,
+    })).resolves.toEqual({ kind: 'direct' });
+
+    expect(await obterQuantidadeDePendentes()).toBe(0);
+    await flushReplay();
+    expect(mockDocs.get(ITEM_PATH)).toMatchObject({ status: 'bought', price: 12.5, totalPrice: 12.5 });
+    expect(criarNoServidor).toHaveBeenCalledTimes(1);
+    expect(comprarNoServidor).toHaveBeenCalledTimes(1);
+  });
+
   it("add → alternarComprado → atualizarPreco → delete: replay em ordem, sem document-not-found", async () => {
     // (1) Criar item offline — ID determinístico, MESMO id em todas as mutações.
     const created = await escreverNoFirestore({

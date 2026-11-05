@@ -214,12 +214,20 @@ export default function PaginaDeFinalizarMes() {
                 onClick={async () => {
                   const result = await list.finalizarMesAtual();
                   if (result.kind === 'exists') {
-                    // Permite sobrescrever ou mostra modal
                     showToast('Mês já finalizado', 'informacao');
-                  } else {
+                  } else if (result.kind === 'saved' || result.kind === 'overwritten') {
                     showToast('Mês finalizado com sucesso!', 'sucesso');
+                  } else if (result.kind === 'pending_items') {
+                    showToast(`Resolva os ${result.pendingCount} itens pendentes antes de finalizar.`, 'aviso');
+                  } else if (result.kind === 'empty') {
+                    showToast('Adicione itens antes de finalizar.', 'aviso');
+                  } else if (result.kind === 'future') {
+                    showToast('Não é possível finalizar um mês futuro.', 'aviso');
+                  } else if (result.kind === 'error') {
+                    showToast(result.error, 'erro');
                   }
                 }}
+                disabled={list.estaFinalizando}
                 className="flex-1 rounded-lg bg-primary px-6 py-3 text-primary-foreground hover:bg-primary/90 transition-colors font-medium shadow-sm"
               >
                 Finalizar Mês

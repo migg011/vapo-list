@@ -4,6 +4,7 @@ import {
   calcularEstatisticasDaLista,
   agruparItensPorCategoria,
   gerarRelatorioPorCategoria,
+  montarRegistroDoMes,
 } from "../calculos";
 import type { Categoria, Item } from "@/tipos";
 
@@ -11,6 +12,29 @@ const CATEGORIAS: Categoria[] = [
   { id: "mercearia", name: "Mercearia", color: "#111111" },
   { id: "bebidas", name: "Bebidas", color: "#222222" },
 ];
+
+describe('registro mensal pronto para o Firestore', () => {
+  it('omite preços ausentes e categoria principal ausente sem produzir undefined', () => {
+    const registro = montarRegistroDoMes({
+      chaveDoMes: '2026-10', itens: [item({ status: 'bought' })], categorias: CATEGORIAS,
+    });
+    expect(registro.items[0]).not.toHaveProperty('price');
+    expect(registro.items[0]).not.toHaveProperty('totalPrice');
+    expect(registro).not.toHaveProperty('topCategoryId');
+    expect(registro).not.toHaveProperty('topCategoryName');
+    expect(registro.totalSpent).toBe(0);
+  });
+
+  it('congela os valores do mês sem manter referência aos itens vivos', () => {
+    const comprado = item({ status: 'bought', qty: 0.97, price: 10, totalPrice: 9.7 });
+    const registro = montarRegistroDoMes({ chaveDoMes: '2026-10', itens: [comprado], categorias: CATEGORIAS });
+    comprado.qty = 5;
+    comprado.totalPrice = 50;
+    expect(registro.items[0].qty).toBe(0.97);
+    expect(registro.totalSpent).toBe(9.7);
+    expect(registro.categoryTotals.mercearia.spent).toBe(9.7);
+  });
+});
 
 function item(overrides: Partial<Item> = {}): Item {
   return {

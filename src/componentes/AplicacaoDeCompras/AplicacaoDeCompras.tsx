@@ -75,7 +75,8 @@ export default function AplicacaoDeCompras() {
   const { showToast } = useAvisoSuperior();
   const { endSession } = useIntegridadeDeSessao();
   const state = useShoppingAppState();
-  const list = useListaDeCompras({ onSessionEnd: endSession });
+  const avisarFalha = useCallback((mensagem: string) => showToast(mensagem, 'erro'), [showToast]);
+  const list = useListaDeCompras({ onSessionEnd: endSession, onError: avisarFalha });
   const definirVista = state.views.set;
   const definirBarraLateralAberta = state.sidebar.setOpen;
   const importLockRef = useRef(false);
@@ -733,7 +734,20 @@ export default function AplicacaoDeCompras() {
         overwriteOpen={state.modals.overwriteMonth.open}
         overwriteRecord={state.modals.overwriteMonth.record}
         onOverwriteClose={() => state.modals.overwriteMonth.setRecord(null)}
-        onOverwriteConfirm={() => { handlers.handleConfirmOverwrite(); state.modals.overwriteMonth.setRecord(null); }}
+        onOverwriteConfirm={async () => {
+          const registro = state.modals.overwriteMonth.record;
+          if (!registro) return;
+          const resultado = await handlers.handleConfirmOverwrite(registro.id);
+          if (resultado.kind === 'saved' || resultado.kind === 'overwritten') {
+            state.modals.overwriteMonth.setRecord(null);
+            state.modals.clearAfterFinalize.setData({ monthName: resultado.record.monthName });
+            showToast(`${resultado.record.monthName} registrado no histórico`, 'sucesso');
+          } else if (resultado.kind === 'error') {
+            showToast(resultado.error, 'erro');
+          } else if (resultado.kind === 'pending_items') {
+            showToast('Resolva os itens pendentes antes de salvar o mês.', 'aviso');
+          }
+        }}
         clearAfterFinalizeOpen={state.modals.clearAfterFinalize.open}
         clearAfterFinalizeMonth={state.modals.clearAfterFinalize.data?.monthName ?? null}
         onClearAfterFinalizeClose={() => state.modals.clearAfterFinalize.setData(null)}

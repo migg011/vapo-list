@@ -317,6 +317,22 @@ describe('useOperacoesDoItem — alternarCompradoDaCategoria', () => {
 });
 
 describe('useOperacoesDoItem — item órfão (Bug #1: interações inertes)', () => {
+  it('mantém a marcação otimista quando o servidor confirmou apenas o preço', async () => {
+    const original: Item = { ...item('m1', 'pending'), price: 1, totalPrice: 1 };
+    const { result, rerender } = renderHook(({ itens }: { itens: Item[] }) => useOperacoesDoItem({
+      items: itens, categoriasCustomizadas: {}, preferenciasDeCategorizacao: null,
+      idDaSala: SALA, ready: true,
+    }), { initialProps: { itens: [original] } });
+
+    await act(async () => { result.current.atualizarPreco('m1', 12.5); });
+    await act(async () => { result.current.alternarComprado('m1'); });
+    rerender({ itens: [{ ...original, price: 12.5, totalPrice: 12.5 }] });
+
+    expect(result.current.optimisticItems[0]).toMatchObject({ price: 12.5, status: 'bought' });
+    rerender({ itens: [{ ...original, price: 12.5, totalPrice: 12.5, status: 'bought' }] });
+    expect(result.current.optimisticItems[0]).toMatchObject({ price: 12.5, status: 'bought' });
+  });
+
   /**
    * Órfão = item cujo patch otimista existe mas o snapshot do servidor ainda
    * não o trouxe (escrita enfileirada offline). Antes do conserto os handlers

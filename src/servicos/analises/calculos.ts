@@ -1,6 +1,38 @@
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
-import type { Categoria, RelatorioDeCategoria, Item, EstatisticasDaLista } from "@/tipos";
+import type { Categoria, RelatorioDeCategoria, Item, EstatisticasDaLista, RegistroDoHistorico, ItemDoHistorico } from "@/tipos";
+import { formatarMes } from "@/utilitarios/formatacao/mes";
 import type { GrupoDeItensPorCategoria, ItemParaRelatorio } from "./tipos";
+
+export function montarRegistroDoMes(configuracao: {
+  chaveDoMes: string;
+  itens: Item[];
+  categorias: Categoria[];
+}): RegistroDoHistorico {
+  const { chaveDoMes, itens, categorias } = configuracao;
+  const estatisticas = calcularEstatisticasDaLista(itens);
+  const relatorios = gerarRelatorioPorCategoria(itens, categorias);
+  const categoriaPrincipal = [...relatorios].sort((primeira, segunda) => segunda.spent - primeira.spent)[0];
+  const itensCongelados: ItemDoHistorico[] = itens.map((item) => ({
+    id: item.id, name: item.name, categoryId: item.categoryId, qty: item.qty, status: item.status,
+    ...(item.price !== undefined ? { price: item.price } : {}),
+    ...(item.totalPrice !== undefined ? { totalPrice: item.totalPrice } : {}),
+  }));
+  return {
+    id: chaveDoMes,
+    monthName: formatarMes(chaveDoMes),
+    finalizedAt: Date.now(),
+    totalSpent: estatisticas.spent,
+    totalProjected: estatisticas.projected,
+    itemsCount: estatisticas.total,
+    items: itensCongelados,
+    categoryTotals: Object.fromEntries(relatorios.map((relatorio) => [relatorio.categoryId, {
+      name: relatorio.categoryName, color: relatorio.color, spent: relatorio.spent, projected: relatorio.projected,
+    }])),
+    ...(categoriaPrincipal && categoriaPrincipal.spent > 0 ? {
+      topCategoryId: categoriaPrincipal.categoryId, topCategoryName: categoriaPrincipal.categoryName,
+    } : {}),
+  };
+}
 
 function avisarDivergenciaDeSubtotal(item: ItemParaRelatorio): void {
   if (!import.meta.env.DEV) return;
