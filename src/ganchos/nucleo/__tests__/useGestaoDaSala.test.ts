@@ -9,6 +9,7 @@ const mockWriteBatch = vi.hoisted(() => vi.fn());
 const mockDoc = vi.hoisted(() => vi.fn((...args: unknown[]) => ({ _kind: "doc", _path: args.slice(1) })));
 const mockSetDoc = vi.hoisted(() => vi.fn());
 const mockGetDoc = vi.hoisted(() => vi.fn());
+const mockDeleteDoc = vi.hoisted(() => vi.fn());
 const mockServerTimestamp = vi.hoisted(() => vi.fn(() => "server-ts"));
 const mockAuth = vi.hoisted(() => ({ currentUser: null }));
 
@@ -17,10 +18,11 @@ vi.mock("@/biblioteca/firebase", () => ({
   auth: mockAuth,
 }));
 
-vi.mock("firebase/firestore", () => ({
+vi.mock("@/servicos/persistencia/firestore", () => ({
   doc: mockDoc,
   setDoc: mockSetDoc,
   getDoc: mockGetDoc,
+  deleteDoc: mockDeleteDoc,
   serverTimestamp: mockServerTimestamp,
   writeBatch: mockWriteBatch,
 }));
@@ -57,6 +59,9 @@ beforeEach(() => {
     set: vi.fn(),
     commit: vi.fn().mockResolvedValue(undefined),
   }));
+  mockSetDoc.mockResolvedValue(undefined);
+  mockGetDoc.mockResolvedValue(makeSnapshot(true, { status: "active" }));
+  mockDeleteDoc.mockResolvedValue(undefined);
   mockAuth.currentUser = null;
 });
 
@@ -119,9 +124,9 @@ describe("useGestaoDaSala — criarSala (atomicidade)", () => {
     );
     await act(async () => {});
 
-    await expect(
-      act(async () => { await result.current.criarSala(); }),
-    ).rejects.toThrow("Missing or insufficient permissions");
+    await act(async () => {
+      await expect(result.current.criarSala()).rejects.toThrow("Missing or insufficient permissions");
+    });
 
     // Nenhuma gravação parcial vazou para o Firestore
     expect(mockSetDoc).not.toHaveBeenCalled();
@@ -141,9 +146,9 @@ describe("useGestaoDaSala — criarSala (atomicidade)", () => {
     const { result } = renderHook(() => useGestaoDaSala("user-1", "Ana"));
     await act(async () => {});
 
-    await expect(
-      act(async () => { await result.current.criarSala(); }),
-    ).rejects.toThrow();
+    await act(async () => {
+      await expect(result.current.criarSala()).rejects.toThrow();
+    });
 
     expect(mockSetDoc).not.toHaveBeenCalled();
     expect(armazenamento.lerTexto("sharedListId")).toBeNull();
@@ -169,10 +174,13 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     });
 
     expect(joined).toBe("ABCD-EFGH");
-    // Pré-checagem + re-validação pós-escrita (sem timers)
-    expect(mockGetDoc).toHaveBeenCalledTimes(2);
-
+    // Nova ordem: 1 setDoc + 2 getDoc
     expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    expect(mockGetDoc).toHaveBeenCalledTimes(2);
+    expect(mockSetDoc.mock.invocationCallOrder[0]).toBeLessThan(mockGetDoc.mock.invocationCallOrder[0]);
+    expect(mockGetDoc.mock.invocationCallOrder[1]).toBeLessThan(onRoomJoined.mock.invocationCallOrder[0]);
+    expect(mockDeleteDoc).not.toHaveBeenCalled();
+
     const [participantRef, participantData] = mockSetDoc.mock.calls[0];
     expect(participantRef._path).toEqual(["salas", "ABCD-EFGH", "participantes", "user-2"]);
     expect(participantData).toMatchObject({ uid: "user-2", name: "Bia" });
@@ -182,39 +190,94 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     expect(result.current.idDaSala).toBe("ABCD-EFGH");
   });
 
-  it("rejeita entrada em sala inexistente — sem participante, sem sessão", async () => {
+  it("rejeita entrada em sala inexistente — participante criado mas removido (rollback)", async () => {
     mockGetDoc.mockResolvedValueOnce(makeSnapshot(false));
 
     const { result } = renderHook(() => useGestaoDaSala("user-2", "Bia"));
     await act(async () => {});
 
-    await expect(
-      act(async () => { await result.current.entrarNaSala("ZZZZ-ZZZZ"); }),
-    ).rejects.toThrow("Lista não encontrada");
+    await act(async () => {
+      await expect(result.current.entrarNaSala("ZZZZ-ZZZZ")).rejects.toThrow("Lista não encontrada");
+    });
 
-    expect(mockSetDoc).not.toHaveBeenCalled();
+    // Participante foi criado e depois removido
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+    expect(mockGetDoc).toHaveBeenCalledTimes(1);
+    expect(mockDeleteDoc.mock.calls[0][0]._path).toEqual(["salas", "ZZZZ-ZZZZ", "participantes", "user-2"]);
     expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
   });
 
-  it("sala deletada no meio do fluxo (entre validação e registro) bloqueia a entrada", async () => {
-    // 1ª leitura: sala existe e está ativa
-    mockGetDoc.mockResolvedValueOnce(makeSnapshot(true, { status: "active" }));
-    // A sala é deletada enquanto o participante é gravado...
-    mockSetDoc.mockResolvedValueOnce(undefined);
-    // 2ª leitura (re-validação): sala não existe mais
-    mockGetDoc.mockResolvedValueOnce(makeSnapshot(false));
+  it("sala deletada no meio do fluxo (após criar participante) bloqueia a entrada", async () => {
+    mockGetDoc
+      .mockResolvedValueOnce(makeSnapshot(true, { status: "active" }))
+      .mockResolvedValueOnce(makeSnapshot(false));
 
     const { result } = renderHook(() => useGestaoDaSala("user-2", "Bia"));
     await act(async () => {});
 
-    await expect(
-      act(async () => { await result.current.entrarNaSala("ABCD-EFGH"); }),
-    ).rejects.toThrow("Lista não encontrada");
+    await act(async () => {
+      await expect(result.current.entrarNaSala("ABCD-EFGH")).rejects.toThrow("Lista não encontrada");
+    });
 
-    // Sessão NÃO persiste — a navegação não acontece
+    // Participante criado e removido (rollback)
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+    expect(mockGetDoc).toHaveBeenCalledTimes(2);
+    expect(mockDeleteDoc.mock.calls[0][0]._path).toEqual(["salas", "ABCD-EFGH", "participantes", "user-2"]);
     expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
+  });
+
+  it("remove o participante quando a primeira leitura encontra a sala excluída", async () => {
+    mockGetDoc.mockResolvedValueOnce(makeSnapshot(true, { status: "deleted" }));
+    const aoEntrarNaSala = vi.fn();
+    const { result } = renderHook(() =>
+      useGestaoDaSala("user-2", "Bia", { onRoomJoined: aoEntrarNaSala }),
+    );
+
+    await act(async () => {
+      await expect(result.current.entrarNaSala("ABCD-EFGH")).rejects.toThrow("Lista não encontrada");
+    });
+
+    expect(mockGetDoc).toHaveBeenCalledTimes(1);
+    expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+    expect(mockDeleteDoc.mock.calls[0][0]._path).toEqual(["salas", "ABCD-EFGH", "participantes", "user-2"]);
+    expect(aoEntrarNaSala).not.toHaveBeenCalled();
+    expect(armazenamento.lerTexto("sharedListId")).toBeNull();
+    expect(result.current.idDaSala).toBeNull();
+  });
+
+  it("aguarda a revalidação antes de persistir a sessão e notificar a entrada", async () => {
+    let confirmarLeitura: () => void = () => {};
+    const leituraPendente = new Promise<void>((resolver) => { confirmarLeitura = resolver; });
+    mockGetDoc
+      .mockResolvedValueOnce(makeSnapshot(true, { status: "active" }))
+      .mockImplementationOnce(async () => {
+        await leituraPendente;
+        return makeSnapshot(true, { status: "active" });
+      });
+    const aoEntrarNaSala = vi.fn();
+    const { result } = renderHook(() =>
+      useGestaoDaSala("user-2", "Bia", { onRoomJoined: aoEntrarNaSala }),
+    );
+
+    await act(async () => {
+      const entradaPendente = result.current.entrarNaSala("ABCD-EFGH");
+      await vi.waitFor(() => expect(mockGetDoc).toHaveBeenCalledTimes(2));
+
+      expect(armazenamento.lerTexto("sharedListId")).toBeNull();
+      expect(result.current.idDaSala).toBeNull();
+      expect(aoEntrarNaSala).not.toHaveBeenCalled();
+
+      confirmarLeitura();
+      await entradaPendente;
+    });
+
+    expect(armazenamento.lerTexto("sharedListId")).toBe("ABCD-EFGH");
+    expect(result.current.idDaSala).toBe("ABCD-EFGH");
+    expect(aoEntrarNaSala).toHaveBeenCalledWith("ABCD-EFGH");
   });
 
   it("sala deletada com status 'deleted' durante a entrada também bloqueia", async () => {
@@ -225,35 +288,37 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     const { result } = renderHook(() => useGestaoDaSala("user-2", "Bia"));
     await act(async () => {});
 
-    await expect(
-      act(async () => { await result.current.entrarNaSala("ABCD-EFGH"); }),
-    ).rejects.toThrow("Lista não encontrada");
+    await act(async () => {
+      await expect(result.current.entrarNaSala("ABCD-EFGH")).rejects.toThrow("Lista não encontrada");
+    });
 
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+    expect(mockGetDoc).toHaveBeenCalledTimes(2);
     expect(armazenamento.lerTexto("sharedListId")).toBeNull();
+    expect(result.current.idDaSala).toBeNull();
   });
 
   it("falha de permissão ao gravar o participante é PROPAGADA (não engolida)", async () => {
-    mockGetDoc.mockResolvedValueOnce(makeSnapshot(true, { status: "active" }));
+    // setDoc falha → erro propagado (sem getDoc, sem sessão)
     mockSetDoc.mockRejectedValueOnce(new Error("Missing or insufficient permissions"));
 
     const { result } = renderHook(() => useGestaoDaSala("user-2", "Bia"));
     await act(async () => {});
 
-    await expect(
-      act(async () => { await result.current.entrarNaSala("ABCD-EFGH"); }),
-    ).rejects.toThrow("Missing or insufficient permissions");
+    await act(async () => {
+      await expect(result.current.entrarNaSala("ABCD-EFGH")).rejects.toThrow("Missing or insufficient permissions");
+    });
 
-    // Sem confirmação → sem sessão local
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    expect(mockGetDoc).not.toHaveBeenCalled();
+    expect(mockDeleteDoc).not.toHaveBeenCalled();
     expect(armazenamento.lerTexto("sharedListId")).toBeNull();
     expect(result.current.idDaSala).toBeNull();
   });
 
   it("recarga da página no meio do processo: sem idDaSala persistido, entrada é refeita do zero", async () => {
     // Simula o reload ANTES da confirmação: localStorage vazio, hook recém-montado
-    mockGetDoc
-      .mockResolvedValueOnce(makeSnapshot(true, { status: "active" }))
-      .mockResolvedValueOnce(makeSnapshot(true, { status: "active" }));
-
     const { result } = renderHook(() => useGestaoDaSala("user-2", "Bia"));
     await act(async () => {});
 

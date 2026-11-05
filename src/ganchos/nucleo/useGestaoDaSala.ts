@@ -1,6 +1,6 @@
 import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { useCallback, useEffect, useState } from "react";
-import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
+import { doc, setDoc, getDoc, deleteDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
 import { db, auth } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
 import { armazenamento } from "@/utilitarios/armazenamento";
@@ -98,44 +98,56 @@ export function useGestaoDaSala(
     return listId;
   }, [uid, displayName, onRoomCreated]);
 
-  const entrarNaSala = useCallback(async (listId: string): Promise<string> => {
-    const trimmed = normalizarCodigoDeSala(listId);
-    if (!trimmed) throw new ErroDeValidacao("Código inválido");
-    if (!ehCodigoDeSalaValido(trimmed)) {
+  const entrarNaSala = useCallback(async (codigoInformado: string): Promise<string> => {
+    const codigoDaSala = normalizarCodigoDeSala(codigoInformado);
+    if (!codigoDaSala) throw new ErroDeValidacao("Código inválido");
+    if (!ehCodigoDeSalaValido(codigoDaSala)) {
       throw new ErroDeValidacao(
         "Código inválido — use apenas letras, números e hífens",
       );
     }
     if (!db) throw new Error("Firebase não disponível");
-    const snap = await getDoc(doc(db, COLECAO_SALAS, trimmed));
-    if (!snap.exists()) throw new Error("Lista não encontrada");
-    const data = dadosDoDocumento(snap);
-    if (data.status === "deleted") throw new Error("Lista não encontrada");
 
-    // Registra o participante. Erros (rede/permissão) são PROPAGADOS:
-    // sem confirmação da gravação não há sessão local — nada de estado fantasma.
-    const userId = uid ?? auth?.currentUser?.uid;
-    const userName = displayName || "Sem nome";
-    if (userId) {
-      await setDoc(doc(db, ...segmentosDoParticipante(trimmed, userId)), {
-        uid: userId,
-        name: userName,
+    const idDoUsuario = uid ?? auth?.currentUser?.uid;
+    const nomeDoUsuario = displayName || "Sem nome";
+
+    // A leitura exige participação nas rules; o vínculo precisa ser confirmado antes.
+    if (idDoUsuario) {
+      await setDoc(doc(db, ...segmentosDoParticipante(codigoDaSala, idDoUsuario)), {
+        uid: idDoUsuario,
+        name: nomeDoUsuario,
         joinedAt: serverTimestamp(),
       });
     }
 
-    // Re-validação determinística (promessa real, sem temporizadores):
-    // a sala pode ter sido deletada enquanto o participante era gravado.
-    // A navegação só ocorre se a sala ainda existir e estiver ativa.
-    const afterSnap = await getDoc(doc(db, COLECAO_SALAS, trimmed));
-    if (!afterSnap.exists() || dadosDoDocumento(afterSnap)?.status === "deleted") {
+    const instantaneoDaSala = await getDoc(doc(db, COLECAO_SALAS, codigoDaSala));
+    if (!instantaneoDaSala.exists()) {
+      if (idDoUsuario) {
+        await deleteDoc(doc(db, ...segmentosDoParticipante(codigoDaSala, idDoUsuario)));
+      }
+      throw new Error("Lista não encontrada");
+    }
+    const dadosDaSala = dadosDoDocumento(instantaneoDaSala);
+    if (dadosDaSala.status === "deleted") {
+      if (idDoUsuario) {
+        await deleteDoc(doc(db, ...segmentosDoParticipante(codigoDaSala, idDoUsuario)));
+      }
       throw new Error("Lista não encontrada");
     }
 
-    armazenamento.gravarTexto("sharedListId", trimmed);
-    setSharedListId(trimmed);
-    onRoomJoined?.(trimmed);
-    return trimmed;
+    // A sala pode desaparecer durante a entrada; só confirmamos a sessão após revalidar.
+    const confirmacaoDaSala = await getDoc(doc(db, COLECAO_SALAS, codigoDaSala));
+    if (!confirmacaoDaSala.exists() || dadosDoDocumento(confirmacaoDaSala)?.status === "deleted") {
+      if (idDoUsuario) {
+        await deleteDoc(doc(db, ...segmentosDoParticipante(codigoDaSala, idDoUsuario)));
+      }
+      throw new Error("Lista não encontrada");
+    }
+
+    armazenamento.gravarTexto("sharedListId", codigoDaSala);
+    setSharedListId(codigoDaSala);
+    onRoomJoined?.(codigoDaSala);
+    return codigoDaSala;
   }, [uid, displayName, onRoomJoined]);
 
   const sairDaSala = useCallback(() => {
