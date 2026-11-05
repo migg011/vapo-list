@@ -1,6 +1,6 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
-import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, Firestore } from "firebase/firestore";
-import { getAuth, Auth } from "firebase/auth";
+import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, connectFirestoreEmulator, Firestore } from "firebase/firestore";
+import { getAuth, connectAuthEmulator, Auth } from "firebase/auth";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
@@ -11,6 +11,10 @@ const ENV_FIREBASE_STORAGE_BUCKET = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET
 const ENV_FIREBASE_MESSAGING_SENDER_ID = import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID;
 const ENV_FIREBASE_APP_ID = import.meta.env.VITE_FIREBASE_APP_ID;
 const ENV_RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+const USAR_EMULADORES = import.meta.env.DEV && import.meta.env.VITE_USAR_EMULADORES === "true";
+if (USAR_EMULADORES && ENV_FIREBASE_PROJECT_ID !== "demo-vapolist") {
+  throw new Error("Os testes locais exigem o projeto demo-vapolist.");
+}
 
 function validarConfiguracaoDoFirebase(): { valid: boolean; chavesAusentes: string[] } {
   const chavesAusentes: string[] = [];
@@ -81,11 +85,16 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
       }
     }
 
+    if (USAR_EMULADORES) {
+      connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+      connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    }
+
     // App Check: protege contra abuso da API fora do PWA oficial
     // Produção: definir VITE_RECAPTCHA_SITE_KEY no ambiente
     // Desenvolvimento: não inicializar — App Check exige chave real ou token registrado
     try {
-      if (ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
+      if (!USAR_EMULADORES && ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
         initializeAppCheck(aplicativo, {
           provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
           isTokenAutoRefreshEnabled: true,

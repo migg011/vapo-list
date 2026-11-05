@@ -51,12 +51,34 @@ npm run dev                   # http://localhost:8080
 | `npm run build` | build de produção |
 | `npm run test` | suíte completa (71 arquivos, 1.211 testes) |
 | `npm run test:watch` | suíte em modo watch |
+| `npm run test:fluxos` | Chrome com perfil temporário, Auth e Firestore locais; exige Chrome e Java 21+ |
 | `npm run lint` | ESLint (sem `any`, com a regra de imports restritos) |
 | `npm run typecheck` | `tsc` no modo estrito |
 | `npm run validar:regras` | sobe o Firestore emulator e testa as rules (exige Java 21+) |
 | `npm run migrar:simular` | mostra o que a migração de schema faria (não grava) |
 | `npm run migrar:backup` | escreve o backup do que mudou |
 | `npm run migrar` | **grava** a migração de schema (veja antes) |
+
+### Testes dos fluxos
+
+Os testes de fluxo sobem o app em `127.0.0.1:8081` e os emuladores em
+`8080`/`9099`, usando apenas o projeto fictício `demo-vapolist`. Feche o
+servidor dev da porta 8080 antes de executar. A configuração do teste
+substitui as variáveis do Firebase; não usa o perfil pessoal do Chrome nem
+o banco de produção. `JAVA_HOME` deve apontar para um Java 21 ou superior.
+As capturas e traces de falha ficam em `test-results/` (fora do git).
+
+Criar e entrar em salas exigem autenticação concluída e confirmação do
+servidor. Reentrar preserva o participante existente. Para salvar um mês,
+a sala precisa estar carregada, a conexão ativa, o período ser válido e
+não futuro, haver itens considerados e não haver pendentes. Um mês já
+registrado exige confirmação de sobrescrita; limpar a lista é uma decisão
+separada, depois da confirmação do salvamento.
+
+O App Check do Firestore deve ser exigido no console do Firebase, conforme
+a [documentação oficial](https://firebase.google.com/docs/app-check/enable-enforcement).
+As regras verificam autenticação e acesso à sala; `request.appcheck` não
+existe na linguagem de regras do Firestore.
 
 ### Vercel (dev com a API da NFC-e)
 

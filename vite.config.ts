@@ -12,6 +12,14 @@ export default defineConfig(({ mode: _mode }) => ({
     },
   },
   plugins: [
+    {
+      name: 'conexao-com-emuladores-locais',
+      apply: 'serve',
+      transformIndexHtml(html: string): string {
+        if (process.env.VITE_USAR_EMULADORES !== 'true') return html;
+        return html.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:8080 http://127.0.0.1:9099");
+      },
+    },
     react(),
     VitePWA({
       registerType: "autoUpdate",

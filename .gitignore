@@ -36,3 +36,7 @@ backup/
 
 # Regras locais para agentes de IA — nunca versionar
 AGENTS.md
+
+# Resultados dos testes de navegador
+test-results/
+playwright-report/
