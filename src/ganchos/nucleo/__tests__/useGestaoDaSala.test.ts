@@ -157,6 +157,37 @@ describe("useGestaoDaSala — criarSala (atomicidade)", () => {
 });
 
 describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
+  it("reentrar reconhece o participante existente sem sobrescrever seu vínculo", async () => {
+    const recusado = Object.assign(new Error('O participante não pode ser editado'), { code: 'permission-denied' });
+    mockSetDoc.mockRejectedValueOnce(recusado);
+    mockGetDoc
+      .mockResolvedValueOnce(makeSnapshot(true, { uid: 'user-2', name: 'Bia', joinedAt: 1 }))
+      .mockResolvedValueOnce(makeSnapshot(true, { status: 'active' }))
+      .mockResolvedValueOnce(makeSnapshot(true, { status: 'active' }));
+    const { result } = renderHook(() => useGestaoDaSala('user-2', 'Bia'));
+
+    await act(async () => {
+      await expect(result.current.entrarNaSala('ABCD-EFGH')).resolves.toBe('ABCD-EFGH');
+    });
+
+    expect(mockGetDoc.mock.calls[0][0]._path).toEqual(['salas', 'ABCD-EFGH', 'participantes', 'user-2']);
+    expect(mockDeleteDoc).not.toHaveBeenCalled();
+    expect(result.current.idDaSala).toBe('ABCD-EFGH');
+  });
+
+  it("falha ao entrar em outra sala preserva a sala atual", async () => {
+    armazenamento.gravarTexto('sharedListId', 'ATUAL-1234');
+    mockSetDoc.mockRejectedValueOnce(new Error('Rede indisponível'));
+    const { result } = renderHook(() => useGestaoDaSala('user-2', 'Bia'));
+
+    await act(async () => {
+      await expect(result.current.entrarNaSala('ABCD-EFGH')).rejects.toThrow('Rede indisponível');
+    });
+
+    expect(result.current.idDaSala).toBe('ATUAL-1234');
+    expect(armazenamento.lerTexto('sharedListId')).toBe('ATUAL-1234');
+  });
+
   it("adiciona participante, re-valida a sala e persiste a sessão", async () => {
     mockGetDoc
       .mockResolvedValueOnce(makeSnapshot(true, { status: "active", idDoDono: "user-1" }))

@@ -110,14 +110,24 @@ export function useGestaoDaSala(
 
     const idDoUsuario = uid ?? auth?.currentUser?.uid;
     const nomeDoUsuario = displayName || "Sem nome";
+    if (!idDoUsuario) throw new ErroDeValidacao("Aguarde a autenticação antes de entrar na sala.");
 
     // A leitura exige participação nas rules; o vínculo precisa ser confirmado antes.
     if (idDoUsuario) {
-      await setDoc(doc(db, ...segmentosDoParticipante(codigoDaSala, idDoUsuario)), {
-        uid: idDoUsuario,
-        name: nomeDoUsuario,
-        joinedAt: serverTimestamp(),
-      });
+      const participante = doc(db, ...segmentosDoParticipante(codigoDaSala, idDoUsuario));
+      try {
+        await setDoc(participante, {
+          uid: idDoUsuario,
+          name: nomeDoUsuario,
+          joinedAt: serverTimestamp(),
+        });
+      } catch (erro) {
+        // As regras proíbem editar participantes. Reentrar não pode tentar
+        // sobrescrever o vínculo existente nem atualizar sua data de entrada.
+        if (!(erro instanceof Error) || !('code' in erro) || erro.code !== 'permission-denied') throw erro;
+        const vinculoExistente = await getDoc(participante);
+        if (!vinculoExistente.exists()) throw erro;
+      }
     }
 
     const instantaneoDaSala = await getDoc(doc(db, COLECAO_SALAS, codigoDaSala));

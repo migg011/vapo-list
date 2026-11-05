@@ -15,10 +15,8 @@ service cloud.firestore {
     // --- FUNÇÕES DE AUXÍLIO ---
     function isAuthenticated() { return request.auth != null; }
 
-    // App Check: cliente deve estar atestado
-    function isAppCheckValid() {
-      return request.appcheck != null && request.appcheck.token.app_id != null;
-    }
+    // App Check é exigido pelo serviço no console do Firebase.
+    // request.appcheck não existe na linguagem de regras do Firestore.
 
     function isString(val) { return val is string; }
     function isInt(val) { return val is int; }
@@ -103,8 +101,7 @@ service cloud.firestore {
     }
 
     function isRoomOwner(salaId) {
-      return get(/databases/$(database)/documents/salas/$(salaId)).data.idDoDono == request.auth.uid ||
-             get(/databases/$(database)/documents/salas/$(salaId)).data.ownerId == request.auth.uid;
+      return valorDe(get(/databases/$(database)/documents/salas/$(salaId)).data, 'idDoDono', 'ownerId') == request.auth.uid;
     }
 
     // --- ÍNDICE PRIVADO DE SALAS (perfil do usuário) ---
@@ -136,23 +133,23 @@ service cloud.firestore {
     // autenticados, escrita com App Check para evitar bots.
     match /mapeamentosProduto/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isAppCheckValid();
+      allow write: if isAuthenticated();
     }
 
     match /product_mappings/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isAppCheckValid();
+      allow write: if isAuthenticated();
     }
 
     // dicionarioSemantico (antes semanticDictionary)
     match /dicionarioSemantico/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isAppCheckValid();
+      allow write: if isAuthenticated();
     }
 
     match /semanticDictionary/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isAppCheckValid();
+      allow write: if isAuthenticated();
     }
 
     // --- REGRAS DAS SALAS ---
@@ -164,26 +161,26 @@ service cloud.firestore {
       allow get: if isAuthenticated() && isRoomMember(salaId);
 
       // Criação: autenticado + App Check + dados válidos
-      allow create: if isAuthenticated() && isAppCheckValid() &&
+      allow create: if isAuthenticated() &&
         (request.resource.data.idDoDono == request.auth.uid ||
          request.resource.data.ownerId == request.auth.uid) &&
         (request.resource.data.status == 'ativa' || request.resource.data.status == 'active');
 
       // Atualização: owner ou participante, apenas campos permitidos
-      allow update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+      allow update: if isAuthenticated() && isRoomMember(salaId) &&
         request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['categorias', 'categories', 'categoriasPersonalizadas', 'customCategories',
                    'atualizadoEm', 'updatedAt', 'ultimaAtividade', 'lastActivity', 'status']);
 
       // Exclusão: apenas owner
-      allow delete: if isAuthenticated() && isAppCheckValid() && isRoomOwner(salaId);
+      allow delete: if isAuthenticated() && isRoomOwner(salaId);
 
       // --- SUBCOLEÇÕES (Itens, Histórico, Participantes, etc) ---
       match /{allPaths=**} {
         // Leitura: owner ou participante
         allow read: if isAuthenticated() && isRoomMember(salaId);
         // Exclusão: apenas owner
-        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomOwner(salaId);
+        allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }
 
       // --- PARTICIPANTES ---
@@ -191,56 +188,56 @@ service cloud.firestore {
       // Leitura permitida para membros da sala
       match /participantes/{participantId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create: if isAuthenticated() && isAppCheckValid() && participantId == request.auth.uid;
+        allow create: if isAuthenticated() && participantId == request.auth.uid;
         allow update: if false; // Participantes não devem ser editados
-        allow delete: if isAuthenticated() && isAppCheckValid() &&
+        allow delete: if isAuthenticated() &&
           (participantId == request.auth.uid || isRoomOwner(salaId));
       }
 
       // --- ITENS (nome novo: itens; nome antigo: items) ---
       match /itens/{itemId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
           isValidItemData(request.resource.data, resource.data);
-        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isRoomMember(salaId);
       }
 
       match /items/{itemId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
           isValidItemData(request.resource.data, resource.data);
-        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isRoomMember(salaId);
       }
 
       // --- TEMPLATES BASE (nome novo: dicionarioProdutos; antigo: listaBase) ---
       match /dicionarioProdutos/{docId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
 
-        allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
           (!afetou(request.resource.data, resource.data, 'nome', 'name') || isValidName(valorDe(request.resource.data, 'nome', 'name')));
 
-        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isRoomMember(salaId);
       }
 
       match /listaBase/{docId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
 
-        allow create, update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
           (!afetou(request.resource.data, resource.data, 'nome', 'name') || isValidName(valorDe(request.resource.data, 'nome', 'name')));
 
-        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isRoomMember(salaId);
       }
 
       // --- HISTÓRICO ---
       match /historico/{recordId} {
         allow read: if isAuthenticated() && isRoomMember(salaId);
 
-        allow create: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId) &&
+        allow create: if isAuthenticated() && isRoomMember(salaId) &&
           recordId.matches('^[0-9]{4}-[0-9]{2}$');
 
-        allow update: if isAuthenticated() && isAppCheckValid() && isRoomMember(salaId);
+        allow update: if isAuthenticated() && isRoomMember(salaId);
 
-        allow delete: if isAuthenticated() && isAppCheckValid() && isRoomOwner(salaId);
+        allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }
     }
 
@@ -256,10 +253,9 @@ service cloud.firestore {
         allow read: if isAuthenticated() && request.auth.uid == usuarioId;
 
         allow create, update: if isAuthenticated() && request.auth.uid == usuarioId &&
-          isAppCheckValid() && isValidRoomIndexEntry(request.resource.data);
+          isValidRoomIndexEntry(request.resource.data);
 
-        allow delete: if isAuthenticated() && request.auth.uid == usuarioId &&
-          isAppCheckValid();
+        allow delete: if isAuthenticated() && request.auth.uid == usuarioId;
       }
     }
   }

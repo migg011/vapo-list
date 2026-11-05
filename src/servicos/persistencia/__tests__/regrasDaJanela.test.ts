@@ -55,13 +55,7 @@ async function criarSala(): Promise<void> {
 
 async function regrasParaOEmulador(): Promise<string> {
   const regras = await readFile(join(process.cwd(), "firestore.rules"), "utf8");
-  // O emulator nao emite App Check, e a regra que exige ele e uma
-  // PRE-EXISTENCIA (nao faz parte da janela de migracao). So ela fica
-  // desligada no teste: as rules que vao para o deploy ficam intactas.
-  return regras.replace(
-    "return request.appcheck != null && request.appcheck.token.app_id != null;",
-    "return true; // sem App Check no emulator",
-  );
+  return regras;
 }
 
 beforeAll(async () => {
