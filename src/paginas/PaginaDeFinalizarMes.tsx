@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
@@ -18,6 +19,8 @@ import TelaDeHistorico from '@/componentes/TelaDeHistorico/TelaDeHistorico';
  */
 export default function PaginaDeFinalizarMes() {
   const { showToast } = useAvisoSuperior();
+  const { roomId } = useParams<{ roomId: string }>();
+  const requestedRoomId = roomId?.trim().toUpperCase();
 
   // Lambdas inline a cada render invalidavam o memo de useListaDeCompras
   // (os callbacks são dependências — estáveis = memo preservado).
@@ -47,6 +50,21 @@ export default function PaginaDeFinalizarMes() {
           </a>
         </div>
       </div>
+    );
+  }
+
+  if (requestedRoomId !== list.idDaSala) {
+    return (
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <div className="text-center space-y-4">
+          <h1 className="text-xl font-semibold">Abra a sala antes de finalizar</h1>
+          <p className="text-muted-foreground">O código deste link não corresponde à sua sala ativa.</p>
+          <Link to={`/join/${encodeURIComponent(requestedRoomId ?? '')}`} className="block text-primary hover:underline">
+            Abrir sala do link
+          </Link>
+          <Link to="/" className="block text-primary hover:underline">Voltar para minha lista</Link>
+        </div>
+      </main>
     );
   }
 
@@ -202,9 +220,9 @@ export default function PaginaDeFinalizarMes() {
               </h3>
               <ul className="space-y-2 ml-7 text-sm text-muted-foreground">
                 <li>• Um snapshot do mês atual será salvo no histórico</li>
-                <li>• Todos os itens retornarão ao status "Pendente"</li>
-                <li>• O mês atual não pode ser editado (apenas visualizado no histórico)</li>
-                <li>• Você pode finalizar meses passados também</li>
+                <li>• A lista atual será mantida</li>
+                <li>• Se o mês já estiver salvo, o registro anterior será preservado</li>
+                <li>• Para escolher outro período ou sobrescrever, use "Salvar Mês" na lista</li>
               </ul>
             </div>
 

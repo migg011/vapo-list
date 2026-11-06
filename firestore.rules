@@ -104,6 +104,10 @@ service cloud.firestore {
       return valorDe(get(/databases/$(database)/documents/salas/$(salaId)).data, 'idDoDono', 'ownerId') == request.auth.uid;
     }
 
+    function isExistingRoomMember(salaId) {
+      return exists(/databases/$(database)/documents/salas/$(salaId)) && isRoomMember(salaId);
+    }
+
     // --- ÍNDICE PRIVADO DE SALAS (perfil do usuário) ---
     // Metainformação local do dono: o rótulo curto e sem HTML é o que o menu
     // lateral exibe. O resto do documento é a versão do índice (LWW).
@@ -180,7 +184,7 @@ service cloud.firestore {
       // --- SUBCOLEÇÕES (Itens, Histórico, Participantes, etc) ---
       match /{allPaths=**} {
         // Leitura: owner ou participante
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
         // Exclusão: apenas owner
         allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }
@@ -189,7 +193,7 @@ service cloud.firestore {
       // Participantes são gerenciados pelo client (join/create)
       // Leitura permitida para membros da sala
       match /participantes/{participantId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
         allow create: if isAuthenticated() && participantId == request.auth.uid;
         allow update: if false; // Participantes não devem ser editados
         allow delete: if isAuthenticated() &&
@@ -198,46 +202,46 @@ service cloud.firestore {
 
       // --- ITENS (nome novo: itens; nome antigo: items) ---
       match /itens/{itemId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
+        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
           isValidItemData(request.resource.data, resource.data);
-        allow delete: if isAuthenticated() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
       }
 
       match /items/{itemId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
-        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
+        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
           isValidItemData(request.resource.data, resource.data);
-        allow delete: if isAuthenticated() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
       }
 
       // --- TEMPLATES BASE (nome novo: dicionarioProdutos; antigo: listaBase) ---
       match /dicionarioProdutos/{docId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
 
-        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
+        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
           (!afetou(request.resource.data, resource.data, 'nome', 'name') || isValidName(valorDe(request.resource.data, 'nome', 'name')));
 
-        allow delete: if isAuthenticated() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
       }
 
       match /listaBase/{docId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
 
-        allow create, update: if isAuthenticated() && isRoomMember(salaId) &&
+        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
           (!afetou(request.resource.data, resource.data, 'nome', 'name') || isValidName(valorDe(request.resource.data, 'nome', 'name')));
 
-        allow delete: if isAuthenticated() && isRoomMember(salaId);
+        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
       }
 
       // --- HISTÓRICO ---
       match /historico/{recordId} {
-        allow read: if isAuthenticated() && isRoomMember(salaId);
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
 
-        allow create: if isAuthenticated() && isRoomMember(salaId) &&
+        allow create: if isAuthenticated() && isExistingRoomMember(salaId) &&
           recordId.matches('^[0-9]{4}-[0-9]{2}$');
 
-        allow update: if isAuthenticated() && isRoomMember(salaId);
+        allow update: if isAuthenticated() && isExistingRoomMember(salaId);
 
         allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }

@@ -455,6 +455,25 @@ testar('categoria escolhida antes de adicionar prevalece sobre a identificação
 });
 
 
+testar('link de fechamento exige a sala correta e salva somente o mês da sala ativa correspondente', async ({ page: pagina }) => {
+  await iniciar(pagina);
+  await adicionarItem(pagina, 'Arroz');
+  await pagina.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true }).click();
+  await esperar(pagina.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  const code = await lerCodigo(pagina);
+  await pagina.goto('/room/OTHER-ROOM/finalize');
+  await esperar(pagina.getByRole('heading', { name: 'Abra a sala antes de finalizar', exact: true })).toBeVisible();
+  await esperar(pagina.getByRole('button', { name: 'Finalizar Mês', exact: true })).toHaveCount(0);
+  await esperar(pagina.getByRole('link', { name: 'Abrir sala do link', exact: true })).toHaveAttribute('href', '/join/OTHER-ROOM');
+  await pagina.goto(`/room/${code}/finalize`);
+  await pagina.getByRole('button', { name: 'Finalizar Mês', exact: true }).click();
+  await esperar(pagina.getByText('Mês finalizado com sucesso!', { exact: true })).toBeVisible();
+  await pagina.reload();
+  await esperar(pagina.getByText('Mês finalizado com sucesso!', { exact: true })).not.toBeVisible();
+  await pagina.getByRole('button', { name: 'Finalizar Mês', exact: true }).click();
+  await esperar(pagina.getByText('Mês já finalizado', { exact: true })).toBeVisible();
+});
+
 testar.describe('Leitor com dispositivo de câmera do Chrome', () => {
   testar('mostra o vídeo com a política de produção e desliga a câmera ao fechar', async ({ playwright }) => {
     const cameraBrowser = await playwright.chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream'] });

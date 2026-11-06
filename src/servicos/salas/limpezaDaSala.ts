@@ -1,9 +1,9 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
-import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO } from "@/servicos/persistencia/caminhos";
+import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES } from "@/servicos/persistencia/caminhos";
 import { LIMITE_DE_OPERACOES_POR_LOTE } from "@/servicos/persistencia/limites";
 
-const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO] as const;
+const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES] as const;
 
 async function excluirSubcolecaoEmLotes(
   idDaSala: string,

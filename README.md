@@ -49,7 +49,7 @@ npm run dev                   # http://localhost:8080
 |---|---|
 | `npm run dev` | servidor de desenvolvimento (gera a versão no build) |
 | `npm run build` | build de produção |
-| `npm run test` | suíte completa (71 arquivos, 1.211 testes) |
+| `npm run test` | suíte completa de testes unitários e de integração |
 | `npm run test:watch` | suíte em modo watch |
 | `npm run test:fluxos` | Chrome com perfil temporário, Auth e Firestore locais; exige Chrome e Java 21+ |
 | `npm run lint` | ESLint (sem `any`, com a regra de imports restritos) |
@@ -67,6 +67,7 @@ servidor dev da porta 8080 antes de executar. A configuração do teste
 substitui as variáveis do Firebase; não usa o perfil pessoal do Chrome nem
 o banco de produção. `JAVA_HOME` deve apontar para um Java 21 ou superior.
 As capturas e traces de falha ficam em `test-results/` (fora do git).
+Os cenários e pré-condições estão em [Testes de regressão](docs/TESTES_DE_REGRESSAO.md).
 
 Criar e entrar em salas exigem autenticação concluída e confirmação do
 servidor. Reentrar preserva o participante existente. Para salvar um mês,

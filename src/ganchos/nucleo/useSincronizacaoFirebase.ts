@@ -107,6 +107,13 @@ export function useSincronizacaoFirebase(
       }
     };
 
+    const handleListenerError = (error: { code: string; message: string }) => {
+      console.error("[FirebaseSync] Falha na sincronização da sala:", error);
+      if (!isMounted || sessionEnded) return;
+      setIsLoading(false);
+      if (error.code === "permission-denied") triggerSessionEnd("not_found");
+    };
+
     // Probe room existence instead of fixed grace timer
     getDoc(doc(db, COLECAO_SALAS, idDaSala)).then((snap) => {
       if (!isMounted || cancelled || sessionEnded || bootstrapConfirmed) return;
@@ -180,10 +187,7 @@ export function useSincronizacaoFirebase(
       if (roomOwnerNameRef.current !== nextOwnerName) setRoomOwnerName(nextOwnerName);
       if (refDaProntidao.current !== true) setEstaPronto(true);
       if (isLoadingRef.current !== false) setIsLoading(false);
-    }, (err) => {
-      console.error("[FirebaseSync] Sala listener error:", err);
-      if (isMounted) { setIsLoading(false); }
-    });
+    }, handleListenerError);
 
     // Guarda: depois de um snapshot confirmado pelo servidor, descarta os snapshots obsoletos so do cache
     let hasConfirmedFromServer = false;
@@ -233,9 +237,7 @@ export function useSincronizacaoFirebase(
       if (stabilized.changed) {
         startTransition(() => setItens(stabilized.items));
       }
-    }, (err) => {
-      console.error("[FirebaseSync] Items listener error:", err);
-    });
+    }, handleListenerError);
 
     let histConfirmedFromServer = false;
 
@@ -260,9 +262,7 @@ export function useSincronizacaoFirebase(
       if (stabilized.changed) {
         startTransition(() => setHistorico(stabilized.items));
       }
-    }, (err) => {
-      console.error("[FirebaseSync] Historico listener error:", err);
-    });
+    }, handleListenerError);
 
     return () => {
       isMounted = false;

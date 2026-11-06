@@ -387,3 +387,15 @@ describe('Campos protegidos da sala', () => {
     await assertSucceeds(database.doc('salas/LEGACY-ROOM').set({ ownerId: 'owner', status: 'active' }));
   });
 });
+
+
+it('um vínculo antigo não permite ler nem recriar itens de sala já excluída', async () => {
+  await ambiente.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('salas/DELETED-ROOM').delete();
+    await context.firestore().doc('salas/DELETED-ROOM/participantes/stale-member').set({ uid: 'stale-member', nome: 'Antigo', entrouEm: 1 });
+    await context.firestore().doc('salas/DELETED-ROOM/items/old-item').set({ name: 'Arroz', qty: 1, status: 'pending' });
+  });
+  const database = ambiente.authenticatedContext('stale-member').firestore();
+  await assertFails(database.doc('salas/DELETED-ROOM/items/old-item').get());
+  await assertFails(database.doc('salas/DELETED-ROOM/items/new-item').set({ name: 'Arroz', qty: 1, status: 'pending' }));
+});

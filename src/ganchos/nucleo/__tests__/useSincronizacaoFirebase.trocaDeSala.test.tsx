@@ -9,10 +9,12 @@ const mockDoc = vi.hoisted(() => vi.fn((_db: unknown, ...parts: string[]) => ({ 
 const mockCollection = vi.hoisted(() => vi.fn((_db: unknown, ...parts: string[]) => ({ path: parts.join("/"), kind: "collection" })));
 const mockGetDoc = vi.hoisted(() => vi.fn(async () => ({ exists: () => true, data: () => ({ status: "active" }) })));
 const listeners = vi.hoisted(() => new Map<string, (snap: unknown) => void>());
+const errorListeners = vi.hoisted(() => new Map<string, (error: { code: string; message: string }) => void>());
 const mockOnSnapshot = vi.hoisted(() => vi.fn(
-  (ref: { path: string }, _options: { includeMetadataChanges: boolean }, cb: (snap: unknown) => void) => {
+  (ref: { path: string }, _options: { includeMetadataChanges: boolean }, cb: (snap: unknown) => void, onError: (error: { code: string; message: string }) => void) => {
     listeners.set(ref.path, cb);
-    return () => { listeners.delete(ref.path); };
+    errorListeners.set(ref.path, onError);
+    return () => { listeners.delete(ref.path); errorListeners.delete(ref.path); };
   },
 ));
 
@@ -94,8 +96,8 @@ interface EstadoObservado {
 
 let estado: EstadoObservado | null = null;
 
-function Harness({ sala }: { sala: string | null }) {
-  const sync = useSincronizacaoFirebase(sala);
+function Harness({ sala, onSessionEnd }: { sala: string | null; onSessionEnd?: (reason: "owner_deleted" | "not_found") => void }) {
+  const sync = useSincronizacaoFirebase(sala, onSessionEnd);
   estado = {
     itens: sync.itens,
     estaPronto: sync.estaPronto,
@@ -109,6 +111,7 @@ function Harness({ sala }: { sala: string | null }) {
 beforeEach(() => {
   vi.clearAllMocks();
   listeners.clear();
+  errorListeners.clear();
   cleanup();
   estado = null;
 });
@@ -116,6 +119,27 @@ beforeEach(() => {
 /* ────────────────────────── Tests ────────────────────────── */
 
 describe("useSincronizacaoFirebase — troca de sala", () => {
+  it.each(["", "/items", "/historico"])("encerra a sessão ao perder permissão em salas/room-1%s", (suffix) => {
+    const onSessionEnd = vi.fn();
+    render(<Harness sala="room-1" onSessionEnd={onSessionEnd} />);
+    emitSala("room-1");
+    act(() => {
+      errorListeners.get(`salas/room-1${suffix}`)?.({ code: "permission-denied", message: "Vínculo removido" });
+      errorListeners.get("salas/room-1")?.({ code: "permission-denied", message: "Sala removida" });
+    });
+    expect(onSessionEnd).toHaveBeenCalledExactlyOnceWith("not_found");
+  });
+
+  it("mantém a sessão quando a falha é temporária", () => {
+    const onSessionEnd = vi.fn();
+    render(<Harness sala="room-1" onSessionEnd={onSessionEnd} />);
+    emitSala("room-1");
+    act(() => {
+      errorListeners.get("salas/room-1/items")?.({ code: "unavailable", message: "Rede indisponível" });
+    });
+    expect(onSessionEnd).not.toHaveBeenCalled();
+  });
+
   it("descarta o estado da sala anterior no instante da troca (sem misturar contextos)", () => {
     const view = render(<Harness sala="room-1" />);
     emitSala("room-1");
