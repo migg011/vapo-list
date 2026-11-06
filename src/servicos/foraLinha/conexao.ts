@@ -1,4 +1,4 @@
-import { doc, getDoc } from '@/servicos/persistencia/firestore';
+import { doc, getDocFromServer, disableNetwork, enableNetwork } from '@/servicos/persistencia/firestore';
 import { db } from '@/biblioteca/firebase';
 import { COLECAO_SALAS } from '@/servicos/persistencia/caminhos';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
@@ -44,21 +44,37 @@ if (typeof window !== 'undefined') {
     state.lastOfflineAt = Date.now();
     state.firestoreReachable = false;
     notify();
+    if (db) {
+      disableNetwork(db).catch((error) => {
+        registrarDegradacao({ modulo: 'Connection', mensagem: 'Falha ao suspender a conexão do Firestore.', causa: error });
+      });
+    }
   });
 }
 
 async function probeFirestore(): Promise<void> {
   if (!db) return;
   try {
+    // O transporte pode estar aguardando o recuo da última tentativa.
+    // Retomar a rede explicitamente permite reproduzir a fila na reconexão.
+    await enableNetwork(db);
     const start = performance.now();
-    await getDoc(doc(db, COLECAO_SALAS, '__probe__'));
+    await getDocFromServer(doc(db, COLECAO_SALAS, 'PROBE-NETWORK'));
     state.probeLatencyMs = performance.now() - start;
     state.firestoreReachable = true;
     state.lastProbeAt = Date.now();
-  } catch {
-    state.firestoreReachable = false;
+  } catch (error) {
+    // A sala de diagnóstico é privada. Uma recusa de permissão confirma
+    // que o servidor respondeu, sem conceder acesso ao documento.
+    state.firestoreReachable = typeof error === 'object' && error !== null &&
+      'code' in error && error.code === 'permission-denied';
+    if (!state.firestoreReachable) {
+      registrarDegradacao({ modulo: 'Connection', mensagem: 'Falha ao verificar conexão com o Firestore.', causa: error });
+    }
     state.lastProbeAt = Date.now();
     state.probeLatencyMs = null;
+  } finally {
+    notify();
   }
 }
 

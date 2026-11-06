@@ -1,4 +1,5 @@
 import { Component, type ReactNode, type ErrorInfo } from "react";
+import { shouldReloadAfterModuleFailure } from '@/utilitarios/carregarPreguizosamente';
 
 interface Props {
   children: ReactNode;
@@ -21,13 +22,8 @@ export class LimiteDeErro extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("[LimiteDeErro]", error, errorInfo);
-    const msg = error?.message ?? "";
-    if (
-      msg.includes("ChunkLoadError") ||
-      msg.includes("Loading chunk") ||
-      msg.includes("dynamically imported module") ||
-      msg.includes("Failed to fetch dynamically imported module")
-    ) {
+    if (shouldReloadAfterModuleFailure(error) && !sessionStorage.getItem('pwa_boundary_retry')) {
+      sessionStorage.setItem('pwa_boundary_retry', '1');
       console.error("[LimiteDeErro] Chunk load failed — reloading");
       window.location.reload();
     }

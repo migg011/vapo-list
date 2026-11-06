@@ -13,6 +13,7 @@ import { renderHook } from '@testing-library/react';
 import type { Item } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 
+const writeResult = vi.hoisted(() => ({ kind: 'direct', error: '' }));
 const escreverSpy = vi.hoisted(() => vi.fn());
 const setDocSpy = vi.hoisted(() => vi.fn(async () => {}));
 const updateDocSpy = vi.hoisted(() => vi.fn(async () => {}));
@@ -40,7 +41,7 @@ vi.mock('@/servicos/foraLinha/escritaNoFirestore', () => ({
     if (typeof configuracao.escritaDireta === 'function') {
       await configuracao.escritaDireta();
     }
-    return { kind: 'direct' };
+    return { ...writeResult };
   },
 }));
 
@@ -94,6 +95,8 @@ function importarNoCenario(cenario: CenarioDoTeste) {
 
 describe('useImportacaoEmLote', () => {
   beforeEach(() => {
+    writeResult.kind = 'direct';
+    writeResult.error = '';
     escreverSpy.mockClear();
     setDocSpy.mockClear();
     updateDocSpy.mockClear();
@@ -281,4 +284,12 @@ describe('useImportacaoEmLote', () => {
     expect(escreverSpy).toHaveBeenCalledTimes(1);
     expect(marcarSalaAtivaSpy).toHaveBeenCalledTimes(1);
   });
+  it.each([false, true])('recusa falha confirmada sem contabilizar sucesso (mescla=%s)', async (merge) => {
+    writeResult.kind = 'error';
+    writeResult.error = 'permission-denied';
+    const importar = importarNoCenario({ itens: merge ? [criarItemExistente({ name: 'Feijão 1kg' })] : [] });
+    await expect(importar(criarItemDoLote())).resolves.toBe('recusado');
+    expect(marcarSalaAtivaSpy).not.toHaveBeenCalled();
+  });
+
 });

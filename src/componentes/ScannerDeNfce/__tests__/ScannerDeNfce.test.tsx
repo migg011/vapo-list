@@ -2,9 +2,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ScannerDeNfce } from "@/componentes/ScannerDeNfce/ScannerDeNfce";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const CHAVE_44 = `35${"1".repeat(42)}`;
 const URL_VALIDA = `https://www.nfce.fazenda.sp.gov.br/qrcode?p=${CHAVE_44}`;
+
+it('permite solicitar câmera na própria aplicação publicada', () => {
+  const deployment = JSON.parse(readFileSync(resolve('vercel.json'), 'utf8')) as {
+    headers: Array<{ headers: Array<{ key: string; value: string }> }>;
+  };
+  const policy = deployment.headers.flatMap((entry) => entry.headers)
+    .find((header) => header.key === 'Permissions-Policy');
+  expect(policy?.value).toContain('camera=(self)');
+  expect(policy?.value).toContain('microphone=()');
+  expect(policy?.value).toContain('geolocation=()');
+});
 
 beforeEach(() => {
   // jsdom não tem getUserMedia: com o modal aberto o scanner cai no estado

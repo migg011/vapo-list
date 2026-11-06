@@ -65,6 +65,10 @@ describe("useScannerDeNfce", () => {
 
     expect(result.current.state).toBe("scanning");
 
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(expect.objectContaining({
+      video: expect.objectContaining({ facingMode: { ideal: 'environment' } }),
+    }));
+
     act(() => {
       result.current.stop();
     });

@@ -2,7 +2,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
 import { Plus } from 'lucide-react';
 import styles from './FormularioDeAdicao.module.css';
-import type { Categoria, RegistroDoHistorico } from '@/tipos';
+import type { Categoria, RegistroDoHistorico, SituacaoDeItemNoLote } from '@/tipos';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
+import { CATEGORIA_DE_RESERVA } from '@/constantes/categorias';
 import { detectarSegmentosDeItem, type SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import { validarItemFinanceiro } from '@/utilitarios/validacao/nomeDoItem';
@@ -11,7 +13,7 @@ import { useSugestaoDeQuantidade } from '@/ganchos/ui/useSugestaoDeQuantidade';
 interface PropsDoFormularioDeAdicao {
   categories: Categoria[];
   onAdd: (name: string, categoryId: string, qty?: number) => unknown;
-  onAddParsed?: (item: ItemAnalisado) => void;
+  onAddParsed?: (item: ItemAnalisado) => Promise<SituacaoDeItemNoLote>;
   onAddCategory: () => void;
   onMultiDetect?: (segments: SegmentoDeItem[]) => void;
   isAdding?: boolean;
@@ -31,14 +33,24 @@ export default function FormularioDeAdicao({
 }: PropsDoFormularioDeAdicao) {
   const [name, setName] = useState('');
   const [qty, setQty] = useState<number>(1);
-  const [selectedCat, setSelectedCat] = useState(categories[0]?.id ?? 'outros');
+  const [selectedCat, setSelectedCat] = useState(CATEGORIA_DE_RESERVA);
+  const [manualCategory, setManualCategory] = useState(false);
   const [error, setError] = useState('');
   const [catOpen, setCatOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submissionLock = useRef(false);
   const [suggestedQty, setSuggestedQty] = useState<number | null>(null);
 
   const { getSuggestion } = useSugestaoDeQuantidade(history, idDaSala ?? null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (manualCategory && !categories.some((category) => category.id === selectedCat)) {
+      setSelectedCat(CATEGORIA_DE_RESERVA);
+      setManualCategory(false);
+    }
+  }, [categories, manualCategory, selectedCat]);
 
   const sanitizeInput = (input: string): string => {
     let sanitized = input.trim();
@@ -91,8 +103,8 @@ export default function FormularioDeAdicao({
 
   const submit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (isAdding) return;
-    if (qty === 0) {
+    if (isAdding || submissionLock.current) return;
+    if (!Number.isFinite(qty) || qty <= 0) {
       setError('Quantidade deve ser maior que zero');
       return;
     }
@@ -107,48 +119,67 @@ export default function FormularioDeAdicao({
       return;
     }
 
-    const segmentation = detectarSegmentosDeItem(sanitizedName);
+    submissionLock.current = true;
+    setIsSubmitting(true);
+    try {
+      const segmentation = detectarSegmentosDeItem(sanitizedName);
 
-    if (segmentation.isMulti && onMultiDetect) {
-      onMultiDetect(segmentation.items);
-      setName('');
-      setQty(1);
-      setSuggestedQty(null);
-      setError('');
-      return;
-    }
-
-    if (segmentation.items.length === 1 && onAddParsed) {
-      const parsed = segmentation.items[0].parsed;
-      const effectiveQty = parsed.qty > 1 ? parsed.qty : qty;
-      if (parsed.price !== undefined || effectiveQty > 1) {
-        const validation = validarItemFinanceiro(parsed.price, effectiveQty);
-        if (!validation.valid) {
-          setError(validation.error ?? 'Valor inválido');
-          return;
-        }
-        onAddParsed({ ...parsed, price: validation.price ?? undefined, qty: validation.qty });
+      if (segmentation.isMulti && onMultiDetect) {
+        onMultiDetect(segmentation.items);
         setName('');
         setQty(1);
         setSuggestedQty(null);
         setError('');
         return;
       }
-    }
 
-    const fallbackName = segmentation.items.length === 1
-      ? segmentation.items[0].parsed.name
-      : sanitizedName;
-    const effectiveQty = qty || 1;
-    const result = await onAdd(fallbackName, selectedCat, effectiveQty);
-    if (result && typeof result === 'object' && 'error' in result && result.error) {
-      setError(String(result.error));
-      return;
+      if (segmentation.items.length === 1 && onAddParsed) {
+        const parsed = segmentation.items[0].parsed;
+        const effectiveQty = parsed.qty !== 1 ? parsed.qty : qty;
+        if (parsed.price !== undefined || effectiveQty !== 1 || manualCategory) {
+          const validation = validarItemFinanceiro(parsed.price, effectiveQty);
+          if (!validation.valid) {
+            setError(validation.error ?? 'Valor inválido');
+            return;
+          }
+          const result = await onAddParsed({
+            ...parsed,
+            categoryId: manualCategory ? selectedCat : parsed.categoryId,
+            price: validation.price ?? undefined,
+            qty: validation.qty,
+          });
+          if (result === 'recusado') {
+            setError('Não foi possível adicionar. Confira os dados e tente novamente.');
+            return;
+          }
+          setName('');
+          setQty(1);
+          setSuggestedQty(null);
+          setError('');
+          return;
+        }
+      }
+
+      const fallbackName = segmentation.items.length === 1
+        ? segmentation.items[0].parsed.name
+        : sanitizedName;
+      const effectiveQty = qty || 1;
+      const result = await onAdd(fallbackName, selectedCat, effectiveQty);
+      if (result && typeof result === 'object' && 'error' in result && result.error) {
+        setError(String(result.error));
+        return;
+      }
+      setName('');
+      setQty(1);
+      setSuggestedQty(null);
+      setError('');
+    } catch (error) {
+      registrarDegradacao({ modulo: 'AddItemForm', mensagem: 'Falha ao adicionar item.', causa: error });
+      setError('Não foi possível adicionar. Tente novamente.');
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
     }
-    setName('');
-    setQty(1);
-    setSuggestedQty(null);
-    setError('');
   };
 
   const selectedCategory = categories.find((c) => c.id === selectedCat) ?? categories[0];
@@ -175,13 +206,15 @@ export default function FormularioDeAdicao({
               const raw = e.target.value;
               if (raw === '') { setQty(0); return; }
               const stripped = raw.replace(/^0+(?=\d)/, '');
-              const v = parseInt(stripped, 10);
+              const v = Number(stripped);
               if (!isNaN(v) && v >= 0 && v <= 999) {
                 setQty(v);
                 if (error) setError('');
               }
             }}
-            min={1}
+            min={0.001}
+            step="0.001"
+            inputMode="decimal"
             max={999}
             onBlur={() => { if (qty === 0) setQty(1); }}
             aria-label="Quantidade"
@@ -200,14 +233,14 @@ export default function FormularioDeAdicao({
               type="button"
                className="shrink-0 inline-flex items-center gap-1.5 pl-2.5 pr-3 h-9 rounded-full bg-muted/70 text-foreground text-xs font-semibold transition-colors hover:bg-muted"
               aria-label="Selecionar categoria"
-              title={`Categoria: ${selectedCategory?.name ?? 'Outros'}`}
+              title={manualCategory ? `Categoria: ${selectedCategory?.name}` : 'Categoria identificada pelo nome do item'}
             >
                <span
                  className="h-2 w-2 rounded-full"
                  style={{ background: selectedCategory?.color }}
                  aria-hidden
                />
-              <span className="max-w-[80px] truncate">{selectedCategory?.name ?? 'Categoria'}</span>
+              <span className="max-w-[80px] truncate">{manualCategory ? selectedCategory?.name : 'Automática'}</span>
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-64 p-2">
@@ -223,6 +256,7 @@ export default function FormularioDeAdicao({
                     key={c.id}
                     onClick={() => {
                       setSelectedCat(c.id);
+                      setManualCategory(true);
                       setCatOpen(false);
                     }}
                     className={[
@@ -253,7 +287,7 @@ export default function FormularioDeAdicao({
             </div>
           </PopoverContent>
         </Popover>
-        <button type="submit" className={styles.addBtn} disabled={qty === 0 || isAdding} aria-label="Adicionar item">
+        <button type="submit" className={styles.addBtn} disabled={qty === 0 || isAdding || isSubmitting} aria-label="Adicionar item" aria-busy={isSubmitting}>
           <Plus className="h-5 w-5" strokeWidth={2.5} />
         </button>
       </div>

@@ -54,6 +54,33 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
       aplicativo = getApps()[0];
     }
 
+    // App Check: protege contra abuso da API fora do PWA oficial
+    // Produção: definir VITE_RECAPTCHA_SITE_KEY no ambiente
+    // Desenvolvimento: não inicializar — App Check exige chave real ou token registrado
+    try {
+      if (!USAR_EMULADORES && ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
+        initializeAppCheck(aplicativo, {
+          provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } else if (import.meta.env.DEV) {
+        console.warn(
+          "[Firebase] App Check não configurado. Para ativar em dev:\n" +
+          "  1. Abra o console do navegador, execute:\n" +
+          "     self.FIREBASE_APPCHECK_DEBUG_TOKEN = true\n" +
+          "  2. Copie o token gerado e registre em:\n" +
+          "     https://console.firebase.google.com/project/_/appcheck/apps\n" +
+          "  3. Defina VITE_RECAPTCHA_SITE_KEY no .env.local para produção"
+        );
+      }
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "Firebase",
+        mensagem: "App Check não inicializou; a API fica sem a proteção contra abuso.",
+        causa: erro,
+      });
+    }
+
     auth = getAuth(aplicativo);
 
     // Firestore com persistencia offline
@@ -90,32 +117,7 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
       connectFirestoreEmulator(db, "127.0.0.1", 8080);
     }
 
-    // App Check: protege contra abuso da API fora do PWA oficial
-    // Produção: definir VITE_RECAPTCHA_SITE_KEY no ambiente
-    // Desenvolvimento: não inicializar — App Check exige chave real ou token registrado
-    try {
-      if (!USAR_EMULADORES && ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
-        initializeAppCheck(aplicativo, {
-          provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
-          isTokenAutoRefreshEnabled: true,
-        });
-      } else if (import.meta.env.DEV) {
-        console.warn(
-          "[Firebase] App Check não configurado. Para ativar em dev:\n" +
-          "  1. Abra o console do navegador, execute:\n" +
-          "     self.FIREBASE_APPCHECK_DEBUG_TOKEN = true\n" +
-          "  2. Copie o token gerado e registre em:\n" +
-          "     https://console.firebase.google.com/project/_/appcheck/apps\n" +
-          "  3. Defina VITE_RECAPTCHA_SITE_KEY no .env.local para produção"
-        );
-      }
-    } catch (erro) {
-      registrarDegradacao({
-        modulo: "Firebase",
-        mensagem: "App Check não inicializou; a API fica sem a proteção contra abuso.",
-        causa: erro,
-      });
-    }
+
   } catch (err) {
     console.error("Falha ao inicializar o Firebase:", err);
   }

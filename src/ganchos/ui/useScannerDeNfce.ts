@@ -324,7 +324,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: { exact: "environment" },
+          facingMode: { ideal: "environment" },
           width: { ideal: 1280 },
           height: { ideal: 720 },
         },

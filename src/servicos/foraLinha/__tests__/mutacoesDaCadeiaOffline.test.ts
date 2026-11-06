@@ -72,7 +72,7 @@ vi.mock("@/servicos/foraLinha/conexao", () => ({
   aoMudarDeConexao: vi.fn(() => () => {}),
 }));
 
-import { escreverNoFirestore } from "@/servicos/foraLinha/escritaNoFirestore";
+import { escreverNoFirestore, getActiveWriteCount, onWriteStateChanged } from "@/servicos/foraLinha/escritaNoFirestore";
 import { desenfileirarProxima, concluirEscrita, obterQuantidadeDePendentes } from "@/servicos/foraLinha/fila";
 import { detectarEReconciliar, definirEstadoDeSincronizacao, limparEstadoDeSincronizacao } from "@/servicos/foraLinha/reconciliacao";
 
@@ -231,4 +231,53 @@ describe("Fluxo 2 — mutações encadeadas offline com ID determinístico", () 
     expect(doc.name).toBe("Leite");
     expect(await obterQuantidadeDePendentes()).toBe(0);
   });
+});
+
+
+it('acompanha a gravação direta até a confirmação e protege a saída nesse intervalo', async () => {
+  setOnline();
+  let confirmWrite: () => void = () => {};
+  const pending = new Promise<void>((resolve) => { confirmWrite = resolve; });
+  const counts: number[] = [];
+  const unsubscribe = onWriteStateChanged(() => counts.push(getActiveWriteCount()));
+  try {
+    const saving = escreverNoFirestore({ caminho: ITEM_PATH, operacao: 'setDoc', dados: {}, escritaDireta: () => pending });
+    expect(getActiveWriteCount()).toBe(1);
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    confirmWrite();
+    await saving;
+    expect(counts).toEqual([1, 0]);
+    expect(getActiveWriteCount()).toBe(0);
+    const confirmed = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(confirmed);
+    expect(confirmed.defaultPrevented).toBe(false);
+  } finally {
+    unsubscribe();
+  }
+});
+
+
+it.each(['permission-denied', 'unauthenticated', 'invalid-argument', 'not-found'])('não enfileira novamente uma recusa definitiva (%s)', async (code) => {
+  setOnline();
+  const before = await obterQuantidadeDePendentes();
+  const result = await escreverNoFirestore({
+    caminho: ITEM_PATH, operacao: 'setDoc', dados: {},
+    escritaDireta: async () => { throw Object.assign(new Error('Recusa simulada'), { code }); },
+  });
+  expect(result.kind).toBe('error');
+  expect(await obterQuantidadeDePendentes()).toBe(before);
+  expect(getActiveWriteCount()).toBe(0);
+});
+
+it('um observador com falha não impede a gravação nem deixa o contador travado', async () => {
+  setOnline();
+  const stop = onWriteStateChanged(() => { throw new Error('Observador indisponível'); });
+  const write = vi.fn(async () => {});
+  try {
+    await expect(escreverNoFirestore({ caminho: ITEM_PATH, operacao: 'setDoc', dados: {}, escritaDireta: write })).resolves.toEqual({ kind: 'direct' });
+    expect(write).toHaveBeenCalledOnce();
+    expect(getActiveWriteCount()).toBe(0);
+  } finally { stop(); }
 });

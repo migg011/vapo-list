@@ -56,7 +56,8 @@ const { syncState, roomMgmt, indice, mocks, capturado } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => ({ uid: "u1" }) }));
+const authState = vi.hoisted(() => ({ uid: "u1", loading: false }));
+vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => authState }));
 vi.mock("@/ganchos/nucleo/useNomeDeExibicao", () => ({
   useNomeDeExibicao: () => ({ displayName: "User", definirNomeDeExibicao: mocks.definirNomeDeExibicao }),
 }));
@@ -112,6 +113,7 @@ function makeHistory(id: string): RegistroDoHistorico {
 }
 
 beforeEach(() => {
+  authState.loading = false;
   syncState.itens = [];
   syncState.categorias = [];
   syncState.categoriasCustomizadas = {};
@@ -249,4 +251,14 @@ describe("useListaDeCompras render stability", () => {
     expect(result.current.itensPorCategoria).toBe(first.itensPorCategoria);
     expect(result.current.adicionarItem).toBe(first.adicionarItem);
   });
+});
+
+
+it('aguarda a autenticação antes de apresentar os comandos de sala', () => {
+  authState.loading = true;
+  const { result, rerender } = renderHook(() => useListaDeCompras());
+  expect(result.current.estaInicializando).toBe(true);
+  authState.loading = false;
+  rerender();
+  expect(result.current.estaInicializando).toBe(false);
 });

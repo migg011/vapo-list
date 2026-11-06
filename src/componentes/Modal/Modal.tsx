@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import styles from './Modal.module.css';
 
 interface PropsDoModal {
@@ -12,24 +13,18 @@ interface PropsDoModal {
 
 export default function Modal({ open, onClose, icon, title, children, actions }: PropsDoModal) {
   return (
-    <div
-      className={`${styles.overlay} ${open ? styles.open : ''}`}
-      onClick={onClose}
-      aria-hidden={!open}
-    >
-      <div
-        className={styles.sheet}
-        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className={styles.handle} />
-        {icon && <div className={styles.icon}>{icon}</div>}
-        {title && <h2 className={styles.title}>{title}</h2>}
-        {children && <div className={styles.body}>{children}</div>}
-        {actions && <div className={styles.actions}>{actions}</div>}
-      </div>
-    </div>
+    <Dialog.Root open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={`${styles.overlay} ${styles.open}`} />
+        <Dialog.Content className={`${styles.sheet} ${styles.dialogContent}`} aria-describedby={undefined}>
+          <div className={styles.handle} />
+          {icon && <div className={styles.icon}>{icon}</div>}
+          <Dialog.Title className={title ? styles.title : 'sr-only'}>{title ?? 'Confirmação'}</Dialog.Title>
+          {children && <div className={styles.body}>{children}</div>}
+          {actions && <div className={styles.actions}>{actions}</div>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

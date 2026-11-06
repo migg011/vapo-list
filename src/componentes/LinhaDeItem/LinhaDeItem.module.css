@@ -341,3 +341,17 @@
   background: hsl(var(--destructive) / 0.12);
   color: hsl(var(--destructive));
 }
+
+/* Alvos de toque confortáveis para as ações frequentes no celular. */
+.checkBtn, .expandBtn {
+  width: 44px;
+  height: 44px;
+}
+.qty button, .actBtn {
+  min-width: 36px;
+  min-height: 44px;
+}
+.row button:focus-visible, .row input:focus-visible, .row select:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}

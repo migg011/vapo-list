@@ -33,7 +33,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const { onError, onSuccess, onSessionEnd } = options || {};
   const estaOnline = useEstaOnline();
   useAvisosDeConexao();
-  const { uid } = useAutenticacao();
+  const { uid, loading: authLoading } = useAutenticacao();
   const { nomeDeExibicao, definirNomeDeExibicao } = useNomeDeExibicao();
 
   const roomMgmt = useGestaoDaSala(uid, nomeDeExibicao, { onError, onSuccess });
@@ -196,7 +196,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
 
   return useMemo(() => ({
     idDaSala: roomMgmt.idDaSala,
-    estaInicializando: roomMgmt.estaInicializando,
+    estaInicializando: roomMgmt.estaInicializando || authLoading,
     idDoDono: roomMgmt.currentUserId,
     criarSala,
     entrarNaSala: roomMgmt.entrarNaSala,
@@ -253,7 +253,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     estaCarregando,
     estaOnline,
   }), [
-    roomMgmt.idDaSala, roomMgmt.estaInicializando, roomMgmt.currentUserId,
+    roomMgmt.idDaSala, roomMgmt.estaInicializando, roomMgmt.currentUserId, authLoading,
     roomMgmt.entrarNaSala, roomMgmt.definirSalaAtiva,
     criarSala, sairDaSala,
     indice.salas, indice.salasDoDono, indice.renomear, indice.esquecer,

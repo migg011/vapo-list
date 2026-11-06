@@ -3,6 +3,7 @@ import { enfileirarEscrita } from './fila';
 import { registrarEventoDeEscrita } from './metricas';
 import { obterEstadoDaConexao } from './conexao';
 import { difundirEscrita } from './difusao';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import type {
   DadosDeEscrita,
   EntradaDeLoteEnfileirada,
@@ -53,7 +54,56 @@ export type ConfiguracaoDeEscritaNoFirestore =
   | EscritaDeDocumento
   | RemocaoDeDocumento;
 
+let activeWriteCount = 0;
+const writeStateListeners = new Set<() => void>();
+
+function notifyWriteState(): void {
+  for (const listener of writeStateListeners) {
+    try {
+      listener();
+    } catch (error) {
+      registrarDegradacao({ modulo: 'FirestoreWrite', mensagem: 'Falha ao notificar o estado da gravação.', causa: error });
+    }
+  }
+}
+
+function isPermanentWriteFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return false;
+  return ['permission-denied', 'unauthenticated', 'invalid-argument', 'not-found', 'already-exists']
+    .includes(String(error.code).replace(/^firestore\//, ''));
+}
+
+export function getActiveWriteCount(): number {
+  return activeWriteCount;
+}
+
+export function onWriteStateChanged(listener: () => void): () => void {
+  writeStateListeners.add(listener);
+  return () => { writeStateListeners.delete(listener); };
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', (event) => {
+    if (activeWriteCount === 0) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
+}
+
 export async function escreverNoFirestore(
+  configuracao: ConfiguracaoDeEscritaNoFirestore,
+): Promise<ResultadoDaEscritaNoFirestore> {
+  activeWriteCount++;
+  notifyWriteState();
+  try {
+    return await performFirestoreWrite(configuracao);
+  } finally {
+    activeWriteCount--;
+    notifyWriteState();
+  }
+}
+
+async function performFirestoreWrite(
   configuracao: ConfiguracaoDeEscritaNoFirestore,
 ): Promise<ResultadoDaEscritaNoFirestore> {
   const {
@@ -96,7 +146,7 @@ export async function escreverNoFirestore(
       // sucesso repetia incrementos e restaurava o status da criação antiga.
       return { kind: 'direct' };
     } catch (erro) {
-      if (deveEnfileirarNoErro && !deveEnfileirarNoErro(erro)) {
+      if (isPermanentWriteFailure(erro) || (deveEnfileirarNoErro && !deveEnfileirarNoErro(erro))) {
         registrarEventoDeEscrita({ operationId: `direct-${Date.now()}`, path: caminho, operation: operacao, timestamp: Date.now(), status: 'failed', error: String(erro), latencyMs: performance.now() - inicio });
         return { kind: 'error', error: String(erro) };
       }

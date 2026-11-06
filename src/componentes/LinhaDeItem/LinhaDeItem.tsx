@@ -78,7 +78,7 @@ function ComponenteLinhaDeItem({
   const safeQty = typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
   const itemTotalPrice = typeof item.totalPrice === 'number' && Number.isFinite(item.totalPrice) && item.totalPrice >= 0
     ? item.totalPrice : null;
-  const totalPrice = itemTotalPrice ?? (safePrice ? safePrice * safeQty : null);
+  const totalPrice = itemTotalPrice ?? (safePrice !== null ? safePrice * safeQty : null);
   const safeTotalPrice = totalPrice !== null && Number.isFinite(totalPrice) ? totalPrice : null;
 
   if (import.meta.env.DEV && itemTotalPrice !== null && safePrice !== null) {
@@ -144,10 +144,10 @@ function ComponenteLinhaDeItem({
               <span className={styles.name}>{item.name}</span>
             </button>
           )}
-          {(safeTotalPrice || isSkip) && (
+          {(safeTotalPrice !== null || isSkip) && (
             <span className={styles.metaLine}>
               {isSkip && <span className={styles.skipBadge}>Pausado</span>}
-              {safeTotalPrice && (
+              {safeTotalPrice !== null && (
                 <span className={styles.priceTag}>{formatarMoeda(safeTotalPrice)}</span>
               )}
             </span>

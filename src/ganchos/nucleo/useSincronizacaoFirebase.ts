@@ -123,7 +123,7 @@ export function useSincronizacaoFirebase(
 
     let salaConfirmedFromServer = false;
 
-    const unsubSala = onSnapshot(salaDoc, (snap) => {
+    const unsubSala = onSnapshot(salaDoc, { includeMetadataChanges: true }, (snap) => {
       if (!isMounted || sessionEnded) return;
 
       if (!snap.exists()) {
@@ -188,7 +188,7 @@ export function useSincronizacaoFirebase(
     // Guarda: depois de um snapshot confirmado pelo servidor, descarta os snapshots obsoletos so do cache
     let hasConfirmedFromServer = false;
 
-    const unsubItems = onSnapshot(itemsCol, (snap) => {
+    const unsubItems = onSnapshot(itemsCol, { includeMetadataChanges: true }, (snap) => {
       if (!isMounted || sessionEnded) return;
 
       // Ignora snapshots com escritas locais pendentes — evita a cintilacao na tela
@@ -239,7 +239,7 @@ export function useSincronizacaoFirebase(
 
     let histConfirmedFromServer = false;
 
-    const unsubHistorico = onSnapshot(historicoCol, (snap) => {
+    const unsubHistorico = onSnapshot(historicoCol, { includeMetadataChanges: true }, (snap) => {
       if (!isMounted || sessionEnded) return;
       if (snap.metadata.hasPendingWrites) {
         registrarEventoDeEscrita({ operationId: `snapshot-historico-pending-${Date.now()}`, path: caminhoDaColecaoDeHistorico(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });

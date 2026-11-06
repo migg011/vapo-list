@@ -11,7 +11,7 @@ const mockCollection = vi.hoisted(() => vi.fn((_db: unknown, ...parts: string[])
 const mockGetDoc = vi.hoisted(() => vi.fn(async () => ({ exists: () => true, data: () => ({ status: "active" }) })));
 const listeners = vi.hoisted(() => new Map<string, (snap: unknown) => void>());
 const mockOnSnapshot = vi.hoisted(() => vi.fn(
-  (ref: { path: string }, cb: (snap: unknown) => void) => {
+  (ref: { path: string }, _options: { includeMetadataChanges: boolean }, cb: (snap: unknown) => void) => {
     listeners.set(ref.path, cb);
     return () => { listeners.delete(ref.path); };
   },
@@ -107,6 +107,21 @@ beforeEach(() => {
 /* ────────────────────────── Tests ────────────────────────── */
 
 describe("useSincronizacaoFirebase render stability", () => {
+  it('solicita confirmações por metadados para não manter a lista vazia após gravações pendentes', () => {
+    renderHarness();
+    expect(mockOnSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'salas/room-1/items' }),
+      { includeMetadataChanges: true },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    emitSala();
+    emit('salas/room-1/items', wrapDocs([ITEM_A]), { fromCache: true, hasPendingWrites: true });
+    expect(lastItems).toHaveLength(0);
+    emit('salas/room-1/items', wrapDocs([ITEM_A]), { fromCache: false, hasPendingWrites: false });
+    expect(screen.getByTestId('item-a')).toHaveTextContent('Arroz:1');
+  });
+
   it("bootstrap: sala + items renderizam a lista", () => {
     renderHarness();
     emitSala();

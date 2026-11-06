@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test as testar, expect as esperar, type Page as Pagina } from '@playwright/test';
 
 async function iniciar(pagina: Pagina): Promise<void> {
@@ -196,6 +197,8 @@ testar('editar quantidade e preço, marcar e remover persiste depois de recarreg
   await pagina.getByRole('button', { name: 'Expandir detalhes', exact: true }).click();
   await pagina.getByRole('spinbutton', { name: 'Preço unitário de Arroz', exact: true }).fill('5');
   await pagina.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true }).click();
+  // A marcação é otimista. A recarga verifica o dado depois da confirmação.
+  await esperar(pagina.getByTitle('Sincronizado', { exact: true })).toBeVisible();
   await pagina.reload();
   await esperar(pagina.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await esperar(pagina.getByText('R$ 10,00', { exact: true }).first()).toBeVisible();
@@ -285,4 +288,202 @@ testar('scanner recusa URL fora da SEFAZ antes de consultar a API', async ({ pag
   await pagina.getByRole('button', { name: 'OK', exact: true }).click();
   await esperar(pagina.getByText('QR Code não é de uma NFC-e. Aponte para o QR Code de uma Nota Fiscal de Consumo Eletrônica.', { exact: true })).toBeVisible();
   esperar(consultasDaNota).toBe(0);
+});
+
+
+testar('adicionar quantidade fracionária, renomear e pausar mantém os dados após recarga', async ({ page: pagina }) => {
+  await pagina.setViewportSize({ width: 360, height: 740 });
+  await iniciar(pagina);
+  await pagina.getByRole('textbox', { name: 'Nome do item', exact: true }).fill('Banana');
+  await pagina.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('0.75');
+  await pagina.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+  await esperar(pagina.getByRole('button', { name: 'Editar banana', exact: true })).toBeVisible();
+  await esperar(pagina.getByText('0,75', { exact: true })).toBeVisible();
+  await pagina.getByRole('button', { name: 'Editar banana', exact: true }).click();
+  await pagina.getByRole('textbox', { name: 'Editar nome do produto', exact: true }).fill('Banana prata');
+  await pagina.getByRole('textbox', { name: 'Editar nome do produto', exact: true }).press('Enter');
+  await pagina.getByRole('button', { name: 'Expandir detalhes', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Pausar item', exact: true }).click();
+  await esperar(pagina.getByText('Pausado', { exact: true })).toBeVisible();
+  await pagina.reload();
+  await esperar(pagina.getByRole('button', { name: 'Editar Banana prata', exact: true })).toBeVisible();
+  await esperar(pagina.getByText('0,75', { exact: true })).toBeVisible();
+  await esperar(pagina.getByText('Pausado', { exact: true })).toBeVisible();
+  await pagina.getByRole('button', { name: 'Expandir detalhes', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Reativar item', exact: true }).click();
+  await esperar(pagina.getByRole('button', { name: 'Marcar Banana prata como comprado', exact: true })).toBeEnabled();
+  await esperar(pagina.getByRole('textbox', { name: 'Nome do item', exact: true })).toBeInViewport();
+});
+
+
+testar('criar categoria, mover item e conferir a categoria depois de recarregar', async ({ page: pagina }) => {
+  await iniciar(pagina);
+  await pagina.getByRole('button', { name: 'Selecionar categoria', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Nova categoria', exact: true }).click();
+  await pagina.getByPlaceholder('Ex: Padaria, Pet, Farmácia…').fill('Despensa');
+  await pagina.getByRole('button', { name: 'Criar', exact: true }).click();
+  await esperar(pagina.getByRole('dialog', { name: 'Nova categoria', exact: true })).not.toBeVisible();
+  await adicionarItem(pagina, 'Arroz');
+  await pagina.getByRole('button', { name: 'Expandir detalhes', exact: true }).click();
+  await pagina.getByRole('combobox', { name: 'Categoria de Arroz', exact: true }).selectOption({ label: 'Despensa' });
+  await esperar(pagina.getByRole('checkbox', { name: 'Marcar ou desmarcar itens de Despensa', exact: true })).toBeVisible();
+  await pagina.reload();
+  await esperar(pagina.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+  await pagina.getByRole('button', { name: 'Expandir detalhes', exact: true }).click();
+  await esperar(pagina.getByRole('combobox', { name: 'Categoria de Arroz', exact: true })).toHaveValue('despensa');
+});
+
+testar('renomear sala e escolher tema persistem depois de recarregar', async ({ page: pagina }) => {
+  await iniciar(pagina);
+  await abrirMenu(pagina);
+  await pagina.getByRole('button', { name: /^Renomear / }).click();
+  await pagina.getByRole('textbox', { name: /^Novo nome para / }).fill('Compras de casa');
+  await pagina.getByRole('button', { name: 'Salvar nome da sala', exact: true }).click();
+  await esperar(pagina.getByRole('button', { name: /^Compras de casa / })).toBeVisible();
+  await pagina.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Escuro', exact: true }).click();
+  await esperar(pagina.locator('html')).toHaveClass(/dark/);
+  await pagina.reload();
+  await esperar(pagina.locator('html')).toHaveClass(/dark/);
+  await abrirMenu(pagina);
+  await esperar(pagina.getByRole('button', { name: /^Compras de casa / })).toBeVisible();
+});
+
+testar('mudança feita por participante aparece para o dono sem recarregar', async ({ page: pagina, browser: navegador }) => {
+  await iniciar(pagina);
+  const codigo = await lerCodigo(pagina);
+  const contexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    const participante = await contexto.newPage();
+    await iniciar(participante);
+    await participante.goto(`/join/${codigo}`);
+    await esperar(participante.getByRole('button', { name: 'Abrir menu', exact: true })).toBeVisible();
+    await adicionarItem(participante, 'Feijao');
+    await esperar(pagina.getByRole('button', { name: 'Editar Feijao', exact: true })).toBeVisible();
+    await participante.getByRole('button', { name: 'Marcar Feijao como comprado', exact: true }).click();
+    await esperar(pagina.getByRole('button', { name: 'Marcar Feijao como comprado', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await contexto.close();
+  }
+});
+
+
+testar('a mesma sala funciona em duas abas do mesmo navegador', async ({ page: pagina, context: contexto }) => {
+  await iniciar(pagina);
+  await adicionarItem(pagina, 'Arroz');
+  await esperar(pagina.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  const secondTab = await contexto.newPage();
+  try {
+    await secondTab.goto('/');
+    await esperar(secondTab.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await secondTab.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true }).click();
+    await esperar(pagina.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await esperar(secondTab.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  } finally {
+    await secondTab.close();
+  }
+});
+
+testar('item criado sem conexão é enviado e preservado depois de reconectar', async ({ page: pagina, context: contexto }) => {
+  await iniciar(pagina);
+  await contexto.setOffline(true);
+  try {
+    await adicionarItem(pagina, 'Arroz');
+    await esperar(pagina.getByTitle(/aguardando conexão/)).toBeVisible();
+  } finally {
+    await contexto.setOffline(false);
+  }
+  await esperar(pagina.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  await pagina.reload();
+  await esperar(pagina.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+});
+
+testar('sair da sala compartilhada preserva os itens do proprietário e permite reentrar', async ({ page: pagina, browser: navegador }) => {
+  await iniciar(pagina);
+  await adicionarItem(pagina, 'Arroz');
+  const codigo = await lerCodigo(pagina);
+  const context = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    const guest = await context.newPage();
+    await iniciar(guest);
+    await guest.goto(`/join/${codigo}`);
+    await esperar(guest.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await abrirMenu(guest);
+    await guest.getByRole('button', { name: 'Sair da sala', exact: true }).click();
+    await guest.getByRole('button', { name: 'Sair da lista', exact: true }).click();
+    await esperar(guest.getByRole('button', { name: 'Criar nova lista', exact: true })).toBeVisible();
+    await esperar(pagina.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await guest.goto(`/join/${codigo}`);
+    await esperar(guest.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+testar('excluir sala encerra o acesso do participante e impede voltar pelo convite antigo', async ({ page: pagina, browser: navegador }) => {
+  await iniciar(pagina);
+  await adicionarItem(pagina, 'Arroz');
+  const codigo = await lerCodigo(pagina);
+  const context = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    const guest = await context.newPage();
+    await iniciar(guest);
+    await guest.goto(`/join/${codigo}`);
+    await esperar(guest.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await abrirMenu(pagina);
+    await pagina.getByRole('button', { name: 'Excluir lista', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Excluir para todos', exact: true }).click();
+    await esperar(guest.getByRole('heading', { name: /Lista (encerrada|indisponível)/ })).toBeVisible();
+    await guest.goto(`/join/${codigo}`);
+    await esperar(guest.getByText(/não encontrada|não foi encontrada|não existe/i).first()).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+
+testar('categoria escolhida antes de adicionar prevalece sobre a identificação automática', async ({ page: pagina }) => {
+  await iniciar(pagina);
+  await pagina.getByRole('button', { name: 'Selecionar categoria', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Limpeza', exact: true }).click();
+  await pagina.getByRole('textbox', { name: 'Nome do item', exact: true }).fill('Arroz');
+  await pagina.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+  await esperar(pagina.getByRole('checkbox', { name: 'Marcar ou desmarcar itens de Limpeza', exact: true })).toBeVisible();
+  await esperar(pagina.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  await pagina.reload();
+  await esperar(pagina.getByRole('checkbox', { name: 'Marcar ou desmarcar itens de Limpeza', exact: true })).toBeVisible();
+});
+
+
+testar.describe('Leitor com dispositivo de câmera do Chrome', () => {
+  testar('mostra o vídeo com a política de produção e desliga a câmera ao fechar', async ({ playwright }) => {
+    const cameraBrowser = await playwright.chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream'] });
+    const cameraContext = await cameraBrowser.newContext({ baseURL: 'http://127.0.0.1:8081', permissions: ['camera', 'local-network-access'] });
+    const pagina = await cameraContext.newPage();
+    try {
+      const deployment = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+        headers: Array<{ headers: Array<{ key: string; value: string }> }>;
+      };
+      const policy = deployment.headers.flatMap((entry) => entry.headers)
+        .find((header) => header.key === 'Permissions-Policy');
+      esperar(policy).toBeDefined();
+      await pagina.route('http://127.0.0.1:8081/', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, headers: { ...response.headers(), 'Permissions-Policy': policy?.value ?? '' } });
+      });
+      await iniciar(pagina);
+      await pagina.getByRole('button', { name: 'Escanear', exact: true }).click();
+      await esperar(pagina.getByText('Escaneando...', { exact: true })).toBeVisible();
+      const video = pagina.locator('video');
+      await esperar(video).toBeVisible();
+      await esperar.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
+      const tracks = await video.evaluateHandle((element: HTMLVideoElement) => (element.srcObject as MediaStream).getTracks());
+      await pagina.keyboard.press('Escape');
+      await esperar(pagina.getByRole('dialog', { name: 'Escanear NFC-e' })).not.toBeVisible();
+      await esperar.poll(() => tracks.evaluate((capturedTracks) => capturedTracks.every((track) => track.readyState === 'ended'))).toBe(true);
+      await tracks.dispose();
+    } finally {
+      await cameraBrowser.close();
+    }
+  });
 });

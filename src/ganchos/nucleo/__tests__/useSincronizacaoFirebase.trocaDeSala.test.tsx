@@ -10,7 +10,7 @@ const mockCollection = vi.hoisted(() => vi.fn((_db: unknown, ...parts: string[])
 const mockGetDoc = vi.hoisted(() => vi.fn(async () => ({ exists: () => true, data: () => ({ status: "active" }) })));
 const listeners = vi.hoisted(() => new Map<string, (snap: unknown) => void>());
 const mockOnSnapshot = vi.hoisted(() => vi.fn(
-  (ref: { path: string }, cb: (snap: unknown) => void) => {
+  (ref: { path: string }, _options: { includeMetadataChanges: boolean }, cb: (snap: unknown) => void) => {
     listeners.set(ref.path, cb);
     return () => { listeners.delete(ref.path); };
   },

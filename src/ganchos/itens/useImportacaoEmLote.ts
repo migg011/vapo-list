@@ -155,13 +155,14 @@ export function useImportacaoEmLote({
               deveEnfileirarNoErro: (erro) => !String(erro).includes('not found'),
             },
           });
-          if (resultado.kind === 'error' && !String(resultado.error).includes('not found')) {
+          if (resultado.kind === 'error') {
             registrarDegradacao({
               modulo: MODULO,
               mensagem: `O lote não gravou a atualização do item "${item.name}".`,
               causa: resultado.error,
               chave: 'lote-atualizacao',
             });
+            return 'recusado';
           }
           situacao = 'mesclado';
         } else {
@@ -213,13 +214,14 @@ export function useImportacaoEmLote({
             },
             ...{ prioridade: 'critical', chaveDeDeduplicacao: `item:${idDoItem}` },
           });
-          if (resultado.kind === 'error' && !String(resultado.error).includes('not found')) {
+          if (resultado.kind === 'error') {
             registrarDegradacao({
               modulo: MODULO,
               mensagem: `O lote não gravou o item "${item.name}".`,
               causa: resultado.error,
               chave: 'lote-adicao',
             });
+            return 'recusado';
           }
           situacao = 'importado';
         }
