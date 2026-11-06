@@ -345,3 +345,45 @@ describe("indice privado de salas do perfil", () => {
     );
   });
 });
+
+
+async function createMemberRoom(): Promise<void> {
+  await ambiente.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('salas/RULE-ROOM').set({ idDoDono: 'owner', status: 'ativa' });
+    await context.firestore().doc('salas/RULE-ROOM/participantes/member').set({ uid: 'member', nome: 'Participante', entrouEm: 1 });
+  });
+}
+
+describe('Campos protegidos da sala', () => {
+  it('impede trocar o proprietário junto de um campo permitido', async () => {
+    await createMemberRoom();
+    const database = ambiente.authenticatedContext('member').firestore();
+    await assertFails(database.doc('salas/RULE-ROOM').set({ idDoDono: 'member', ultimaAtividade: 2 }, { merge: true }));
+    await assertFails(database.doc('salas/RULE-ROOM').set({ ownerId: 'member', ultimaAtividade: 2 }, { merge: true }));
+  });
+
+  it('permite salvar as preferências de categoria isoladamente', async () => {
+    await createMemberRoom();
+    const database = ambiente.authenticatedContext('member').firestore();
+    await assertSucceeds(database.doc('salas/RULE-ROOM').set({ categorizationPreferences: { arroz: { categoryId: 'mercearia', count: 1, lastUsed: 2 } } }, { merge: true }));
+  });
+
+  it('recusa preferências com tipo inválido mesmo acompanhadas de atividade', async () => {
+    await createMemberRoom();
+    const database = ambiente.authenticatedContext('member').firestore();
+    await assertFails(database.doc('salas/RULE-ROOM').set({ categorizationPreferences: 'invalid', ultimaAtividade: 2 }, { merge: true }));
+  });
+
+  it('reserva o encerramento da sala ao proprietário', async () => {
+    await createMemberRoom();
+    const memberDatabase = ambiente.authenticatedContext('member').firestore();
+    const ownerDatabase = ambiente.authenticatedContext('owner').firestore();
+    await assertFails(memberDatabase.doc('salas/RULE-ROOM').set({ status: 'excluida' }, { merge: true }));
+    await assertSucceeds(ownerDatabase.doc('salas/RULE-ROOM').set({ status: 'excluida' }, { merge: true }));
+  });
+
+  it('aceita a criação de sala com o contrato antigo do proprietário', async () => {
+    const database = ambiente.authenticatedContext('owner').firestore();
+    await assertSucceeds(database.doc('salas/LEGACY-ROOM').set({ ownerId: 'owner', status: 'active' }));
+  });
+});

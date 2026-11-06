@@ -162,15 +162,17 @@ service cloud.firestore {
 
       // Criação: autenticado + App Check + dados válidos
       allow create: if isAuthenticated() &&
-        (request.resource.data.idDoDono == request.auth.uid ||
-         request.resource.data.ownerId == request.auth.uid) &&
+        valorDe(request.resource.data, 'idDoDono', 'ownerId') == request.auth.uid &&
         (request.resource.data.status == 'ativa' || request.resource.data.status == 'active');
 
       // Atualização: owner ou participante, apenas campos permitidos
       allow update: if isAuthenticated() && isRoomMember(salaId) &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['categorias', 'categories', 'categoriasPersonalizadas', 'customCategories',
-                   'atualizadoEm', 'updatedAt', 'ultimaAtividade', 'lastActivity', 'status']);
+          .hasOnly(['categorias', 'categories', 'categoriasPersonalizadas', 'customCategories',
+                    'categorizationPreferences',
+                    'atualizadoEm', 'updatedAt', 'ultimaAtividade', 'lastActivity', 'status']) &&
+        request.resource.data.get('categorizationPreferences', {}) is map &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || isRoomOwner(salaId));
 
       // Exclusão: apenas owner
       allow delete: if isAuthenticated() && isRoomOwner(salaId);
