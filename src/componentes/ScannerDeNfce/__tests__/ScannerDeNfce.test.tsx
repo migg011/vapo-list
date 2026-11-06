@@ -19,6 +19,12 @@ it('permite solicitar câmera na própria aplicação publicada', () => {
   expect(policy?.value).toContain('geolocation=()');
 });
 
+it('permite a conexão reCAPTCHA necessária ao App Check na política da página', () => {
+  const document = readFileSync(resolve('index.html'), 'utf8');
+  const connectionPolicy = document.match(/connect-src ([^;]+)/)?.[1];
+  expect(connectionPolicy).toContain('https://www.google.com/recaptcha/');
+});
+
 beforeEach(() => {
   // jsdom não tem getUserMedia: com o modal aberto o scanner cai no estado
   // "error" — suficiente para os testes do caminho manual.
