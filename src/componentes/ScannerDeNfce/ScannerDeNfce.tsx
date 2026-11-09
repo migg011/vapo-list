@@ -172,8 +172,8 @@ export function ScannerDeNfce({
           <StatusIndicator state={state} />
 
           {state === "scanning" && (
-            <p className="text-xs text-muted-foreground text-center">
-              Posicione o QR Code dentro da moldura
+            <p role="status" className="text-xs text-muted-foreground text-center">
+              {errorMessage ?? "Posicione o QR Code dentro da moldura"}
             </p>
           )}
 

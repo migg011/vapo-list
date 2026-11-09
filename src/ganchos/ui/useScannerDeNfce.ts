@@ -24,47 +24,45 @@ export interface ResultadoDoScannerDeNfce {
 }
 
 const FRAME_INTERVAL_MS = 120;
-const ACCESS_KEY_RE = /\b(\d{44})\b/;
-// Um QR de NFC-e sobrevive com folga a 1/3 da resolução de captura, e o
-// custo por moldura do fallback (getImageData + varredura do jsQR) é
-// proporcional aos pixels: decodificar em ~480px de lado maior deixa o
-// laço de câmera fora do caminho de renderização.
 const LADO_MAXIMO_DE_DECODIFICACAO = 480;
 
-/** Dimensões do canvas de decodificação, mantendo a proporção do vídeo. */
-function calcularDimensoesDeDecodificacao(
-  video: HTMLVideoElement
-): { largura: number; altura: number } {
+interface QuadroDeDecodificacao {
+  esquerda: number;
+  topo: number;
+  larguraDaOrigem: number;
+  alturaDaOrigem: number;
+  largura: number;
+  altura: number;
+}
+
+function calcularQuadroDeDecodificacao(
+  video: HTMLVideoElement,
+  usarRecorteCentral: boolean
+): QuadroDeDecodificacao {
+  const { videoWidth: larguraDoVideo, videoHeight: alturaDoVideo } = video;
+  if (usarRecorteCentral) {
+    const lado = Math.min(larguraDoVideo, alturaDoVideo, LADO_MAXIMO_DE_DECODIFICACAO);
+    return {
+      esquerda: Math.floor((larguraDoVideo - lado) / 2),
+      topo: Math.floor((alturaDoVideo - lado) / 2),
+      larguraDaOrigem: lado,
+      alturaDaOrigem: lado,
+      largura: lado,
+      altura: lado,
+    };
+  }
   const escala = Math.min(
     1,
-    LADO_MAXIMO_DE_DECODIFICACAO / Math.max(video.videoWidth, video.videoHeight)
+    LADO_MAXIMO_DE_DECODIFICACAO / Math.max(larguraDoVideo, alturaDoVideo)
   );
   return {
-    largura: Math.max(1, Math.round(video.videoWidth * escala)),
-    altura: Math.max(1, Math.round(video.videoHeight * escala)),
+    esquerda: 0,
+    topo: 0,
+    larguraDaOrigem: larguraDoVideo,
+    alturaDaOrigem: alturaDoVideo,
+    largura: Math.max(1, Math.round(larguraDoVideo * escala)),
+    altura: Math.max(1, Math.round(alturaDoVideo * escala)),
   };
-}
-
-function extractAccessKeyFromText(text: string): string | null {
-  const match = text.match(ACCESS_KEY_RE);
-  return match ? match[1] : null;
-}
-
-function extractAccessKeyFromUrl(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const pParam = parsed.searchParams.get("p") ?? parsed.searchParams.get("chNFe");
-    if (pParam) {
-      const keyMatch = pParam.match(ACCESS_KEY_RE);
-      if (keyMatch) return keyMatch[1];
-    }
-    const pathMatch = url.match(ACCESS_KEY_RE);
-    if (pathMatch) return pathMatch[1];
-  } catch {
-    const fallback = url.match(ACCESS_KEY_RE);
-    if (fallback) return fallback[1];
-  }
-  return null;
 }
 
 export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
@@ -139,7 +137,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
   }, [hasTorch, torchOn]);
 
   const decodeLoop = useCallback(
-    async (video: HTMLVideoElement, geracao: number): Promise<void> => {
+    async (video: HTMLVideoElement, geracao: number, usarRecorteCentral = false): Promise<void> => {
       if (
         !activeRef.current ||
         decodedRef.current ||
@@ -151,12 +149,12 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
       // O agendamento checa a geração nas duas pontas: uma moldura que
       // termina DEPOIS de stop/restart não pode religar o laço da sessão
       // antiga.
-      const agendaProximaMoldura = (): void => {
+      const agendaProximaMoldura = (proximoRecorte: boolean): void => {
         if (activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
           animFrameRef.current = requestAnimationFrame(() => {
             setTimeout(() => {
               if (activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
-                decodeLoop(video, geracao);
+                decodeLoop(video, geracao, proximoRecorte);
               }
             }, FRAME_INTERVAL_MS);
           });
@@ -169,16 +167,13 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         video.videoWidth === 0 ||
         video.videoHeight === 0
       ) {
-        agendaProximaMoldura();
+        agendaProximaMoldura(usarRecorteCentral);
         return;
       }
 
       try {
         if (!canvasRef.current || !ctxRef.current) {
           const canvas = document.createElement("canvas");
-          const dimensoes = calcularDimensoesDeDecodificacao(video);
-          canvas.width = dimensoes.largura;
-          canvas.height = dimensoes.altura;
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
           // Sem contexto o canvas é inútil — mas a falha pode ser
           // transitória: melhor tentar a próxima moldura do que matar o
@@ -189,7 +184,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
               mensagem: "Contexto 2D do canvas indisponível; a decodificação volta a ser tentada na próxima moldura.",
               chave: "contexto-do-canvas",
             });
-            agendaProximaMoldura();
+            agendaProximaMoldura(usarRecorteCentral);
             return;
           }
           canvasRef.current = canvas;
@@ -199,13 +194,13 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
 
-        const dimensoes = calcularDimensoesDeDecodificacao(video);
-        if (canvas.width !== dimensoes.largura || canvas.height !== dimensoes.altura) {
-          canvas.width = dimensoes.largura;
-          canvas.height = dimensoes.altura;
-        }
-
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const quadro = calcularQuadroDeDecodificacao(video, usarRecorteCentral);
+        if (canvas.width !== quadro.largura) canvas.width = quadro.largura;
+        if (canvas.height !== quadro.altura) canvas.height = quadro.altura;
+        ctx.drawImage(
+          video, quadro.esquerda, quadro.topo, quadro.larguraDaOrigem, quadro.alturaDaOrigem,
+          0, 0, quadro.largura, quadro.altura,
+        );
 
         let rawData: string | null = null;
 
@@ -266,22 +261,21 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
           }
         }
 
-        if (rawData && isScanning()) {
-          const accessKey = extractAccessKeyFromUrl(rawData) ?? extractAccessKeyFromText(rawData);
-          if (accessKey && accessKey.length === 44) {
-            const validation = validarQrCodeDaNfce(rawData);
-            if (validation.valid) {
-              decodedRef.current = true;
-              setState("decoding");
-              if (navigator.vibrate) navigator.vibrate(150);
-              window.dispatchEvent(
-                new CustomEvent<DadosDaNfce>("nfce-scanned", {
-                  detail: validation.data,
-                }),
-              );
-              return;
-            }
+        if (rawData && activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
+          const validacao = validarQrCodeDaNfce(rawData);
+          if (validacao.valid) {
+            decodedRef.current = true;
+            setErrorMessage(null);
+            setState("decoding");
+            if (navigator.vibrate) navigator.vibrate(150);
+            window.dispatchEvent(
+              new CustomEvent<DadosDaNfce>("nfce-scanned", {
+                detail: validacao.data,
+              }),
+            );
+            return;
           }
+          setErrorMessage(validacao.error);
         }
       } catch (erro) {
         registrarDegradacao({
@@ -292,14 +286,11 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         });
       }
 
-      agendaProximaMoldura();
+      // O recorte preserva os módulos de um QR pequeno; o quadro inteiro ainda encontra códigos fora do centro.
+      agendaProximaMoldura(!usarRecorteCentral);
     },
     [],
   );
-
-  function isScanning(): boolean {
-    return activeRef.current && !decodedRef.current;
-  }
 
   const start = useCallback(async () => {
     cleanup();

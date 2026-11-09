@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isIPv4, isIPv6 } from "node:net";
-import { REGEX_DE_HOST_DA_SEFAZ } from "../src/servicos/nfce/hostDaSefaz";
+import { REGEX_DE_HOST_DA_SEFAZ } from "../src/servicos/nfce/hostDaSefaz.js";
 
 // Fonte ÚNICA: `src/servicos/nfce/hostDaSefaz.ts` — módulo sem dependências
 // (nem alias `@/`), importado por caminho relativo porque o bundler da
