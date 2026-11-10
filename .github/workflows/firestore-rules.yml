@@ -5,13 +5,21 @@ name: Firestore Rules
 on:
   push:
     branches: [main, 'codex/**']
-    paths: ['firestore.rules', '.github/workflows/firestore-rules.yml']
+    paths:
+      - firestore.rules
+      - .github/workflows/firestore-rules.yml
+      - api/_transferenciasDePerfil.ts
+      - src/servicos/persistencia/__tests__/regrasDaJanela.test.ts
   pull_request:
     branches: [main]
-    paths: ['firestore.rules', '.github/workflows/firestore-rules.yml']
+    paths:
+      - firestore.rules
+      - .github/workflows/firestore-rules.yml
+      - api/_transferenciasDePerfil.ts
+      - src/servicos/persistencia/__tests__/regrasDaJanela.test.ts
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
 
 jobs:
   validar:

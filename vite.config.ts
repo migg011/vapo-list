@@ -14,6 +14,14 @@ export default defineConfig(({ mode, command }) => ({
   plugins: [
     {
       name: 'politica-de-conexao-do-firebase',
+      configureServer(servidor) {
+        if (process.env.VITE_USAR_EMULADORES !== "true" || process.env.GCLOUD_PROJECT !== "demo-vapolist") return;
+        servidor.middlewares.use("/api/transferir-perfil", (requisicao, resposta, continuar) => {
+          void servidor.ssrLoadModule("/api/transferir-perfil.ts")
+            .then((modulo: typeof import("./api/transferir-perfil")) => modulo.default(requisicao, resposta))
+            .catch(continuar);
+        });
+      },
       transformIndexHtml(html: string): string {
         if (command === "serve" && process.env.VITE_USAR_EMULADORES === "true") {
           return html

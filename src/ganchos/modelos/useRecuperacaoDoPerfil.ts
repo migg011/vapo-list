@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ErroDeAplicacao } from "@/servicos/erros/erros";
 import { buscarApelidoRecuperado } from "@/servicos/persistencia/perfilParaRecuperacao";
 import { recuperarPerfilComGoogle } from "@/servicos/salas/recuperacaoDoPerfil";
+import { entrarComCodigoDeTransferencia } from "@/servicos/salas/transferenciaDePerfil";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 async function obterApelido(uid: string): Promise<string | null> {
@@ -18,13 +19,13 @@ export function useRecuperacaoDoPerfil(aoRecuperar: (apelido: string | null) => 
   const [recuperando, definirRecuperando] = useState(false);
   const [mensagem, definirMensagem] = useState("");
 
-  async function recuperar(): Promise<void> {
+  async function executar(acao: typeof recuperarPerfilComGoogle): Promise<void> {
     if (emCurso.current) return;
     emCurso.current = true;
     definirRecuperando(true);
     definirMensagem("");
     try {
-      const resultado = await recuperarPerfilComGoogle();
+      const resultado = await acao();
       if (resultado.tipo === "recuperado") aoRecuperar(await obterApelido(resultado.uid));
       else definirMensagem("Recuperação cancelada. Você pode tentar novamente.");
     } catch (erro) {
@@ -36,5 +37,10 @@ export function useRecuperacaoDoPerfil(aoRecuperar: (apelido: string | null) => 
     }
   }
 
-  return { recuperar, recuperando, mensagem };
+  return {
+    recuperar: () => executar(recuperarPerfilComGoogle),
+    concluirPorCodigo: (codigo: string) => executar(() => entrarComCodigoDeTransferencia(codigo)),
+    recuperando,
+    mensagem,
+  };
 }

@@ -33,6 +33,9 @@ import {
 } from "firebase/firestore";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { deleteApp, initializeApp, type App } from "firebase-admin/app";
+import { getFirestore, Timestamp as TimestampDoServidor } from "firebase-admin/firestore";
+import { processarTransferencia } from "../../../../api/_transferenciasDePerfil";
 
 let ambiente: RulesTestEnvironment;
 const HOST = "127.0.0.1";
@@ -147,6 +150,62 @@ async function prepararSalaParaGestao(sala: string, comVinculoDoDono = true): Pr
     await setDoc(doc(banco, "salas", sala, "participantes", "membro-gestao"), { nome: "Bruno" });
   });
 }
+
+describe("transferência entre aparelhos", () => {
+  let aplicativo: App;
+  beforeAll(() => {
+    aplicativo = initializeApp({ projectId: "demo-vapolist" }, "testes-transferencia");
+  });
+  afterAll(() => deleteApp(aplicativo));
+
+  function contexto(uid: string, anonima = true): Parameters<typeof processarTransferencia>[0] {
+    return { banco: getFirestore(aplicativo), pessoa: { uid, anonima }, emitirToken: async (origem) => `token-de-teste-${origem}` };
+  }
+
+  it("autoriza só o aparelho confirmado e entrega a sessão apenas uma vez sob concorrência", async () => {
+    const origem = contexto("origem-transferencia");
+    const destino = contexto("destino-transferencia");
+    const outro = contexto("outro-transferencia");
+    const criada = await processarTransferencia(origem, { acao: "criar" });
+    const codigo = String(criada.codigo);
+    const solicitada = await processarTransferencia(destino, { acao: "solicitar", codigo });
+    const prova = String(solicitada.prova);
+    await expect(processarTransferencia(outro, { acao: "solicitar", codigo })).rejects.toThrow("Já existe");
+    await expect(processarTransferencia(destino, { acao: "consumir", codigo })).rejects.toThrow("Confirme");
+    await expect(processarTransferencia(outro, { acao: "confirmar", codigo, prova })).rejects.toThrow("Código inválido");
+    await processarTransferencia(origem, { acao: "confirmar", codigo, prova });
+    await expect(processarTransferencia(destino, { acao: "solicitar", codigo })).resolves.toEqual({ aprovada: true });
+    await expect(processarTransferencia(outro, { acao: "consumir", codigo })).rejects.toThrow("outro aparelho");
+    const usos = await Promise.allSettled([
+      processarTransferencia(destino, { acao: "consumir", codigo }),
+      processarTransferencia(destino, { acao: "consumir", codigo }),
+    ]);
+    expect(usos.filter((uso) => uso.status === "fulfilled")).toEqual([
+      { status: "fulfilled", value: { token: "token-de-teste-origem-transferencia" } },
+    ]);
+    await expect(processarTransferencia(destino, { acao: "consumir", codigo })).rejects.toThrow("Código inválido");
+  });
+
+  it("recusa códigos vencidos ou substituídos e preserva o perfil que já tem dados", async () => {
+    const origem = contexto("origem-expirada");
+    const destino = contexto("destino-com-perfil");
+    const primeiro = await processarTransferencia(origem, { acao: "criar" });
+    const segundo = await processarTransferencia(origem, { acao: "criar" });
+    const codigo = String(segundo.codigo);
+    await expect(processarTransferencia(destino, { acao: "solicitar", codigo: String(primeiro.codigo) })).rejects.toThrow("Código inválido");
+    await origem.banco.doc("identidades/destino-com-perfil").set({ apelido: "Já registrado" });
+    await expect(processarTransferencia(destino, { acao: "solicitar", codigo })).rejects.toThrow("já tem um perfil");
+    await origem.banco.doc("transferenciasDePerfil/origem-expirada").update({ expiraEm: TimestampDoServidor.fromMillis(0) });
+    await expect(processarTransferencia(contexto("destino-vazio"), { acao: "solicitar", codigo })).rejects.toThrow("Código inválido");
+  });
+
+  it("impede ler ou alterar registros de transferência pelo Firestore do cliente", async () => {
+    const banco = ambiente.authenticatedContext("origem-transferencia").firestore();
+    const registro = doc(banco, "transferenciasDePerfil", "origem-transferencia");
+    await assertFails(getDoc(registro));
+    await assertFails(setDoc(registro, { aprovada: true }));
+  });
+});
 
 it("limita os sinais de presença ao próprio perfil, à sala compartilhada e à validade curta", async () => {
   const sala = "PRESENCA-A";

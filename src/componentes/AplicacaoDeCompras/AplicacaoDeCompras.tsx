@@ -46,6 +46,7 @@ import { carregarPreguizosamente } from "@/utilitarios/carregarPreguizosamente";
 import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { useRecuperacaoDoPerfil } from "@/ganchos/modelos/useRecuperacaoDoPerfil";
 import { usePresencaNaLista } from "@/ganchos/ui/usePresencaNaLista";
+import { ReceberPerfilDeOutroAparelho } from "@/componentes/TransferenciaDePerfil/TransferenciaDePerfil";
 
 const ScannerDeNfce = carregarPreguizosamente(async () => {
   const modulo = await import('@/componentes/ScannerDeNfce/ScannerDeNfce');
@@ -327,6 +328,7 @@ export default function AplicacaoDeCompras() {
           onClick={() => void recuperacao.recuperar()}>
           {recuperacao.recuperando ? "Recuperando perfil…" : "Recuperar perfil com Google"}
         </button>
+        <ReceberPerfilDeOutroAparelho recuperando={recuperacao.recuperando} aoConcluir={recuperacao.concluirPorCodigo} />
         {recuperacao.mensagem && <p role="status" className="text-sm">{recuperacao.mensagem}</p>}
       </div>
     );

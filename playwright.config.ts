@@ -25,6 +25,9 @@ export default defineConfig({
       url: 'http://127.0.0.1:8081',
       env: {
         VITE_USAR_EMULADORES: 'true',
+        GCLOUD_PROJECT: 'demo-vapolist',
+        FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+        FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
         VITE_FIREBASE_API_KEY: 'chave-local-sem-acesso-a-producao',
         VITE_FIREBASE_AUTH_DOMAIN: 'demo-vapolist.firebaseapp.com',
         VITE_FIREBASE_PROJECT_ID: 'demo-vapolist',
