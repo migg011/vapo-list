@@ -109,6 +109,12 @@ export interface ItemDoHistorico {
   totalPrice?: number;
 }
 
+export interface NotaFiscalDoHistorico {
+  chaveDeAcesso: string;
+  quantidadeDeItens: number;
+  total: number;
+}
+
 /** Registro histórico de um mês finalizado. */
 export interface RegistroDoHistorico {
   /** Chave no formato YYYY-MM (ex: "2026-04"). */
@@ -122,6 +128,7 @@ export interface RegistroDoHistorico {
   itemsCount: number;
   /** Itens individuais congelados no momento do fechamento. */
   items: ItemDoHistorico[];
+  notasFiscais?: NotaFiscalDoHistorico[];
   /** Mapa categoryId -> total gasto/estimado na categoria naquele mês. */
   categoryTotals: Record<
     string,

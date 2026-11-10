@@ -2,6 +2,8 @@ import { useMemo, memo, useState } from 'react';
 import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { RegistroDoHistorico } from '@/tipos';
+import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
+import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import {
   Dialog,
   DialogContent,
@@ -25,7 +27,6 @@ interface PropsDoModalDeDetalheDoMes {
   record: RegistroDoHistorico | null;
   previousRecord?: RegistroDoHistorico | null;
   onDeleteRecord?: (id: string) => void;
-  onExportRecord?: (record: RegistroDoHistorico) => void;
 }
 
 function MonthDetailModalComponent({
@@ -34,9 +35,20 @@ function MonthDetailModalComponent({
   record,
   previousRecord,
   onDeleteRecord,
-  onExportRecord,
 }: PropsDoModalDeDetalheDoMes) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const { showToast } = useAvisoSuperior();
+
+  async function exportarRegistro(): Promise<void> {
+    if (!record) return;
+    try {
+      const { exportarHistoricoEmPdf } = await import('@/servicos/analises/exportacao');
+      exportarHistoricoEmPdf(record, []);
+    } catch (erro) {
+      registrarDegradacao({ modulo: "ModalDeDetalheDoMes", mensagem: "Falha ao exportar o histórico em PDF.", causa: erro });
+      showToast("Não foi possível exportar o PDF.", "erro");
+    }
+  }
 
   const categoryData = useMemo(() => {
     if (!record?.categoryTotals) return [];
@@ -137,6 +149,19 @@ function MonthDetailModalComponent({
               </div>
             </div>
 
+            {Boolean(record.notasFiscais?.length) && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">Notas fiscais registradas</h3>
+                <ul className="space-y-1 text-sm text-muted-foreground">
+                  {record.notasFiscais?.map((nota) => (
+                    <li key={nota.chaveDeAcesso}>
+                      NFC-e final {nota.chaveDeAcesso.slice(-6)} · {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? "item" : "itens"} · {formatarMoeda(nota.total)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {comparison && (
               <div className="flex items-center gap-4 px-5 py-4 bg-muted/50 rounded-lg border border-border">
                 {comparison.direction === 'up' && (
@@ -205,28 +230,26 @@ function MonthDetailModalComponent({
             )}
           </div>
 
-          {(onDeleteRecord || onExportRecord) && (
-            <div className="pt-5 mt-6 border-t border-border flex items-center justify-between">
-              {onExportRecord && (
-                <button
-                  onClick={() => record && onExportRecord(record)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-md transition-colors"
-                >
-                  <Download className="h-4 w-4" />
-                  Exportar PDF
-                </button>
-              )}
-              {onDeleteRecord && (
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors ml-auto"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Excluir este mês
-                </button>
-              )}
-            </div>
-          )}
+          <div className="pt-5 mt-6 border-t border-border flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => void exportarRegistro()}
+              className="flex items-center gap-2 px-3 py-1.5 text-sm text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-md transition-colors"
+            >
+              <Download className="h-4 w-4" />
+              Exportar PDF
+            </button>
+            {onDeleteRecord && (
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                className="flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors ml-auto"
+              >
+                <Trash2 className="h-4 w-4" />
+                Excluir este mês
+              </button>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 

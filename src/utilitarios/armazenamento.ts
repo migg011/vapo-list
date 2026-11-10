@@ -8,9 +8,23 @@ interface IArmazenamento {
   lerTexto(chave: string): string | null;
   gravarTexto(chave: string, valor: string): void;
   removerTexto(chave: string): void;
+  listarChavesComPrefixo(prefixo: string): string[];
 }
 
 export const armazenamento: IArmazenamento = {
+  listarChavesComPrefixo(prefixo: string): string[] {
+    try {
+      const chaves: string[] = [];
+      for (let indice = 0; indice < localStorage.length; indice++) {
+        const chave = localStorage.key(indice);
+        if (chave?.startsWith(prefixo)) chaves.push(chave);
+      }
+      return chaves;
+    } catch (erro) {
+      registrarDegradacao({ modulo: "Armazenamento", mensagem: "Falha ao listar dados salvos neste navegador.", causa: erro });
+      return [];
+    }
+  },
   get<T>(chave: string, padrao: T): T {
     try {
       const bruto = localStorage.getItem(chave);

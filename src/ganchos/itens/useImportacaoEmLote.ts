@@ -25,7 +25,7 @@ export interface OpcoesDaImportacaoEmLote {
   idDaSalaRef: MutableRefObject<string | null>;
   itensRef: MutableRefObject<Item[]>;
   travaDeImportacaoRef: MutableRefObject<boolean>;
-  chaveDaNotaRef: MutableRefObject<string | null>;
+  chaveDaNotaRef?: MutableRefObject<string | null>;
 }
 
 export type ImportadorDeLote = (
@@ -169,7 +169,7 @@ export function useImportacaoEmLote({
           // R4 (§11): com a chave da consulta em curso + o índice da linha, o
           // reimport da mesma nota sobrescreve o mesmo documento em vez de
           // duplicar; sem chave o id continua aleatório (comportamento atual).
-          const chaveDaNota = chaveDaNotaRef.current;
+          const chaveDaNota = chaveDaNotaRef?.current;
           const idDoItem =
             chaveDaNota && indiceDaLinha !== undefined
               ? gerarIdDeItemDaNfce(chaveDaNota, indiceDaLinha)

@@ -3,7 +3,6 @@ import { Calendar, CircleCheck as CheckCircle, ChevronRight, Info, Loader2, Aler
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '@/componentes/ModalDeDetalheDoMes/ModalDeDetalheDoMes';
-import { exportarHistoricoEmPdf } from '@/servicos/analises/exportacao';
 import DialogoDeMes from '@/componentes/DialogoDeMes/DialogoDeMes';
 import {
   Popover,
@@ -65,10 +64,6 @@ export default function TelaDeFinalizarMes({
     setIsModalOpen(true);
   };
 
-  const handleExport = (record: RegistroDoHistorico) => {
-    exportarHistoricoEmPdf(record, []);
-  };
-
   const previousRecord = useMemo(() => {
     if (!selectedRecord) return null;
     const index = sortedHistory.findIndex(r => r.id === selectedRecord.id);
@@ -108,7 +103,6 @@ export default function TelaDeFinalizarMes({
         record={selectedRecord}
         previousRecord={previousRecord ?? undefined}
         onDeleteRecord={onRemoveRecord}
-        onExportRecord={handleExport}
       />
 
       <div className={styles.header}>
@@ -170,7 +164,7 @@ export default function TelaDeFinalizarMes({
           <AlertCircle className="h-4 w-4" />
           <span>
             Existem <strong>{pendingCount}</strong> {pendingCount === 1 ? 'item pendente' : 'itens pendentes'}.
-            Marque todos como comprados antes de fechar o mês.
+            Marque todos como comprados antes de salvar a lista atual no histórico.
           </span>
         </div>
       )}

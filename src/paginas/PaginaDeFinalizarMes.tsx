@@ -5,6 +5,8 @@ import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { CheckCircle, ChevronLeft } from 'lucide-react';
 import TelaDeHistorico from '@/componentes/TelaDeHistorico/TelaDeHistorico';
+import { PainelDeNotasFiscais } from '@/componentes/PainelDeNotasFiscais/PainelDeNotasFiscais';
+import { useComprasPreservadas } from '@/ganchos/modelos/useComprasPreservadas';
 
 /**
  * PaginaDeFinalizarMes - Tela dedicada ao fechamento mensal.
@@ -29,6 +31,7 @@ export default function PaginaDeFinalizarMes() {
 
   // Hook usado diretamente (não dentro de useEffect)
   const list = useListaDeCompras({ onError: aoErro, onSuccess: aoSucesso });
+  const comprasPreservadas = useComprasPreservadas(list);
 
   // Se ainda estiver inicializando, mostrar loading
   if (list.estaInicializando) {
@@ -112,6 +115,14 @@ export default function PaginaDeFinalizarMes() {
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-8 space-y-8">
+        <PainelDeNotasFiscais
+          key={list.idDaSala}
+          compras={comprasPreservadas.compras}
+          historico={list.historico}
+          ocupado={comprasPreservadas.ocupado || list.estaCarregando || list.estaFinalizando}
+          aoRegistrarNota={comprasPreservadas.registrarNota}
+          aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
+        />
         {/* Resumo Financeiro Atual */}
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Resumo do Mês Atual</h2>

@@ -79,6 +79,7 @@ export function areHistoryRecordsEqual(a: RegistroDoHistorico, b: RegistroDoHist
   if (a.itemsCount !== b.itemsCount) return false;
   if (a.topCategoryId !== b.topCategoryId) return false;
   if (a.topCategoryName !== b.topCategoryName) return false;
+  if (JSON.stringify(a.notasFiscais) !== JSON.stringify(b.notasFiscais)) return false;
   return a.items === b.items || JSON.stringify(a.items) === JSON.stringify(b.items);
 }
 

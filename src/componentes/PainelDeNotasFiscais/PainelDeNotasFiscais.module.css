@@ -1,0 +1,49 @@
+.painel {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  background: hsl(var(--card));
+}
+
+.bloco h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.bloco p {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.notas {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.painel button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.painel button:disabled {
+  opacity: 0.6;
+}
+
+.bloco > button {
+  margin-top: 0.5rem;
+}

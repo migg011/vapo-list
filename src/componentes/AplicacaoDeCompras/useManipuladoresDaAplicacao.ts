@@ -102,7 +102,11 @@ export function useShoppingAppHandlers(list: ResultadoDaListaDeCompras) {
     } else if (r.kind === 'pending_items') {
       avisarErro(`Marque ${r.pendingCount} ${r.pendingCount === 1 ? 'item como comprado' : 'itens como comprados'} antes de fechar o mês`);
     } else if (r.kind === 'exists') {
-      onOverwrite(r.record);
+      if (r.record.notasFiscais?.length) {
+        avisarInformacao('Este mês já contém notas fiscais. Escolha outro mês para salvar a lista.');
+      } else {
+        onOverwrite(r.record);
+      }
     } else if (r.kind === 'saved') {
       onSetClear({ monthName: r.record.monthName });
     } else if (r.kind === 'overwritten') {

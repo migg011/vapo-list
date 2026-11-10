@@ -13,6 +13,7 @@ interface PropsDaAplicacaoDeComprasFinalizacao {
   onCartClick: () => void;
   onFinalizeMonth: (monthKey?: string) => void;
   onRemoveRecord: (id: string) => void;
+  children?: React.ReactNode;
 }
 
 export function AplicacaoDeComprasFinalizacao({
@@ -21,6 +22,7 @@ export function AplicacaoDeComprasFinalizacao({
   onCartClick,
   onFinalizeMonth,
   onRemoveRecord,
+  children,
 }: PropsDaAplicacaoDeComprasFinalizacao) {
   const pendingCount = list.itens.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE).length;
 
@@ -32,6 +34,7 @@ export function AplicacaoDeComprasFinalizacao({
         onCartClick={onCartClick}
       />
       <div className={styles.secondaryContent}>
+        {children}
         <TelaDeFinalizarMes
           history={list.historico}
           onFinalizeCurrentMonth={onFinalizeMonth}

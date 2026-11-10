@@ -1,0 +1,84 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DadosDaNfce } from "@/servicos/nfce/tipos";
+import type { Item } from "@/tipos";
+import { useComprasPreservadas } from "../useComprasPreservadas";
+
+const { consultar, salvar, restaurar, avisar } = vi.hoisted(() => ({
+  consultar: vi.fn(), salvar: vi.fn(), restaurar: vi.fn(), avisar: vi.fn(),
+}));
+
+vi.mock("@/contextos/ContextoDeAvisoSuperior", () => ({ useAvisoSuperior: () => ({ showToast: avisar }) }));
+vi.mock("@/servicos/nfce/consultaDaNfce", () => ({ buscarHtmlDaNfce: consultar }));
+vi.mock("@/servicos/persistencia/comprasPreservadas", () => ({
+  salvarNotaNoHistorico: salvar,
+  restaurarCopiaDaLista: restaurar,
+}));
+
+const CHAVE = `13${"1".repeat(42)}`;
+const DADOS: DadosDaNfce = { accessKey: CHAVE, state: "AM", stateName: "Amazonas", url: "https://sistemas.sefaz.am.gov.br", raw: "" };
+const ITENS: Item[] = [{ id: "planejado", name: "Arroz", qty: 2, categoryId: "outros", status: "pending", price: 8, createdAt: 1 }];
+const CONTEXTO = { idDaSala: "SALA-1", idDoDono: "pessoa", itens: ITENS, categorias: [], historico: [], estaCarregando: false };
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.resetAllMocks();
+  consultar.mockResolvedValue({
+    kind: "success", accessKey: CHAVE, totalValue: 12,
+    items: [{ name: "Leite", qty: 3, categoryId: "outros", price: 4 }],
+  });
+});
+afterEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("preservação da lista durante a leitura da NFC-e", () => {
+  it("guarda a nota e uma cópia da lista por sala e usuário sem mudar os itens atuais", async () => {
+    const primeira = renderHook(() => useComprasPreservadas(CONTEXTO));
+    act(() => primeira.result.current.receberLeitura(DADOS));
+    expect(consultar).not.toHaveBeenCalled();
+    await act(async () => { await primeira.result.current.processarLeitura(true); });
+    expect(primeira.result.current.compras.notas).toMatchObject([{ chaveDeAcesso: CHAVE, itens: [{ name: "Leite", status: "bought" }] }]);
+    expect(primeira.result.current.compras.copia?.itens).toMatchObject([{ name: "Arroz", qty: 2, status: "pending", price: 8 }]);
+    expect(ITENS).toMatchObject([{ id: "planejado", qty: 2, status: "pending", price: 8 }]);
+    expect(salvar).not.toHaveBeenCalled();
+    primeira.unmount();
+
+    const reaberta = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
+    expect(reaberta.result.current.compras.notas).toHaveLength(1);
+    expect(reaberta.result.current.compras.copia).not.toBeNull();
+    reaberta.rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
+    expect(reaberta.result.current.compras).toEqual({ notas: [], copia: null });
+    reaberta.rerender({ ...CONTEXTO, idDoDono: "outra-pessoa" });
+    expect(reaberta.result.current.compras).toEqual({ notas: [], copia: null });
+  });
+
+  it("mantém a nota pendente se gravar falhar e só a retira depois de registrar no mês escolhido", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(false); });
+    expect(result.current.compras.copia).toBeNull();
+    const [nota] = result.current.compras.notas;
+    salvar.mockRejectedValueOnce(new Error("falha simulada"));
+    await act(async () => { await result.current.registrarNota(nota, "2026-01"); });
+    expect(result.current.compras.notas).toEqual([nota]);
+    salvar.mockResolvedValueOnce({ tipo: "salva" });
+    await act(async () => { await result.current.registrarNota(nota, "2026-01"); });
+    expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ idDaSala: "SALA-1", chaveDoMes: "2026-01", nota }));
+    expect(result.current.compras.notas).toEqual([]);
+  });
+
+  it("encaminha a cópia salva para reuso sem substituir a lista ativa", async () => {
+    const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(true); });
+    restaurar.mockResolvedValueOnce(1);
+    await act(async () => { await result.current.reutilizarCopia(); });
+    expect(restaurar).toHaveBeenCalledWith({
+      idDaSala: "SALA-1", atuais: ITENS,
+      copia: expect.objectContaining({ itens: [expect.objectContaining({ name: "Arroz", qty: 2 })] }),
+    });
+  });
+});

@@ -1,0 +1,69 @@
+import { useState } from "react";
+import DialogoDeMes from "@/componentes/DialogoDeMes/DialogoDeMes";
+import type { ComprasPreservadas, NotaPendente } from "@/servicos/nfce/comprasPreservadas";
+import type { RegistroDoHistorico } from "@/tipos";
+import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import estilos from "./PainelDeNotasFiscais.module.css";
+
+interface PropsDoPainelDeNotasFiscais {
+  compras: ComprasPreservadas;
+  historico: RegistroDoHistorico[];
+  ocupado: boolean;
+  aoRegistrarNota: (nota: NotaPendente, mes: string) => Promise<void>;
+  aoReutilizarCopia: () => Promise<void>;
+}
+
+export function PainelDeNotasFiscais({
+  compras, historico, ocupado, aoRegistrarNota, aoReutilizarCopia,
+}: PropsDoPainelDeNotasFiscais) {
+  const [chaveSelecionada, selecionarChave] = useState<string | null>(null);
+  const notaSelecionada = compras.notas.find((nota) => nota.chaveDeAcesso === chaveSelecionada);
+
+  if (!compras.copia && !compras.notas.length) return null;
+
+  return (
+    <section className={estilos.painel} aria-label="Notas fiscais e lista salva">
+      {compras.notas.length > 0 && (
+        <div className={estilos.bloco}>
+          <h2>Notas fiscais pendentes</h2>
+          <p>Escolha o mês de cada nota para registrá-la no histórico.</p>
+          <ul className={estilos.notas}>
+            {compras.notas.map((nota) => (
+              <li key={nota.chaveDeAcesso} className={estilos.linha}>
+                <div>
+                  <strong>NFC-e final {nota.chaveDeAcesso.slice(-6)}</strong>
+                  <p>{nota.itens.length} {nota.itens.length === 1 ? "item" : "itens"}
+                    {nota.total !== undefined && ` · ${formatarMoeda(nota.total)}`}
+                  </p>
+                </div>
+                <button type="button" disabled={ocupado} onClick={() => selecionarChave(nota.chaveDeAcesso)}>
+                  Escolher mês
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {compras.copia && (
+        <div className={estilos.bloco}>
+          <h2>Lista salva para reutilizar</h2>
+          <p>{compras.copia.itens.length} {compras.copia.itens.length === 1 ? "item salvo" : "itens salvos"} neste navegador.</p>
+          <p>Os itens que faltam serão adicionados como pendentes à lista atual.</p>
+          <button type="button" disabled={ocupado} onClick={() => void aoReutilizarCopia()}>
+            Reutilizar lista salva
+          </button>
+        </div>
+      )}
+      <DialogoDeMes
+        finalidade="notaFiscal"
+        history={historico}
+        open={Boolean(notaSelecionada)}
+        onSelect={(mes) => {
+          selecionarChave(null);
+          if (notaSelecionada) void aoRegistrarNota(notaSelecionada, mes);
+        }}
+        onCancel={() => selecionarChave(null)}
+      />
+    </section>
+  );
+}

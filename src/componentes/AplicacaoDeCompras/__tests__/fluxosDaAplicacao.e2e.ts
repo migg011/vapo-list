@@ -290,6 +290,62 @@ testar('scanner recusa URL fora da SEFAZ antes de consultar a API', async ({ pag
   esperar(consultasDaNota).toBe(0);
 });
 
+testar('registra a NFC-e em um mês anterior e permite reutilizar a lista planejada após recarregar', async ({ page: pagina }) => {
+  const chaveDaNota = `13${'1'.repeat(42)}`;
+  await pagina.route('**/api/lookup-nfce', (rota) => rota.fulfill({
+    json: {
+      html: `<!doctype html><html><body>
+        <table id="tabResult"><tr>
+          <td><span class="txtTit">LEITE INTEGRAL</span><span class="Rqtd">Qtde.: 2</span><span class="vlUnit">6,00</span></td>
+          <td><span class="vlTotal">12,00</span></td>
+        </tr></table>
+        <div>Valor total R$ 12,00</div>
+      </body></html>`,
+    },
+  }));
+  await iniciar(pagina);
+  await adicionarItem(pagina, 'Arroz');
+  await pagina.getByRole('button', { name: 'Escanear', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Digitar URL manualmente', exact: true }).click();
+  await pagina.getByPlaceholder('Cole a URL da NFC-e aqui').fill(`https://sistemas.sefaz.am.gov.br/nfceweb/consultarNFCe.jsp?p=${chaveDaNota}|3|1`);
+  await pagina.getByRole('button', { name: 'OK', exact: true }).click();
+  const processamento = pagina.getByRole('alertdialog', { name: 'Processar nota fiscal' });
+  await processamento.getByRole('checkbox', { name: /Salvar uma cópia da lista atual/ }).check();
+  await processamento.getByRole('button', { name: 'Processar nota', exact: true }).click();
+
+  await pagina.getByRole('button', { name: 'Escolher mês', exact: true }).click();
+  const seletor = pagina.getByRole('dialog', { name: 'Salvar nota fiscal' });
+  await seletor.getByRole('button', { name: /Mês Anterior/ }).click();
+  const mes = seletor.getByRole('button', { name: /\d{4}-\d{2}/ }).first();
+  const mesEscolhido = (await mes.innerText()).match(/\d{4}-\d{2}/)?.[0];
+  esperar(mesEscolhido).toBeTruthy();
+  await mes.click();
+  await seletor.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await esperar(pagina.getByRole('heading', { name: 'Notas fiscais pendentes' })).toHaveCount(0);
+  await pagina.getByRole('button', { name: new RegExp(String(mesEscolhido)) }).click();
+  await esperar(pagina.getByRole('heading', { name: 'Notas fiscais registradas' })).toBeVisible();
+  const download = pagina.waitForEvent('download');
+  await pagina.getByRole('button', { name: 'Exportar PDF', exact: true }).click();
+  esperar((await download).suggestedFilename()).toMatch(/\.pdf$/i);
+  await pagina.keyboard.press('Escape');
+
+  await pagina.getByRole('button', { name: 'Retornar à lista principal' }).click();
+  await esperar(pagina.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true })).toBeVisible();
+  await esperar(pagina.getByRole('button', { name: /Editar Leite/i })).toHaveCount(0);
+  await abrirMenu(pagina);
+  await pagina.getByRole('button', { name: 'Excluir todos os itens', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Sim, excluir tudo', exact: true }).click();
+  await esperar(pagina.getByRole('button', { name: 'Editar Arroz', exact: true })).toHaveCount(0);
+
+  await pagina.reload();
+  await abrirMenu(pagina);
+  await pagina.getByRole('button', { name: 'Fechar Mês', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Reutilizar lista salva', exact: true }).click();
+  await esperar(pagina.getByText('Itens da cópia adicionados à lista atual.', { exact: true })).toBeVisible();
+  await pagina.getByRole('button', { name: 'Retornar à lista principal' }).click();
+  await esperar(pagina.getByRole('button', { name: 'Marcar Arroz como comprado', exact: true })).toBeVisible();
+});
+
 
 testar('adicionar quantidade fracionária, renomear e pausar mantém os dados após recarga', async ({ page: pagina }) => {
   await pagina.setViewportSize({ width: 360, height: 740 });

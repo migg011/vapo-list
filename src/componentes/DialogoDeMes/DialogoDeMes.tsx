@@ -2,31 +2,26 @@ import { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, Calendar, History } from 'lucide-react';
 import type { RegistroDoHistorico } from '@/tipos';
-import { formatarMes, obterChaveDoMes, obterChaveDoMesAtual } from '@/utilitarios/formatacao/mes';
+import { formatarMes, obterChaveDoMesAtual, obterMesesParaFechamento } from '@/utilitarios/formatacao/mes';
 import styles from './DialogoDeMes.module.css';
 
 interface PropsDoDialogoDeMes {
+  finalidade?: 'fechamento' | 'notaFiscal';
   history: RegistroDoHistorico[];
   onSelect: (monthKey: string) => void;
   onCancel: () => void;
   open: boolean;
 }
 
-function obterChavesDosMesesAnteriores(chaveAtual: string, quantidade: number): string[] {
-  const [ano, mes] = chaveAtual.split('-').map(Number);
-  const chaves: string[] = [];
-  for (let i = 1; i <= quantidade; i++) {
-    chaves.push(obterChaveDoMes(new Date(ano, mes - 1 - i, 1)));
-  }
-  return chaves;
-}
-
 export default function DialogoDeMes({
+  finalidade = 'fechamento',
   history,
   onSelect,
   onCancel,
   open,
 }: PropsDoDialogoDeMes) {
+  const ehNotaFiscal = finalidade === 'notaFiscal';
+  const titulo = ehNotaFiscal ? 'Salvar nota fiscal' : 'Fechamento de Mês';
   const [step, setStep] = useState<'first' | 'retro'>('first');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   useEffect(() => {
@@ -36,10 +31,6 @@ export default function DialogoDeMes({
     }
   }, [open]);
 
-  const retroMonths = useMemo(() => {
-    return obterChavesDosMesesAnteriores(obterChaveDoMesAtual(), 3);
-  }, []);
-
   const existingKeys = useMemo(() => {
     const set = new Set<string>();
     history.forEach((r) => set.add(r.id));
@@ -47,6 +38,7 @@ export default function DialogoDeMes({
   }, [history]);
 
   if (!open) return null;
+  const retroMonths = obterMesesParaFechamento().slice(1);
 
   const handleSelectCurrent = () => {
     onSelect(obterChaveDoMesAtual());
@@ -58,12 +50,12 @@ export default function DialogoDeMes({
 
   return createPortal(
     <div className={styles.overlay} onClick={onCancel}>
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="Fechamento de mês" onClick={(e) => e.stopPropagation()}>
+      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={ehNotaFiscal ? titulo : "Fechamento de mês"} onClick={(e) => e.stopPropagation()}>
         {step === 'first' ? (
           <>
-            <h2 className={styles.title}>Fechamento de Mês</h2>
+            <h2 className={styles.title}>{titulo}</h2>
             <p className={styles.subtitle}>
-              Este fechamento é referente a qual período?
+              {ehNotaFiscal ? 'Em qual mês você quer salvar esta nota fiscal?' : 'Este fechamento é referente a qual período?'}
             </p>
             <div className={styles.options}>
               <button
@@ -75,7 +67,7 @@ export default function DialogoDeMes({
                 <div>
                   <div className={styles.optionLabel}>Mês Atual</div>
                   <div className={styles.optionDesc}>
-                    Fecha o mês corrente com os itens da lista
+                    {ehNotaFiscal ? 'Adiciona a nota ao histórico deste mês' : 'Fecha o mês corrente com os itens da lista'}
                   </div>
                 </div>
               </button>
@@ -88,7 +80,7 @@ export default function DialogoDeMes({
                 <div>
                   <div className={styles.optionLabel}>Mês Anterior</div>
                   <div className={styles.optionDesc}>
-                    Registrar snapshot de um mês passado
+                    {ehNotaFiscal ? 'Adiciona a nota ao histórico de um mês anterior' : 'Registrar snapshot de um mês passado'}
                   </div>
                 </div>
               </button>
@@ -119,7 +111,7 @@ export default function DialogoDeMes({
             </p>
             <div className={styles.monthList}>
               {retroMonths.map((key) => {
-                const isDisabled = existingKeys.has(key);
+                const temHistorico = existingKeys.has(key);
                 const isSelected = selectedKey === key;
                 return (
                   <button
@@ -132,7 +124,7 @@ export default function DialogoDeMes({
                       <div className={styles.monthName}>{formatarMes(key)}</div>
                       <div className={styles.monthKey}>{key}</div>
                     </div>
-                    {isDisabled && <span className={styles.disabledTag}>Já registrado</span>}
+                    {temHistorico && <span className={styles.disabledTag}>{ehNotaFiscal ? 'Já tem histórico' : 'Já registrado'}</span>}
                   </button>
                 );
               })}

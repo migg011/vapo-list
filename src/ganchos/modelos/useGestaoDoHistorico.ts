@@ -150,8 +150,11 @@ export function useGestaoDoHistorico({
       await runTransaction(db, async (tx) => {
         const ref = historicoDoc(idDaSala, monthKey);
         const existingInTxn = await tx.get(ref);
-        if (existingInTxn.exists() && !options?.force) {
-          throw new ErroDeRegistroExistente(dadosDoDocumento<RegistroDoHistorico>(existingInTxn));
+        if (existingInTxn.exists()) {
+          const registro = dadosDoDocumento<RegistroDoHistorico>(existingInTxn);
+          if (!options?.force || registro.notasFiscais?.length) {
+            throw new ErroDeRegistroExistente(registro);
+          }
         }
         tx.set(ref, payloadParaODocumento(ref.path, snapshot as unknown as Record<string, unknown>));
       });
@@ -160,6 +163,9 @@ export function useGestaoDoHistorico({
       return existing ? { kind: "overwritten", record: snapshot } : { kind: "saved", record: snapshot };
     } catch (err) {
       if (err instanceof ErroDeRegistroExistente) {
+        if (options?.force && err.record.notasFiscais?.length) {
+          return { kind: "error", error: "Este mês tem notas fiscais registradas e não pode ser sobrescrito pela lista." };
+        }
         return { kind: "exists", record: err.record };
       }
       registrarDegradacao({ modulo: "GestaoDoHistorico", mensagem: "Não foi possível salvar o mês.", causa: err });

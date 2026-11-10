@@ -5,6 +5,12 @@ export const obterChaveDoMes = (data: Date) => {
 
 export const obterChaveDoMesAtual = () => obterChaveDoMes(new Date());
 
+export function obterMesesParaFechamento(agora: Date = new Date()): string[] {
+  return Array.from({ length: 4 }, (_, atraso) =>
+    obterChaveDoMes(new Date(agora.getFullYear(), agora.getMonth() - atraso, 1)),
+  );
+}
+
 export const formatarMes = (key = obterChaveDoMesAtual()) => {
   const [y, m] = key.split('-');
   const date = new Date(Number(y), Number(m) - 1, 1);

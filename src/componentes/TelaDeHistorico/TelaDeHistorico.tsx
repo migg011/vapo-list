@@ -3,7 +3,6 @@ import { Trophy, Eye } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
-import { exportarHistoricoEmPdf } from '@/servicos/analises/exportacao';
 
 interface PropsDaTelaDeHistorico {
   history: RegistroDoHistorico[];
@@ -23,10 +22,6 @@ export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTela
     setIsModalOpen(true);
   };
 
-  const handleExport = (record: RegistroDoHistorico) => {
-    exportarHistoricoEmPdf(record, []);
-  };
-
   const previousRecord = useMemo(() => {
     if (!selectedRecord) return null;
     const index = sortedHistory.findIndex(r => r.id === selectedRecord.id);
@@ -42,7 +37,6 @@ export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTela
         record={selectedRecord}
         previousRecord={previousRecord ?? undefined}
         onDeleteRecord={onRemoveRecord}
-        onExportRecord={handleExport}
       />
       
       {/* Container visualmente separado do restante da tela */}
