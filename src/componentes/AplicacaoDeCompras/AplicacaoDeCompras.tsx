@@ -43,6 +43,8 @@ import { aoAtualizarDicionario } from "@/servicos/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import { enriquecerItemDoDicionario } from "@/servicos/semantico/gravacaoDeRetorno";
 import { carregarPreguizosamente } from "@/utilitarios/carregarPreguizosamente";
+import { useAutenticacao } from "@/biblioteca/useAutenticacao";
+import { useRecuperacaoDoPerfil } from "@/ganchos/modelos/useRecuperacaoDoPerfil";
 
 const ScannerDeNfce = carregarPreguizosamente(async () => {
   const modulo = await import('@/componentes/ScannerDeNfce/ScannerDeNfce');
@@ -65,10 +67,16 @@ class LazyModalBoundary extends Component<{ children: ReactNode; name: string },
 
 export default function AplicacaoDeCompras() {
   const { showToast } = useAvisoSuperior();
-  const { endSession } = useIntegridadeDeSessao();
+  const { endSession, resetSession } = useIntegridadeDeSessao();
+  const { user } = useAutenticacao();
   const state = useShoppingAppState();
   const avisarFalha = useCallback((mensagem: string) => showToast(mensagem, 'erro'), [showToast]);
   const list = useListaDeCompras({ onSessionEnd: endSession, onError: avisarFalha });
+  const recuperacao = useRecuperacaoDoPerfil((apelido) => {
+    if (apelido) list.definirNomeDeExibicao(apelido);
+    resetSession();
+    showToast("Perfil recuperado. Suas salas estão disponíveis no VapoList.", "sucesso");
+  });
   const definirVista = state.views.set;
   const definirBarraLateralAberta = state.sidebar.setOpen;
   const importLockRef = useRef(false);
@@ -308,20 +316,33 @@ export default function AplicacaoDeCompras() {
   }
 
   if (!list.idDaSala) {
+    const acaoDeRecuperacao = (recuperacao.recuperando || (user?.isAnonymous && list.salas.length === 0)) && (
+      <div className="space-y-2 border-t border-border pt-3">
+        <button type="button" disabled={recuperacao.recuperando}
+          className="w-full rounded-lg border border-input px-3 py-2 text-sm font-medium disabled:opacity-60"
+          onClick={() => void recuperacao.recuperar()}>
+          {recuperacao.recuperando ? "Recuperando perfil…" : "Recuperar perfil com Google"}
+        </button>
+        {recuperacao.mensagem && <p role="status" className="text-sm">{recuperacao.mensagem}</p>}
+      </div>
+    );
     return (
       <>
         <ModalDeNomeDeExibicao
           open={!list.nomeDeExibicao}
           onConfirm={list.definirNomeDeExibicao}
+          recuperacao={!list.nomeDeExibicao ? acaoDeRecuperacao : undefined}
+          recuperando={recuperacao.recuperando}
         />
         <TelaDeIniciacao
           onCreate={handleCreateRoom}
           onJoin={handleJoinRoom}
           isCreating={isCreating}
-          isJoining={isJoining}
-          canCreate={Boolean(list.nomeDeExibicao)}
+          isJoining={isJoining || recuperacao.recuperando}
+          canCreate={Boolean(list.nomeDeExibicao) && !recuperacao.recuperando}
           salas={list.salas}
           onSelecionarSala={list.trocarDeSala}
+          recuperacao={list.nomeDeExibicao ? acaoDeRecuperacao : undefined}
         />
         <ModalDeSessaoEncerrada proximaSala={list.salas[0] ?? null} />
       </>

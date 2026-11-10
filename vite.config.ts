@@ -1,9 +1,9 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig(({ mode: _mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   server: {
     host: "::",
     port: 8080,
@@ -13,11 +13,16 @@ export default defineConfig(({ mode: _mode }) => ({
   },
   plugins: [
     {
-      name: 'conexao-com-emuladores-locais',
-      apply: 'serve',
+      name: 'politica-de-conexao-do-firebase',
       transformIndexHtml(html: string): string {
-        if (process.env.VITE_USAR_EMULADORES !== 'true') return html;
-        return html.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:8080 http://127.0.0.1:9099");
+        if (command === "serve" && process.env.VITE_USAR_EMULADORES === "true") {
+          return html
+            .replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:8080 http://127.0.0.1:9099")
+            .replace("frame-src ", "frame-src http://127.0.0.1:9099/emulator/auth/iframe ");
+        }
+        const dominio = loadEnv(mode, process.cwd(), "VITE_FIREBASE_AUTH_DOMAIN").VITE_FIREBASE_AUTH_DOMAIN?.trim();
+        if (!dominio || !/^[a-z0-9.-]+\.[a-z0-9-]+$/i.test(dominio)) return html;
+        return html.replace("frame-src ", `frame-src https://${dominio}/__/auth/iframe `);
       },
     },
     react(),

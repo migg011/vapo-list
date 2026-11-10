@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { useIdentidade } from "@/ganchos/modelos/useIdentidade";
 import { ErroDeAplicacao } from "@/servicos/erros/erros";
 import { criarIdentidade, trocarApelido } from "@/servicos/persistencia/identidades";
 import { normalizarNomeFixo, type Identidade } from "@/servicos/salas/identidade";
+import { protegerPerfilComGoogle } from "@/servicos/salas/recuperacaoDoPerfil";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import estilos from "./PainelDeIdentidade.module.css";
 
@@ -91,6 +93,49 @@ function FormularioDaIdentidade({ uid, apelidoInicial, identidade }: PropsDoForm
   );
 }
 
+function ProtecaoDoPerfil() {
+  const { user } = useAutenticacao();
+  const [protegeu, definirProtegeu] = useState(false);
+  const [vinculando, definirVinculando] = useState(false);
+  const [mensagem, definirMensagem] = useState("");
+  const protegido = protegeu || user?.providerData?.some((provedor) => provedor.providerId === "google.com");
+
+  async function proteger(): Promise<void> {
+    if (vinculando) return;
+    definirVinculando(true);
+    definirMensagem("");
+    try {
+      const resultado = await protegerPerfilComGoogle();
+      if (resultado === "protegido") definirProtegeu(true);
+      else definirMensagem("Vinculação cancelada. Você pode tentar novamente.");
+    } catch (erro) {
+      registrarDegradacao({ modulo: "ProtecaoDoPerfil", mensagem: "Falha ao proteger o perfil.", causa: erro });
+      definirMensagem(erro instanceof ErroDeAplicacao ? erro.message : "Não foi possível proteger o perfil.");
+    } finally {
+      definirVinculando(false);
+    }
+  }
+
+  return (
+    <section aria-label="Recuperação do perfil" className="space-y-2 border-t border-border pt-3">
+      <p className="text-sm text-muted-foreground">
+        Use a mesma conta Google para recuperar o perfil e as salas em outro aparelho.
+        Cópias da lista e notas ainda pendentes ficam no navegador onde foram salvas.
+      </p>
+      {protegido ? (
+        <p role="status" className="text-sm font-medium">Perfil protegido com Google</p>
+      ) : (
+        <button type="button" disabled={!user || vinculando}
+          className="rounded-md border border-input px-3 py-2 text-sm font-medium disabled:opacity-60"
+          onClick={() => void proteger()}>
+          {vinculando ? "Protegendo perfil…" : "Proteger meu perfil com Google"}
+        </button>
+      )}
+      {mensagem && <p role="status" className="text-sm">{mensagem}</p>}
+    </section>
+  );
+}
+
 export function PainelDeIdentidade(propriedades: PropsDoPainelDeIdentidade) {
   const consulta = useIdentidade(propriedades.uid);
   return (
@@ -107,6 +152,7 @@ export function PainelDeIdentidade(propriedades: PropsDoPainelDeIdentidade) {
             identidade={consulta.identidade}
           />
         )}
+        <ProtecaoDoPerfil />
       </div>
     </details>
   );

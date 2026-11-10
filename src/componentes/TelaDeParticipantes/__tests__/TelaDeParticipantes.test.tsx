@@ -7,6 +7,7 @@ import { TelaDeParticipantes } from "../TelaDeParticipantes";
 vi.mock("@/servicos/persistencia/participantesDaSala", () => ({ acompanharParticipantesDaSala: vi.fn() }));
 vi.mock("@/utilitarios/registroDeDegradacao", () => ({ registrarDegradacao: vi.fn() }));
 vi.mock("@/ganchos/modelos/useIdentidade", () => ({ useIdentidade: () => ({ tipo: "carregada", identidade: null }) }));
+vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => ({ user: null }) }));
 
 const acompanhar = vi.mocked(acompanharParticipantesDaSala);
 const cancelar = vi.fn();

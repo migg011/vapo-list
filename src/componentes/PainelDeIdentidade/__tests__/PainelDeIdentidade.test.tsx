@@ -5,6 +5,7 @@ import { trocarApelido } from "@/servicos/persistencia/identidades";
 import { PainelDeIdentidade } from "../PainelDeIdentidade";
 
 vi.mock("@/ganchos/modelos/useIdentidade", () => ({ useIdentidade: vi.fn() }));
+vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => ({ user: null }) }));
 vi.mock("@/servicos/persistencia/identidades", () => ({ criarIdentidade: vi.fn(), trocarApelido: vi.fn() }));
 
 it("deixa trocar o apelido após o prazo e mantém o nome fixo somente para leitura", async () => {

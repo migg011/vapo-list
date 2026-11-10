@@ -46,6 +46,65 @@ async function abrirParticipantes(pagina: Pagina): Promise<void> {
   await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
 }
 
+async function abrirGoogle(pagina: Pagina, botao: string): Promise<Pagina> {
+  const janela = pagina.waitForEvent('popup');
+  await pagina.getByRole('button', { name: botao, exact: true }).click();
+  const google = await janela;
+  await esperar(google.getByRole('button', { name: 'Add new account' })).toBeVisible();
+  return google;
+}
+
+async function cadastrarContaSimulada(google: Pagina, email: string): Promise<void> {
+  await google.getByRole('button', { name: 'Add new account' }).click();
+  await google.locator('#email-input').fill(email);
+  await google.locator('#sign-in').click();
+}
+
+testar('protege e recupera o mesmo perfil em outro navegador, preservando o nome, a sala e o dono', async ({ page: pagina, browser: navegador }) => {
+  testar.setTimeout(110_000);
+  const email = `perfil-${Date.now()}@example.com`;
+  await pagina.context().route(/https:\/\/(unpkg\.com|fonts\.googleapis\.com)\//, (rota) => rota.abort());
+  await iniciar(pagina, 'Ana');
+  const codigo = await lerCodigo(pagina);
+  await adicionarItem(pagina, 'Arroz');
+  await esperar(pagina.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  await abrirParticipantes(pagina);
+  await pagina.getByText('Meu perfil', { exact: true }).click();
+  await pagina.getByRole('textbox', { name: 'Nome fixo', exact: true }).fill('ana_recuperacao');
+  await pagina.getByRole('textbox', { name: 'Apelido', exact: true }).fill('Aninha');
+  await pagina.getByRole('checkbox', { name: /Confirmo que/ }).check();
+  await pagina.getByRole('button', { name: 'Reservar nome fixo', exact: true }).click();
+  await esperar(pagina.getByText(/Próxima troca em/)).toBeVisible();
+  const googleAntigo = await abrirGoogle(pagina, 'Proteger meu perfil com Google');
+  await cadastrarContaSimulada(googleAntigo, email);
+  await esperar(pagina.getByText('Perfil protegido com Google', { exact: true })).toBeVisible();
+  await pagina.close();
+
+  const contexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    await contexto.route(/https:\/\/(unpkg\.com|fonts\.googleapis\.com)\//, (rota) => rota.abort());
+    const novo = await contexto.newPage();
+    await novo.goto('/');
+    const cancelado = await abrirGoogle(novo, 'Recuperar perfil com Google');
+    await cancelado.close();
+    await esperar(novo.getByText(/Recuperação cancelada/)).toBeVisible({ timeout: 25_000 });
+    const contaErrada = await abrirGoogle(novo, 'Recuperar perfil com Google');
+    await cadastrarContaSimulada(contaErrada, `sem-${email}`);
+    await esperar(novo.getByText(/ainda não protege um perfil/)).toBeVisible();
+    const googleNovo = await abrirGoogle(novo, 'Recuperar perfil com Google');
+    await googleNovo.getByText(email, { exact: true }).click();
+    await novo.getByRole('button', { name: codigo, exact: true }).click();
+    await esperar(novo.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await abrirParticipantes(novo);
+    const pessoa = novo.getByRole('listitem').filter({ hasText: '@ana_recuperacao' });
+    await esperar(pessoa).toContainText('Aninha');
+    await esperar(pessoa).toContainText('Você');
+    await esperar(pessoa).toContainText('Dono da lista');
+  } finally {
+    await contexto.close();
+  }
+});
+
 testar('reserva nome fixo após confirmação e mostra o apelido e o prazo em Participantes', async ({ page: pagina, browser: navegador }) => {
   testar.setTimeout(60_000);
   await iniciar(pagina, 'Ana');

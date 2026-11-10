@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import { ArrowRight, Plus, LogIn } from 'lucide-react';
 import { Button } from '@/componentes/ui/button';
 import type { SalaDoIndice } from '@/servicos/salas/indiceDeSalas';
@@ -12,6 +12,7 @@ interface PropsDaTelaDeIniciacao {
   /** Salas do índice privado: retomar uma delas sem digitar o código. */
   salas: SalaDoIndice[];
   onSelecionarSala: (idDaSala: string) => void;
+  recuperacao?: ReactNode;
 }
 
 export function TelaDeIniciacao({
@@ -22,14 +23,15 @@ export function TelaDeIniciacao({
   canCreate,
   salas,
   onSelecionarSala,
+  recuperacao,
 }: PropsDaTelaDeIniciacao) {
   const [joinCode, setJoinCode] = useState('');
 
   const handleJoin = useCallback(async () => {
-    if (!joinCode.trim()) return;
+    if (!joinCode.trim() || isJoining) return;
     await onJoin(joinCode.trim());
     setJoinCode('');
-  }, [joinCode, onJoin]);
+  }, [joinCode, onJoin, isJoining]);
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-b from-background to-muted/20">
@@ -113,6 +115,7 @@ export function TelaDeIniciacao({
               <LogIn className="h-5 w-5" />
             </Button>
           </div>
+          {recuperacao}
         </div>
       </div>
     </div>
