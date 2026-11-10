@@ -1,0 +1,12 @@
+# TODO de participantes, identidade e recuperação
+
+A entrada continua por nome e código ou convite. Cada etapa tem um fluxo verificável antes de começar a próxima.
+
+- [x] **1. Participantes e papéis atuais.** Abrir **Menu → Participantes** para ver quem tem acesso à sala, com os marcadores **Você**, **Dono da lista** e **Contribuidor**. Usar o ID do vínculo para distinguir homônimos e consultar apenas a sala aberta. Cobrir entrada e saída de outra pessoa, troca de sala, dados antigos, falta de conexão e falha de leitura.
+- [ ] **2. Nome fixo e apelido.** Oferecer a escolha do `@nome` a quem já usa o app e a quem acabou de entrar. Mostrar uma confirmação antes de reservar o nome de forma permanente. O apelido fica em destaque e pode ser trocado após sete dias, contados pelo servidor. Mostrar a próxima data disponível. Cobrir nomes equivalentes por caixa, reservas simultâneas, caracteres inválidos e tentativas de renomear o nome fixo.
+- [ ] **3. Recuperação opcional.** Oferecer **Proteger meu perfil** para vincular a identidade atual ao Google. No novo celular, **Recuperar perfil** deve reabrir o mesmo perfil e suas salas. Cobrir cancelamento, perda do aparelho antigo, conta Google já vinculada a outro perfil e abertura acidental de um segundo perfil anônimo. Verificar quais preferências e rascunhos existem apenas no navegador e explicitar isso na tela.
+- [ ] **4. Gestão de papéis.** Definir quem pode fechar o mês e quais ações ficam reservadas ao dono. Implementar as permissões no servidor e cobrir remoção, reentrada pelo convite, transferência de propriedade, o último dono da sala e mudanças concorrentes. Confirmar a transferência antes de aplicá-la.
+- [ ] **5. Lista aberta.** Mostrar o indicador somente com a lista visível em primeiro plano e um sinal recente. Retirar ao trocar de sala, aba ou tela. Usar expiração curta para fechamento brusco e perda de rede. Cobrir tela bloqueada, app suspenso, dois aparelhos e múltiplas abas, sem pedir confirmação periódica.
+- [ ] **6. Transferência entre aparelhos.** Se houver demanda, adicionar um QR ou código de uso único, com validade curta e confirmação no aparelho antigo. Cobrir expiração, reutilização e tentativas concorrentes. A recuperação da etapa 3 atende quem perdeu o aparelho antigo.
+
+Em cada etapa, rodar regressão no Vitest, lint e checagem de tipos. Validar os fluxos da interface no navegador com emuladores. Alterações em permissões também exigem testes de regras do Firestore.

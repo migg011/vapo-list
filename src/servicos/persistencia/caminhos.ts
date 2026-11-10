@@ -108,6 +108,9 @@ export const segmentosDaColecaoDeHistorico = (
   SUBCOLECAO_HISTORICO,
 ];
 
+export const segmentosDaColecaoDeParticipantes = (idDaSala: string): [string, string, string] =>
+  segmentosDaSubcolecao(idDaSala, SUBCOLECAO_PARTICIPANTES);
+
 /* ---------- índice privado de salas (perfil do usuário) ---------- */
 
 export const segmentosDasSalasDoPerfil = (

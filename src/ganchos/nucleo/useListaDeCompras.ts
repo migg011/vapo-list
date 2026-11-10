@@ -15,6 +15,8 @@ import { useEstaOnline } from "../ui/useEstaOnline";
 import { useAvisosDeConexao } from "../ui/useAvisosDeConexao";
 import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
 import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/servicos/foraLinha/reproducao";
+import { removerProprioVinculo } from "@/servicos/persistencia/participantesDaSala";
+import { ErroDeValidacao } from "@/servicos/erros/erros";
 import {
   areCategoriesEqual,
   areHistoryRecordsEqual,
@@ -44,6 +46,9 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
 
   const idDaSalaDaSessao = roomMgmt.idDaSala;
   const esquecerDoIndice = indice.esquecer;
+  const salaEmSaida = useRef<string | null>(null);
+  const idDaSalaAtual = useRef(idDaSalaDaSessao);
+  idDaSalaAtual.current = idDaSalaDaSessao;
 
   /**
    * Fim de sessão (sala excluída pelo dono ou inexistente): a sala sai do
@@ -52,6 +57,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
    */
   const encerrarSessao = useCallback(
     (motivo: MotivoDeFimDeSessao) => {
+      if (idDaSalaDaSessao && salaEmSaida.current === idDaSalaDaSessao) return;
       onSessionEnd?.(motivo);
       if (idDaSalaDaSessao) esquecerDoIndice(idDaSalaDaSessao);
     },
@@ -194,6 +200,22 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     if (salaAtiva) esquecerDoIndice(salaAtiva);
   }, [idDaSalaDaSessao, sairDaSessao, esquecerDoIndice]);
 
+  const idDaPessoa = roomMgmt.currentUserId;
+  const desvincularDaSala = useCallback(async (): Promise<void> => {
+    if (salaEmSaida.current) return;
+    if (!idDaSalaDaSessao || !idDaPessoa || estaCarregando || ownership.ehDono) {
+      throw new ErroDeValidacao("Aguarde a sala carregar ou volte ao menu para ver as opções do dono.");
+    }
+    salaEmSaida.current = idDaSalaDaSessao;
+    try {
+      await removerProprioVinculo(idDaSalaDaSessao, idDaPessoa);
+      if (idDaSalaAtual.current === idDaSalaDaSessao) sairDaSala();
+      else esquecerDoIndice(idDaSalaDaSessao);
+    } finally {
+      salaEmSaida.current = null;
+    }
+  }, [idDaSalaDaSessao, idDaPessoa, estaCarregando, ownership.ehDono, sairDaSala, esquecerDoIndice]);
+
   return useMemo(() => ({
     idDaSala: roomMgmt.idDaSala,
     estaInicializando: roomMgmt.estaInicializando || authLoading,
@@ -201,6 +223,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     criarSala,
     entrarNaSala: roomMgmt.entrarNaSala,
     sairDaSala,
+    desvincularDaSala,
     trocarDeSala: roomMgmt.definirSalaAtiva,
     salas: indice.salas,
     salasDoDono: indice.salasDoDono,
@@ -213,6 +236,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     ehDono: ownership.ehDono,
     estaApagando: ownership.estaApagando,
     nomeDoDonoDaSala: firebaseSync.nomeDoDonoDaSala,
+    idDoDonoDaSala: firebaseSync.idDoDonoDaSala,
     apagarSala: ownership.apagarSala,
 
     itens: itemOps.optimisticItems,
@@ -255,11 +279,11 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   }), [
     roomMgmt.idDaSala, roomMgmt.estaInicializando, roomMgmt.currentUserId, authLoading,
     roomMgmt.entrarNaSala, roomMgmt.definirSalaAtiva,
-    criarSala, sairDaSala,
+    criarSala, sairDaSala, desvincularDaSala,
     indice.salas, indice.salasDoDono, indice.renomear, indice.esquecer,
     gerarLinkDeConvite, nomeDeExibicao, definirNomeDeExibicao,
     ownership.ehDono, ownership.estaApagando, ownership.apagarSala,
-    firebaseSync.nomeDoDonoDaSala,
+    firebaseSync.nomeDoDonoDaSala, firebaseSync.idDoDonoDaSala,
     stableCategories, localCustomCategories, preferenciasDeCategorizacao,
     itemOps.optimisticItems,
     stats.estatisticas, stats.itensPorCategoria, stats.relatoriosPorCategoria,

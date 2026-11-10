@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { test as testar, expect as esperar, type Page as Pagina } from '@playwright/test';
 
-async function iniciar(pagina: Pagina): Promise<void> {
+async function iniciar(pagina: Pagina, nome = 'Pessoa de teste'): Promise<void> {
   await pagina.goto('/');
-  await pagina.getByPlaceholder('Ex: Miguel, Maria...').fill('Pessoa de teste');
+  await pagina.getByPlaceholder('Ex: Miguel, Maria...').fill(nome);
   await pagina.getByRole('button', { name: 'Começar', exact: true }).click();
   await pagina.getByRole('button', { name: 'Criar nova lista', exact: true }).click();
   await esperar(pagina.getByRole('button', { name: 'Abrir menu', exact: true })).toBeVisible();
@@ -39,6 +39,57 @@ async function abrirFechamento(pagina: Pagina): Promise<void> {
   await pagina.getByRole('button', { name: 'Finalizar Mês Atual', exact: true }).click();
   await esperar(pagina.getByRole('heading', { name: 'Fechamento de Mês', exact: true })).toBeVisible();
 }
+
+async function abrirParticipantes(pagina: Pagina): Promise<void> {
+  await abrirMenu(pagina);
+  await pagina.getByRole('button', { name: 'Participantes', exact: true }).click();
+  await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
+}
+
+testar('lista participantes ao vivo e isola os vínculos ao trocar de sala', async ({ page: pagina, browser: navegador }) => {
+  await iniciar(pagina, 'Ana');
+  const primeiraSala = await lerCodigo(pagina);
+  await abrirDialogoDeSala(pagina);
+  await pagina.getByLabel('Nome da sala', { exact: true }).fill('Outra lista');
+  await pagina.getByRole('button', { name: 'Criar sala', exact: true }).click();
+  await esperar(pagina.getByRole('dialog', { name: 'Nova sala ou entrar' })).not.toBeVisible();
+  const segundaSala = await lerCodigo(pagina);
+  await abrirMenu(pagina);
+  await pagina.getByRole('button', { name: primeiraSala, exact: true }).click();
+  await abrirParticipantes(pagina);
+  const pessoas = pagina.getByRole('list', { name: 'Pessoas com acesso à lista' });
+  await esperar(pessoas.getByRole('listitem').filter({ hasText: 'Ana' })).toContainText('Dono da lista');
+  await esperar(pessoas).toContainText('Você');
+
+  const contexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    const convidado = await contexto.newPage();
+    await iniciar(convidado, 'Bruno');
+    await convidado.goto(`/join/${primeiraSala}`);
+    const linhaDoConvidado = pessoas.getByRole('listitem').filter({ hasText: 'Bruno' });
+    await esperar(linhaDoConvidado).toContainText('Contribuidor');
+    await esperar(linhaDoConvidado).not.toContainText('Você');
+
+    await abrirMenu(pagina);
+    await pagina.getByRole('button', { name: `Outra lista ${segundaSala}`, exact: true }).click();
+    await abrirParticipantes(pagina);
+    await esperar(pagina.getByText(`Pessoas vinculadas à sala ${segundaSala}.`, { exact: true })).toBeVisible();
+    await esperar(pessoas.getByRole('listitem')).toHaveCount(1);
+    await esperar(pessoas).toContainText('Ana');
+    await esperar(linhaDoConvidado).toHaveCount(0);
+
+    await abrirMenu(pagina);
+    await pagina.getByRole('button', { name: primeiraSala, exact: true }).click();
+    await abrirParticipantes(pagina);
+    await esperar(linhaDoConvidado).toBeVisible();
+    await abrirMenu(convidado);
+    await convidado.getByRole('button', { name: 'Sair da sala', exact: true }).click();
+    await convidado.getByRole('button', { name: 'Sair da lista', exact: true }).click();
+    await esperar(linhaDoConvidado).toHaveCount(0);
+  } finally {
+    await contexto.close();
+  }
+});
 
 testar('criar outra sala mantém a anterior e troca para uma lista vazia', async ({ page: pagina }) => {
   await iniciar(pagina);

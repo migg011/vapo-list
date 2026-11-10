@@ -7,7 +7,7 @@ import type { Item, RegistroDoHistorico } from '@/tipos';
  * 
  *Este hook ELIMINA a dispersão de useState ao longo do componente.
  */
-export type AppView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
+export type AppView = 'list' | 'report' | 'finalize' | 'year' | 'settings' | 'participantes';
 
 export function useShoppingAppState() {
   // ========== VIEW STATE ==========
@@ -46,6 +46,7 @@ export function useShoppingAppState() {
     isFinalize: view === 'finalize',
     isYear: view === 'year',
     isSettings: view === 'settings',
+    estaEmParticipantes: view === 'participantes',
   };
 
   const sidebar = {

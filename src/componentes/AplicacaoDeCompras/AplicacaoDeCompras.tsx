@@ -4,6 +4,7 @@ import { useIntegridadeDeSessao } from '@/contextos/ContextoDeIntegridadeDeSessa
 import { ModalDeSessaoEncerrada } from '@/componentes/ModalDeSessaoEncerrada/ModalDeSessaoEncerrada';
 import { ModalDePreviaEmLote } from '@/componentes/ModalDePreviaEmLote/ModalDePreviaEmLote';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
+import { ErroDeAplicacao } from '@/servicos/erros/erros';
 import BarraLateral from '@/componentes/BarraLateral/BarraLateral';
 import { ModalDeNomeDeExibicao } from '@/componentes/ModalDeNomeDeExibicao/ModalDeNomeDeExibicao';
 import { DialogoCriarOuEntrarNaSala } from '@/componentes/DialogoCriarOuEntrarNaSala/DialogoCriarOuEntrarNaSala';
@@ -34,6 +35,7 @@ import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
 import { montarResumoDoLote } from '@/componentes/AplicacaoDeCompras/resumoDoLote';
 import { useComprasPreservadas } from '@/ganchos/modelos/useComprasPreservadas';
 import { PainelDeNotasFiscais } from '@/componentes/PainelDeNotasFiscais/PainelDeNotasFiscais';
+import { TelaDeParticipantes } from '@/componentes/TelaDeParticipantes/TelaDeParticipantes';
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
 import { useImportacaoEmLote } from '@/ganchos/itens/useImportacaoEmLote';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
@@ -72,6 +74,7 @@ export default function AplicacaoDeCompras() {
   const importLockRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [estaSaindo, definirEstaSaindo] = useState(false);
   const [clearAllItemsOpen, setClearAllItemsOpen] = useState(false);
   // Fora do Sheet: o diálogo de sala vive no nível da aplicação — dentro do
   // SheetContent ele ficava atrás do overlay do menu (z-50 vs z-[100]/z-[102])
@@ -148,8 +151,17 @@ export default function AplicacaoDeCompras() {
     }
   };
 
-  const handleConfirmLeave = () => {
-    list.sairDaSala();
+  const handleConfirmLeave = async (): Promise<void> => {
+    definirEstaSaindo(true);
+    try {
+      await list.desvincularDaSala();
+      setLeaveDialogOpen(false);
+    } catch (erro) {
+      registrarDegradacao({ modulo: "AplicacaoDeCompras", mensagem: "Falha ao sair da lista.", causa: erro });
+      avisarFalha(erro instanceof ErroDeAplicacao ? erro.message : "Não foi possível sair da lista.");
+    } finally {
+      definirEstaSaindo(false);
+    }
   };
 
   const handleConfirmClearAll = async () => {
@@ -415,19 +427,26 @@ export default function AplicacaoDeCompras() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
+      <AlertDialog open={leaveDialogOpen} onOpenChange={(aberto) => {
+        if (!estaSaindo) setLeaveDialogOpen(aberto);
+      }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Sair da lista?</AlertDialogTitle>
             <AlertDialogDescription>
-              Você deixará de acompanhar esta lista compartilhada. Os itens continuarão disponíveis para os outros participantes.
+              Seu acesso à lista será removido. Os itens continuarão disponíveis para os outros participantes.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmLeave}>
-              Sair da lista
-            </AlertDialogAction>
+            <AlertDialogCancel disabled={estaSaindo}>Cancelar</AlertDialogCancel>
+            <button
+              type="button"
+              className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
+              disabled={estaSaindo}
+              onClick={() => void handleConfirmLeave()}
+            >
+              {estaSaindo ? "Saindo…" : "Sair da lista"}
+            </button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -489,6 +508,18 @@ export default function AplicacaoDeCompras() {
           onCartClick={() => state.views.set('list')}
           yearSelected={state.filters.yearSelected}
           onYearChange={state.filters.setYearSelected}
+        />
+      )}
+
+      {state.views.estaEmParticipantes && (
+        <TelaDeParticipantes
+          key={JSON.stringify([list.idDaSala, list.idDoDono])}
+          idDaSala={list.idDaSala}
+          idDaPessoaAtual={list.idDoDono}
+          idDoDonoDaSala={list.idDoDonoDaSala}
+          estaOnline={list.estaOnline}
+          aoAbrirMenu={() => state.sidebar.setOpen(true)}
+          aoVoltarParaLista={() => state.views.set('list')}
         />
       )}
 

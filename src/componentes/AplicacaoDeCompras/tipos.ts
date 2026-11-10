@@ -12,6 +12,7 @@ export interface ResultadoDaListaDeCompras {
   criarSala: (rotulo?: string) => Promise<string>;
   entrarNaSala: (code: string) => Promise<string>;
   sairDaSala: () => void;
+  desvincularDaSala: () => Promise<void>;
   trocarDeSala: (idDaSala: string) => void;
   salas: SalaDoIndice[];
   salasDoDono: SalaDoIndice[];
@@ -25,6 +26,7 @@ export interface ResultadoDaListaDeCompras {
   ehDono: boolean;
   estaApagando: boolean;
   nomeDoDonoDaSala: string | null;
+  idDoDonoDaSala: string | null;
 
   itens: Item[];
   categorias: Categoria[];

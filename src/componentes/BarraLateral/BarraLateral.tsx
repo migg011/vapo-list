@@ -1,10 +1,11 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/componentes/ui/sheet';
-import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser, CheckSquare } from 'lucide-react';
+import { ShoppingCart, FileBarChart2, Settings, FileDown, CalendarRange, Copy, LogOut, Trash2, CalendarDays, CircleCheck as CheckCircle, RotateCcw, Eraser, CheckSquare, Users } from 'lucide-react';
 import { formatarMes } from '@/utilitarios/formatacao/mes';
 import GerenciadorDeSalas from '@/componentes/GerenciadorDeSalas/GerenciadorDeSalas';
 import type { SalaDoIndice } from '@/servicos/salas/indiceDeSalas';
+import type { AppView } from '@/componentes/AplicacaoDeCompras/useEstadoDaAplicacao';
 
-export type SidebarView = 'list' | 'report' | 'finalize' | 'year' | 'settings';
+export type SidebarView = AppView;
 
 interface PropsDaBarraLateral {
   open: boolean;
@@ -29,6 +30,7 @@ interface PropsDaBarraLateral {
 
 const NAV_ITEMS: Array<{ id: SidebarView; label: string; Icon: typeof ShoppingCart }> = [
   { id: 'list', label: 'Lista', Icon: ShoppingCart },
+  { id: 'participantes', label: 'Participantes', Icon: Users },
   { id: 'report', label: 'Relatório', Icon: FileBarChart2 },
   { id: 'finalize', label: 'Fechar Mês', Icon: CheckCircle },
   { id: 'year', label: 'Resumo Anual', Icon: CalendarRange },
