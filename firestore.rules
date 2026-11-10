@@ -101,11 +101,14 @@ service cloud.firestore {
     }
 
     function isRoomOwner(salaId) {
-      return valorDe(get(/databases/$(database)/documents/salas/$(salaId)).data, 'idDoDono', 'ownerId') == request.auth.uid;
+      return exists(/databases/$(database)/documents/salas/$(salaId)) &&
+        valorDe(get(/databases/$(database)/documents/salas/$(salaId)).data, 'idDoDono', 'ownerId') == request.auth.uid;
     }
 
     function isExistingRoomMember(salaId) {
-      return exists(/databases/$(database)/documents/salas/$(salaId)) && isRoomMember(salaId);
+      return exists(/databases/$(database)/documents/salas/$(salaId)) &&
+        (isRoomOwner(salaId) ||
+          (salaAtiva(get(/databases/$(database)/documents/salas/$(salaId)).data) && isParticipant(salaId)));
     }
 
     // --- ÍNDICE PRIVADO DE SALAS (perfil do usuário) ---
@@ -129,6 +132,22 @@ service cloud.firestore {
     // Owner OU participante
     function isRoomMember(salaId) {
       return isRoomOwner(salaId) || isParticipant(salaId);
+    }
+
+    function salaAtiva(dados) {
+      return dados.get('status', '') in ['ativa', 'active'];
+    }
+
+    function transferiuPosse(salaId) {
+      let novoDono = request.resource.data.get('idDoDono', '');
+      return salaAtiva(resource.data) && isRoomOwner(salaId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['idDoDono', 'nomeDoDono']) &&
+        novoDono is string && novoDono.size() > 0 && novoDono != request.auth.uid &&
+        isValidName(request.resource.data.nomeDoDono) &&
+        exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(novoDono)) &&
+        existsAfter(/databases/$(database)/documents/salas/$(salaId)/participantes/$(novoDono)) &&
+        existsAfter(/databases/$(database)/documents/salas/$(salaId)/participantes/$(request.auth.uid)) &&
+        !existsAfter(/databases/$(database)/documents/salas/$(salaId)/bloqueios/$(novoDono));
     }
 
     // --- REGRAS GLOBAIS (RAIZ) ---
@@ -178,15 +197,18 @@ service cloud.firestore {
         request.resource.data.get('categorizationPreferences', {}) is map &&
         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || isRoomOwner(salaId));
 
+      allow update: if isAuthenticated() && transferiuPosse(salaId);
+
       // Exclusão: apenas owner
       allow delete: if isAuthenticated() && isRoomOwner(salaId);
 
       // --- SUBCOLEÇÕES (Itens, Histórico, Participantes, etc) ---
-      match /{allPaths=**} {
+      match /{subcolecao}/{documentos=**} {
         // Leitura: owner ou participante
-        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
+        allow read: if subcolecao != 'bloqueios' && isAuthenticated() && isExistingRoomMember(salaId);
         // Exclusão: apenas owner
-        allow delete: if isAuthenticated() && isRoomOwner(salaId);
+        allow delete: if subcolecao != 'bloqueios' && subcolecao != 'participantes' &&
+          isAuthenticated() && isRoomOwner(salaId);
       }
 
       // --- PARTICIPANTES ---
@@ -194,10 +216,30 @@ service cloud.firestore {
       // Leitura permitida para membros da sala
       match /participantes/{participantId} {
         allow read: if isAuthenticated() && isExistingRoomMember(salaId);
-        allow create: if isAuthenticated() && participantId == request.auth.uid;
+        allow create: if isAuthenticated() && participantId == request.auth.uid &&
+          salaAtiva(getAfter(/databases/$(database)/documents/salas/$(salaId)).data) &&
+          !existsAfter(/databases/$(database)/documents/salas/$(salaId)/bloqueios/$(participantId));
         allow update: if false; // Participantes não devem ser editados
-        allow delete: if isAuthenticated() &&
-          (participantId == request.auth.uid || isRoomOwner(salaId));
+        allow delete: if isAuthenticated() && (
+          (participantId == request.auth.uid && !isRoomOwner(salaId)) ||
+          (isRoomOwner(salaId) && (
+            !salaAtiva(get(/databases/$(database)/documents/salas/$(salaId)).data) ||
+            (participantId != request.auth.uid &&
+              existsAfter(/databases/$(database)/documents/salas/$(salaId)/bloqueios/$(participantId)))
+          ))
+        );
+      }
+
+      match /bloqueios/{usuarioId} {
+        allow get: if isAuthenticated() && (request.auth.uid == usuarioId || isRoomOwner(salaId));
+        allow list: if isAuthenticated() && isRoomOwner(salaId);
+        allow create: if isAuthenticated() && isRoomOwner(salaId) && request.auth.uid != usuarioId &&
+          salaAtiva(get(/databases/$(database)/documents/salas/$(salaId)).data) &&
+          exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(usuarioId)) &&
+          !existsAfter(/databases/$(database)/documents/salas/$(salaId)/participantes/$(usuarioId)) &&
+          request.resource.data.keys().hasOnly(['nome', 'bloqueadoEm']) &&
+          isValidName(request.resource.data.nome) && request.resource.data.bloqueadoEm == request.time;
+        allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }
 
       // --- ITENS (nome novo: itens; nome antigo: items) ---

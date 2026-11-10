@@ -21,7 +21,7 @@ import styles from './TelaDeFinalizarMes.module.css';
 interface PropsDaTelaDeFinalizarMes {
   history: RegistroDoHistorico[];
   onFinalizeCurrentMonth: (monthKey?: string) => void;
-  onRemoveRecord: (id: string) => void;
+  onRemoveRecord?: (id: string) => void;
   onInfoClick?: () => void;
   estaFinalizando?: boolean;
   pendingCount?: number;

@@ -37,3 +37,10 @@ export class ErroDePersistencia extends ErroDeAplicacao {
     this.name = "ErroDePersistencia";
   }
 }
+
+export class ErroDeAcessoRemovido extends ErroDeValidacao {
+  constructor() {
+    super("Seu acesso a esta lista foi removido. Peça ao dono para liberar sua entrada.");
+    this.name = "ErroDeAcessoRemovido";
+  }
+}

@@ -47,6 +47,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const idDaSalaDaSessao = roomMgmt.idDaSala;
   const esquecerDoIndice = indice.esquecer;
   const salaEmSaida = useRef<string | null>(null);
+  const salaEmExclusao = useRef<string | null>(null);
   const idDaSalaAtual = useRef(idDaSalaDaSessao);
   idDaSalaAtual.current = idDaSalaDaSessao;
 
@@ -57,7 +58,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
    */
   const encerrarSessao = useCallback(
     (motivo: MotivoDeFimDeSessao) => {
-      if (idDaSalaDaSessao && salaEmSaida.current === idDaSalaDaSessao) return;
+      if (idDaSalaDaSessao && (salaEmSaida.current === idDaSalaDaSessao || salaEmExclusao.current === idDaSalaDaSessao)) return;
       onSessionEnd?.(motivo);
       if (idDaSalaDaSessao) esquecerDoIndice(idDaSalaDaSessao);
     },
@@ -183,6 +184,29 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const criarSalaNaSessao = roomMgmt.criarSala;
   const sairDaSessao = roomMgmt.sairDaSala;
   const registrarNoIndice = indice.registrar;
+  const posseAnterior = useRef<{ sala: string; dono: string } | null>(null);
+  const donoObservado = firebaseSync.idDoDonoDaSala;
+  const idDaPessoaAtual = roomMgmt.currentUserId;
+
+  useEffect(() => {
+    if (!idDaSalaDaSessao || !donoObservado || estaCarregando) return;
+    const anterior = posseAnterior.current;
+    posseAnterior.current = { sala: idDaSalaDaSessao, dono: donoObservado };
+    if (anterior?.sala === idDaSalaDaSessao && anterior.dono !== donoObservado) {
+      registrarNoIndice({ idDaSala: idDaSalaDaSessao, papel: donoObservado === idDaPessoaAtual ? "dono" : "participante" });
+    }
+  }, [donoObservado, estaCarregando, idDaPessoaAtual, idDaSalaDaSessao, registrarNoIndice]);
+
+  const apagarSalaComConfirmacao = ownership.apagarSala;
+  const apagarSala = useCallback(async (): Promise<boolean> => {
+    if (!idDaSalaDaSessao || salaEmExclusao.current) return false;
+    salaEmExclusao.current = idDaSalaDaSessao;
+    try {
+      return await apagarSalaComConfirmacao();
+    } finally {
+      salaEmExclusao.current = null;
+    }
+  }, [idDaSalaDaSessao, apagarSalaComConfirmacao]);
 
   const criarSala = useCallback(
     async (rotulo?: string): Promise<string> => {
@@ -237,7 +261,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     estaApagando: ownership.estaApagando,
     nomeDoDonoDaSala: firebaseSync.nomeDoDonoDaSala,
     idDoDonoDaSala: firebaseSync.idDoDonoDaSala,
-    apagarSala: ownership.apagarSala,
+    apagarSala,
 
     itens: itemOps.optimisticItems,
     categorias: stableCategories,
@@ -282,7 +306,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     criarSala, sairDaSala, desvincularDaSala,
     indice.salas, indice.salasDoDono, indice.renomear, indice.esquecer,
     gerarLinkDeConvite, nomeDeExibicao, definirNomeDeExibicao,
-    ownership.ehDono, ownership.estaApagando, ownership.apagarSala,
+    ownership.ehDono, ownership.estaApagando, apagarSala,
     firebaseSync.nomeDoDonoDaSala, firebaseSync.idDoDonoDaSala,
     stableCategories, localCustomCategories, preferenciasDeCategorizacao,
     itemOps.optimisticItems,

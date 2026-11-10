@@ -1,9 +1,33 @@
 import CabecalhoSecundario from "@/componentes/CabecalhoSecundario/CabecalhoSecundario";
 import { useParticipantesDaSala } from "@/ganchos/modelos/useParticipantesDaSala";
 import { useIdentidade } from "@/ganchos/modelos/useIdentidade";
+import { useGestaoDeParticipantes } from "@/ganchos/modelos/useGestaoDeParticipantes";
 import { PainelDeIdentidade } from "@/componentes/PainelDeIdentidade/PainelDeIdentidade";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/componentes/ui/alert-dialog";
+import type { AcaoDeParticipante } from "@/servicos/persistencia/gestaoDeParticipantes";
 import type { ParticipanteDaSala } from "@/servicos/persistencia/participantesDaSala";
 import estilos from "./TelaDeParticipantes.module.css";
+
+const CONFIRMACOES: Record<AcaoDeParticipante, { titulo: string; descricao: string; botao: string }> = {
+  transferir: {
+    titulo: "Transferir propriedade?",
+    descricao: "A outra pessoa passará a gerenciar a lista. Você continuará na lista como contribuidor.",
+    botao: "Transferir propriedade",
+  },
+  remover: {
+    titulo: "Remover acesso?",
+    descricao: "Este perfil perderá o acesso à lista. O convite voltará a funcionar para ele após a liberação.",
+    botao: "Remover acesso",
+  },
+  liberar: {
+    titulo: "Liberar entrada?",
+    descricao: "A pessoa poderá entrar novamente usando o código ou link da lista.",
+    botao: "Liberar entrada",
+  },
+};
 
 interface PropsDaTelaDeParticipantes {
   idDaSala: string;
@@ -31,6 +55,9 @@ export function TelaDeParticipantes({
 }: PropsDaTelaDeParticipantes) {
   const { consulta, tentarNovamente } = useParticipantesDaSala(idDaSala);
   const participantes = consulta.tipo === "carregada" ? consulta.participantes : [];
+  const podeGerenciar = estaOnline && Boolean(idDaPessoaAtual && idDaPessoaAtual === idDoDonoDaSala);
+  const gestao = useGestaoDeParticipantes(idDaSala, podeGerenciar);
+  const confirmacao = gestao.pedido ? CONFIRMACOES[gestao.pedido.acao] : null;
 
   return (
     <>
@@ -38,6 +65,9 @@ export function TelaDeParticipantes({
       <main className={estilos.conteudo}>
         <h2 className="text-lg font-semibold">Quem tem acesso a esta lista</h2>
         <p className="text-sm text-muted-foreground">Pessoas vinculadas à sala {idDaSala}.</p>
+        <p className="text-sm text-muted-foreground">
+          Dono e contribuidores podem editar itens, fechar o mês e registrar notas. O dono gerencia o acesso e pode excluir o histórico ou a lista.
+        </p>
         {idDaPessoaAtual && estaOnline && <PainelDeIdentidade uid={idDaPessoaAtual} apelidoInicial={apelidoInicial} />}
         {!estaOnline ? (
           <p role="status" className="text-sm text-muted-foreground">Conecte-se para consultar os participantes.</p>
@@ -64,13 +94,64 @@ export function TelaDeParticipantes({
                       <span className="ml-2 text-xs font-normal text-muted-foreground">Você</span>
                     )}
                   </div>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{papel}</span>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{papel}</span>
+                    {podeGerenciar && participante.id !== idDaPessoaAtual && (
+                      <>
+                        <button type="button" className={estilos.acao}
+                          onClick={() => gestao.selecionar({ acao: "transferir", participante })}>Transferir propriedade</button>
+                        <button type="button" className={`${estilos.acao} text-destructive`}
+                          onClick={() => gestao.selecionar({ acao: "remover", participante })}>Remover acesso</button>
+                      </>
+                    )}
+                  </div>
                 </li>
               );
             })}
           </ul>
         )}
+        {podeGerenciar && gestao.falhaNaConsulta && (
+          <p className="text-sm text-muted-foreground">Não foi possível consultar os acessos removidos. Abra a tela novamente para tentar.</p>
+        )}
+        {podeGerenciar && gestao.bloqueados.length > 0 && (
+          <section aria-label="Acessos removidos" className="space-y-2">
+            <h2 className="text-base font-semibold">Acessos removidos</h2>
+            <ul className="divide-y rounded-xl border border-border bg-card px-4">
+              {gestao.bloqueados.map((participante) => (
+                <li key={participante.id} className={estilos.participante}>
+                  <span className="min-w-0 break-words"><NomeDoParticipante {...participante} /></span>
+                  <button type="button" className={estilos.acao}
+                    onClick={() => gestao.selecionar({ acao: "liberar", participante })}>Liberar entrada</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
+      <AlertDialog open={Boolean(confirmacao && podeGerenciar)} onOpenChange={(aberto) => {
+        if (!aberto) gestao.selecionar(null);
+      }}>
+        {confirmacao && gestao.pedido && (
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirmacao.titulo}</AlertDialogTitle>
+              <AlertDialogDescription>
+                <span className="mb-2 block font-medium"><NomeDoParticipante {...gestao.pedido.participante} /></span>
+                {confirmacao.descricao}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {gestao.mensagem && <p role="alert" className="text-sm text-destructive">{gestao.mensagem}</p>}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={gestao.ocupado}>Cancelar</AlertDialogCancel>
+              <button type="button" disabled={gestao.ocupado}
+                className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
+                onClick={() => void gestao.confirmar()}>
+                {gestao.ocupado ? "Salvando…" : confirmacao.botao}
+              </button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
     </>
   );
 }

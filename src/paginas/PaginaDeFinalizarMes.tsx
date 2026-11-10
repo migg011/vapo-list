@@ -216,7 +216,7 @@ export default function PaginaDeFinalizarMes() {
         {/* Histórico dos Meses Anteriores - Usando componente TelaDeHistorico */}
         <TelaDeHistorico
           history={list.historico}
-          onRemoveRecord={list.removerRegistroDoHistorico}
+          onRemoveRecord={list.ehDono ? list.removerRegistroDoHistorico : undefined}
         />
 
         {/* Ações de Fechamento */}

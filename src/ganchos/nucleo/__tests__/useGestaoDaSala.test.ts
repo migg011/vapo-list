@@ -161,6 +161,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
     const recusado = Object.assign(new Error('O participante não pode ser editado'), { code: 'permission-denied' });
     mockSetDoc.mockRejectedValueOnce(recusado);
     mockGetDoc
+      .mockResolvedValueOnce(makeSnapshot(false))
       .mockResolvedValueOnce(makeSnapshot(true, { uid: 'user-2', name: 'Bia', joinedAt: 1 }))
       .mockResolvedValueOnce(makeSnapshot(true, { status: 'active' }))
       .mockResolvedValueOnce(makeSnapshot(true, { status: 'active' }));
@@ -170,7 +171,7 @@ describe("useGestaoDaSala — entrarNaSala (entrada determinística)", () => {
       await expect(result.current.entrarNaSala('ABCD-EFGH')).resolves.toBe('ABCD-EFGH');
     });
 
-    expect(mockGetDoc.mock.calls[0][0]._path).toEqual(['salas', 'ABCD-EFGH', 'participantes', 'user-2']);
+    expect(mockGetDoc.mock.calls[1][0]._path).toEqual(['salas', 'ABCD-EFGH', 'participantes', 'user-2']);
     expect(mockDeleteDoc).not.toHaveBeenCalled();
     expect(result.current.idDaSala).toBe('ABCD-EFGH');
   });

@@ -6,7 +6,7 @@ import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes'
 
 interface PropsDaTelaDeHistorico {
   history: RegistroDoHistorico[];
-  onRemoveRecord: (id: string) => void;
+  onRemoveRecord?: (id: string) => void;
 }
 
 export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTelaDeHistorico) {
@@ -108,7 +108,7 @@ export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTela
                       </span>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between">
+                    {onRemoveRecord && <div className="mt-3 flex items-center justify-between">
                       <button
                         type="button"
                         onClick={() => onRemoveRecord(rec.id)}
@@ -116,7 +116,7 @@ export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTela
                       >
                         Remover registro
                       </button>
-                    </div>
+                    </div>}
                   </article>
                 </li>
               ))}

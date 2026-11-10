@@ -509,7 +509,7 @@ export default function AplicacaoDeCompras() {
             (data) => state.modals.clearAfterFinalize.setData(data),
             monthKey,
           )}
-          onRemoveRecord={handlers.handleRemoveHistoryRecord}
+          onRemoveRecord={list.ehDono ? handlers.handleRemoveHistoryRecord : undefined}
         >
           <PainelDeNotasFiscais
             key={list.idDaSala}

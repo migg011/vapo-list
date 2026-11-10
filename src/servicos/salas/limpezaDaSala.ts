@@ -1,9 +1,9 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
-import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES } from "@/servicos/persistencia/caminhos";
+import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES, SUBCOLECAO_BLOQUEIOS } from "@/servicos/persistencia/caminhos";
 import { LIMITE_DE_OPERACOES_POR_LOTE } from "@/servicos/persistencia/limites";
 
-const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES] as const;
+const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES, SUBCOLECAO_BLOQUEIOS] as const;
 
 async function excluirSubcolecaoEmLotes(
   idDaSala: string,
@@ -40,11 +40,15 @@ export function excluirSalaEmCascata(idDaSala: string): Promise<ResultadoDaExclu
   return (async () => {
     try {
       if (!db) throw new Error('Firestore não inicializado');
+      const sala = doc(db, COLECAO_SALAS, idDaSala);
+      const encerramento = writeBatch(db);
+      encerramento.update(sala, { status: "deleted" });
+      await encerramento.commit();
       for (const nomeDaSubcolecao of SUBCOLECOES) {
         await excluirSubcolecaoEmLotes(idDaSala, nomeDaSubcolecao);
       }
 
-      await deleteDoc(doc(db, COLECAO_SALAS, idDaSala));
+      await deleteDoc(sala);
       return { sucesso: true };
     } catch (err) {
       const mensagem = err instanceof Error ? err.message : "Erro desconhecido ao excluir sala";

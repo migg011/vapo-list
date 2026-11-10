@@ -139,6 +139,74 @@ afterAll(async () => {
   await ambiente.cleanup();
 });
 
+async function prepararSalaParaGestao(sala: string, comVinculoDoDono = true): Promise<void> {
+  await ambiente.withSecurityRulesDisabled(async (contexto) => {
+    const banco = contexto.firestore();
+    await setDoc(doc(banco, "salas", sala), { ownerId: "dono-gestao", ownerName: "Ana", status: "active" });
+    if (comVinculoDoDono) await setDoc(doc(banco, "salas", sala, "participantes", "dono-gestao"), { nome: "Ana" });
+    await setDoc(doc(banco, "salas", sala, "participantes", "membro-gestao"), { nome: "Bruno" });
+  });
+}
+
+describe("gestão de papéis e acesso da sala", () => {
+  it("reserva transferência ao dono, exige um contribuidor ativo e conserva o vínculo do antigo dono", async () => {
+    const sala = "GESTAO-A";
+    await prepararSalaParaGestao(sala, false);
+    const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const salaDoDono = doc(dono, "salas", sala);
+    const destino = { idDoDono: "membro-gestao", nomeDoDono: "Bruno" };
+    await assertFails(updateDoc(doc(membro, "salas", sala), destino));
+    await assertFails(updateDoc(salaDoDono, { idDoDono: "estranho", nomeDoDono: "Outra pessoa" }));
+    await assertFails(updateDoc(salaDoDono, destino));
+    const lote = writeBatch(dono);
+    lote.set(doc(dono, "salas", sala, "participantes", "dono-gestao"), { nome: "Ana" });
+    lote.update(salaDoDono, destino);
+    await assertSucceeds(lote.commit());
+    await assertSucceeds(getDoc(salaDoDono));
+    await assertFails(deleteDoc(salaDoDono));
+    await assertFails(deleteDoc(doc(membro, "salas", sala, "participantes", "membro-gestao")));
+  });
+
+  it("impede reentrada e leitura do histórico até o dono liberar o acesso", async () => {
+    const sala = "GESTAO-B";
+    await prepararSalaParaGestao(sala);
+    const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const bloqueio = doc(dono, "salas", sala, "bloqueios", "membro-gestao");
+    const vinculo = doc(membro, "salas", sala, "participantes", "membro-gestao");
+    const mes = doc(membro, "salas", sala, "historico", "2026-11");
+    await assertSucceeds(setDoc(mes, { gastoTotal: 5 }));
+    await assertFails(deleteDoc(mes));
+    await assertFails(getDocs(collection(membro, "salas", sala, "bloqueios")));
+    await assertFails(deleteDoc(doc(dono, "salas", sala, "participantes", "membro-gestao")));
+    const lote = writeBatch(dono);
+    lote.set(bloqueio, { nome: "Bruno", bloqueadoEm: serverTimestamp() });
+    lote.delete(doc(dono, "salas", sala, "participantes", "membro-gestao"));
+    await assertSucceeds(lote.commit());
+    await assertFails(getDoc(mes));
+    await assertFails(setDoc(vinculo, { nome: "Bruno" }));
+    await assertFails(deleteDoc(doc(membro, "salas", sala, "bloqueios", "membro-gestao")));
+    await assertSucceeds(deleteDoc(bloqueio));
+    await assertSucceeds(setDoc(vinculo, { nome: "Bruno" }));
+    await assertSucceeds(getDoc(mes));
+  });
+
+  it("não deixa remover e transferir a propriedade ao mesmo membro em operações concorrentes", async () => {
+    const sala = "GESTAO-C";
+    await prepararSalaParaGestao(sala);
+    const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+    const remocao = writeBatch(dono);
+    remocao.set(doc(dono, "salas", sala, "bloqueios", "membro-gestao"), { nome: "Bruno", bloqueadoEm: serverTimestamp() });
+    remocao.delete(doc(dono, "salas", sala, "participantes", "membro-gestao"));
+    const resultados = await Promise.allSettled([
+      remocao.commit(),
+      updateDoc(doc(dono, "salas", sala), { idDoDono: "membro-gestao", nomeDoDono: "Bruno" }),
+    ]);
+    expect(resultados.map((resultado) => resultado.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+});
+
 describe("rules da janela de migracao", () => {
   it("aceita o item no schema novo", async () => {
     await ambiente.withSecurityRulesDisabled(async (ctx) => {

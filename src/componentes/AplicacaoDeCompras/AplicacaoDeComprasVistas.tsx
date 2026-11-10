@@ -12,7 +12,7 @@ interface PropsDaAplicacaoDeComprasFinalizacao {
   onMenuClick: () => void;
   onCartClick: () => void;
   onFinalizeMonth: (monthKey?: string) => void;
-  onRemoveRecord: (id: string) => void;
+  onRemoveRecord?: (id: string) => void;
   children?: React.ReactNode;
 }
 

@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/componentes/ui/alert";
 import { Button } from "@/componentes/ui/button";
 import { Badge } from "@/componentes/ui/badge";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
+import { ErroDeAcessoRemovido } from "@/servicos/erros/erros";
 import {
   ehCodigoDeSalaValido,
   normalizarCodigoDeSala,
@@ -22,7 +23,7 @@ type EstadoDeEntradaNaSala = "carregandoFirebase" | "carregando" | "sucesso" | "
  * Estrutura de erro com detalhes
  */
 interface ErroDeEntradaNaSala {
-  code: "invalid_id" | "room_not_found" | "network_error" | "unknown" | "firebase_not_ready";
+  code: "invalid_id" | "room_not_found" | "network_error" | "unknown" | "firebase_not_ready" | "acesso_removido";
   message: string;
   details?: string;
 }
@@ -126,6 +127,12 @@ export function PaginaDeEntradaNaSala() {
     } catch (err) {
       // Ignora se foi cancelado (desmonte)
       if (controller.signal.aborted) return;
+
+      if (err instanceof ErroDeAcessoRemovido) {
+        setError({ code: "acesso_removido", message: "Acesso removido", details: err.message });
+        setState("erro");
+        return;
+      }
 
       // Processa erro
       if (err instanceof Error) {

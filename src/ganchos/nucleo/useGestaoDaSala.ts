@@ -2,14 +2,14 @@ import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { useCallback, useEffect, useState } from "react";
 import { doc, setDoc, getDoc, deleteDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
 import { db, auth } from "@/biblioteca/firebase";
-import { COLECAO_SALAS, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
+import { COLECAO_SALAS, segmentosDoBloqueio, segmentosDoParticipante } from "@/servicos/persistencia/caminhos";
 import { armazenamento } from "@/utilitarios/armazenamento";
 import {
   ehCodigoDeSalaValido,
   gerarCodigoDeSala,
   normalizarCodigoDeSala,
 } from "@/servicos/salas/codigoDaSala";
-import { ErroDeValidacao } from "@/servicos/erros/erros";
+import { ErroDeAcessoRemovido, ErroDeValidacao } from "@/servicos/erros/erros";
 
 interface UseRoomManagementOptions {
   onError?: (error: string) => void;
@@ -125,8 +125,15 @@ export function useGestaoDaSala(
         // As regras proíbem editar participantes. Reentrar não pode tentar
         // sobrescrever o vínculo existente nem atualizar sua data de entrada.
         if (!(erro instanceof Error) || !('code' in erro) || erro.code !== 'permission-denied') throw erro;
-        const vinculoExistente = await getDoc(participante);
-        if (!vinculoExistente.exists()) throw erro;
+        const bloqueio = await getDoc(doc(db, ...segmentosDoBloqueio(codigoDaSala, idDoUsuario)));
+        if (bloqueio.exists()) throw new ErroDeAcessoRemovido();
+        try {
+          const vinculoExistente = await getDoc(participante);
+          if (!vinculoExistente.exists()) throw new ErroDeValidacao("Sala não encontrada.");
+        } catch (falha) {
+          if (!(falha instanceof Error) || !("code" in falha) || falha.code !== "permission-denied") throw falha;
+          throw new ErroDeValidacao("Sala não encontrada.", falha);
+        }
       }
     }
 
