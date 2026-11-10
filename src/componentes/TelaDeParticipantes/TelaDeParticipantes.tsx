@@ -1,5 +1,8 @@
 import CabecalhoSecundario from "@/componentes/CabecalhoSecundario/CabecalhoSecundario";
 import { useParticipantesDaSala } from "@/ganchos/modelos/useParticipantesDaSala";
+import { useIdentidade } from "@/ganchos/modelos/useIdentidade";
+import { PainelDeIdentidade } from "@/componentes/PainelDeIdentidade/PainelDeIdentidade";
+import type { ParticipanteDaSala } from "@/servicos/persistencia/participantesDaSala";
 import estilos from "./TelaDeParticipantes.module.css";
 
 interface PropsDaTelaDeParticipantes {
@@ -7,12 +10,24 @@ interface PropsDaTelaDeParticipantes {
   idDaPessoaAtual: string | null;
   idDoDonoDaSala: string | null;
   estaOnline: boolean;
+  apelidoInicial?: string;
   aoAbrirMenu: () => void;
   aoVoltarParaLista: () => void;
 }
 
+function NomeDoParticipante({ id, nome }: ParticipanteDaSala) {
+  const consulta = useIdentidade(id);
+  const identidade = consulta.tipo === "carregada" ? consulta.identidade : null;
+  return (
+    <>
+      {identidade?.apelido ?? nome}
+      {identidade && <span className="block break-all text-xs font-normal text-muted-foreground">@{identidade.nomeFixo}</span>}
+    </>
+  );
+}
+
 export function TelaDeParticipantes({
-  idDaSala, idDaPessoaAtual, idDoDonoDaSala, estaOnline, aoAbrirMenu, aoVoltarParaLista,
+  idDaSala, idDaPessoaAtual, idDoDonoDaSala, estaOnline, apelidoInicial = "", aoAbrirMenu, aoVoltarParaLista,
 }: PropsDaTelaDeParticipantes) {
   const { consulta, tentarNovamente } = useParticipantesDaSala(idDaSala);
   const participantes = consulta.tipo === "carregada" ? consulta.participantes : [];
@@ -23,6 +38,7 @@ export function TelaDeParticipantes({
       <main className={estilos.conteudo}>
         <h2 className="text-lg font-semibold">Quem tem acesso a esta lista</h2>
         <p className="text-sm text-muted-foreground">Pessoas vinculadas à sala {idDaSala}.</p>
+        {idDaPessoaAtual && estaOnline && <PainelDeIdentidade uid={idDaPessoaAtual} apelidoInicial={apelidoInicial} />}
         {!estaOnline ? (
           <p role="status" className="text-sm text-muted-foreground">Conecte-se para consultar os participantes.</p>
         ) : consulta.tipo === "falha" ? (
@@ -43,7 +59,7 @@ export function TelaDeParticipantes({
               return (
                 <li key={participante.id} className={estilos.participante}>
                   <div className="min-w-0 break-words font-medium">
-                    {participante.nome}
+                    <NomeDoParticipante {...participante} />
                     {participante.id === idDaPessoaAtual && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">Você</span>
                     )}

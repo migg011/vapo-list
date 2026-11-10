@@ -26,6 +26,10 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  serverTimestamp,
+  Timestamp,
+  updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -68,6 +72,67 @@ beforeAll(async () => {
     },
   });
   await criarSala();
+});
+
+function reservarIdentidade(uid: string, nomeFixo: string): Promise<void> {
+  const banco = ambiente.authenticatedContext(uid).firestore();
+  const lote = writeBatch(banco);
+  lote.set(doc(banco, "identidades", uid), { nomeFixo, apelido: "Apelido", apelidoAlteradoEm: serverTimestamp() });
+  lote.set(doc(banco, "nomesFixos", nomeFixo), { uid });
+  return lote.commit();
+}
+
+describe("identidade dos participantes", () => {
+  it("reserva o mesmo @nome para apenas uma pessoa e deixa a outra tentar de novo", async () => {
+    const pessoas = ["reserva-a", "reserva-b"];
+    const resultados = await Promise.allSettled(pessoas.map((uid) => reservarIdentidade(uid, "mesmo_nome")));
+    expect(resultados.map((resultado) => resultado.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const indice = resultados.findIndex((resultado) => resultado.status === "rejected");
+    await assertSucceeds(reservarIdentidade(pessoas[indice], "outro_nome"));
+  });
+
+  it("impede nome fora do padrão, reserva isolada, troca de nome e exclusão pelo cliente", async () => {
+    const uid = "nome-permanente";
+    const banco = ambiente.authenticatedContext(uid).firestore();
+    const perfil = doc(banco, "identidades", uid);
+    await assertFails(reservarIdentidade(uid, "Maiusculo"));
+    await assertFails(setDoc(doc(banco, "nomesFixos", "sem_perfil"), { uid }));
+    await assertFails(setDoc(perfil, { nomeFixo: "sem_reserva", apelido: "Ana", apelidoAlteradoEm: serverTimestamp() }));
+    await assertSucceeds(reservarIdentidade(uid, "permanente"));
+    await assertFails(reservarIdentidade(uid, "outra_reserva"));
+    await assertFails(updateDoc(perfil, { nomeFixo: "novo", apelidoAlteradoEm: serverTimestamp() }));
+    await assertFails(deleteDoc(perfil));
+    await assertFails(deleteDoc(doc(banco, "nomesFixos", "permanente")));
+  });
+
+  it("autoriza leitura pontual de exibição e impede listar perfis, ler reservas ou editar outro perfil", async () => {
+    const uid = "perfil-visivel";
+    await assertSucceeds(reservarIdentidade(uid, "visivel"));
+    const banco = ambiente.authenticatedContext("outra-pessoa").firestore();
+    await assertSucceeds(getDoc(doc(banco, "identidades", uid)));
+    await assertFails(getDocs(collection(banco, "identidades")));
+    await assertFails(getDoc(doc(banco, "nomesFixos", "visivel")));
+    await assertFails(updateDoc(doc(banco, "identidades", uid), { apelido: "Outro", apelidoAlteradoEm: serverTimestamp() }));
+    await assertFails(getDoc(doc(ambiente.unauthenticatedContext().firestore(), "identidades", uid)));
+  });
+
+  it("usa a hora do servidor, permite trocar após sete dias e reinicia o prazo", async () => {
+    const uid = "prazo-apelido";
+    await assertSucceeds(reservarIdentidade(uid, "prazo_apelido"));
+    const banco = ambiente.authenticatedContext(uid).firestore();
+    const perfil = doc(banco, "identidades", uid);
+    await assertFails(updateDoc(perfil, { apelido: "Novo", apelidoAlteradoEm: serverTimestamp() }));
+    await ambiente.withSecurityRulesDisabled(async (contexto) => {
+      await updateDoc(doc(contexto.firestore(), "identidades", uid), {
+        apelidoAlteradoEm: Timestamp.fromMillis(Date.now() - 7 * 24 * 60 * 60 * 1000 - 60_000),
+      });
+    });
+    await assertFails(updateDoc(perfil, { apelido: "Novo", apelidoAlteradoEm: Timestamp.fromMillis(0) }));
+    await assertFails(updateDoc(perfil, { apelido: " <texto>", apelidoAlteradoEm: serverTimestamp() }));
+    await assertFails(updateDoc(perfil, { apelido: "Apelido", apelidoAlteradoEm: serverTimestamp() }));
+    await assertSucceeds(updateDoc(perfil, { apelido: "Novo", apelidoAlteradoEm: serverTimestamp() }));
+    await assertFails(updateDoc(perfil, { apelido: "Outro", apelidoAlteradoEm: serverTimestamp() }));
+  });
 });
 
 afterAll(async () => {

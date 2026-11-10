@@ -518,6 +518,7 @@ export default function AplicacaoDeCompras() {
           idDaPessoaAtual={list.idDoDono}
           idDoDonoDaSala={list.idDoDonoDaSala}
           estaOnline={list.estaOnline}
+          apelidoInicial={list.nomeDeExibicao ?? ''}
           aoAbrirMenu={() => state.sidebar.setOpen(true)}
           aoVoltarParaLista={() => state.views.set('list')}
         />

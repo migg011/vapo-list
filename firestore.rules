@@ -247,6 +247,34 @@ service cloud.firestore {
       }
     }
 
+    function identidadeValida(dados) {
+      return dados.keys().hasOnly(['nomeFixo', 'apelido', 'apelidoAlteradoEm']) &&
+        dados.nomeFixo is string && dados.nomeFixo.matches('^[a-z][a-z0-9_]{2,23}$') &&
+        dados.apelido is string && dados.apelido.size() >= 1 && dados.apelido.size() <= 32 &&
+        dados.apelido.matches('^([^ <>\\t\\r\\n]|[^ <>\\t\\r\\n][^<>\\t\\r\\n]*[^ <>\\t\\r\\n])$') &&
+        dados.apelidoAlteradoEm == request.time;
+    }
+
+    match /identidades/{usuarioId} {
+      // Só campos de exibição, por ID exato. O índice de salas continua privado.
+      allow get: if isAuthenticated();
+      allow create: if isAuthenticated() && request.auth.uid == usuarioId &&
+        identidadeValida(request.resource.data) &&
+        getAfter(/databases/$(database)/documents/nomesFixos/$(request.resource.data.nomeFixo)).data.uid == usuarioId;
+      allow update: if isAuthenticated() && request.auth.uid == usuarioId &&
+        identidadeValida(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['apelido', 'apelidoAlteradoEm']) &&
+        request.resource.data.apelido != resource.data.apelido &&
+        request.time >= resource.data.apelidoAlteradoEm + duration.value(7, 'd');
+    }
+
+    match /nomesFixos/{nome} {
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasOnly(['uid']) &&
+        request.resource.data.uid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/identidades/$(request.auth.uid)).data.nomeFixo == nome;
+    }
+
     // --- PERFIL PRIVADO DO USUÁRIO ---
     // O índice de salas é metainformação do dono. Ninguém além dele lê ou
     // escreve este caminho — nem os participantes das salas que ele possui.

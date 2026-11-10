@@ -121,6 +121,12 @@ export const segmentosDasSalasDoPerfil = (
   SUBCOLECAO_DE_SALAS_DO_PERFIL,
 ];
 
+export const segmentosDaIdentidade = (uid: string): [string, string] =>
+  ["identidades", montarSegmento(uid, "segmentosDaIdentidade")];
+
+export const segmentosDoNomeFixo = (nomeFixo: string): [string, string] =>
+  ["nomesFixos", montarSegmento(nomeFixo, "segmentosDoNomeFixo")];
+
 export const segmentosDaSalaDoPerfil = (
   usuarioId: string | null | undefined,
   salaId: string | null | undefined,

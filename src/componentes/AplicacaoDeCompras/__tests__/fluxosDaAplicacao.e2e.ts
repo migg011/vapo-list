@@ -46,6 +46,44 @@ async function abrirParticipantes(pagina: Pagina): Promise<void> {
   await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
 }
 
+testar('reserva nome fixo após confirmação e mostra o apelido e o prazo em Participantes', async ({ page: pagina, browser: navegador }) => {
+  testar.setTimeout(60_000);
+  await iniciar(pagina, 'Ana');
+  const codigo = await lerCodigo(pagina);
+  const contexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    const convidado = await contexto.newPage();
+    await iniciar(convidado, 'Bruno');
+    await convidado.goto(`/join/${codigo}`);
+    await abrirParticipantes(convidado);
+    const linha = convidado.getByRole('listitem').filter({ hasText: 'Dono da lista' });
+    await esperar(linha).toContainText('Ana');
+
+    await abrirParticipantes(pagina);
+    await pagina.getByText('Meu perfil', { exact: true }).click();
+    const confirmar = pagina.getByRole('checkbox', { name: /Confirmo que/ });
+    const reservar = pagina.getByRole('button', { name: 'Reservar nome fixo', exact: true });
+    await pagina.getByRole('textbox', { name: 'Nome fixo', exact: true }).fill('@Ana_Compras');
+    await pagina.getByRole('textbox', { name: 'Apelido', exact: true }).fill('Aninha');
+    await esperar(reservar).toBeDisabled();
+    await confirmar.check();
+    await reservar.click();
+    await esperar(pagina.getByText(/Próxima troca em/)).toBeVisible();
+    await esperar(pagina.getByRole('textbox', { name: 'Apelido', exact: true })).toBeDisabled();
+    await esperar(pagina.getByRole('textbox', { name: 'Nome fixo', exact: true })).toHaveCount(0);
+    await esperar(linha).toContainText('Aninha');
+    await esperar(linha).toContainText('@ana_compras');
+
+    await pagina.reload();
+    await abrirParticipantes(pagina);
+    await pagina.getByText('Meu perfil', { exact: true }).click();
+    await esperar(pagina.getByRole('textbox', { name: 'Apelido', exact: true })).toHaveValue('Aninha');
+    await esperar(pagina.getByText(/Próxima troca em/)).toBeVisible();
+  } finally {
+    await contexto.close();
+  }
+});
+
 testar('lista participantes ao vivo e isola os vínculos ao trocar de sala', async ({ page: pagina, browser: navegador }) => {
   await iniciar(pagina, 'Ana');
   const primeiraSala = await lerCodigo(pagina);
