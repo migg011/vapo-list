@@ -23,6 +23,7 @@
     "test:fluxos": "playwright test"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.3.1",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-dialog": "^1.1.14",
     "@radix-ui/react-popover": "^1.1.14",
@@ -35,6 +36,7 @@
     "clsx": "^2.1.1",
     "firebase": "^12.12.1",
     "firebase-admin": "^14.5.0",
+    "google-auth-library": "^11.3.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.7",
     "jsqr": "^1.4.0",

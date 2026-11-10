@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
+import type { App } from "firebase-admin/app";
 import { getAppCheck } from "firebase-admin/app-check";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
 import { jsonError, readJsonBody } from "./_utils.js";
+import { usarFirebaseDaTransferencia } from "./_firebaseDaTransferencia.js";
 import { ErroNaTransferencia, lerPedido, processarTransferencia } from "./_transferenciasDePerfil.js";
 
 function usaEmuladoresLocais(): boolean {
@@ -11,24 +11,6 @@ function usaEmuladoresLocais(): boolean {
     process.env.GCLOUD_PROJECT === "demo-vapolist" &&
     process.env.FIREBASE_AUTH_EMULATOR_HOST === "127.0.0.1:9099" &&
     process.env.FIRESTORE_EMULATOR_HOST === "127.0.0.1:8080";
-}
-
-function obterAplicativo(emuladores: boolean): App {
-  const nome = "transferencia-vapolist";
-  const existente = getApps().find((aplicativo) => aplicativo.name === nome);
-  if (existente) return existente;
-  if (emuladores) return initializeApp({ projectId: "demo-vapolist" }, nome);
-  const credencial = process.env.FIREBASE_ADMIN_CREDENTIALS;
-  if (!credencial || process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST) {
-    throw new ErroNaTransferencia(503, "A transferência por código está indisponível neste ambiente.");
-  }
-  try {
-    const dados: unknown = JSON.parse(credencial);
-    if (!dados || typeof dados !== "object") throw new Error("Credencial inválida.");
-    return initializeApp({ credential: cert(dados) }, nome);
-  } catch {
-    throw new ErroNaTransferencia(503, "A transferência por código está indisponível neste ambiente.");
-  }
 }
 
 async function autenticar(req: IncomingMessage, aplicativo: App, emuladores: boolean): Promise<DecodedIdToken> {
@@ -59,13 +41,14 @@ export default async function transferirPerfil(req: IncomingMessage, res: Server
     });
     const pedido = lerPedido(corpo);
     const emuladores = usaEmuladoresLocais();
-    const aplicativo = obterAplicativo(emuladores);
-    const pessoa = await autenticar(req, aplicativo, emuladores);
-    const resultado = await processarTransferencia({
-      banco: getFirestore(aplicativo),
-      pessoa: { uid: pessoa.uid, anonima: pessoa.firebase.sign_in_provider === "anonymous" },
-      emitirToken: (uid) => getAuth(aplicativo).createCustomToken(uid),
-    }, pedido);
+    const resultado = await usarFirebaseDaTransferencia(emuladores, req.headers["x-vercel-oidc-token"], async ({ aplicativo, banco }) => {
+      const pessoa = await autenticar(req, aplicativo, emuladores);
+      return processarTransferencia({
+        banco,
+        pessoa: { uid: pessoa.uid, anonima: pessoa.firebase.sign_in_provider === "anonymous" },
+        emitirToken: (uid) => getAuth(aplicativo).createCustomToken(uid),
+      }, pedido);
+    });
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.end(JSON.stringify(resultado));
   } catch (erro) {
