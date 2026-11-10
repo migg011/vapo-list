@@ -1,9 +1,12 @@
+import { REGEX_DE_HOST_DA_SEFAZ } from "./hostDaSefaz";
+
 export function normalizarUrlDaNfce(raw: string): string {
-  const trimmed = raw.trim();
-  if (/^http:\/\//i.test(trimmed)) {
-    return "https://" + trimmed.slice(7);
+  const ajustada = raw.trim();
+  if (/^http:\/\//i.test(ajustada)) {
+    return "https://" + ajustada.slice(7);
   }
-  return trimmed;
+  const host = ajustada.split(/[/?#]/, 1)[0];
+  return REGEX_DE_HOST_DA_SEFAZ.test(host) ? `https://${ajustada}` : ajustada;
 }
 
 export function converterNumeroBrasileiro(raw: string): number | null {
@@ -76,10 +79,9 @@ export function acumularPorNome(
       mapa.set(chave, entry);
       continue;
     }
-    // Acumula: incremento da quantidade + soma dos totais das linhas
-    const lineTotal = item.qty * (item.price ?? 0);
+    const totalDaLinha = item.totalPrice ?? item.qty * (item.price ?? 0);
     existing.qty += item.qty;
-    existing.totalPrice = (existing.totalPrice ?? 0) + lineTotal;
+    existing.totalPrice = (existing.totalPrice ?? 0) + totalDaLinha;
   }
   return Array.from(mapa.values());
 }

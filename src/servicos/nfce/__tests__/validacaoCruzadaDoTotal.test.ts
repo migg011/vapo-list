@@ -49,6 +49,24 @@ function linha(nome: string, vlUnit: string, vlTotal: string): string {
 }
 
 describe("validação cruzada: soma dos itens × total da nota", () => {
+  it("preserva os totais da SEFAZ ao agrupar linhas do mesmo produto", () => {
+    const html = notaComTotalForaDaTabela(
+      linha("ARROZ 5KG", "10,00", "10,00") +
+      linha("ARROZ 5KG", "10,00", "8,50"),
+      "VALOR TOTAL R$ 18,50",
+    );
+
+    const avisos = capturarAvisosDeWarn(() => {
+      const resultado = analisarItensDaNfce(html);
+      expect(resultado.items).toEqual([
+        expect.objectContaining({ name: "ARROZ 5KG", qty: 2, totalPrice: 18.5 }),
+      ]);
+      expect(resultado.totalValue).toBe(18.5);
+    });
+
+    expect(avisos.find((texto) => texto.includes("[ParserDeNfce]"))).toBeUndefined();
+  });
+
   it("mantém o preço real dos itens quando a soma diverge do total (desconto/acréscimo)", () => {
     let totalDaNota: number | undefined;
     const html = notaComTotalForaDaTabela(

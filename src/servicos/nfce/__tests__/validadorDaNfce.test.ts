@@ -75,6 +75,15 @@ describe("validarQrCodeDaNfce", () => {
     expect(validarQrCodeDaNfce(`ftp://sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`).valid).toBe(false);
   });
 
+  it.each([
+    "sistemas.sefaz.am.gov.br.exemplo.com",
+    "sistemas.sefaz.am.gov.br@exemplo.com",
+    "evil.sefaz.am.gov.br",
+    "127.0.0.1",
+  ])("recusa a entrada sem protocolo para o endereço %s", (host) => {
+    expect(validarQrCodeDaNfce(`${host}/nfceweb/consultarNFCe.jsp?p=${AM_CHAVE}`).valid).toBe(false);
+  });
+
   it("rejeita o protocolo javascript:", () => {
     expect(validarQrCodeDaNfce("javascript:alert(1)").valid).toBe(false);
   });

@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useScannerDeNfce } from "@/ganchos/ui/useScannerDeNfce";
-import { renderizarQuadroDeNfce, URL_DA_NFCE_DE_TESTE } from "./quadroDeNfceDoAmazonas";
+import {
+  QR_DA_NFCE_SEM_PROTOCOLO,
+  renderizarQuadroDeNfce,
+  URL_DA_NFCE_DE_TESTE,
+} from "./quadroDeNfceDoAmazonas";
 
 interface TrackDeTeste {
   stop: ReturnType<typeof vi.fn>;
@@ -67,6 +71,20 @@ function prepararQuadroDeCamera(): CanvasDeTeste {
   return { desenharQuadro, lerQuadro };
 }
 
+function renderizarUltimoQuadro(
+  desenharQuadro: CanvasDeTeste["desenharQuadro"],
+  formato?: Parameters<typeof renderizarQuadroDeNfce>[2],
+): ImagemDoQuadro {
+  const desenho = desenharQuadro.mock.lastCall;
+  if (!desenho) throw new Error("A câmera deve desenhar um quadro antes da leitura");
+  const [, esquerda, topo, larguraDaOrigem, alturaDaOrigem, , , largura, altura] = desenho;
+  return renderizarQuadroDeNfce(
+    { esquerda, topo, largura: larguraDaOrigem, altura: alturaDaOrigem },
+    { largura, altura },
+    formato,
+  );
+}
+
 beforeEach(() => {
   resolverDaCamera = null;
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
@@ -120,12 +138,13 @@ describe("useScannerDeNfce", () => {
     const { desenharQuadro } = prepararQuadroDeCamera();
     const { result } = renderHook(() => useScannerDeNfce());
     await act(async () => { await result.current.start(); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
 
     const video = result.current.videoRef.current;
     expect(desenharQuadro).toHaveBeenNthCalledWith(1, video, 0, 0, 1280, 720, 0, 0, 480, 270);
     expect(desenharQuadro).toHaveBeenNthCalledWith(2, video, 400, 120, 480, 480, 0, 0, 480, 480);
-    expect(desenharQuadro).toHaveBeenNthCalledWith(3, video, 0, 0, 1280, 720, 0, 0, 480, 270);
+    expect(desenharQuadro).toHaveBeenNthCalledWith(3, video, 400, 120, 480, 480, 0, 0, 384, 384);
+    expect(desenharQuadro).toHaveBeenNthCalledWith(5, video, 0, 0, 1280, 720, 0, 0, 480, 270);
     expect(result.current.state).toBe("scanning");
   });
 
@@ -134,15 +153,7 @@ describe("useScannerDeNfce", () => {
     vi.useFakeTimers();
     vi.stubGlobal("BarcodeDetector", undefined);
     const { desenharQuadro, lerQuadro } = prepararQuadroDeCamera();
-    lerQuadro.mockImplementation(() => {
-      const desenho = desenharQuadro.mock.lastCall;
-      if (!desenho) throw new Error("A câmera deve desenhar um quadro antes da leitura");
-      const [, esquerda, topo, larguraDaOrigem, alturaDaOrigem, , , largura, altura] = desenho;
-      return renderizarQuadroDeNfce(
-        { esquerda, topo, largura: larguraDaOrigem, altura: alturaDaOrigem },
-        { largura, altura },
-      );
-    });
+    lerQuadro.mockImplementation(() => renderizarUltimoQuadro(desenharQuadro));
     const receberNota = vi.fn();
     window.addEventListener("nfce-scanned", receberNota);
 
@@ -158,6 +169,71 @@ describe("useScannerDeNfce", () => {
 
       expect(receberNota).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         detail: expect.objectContaining({ state: "AM", url: URL_DA_NFCE_DE_TESTE }),
+      }));
+      expect(result.current.state).toBe("decoding");
+    } finally {
+      window.removeEventListener("nfce-scanned", receberNota);
+    }
+  });
+
+  it("lê um QR com pouco contraste dentro da moldura em um vídeo recortado pela prévia", async () => {
+    instalarStubDeCamera();
+    vi.useFakeTimers();
+    vi.stubGlobal("BarcodeDetector", undefined);
+    vi.spyOn(HTMLVideoElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 480, height: 360 } as DOMRect);
+    const moldura = document.createElement("div");
+    vi.spyOn(moldura, "getBoundingClientRect").mockReturnValue({ width: 300, height: 300 } as DOMRect);
+    const { desenharQuadro, lerQuadro } = prepararQuadroDeCamera();
+    lerQuadro.mockImplementation(() => {
+      const quadro = renderizarUltimoQuadro(desenharQuadro);
+      for (let indice = 0; indice < quadro.data.length; indice += 4) {
+        const luminancia = quadro.data[indice] === 0 ? 140 : 151;
+        quadro.data.fill(luminancia, indice, indice + 3);
+      }
+      return quadro;
+    });
+    const receberNota = vi.fn();
+    window.addEventListener("nfce-scanned", receberNota);
+
+    try {
+      const { result } = renderHook(() => useScannerDeNfce({ current: moldura }));
+      await act(async () => { await result.current.start(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+
+      const video = result.current.videoRef.current;
+      expect(desenharQuadro).toHaveBeenNthCalledWith(2, video, 340, 60, 600, 600, 0, 0, 600, 600);
+      expect(receberNota).not.toHaveBeenCalled();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+
+      expect(receberNota).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        detail: expect.objectContaining({ state: "AM", url: URL_DA_NFCE_DE_TESTE }),
+      }));
+    } finally {
+      window.removeEventListener("nfce-scanned", receberNota);
+    }
+  });
+
+  it("lê um QR da SEFAZ-AM de lado e completa o HTTPS antes da consulta", async () => {
+    instalarStubDeCamera();
+    vi.useFakeTimers();
+    vi.stubGlobal("BarcodeDetector", undefined);
+    const { desenharQuadro, lerQuadro } = prepararQuadroDeCamera();
+    lerQuadro.mockImplementation(() => renderizarUltimoQuadro(desenharQuadro, "semProtocolo"));
+    const receberNota = vi.fn();
+    window.addEventListener("nfce-scanned", receberNota);
+
+    try {
+      const { result } = renderHook(() => useScannerDeNfce());
+      await act(async () => { await result.current.start(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+
+      expect(receberNota).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        detail: expect.objectContaining({
+          state: "AM",
+          raw: QR_DA_NFCE_SEM_PROTOCOLO,
+          url: `https://${QR_DA_NFCE_SEM_PROTOCOLO}`,
+        }),
       }));
       expect(result.current.state).toBe("decoding");
     } finally {

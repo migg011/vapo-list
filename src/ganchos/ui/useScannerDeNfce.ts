@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { realcarContrasteDoQr } from "@/servicos/nfce/contrasteDoQr";
 import { validarQrCodeDaNfce } from "@/servicos/nfce/validarNfce";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
@@ -25,6 +26,16 @@ export interface ResultadoDoScannerDeNfce {
 
 const FRAME_INTERVAL_MS = 120;
 const LADO_MAXIMO_DE_DECODIFICACAO = 480;
+const LADO_MAXIMO_DA_MOLDURA = 768;
+
+type TentativaDeLeitura = "inteiro" | "moldura" | "contraste" | "contrasteAproximado";
+
+const PROXIMA_TENTATIVA: Record<TentativaDeLeitura, TentativaDeLeitura> = {
+  inteiro: "moldura",
+  moldura: "contraste",
+  contraste: "contrasteAproximado",
+  contrasteAproximado: "inteiro",
+};
 
 interface QuadroDeDecodificacao {
   esquerda: number;
@@ -35,22 +46,49 @@ interface QuadroDeDecodificacao {
   altura: number;
 }
 
+function calcularRecorteDaMoldura(
+  video: HTMLVideoElement,
+  moldura: HTMLElement | null,
+  tentativa: TentativaDeLeitura,
+): QuadroDeDecodificacao {
+  const videoVisivel = video.getBoundingClientRect();
+  const guia = moldura?.getBoundingClientRect();
+  const ladoDoVideo = Math.min(video.videoWidth, video.videoHeight);
+  let ladoDaOrigem = Math.min(ladoDoVideo, LADO_MAXIMO_DE_DECODIFICACAO);
+
+  if (guia?.width && guia.height && videoVisivel.width && videoVisivel.height) {
+    // object-fit: cover recorta o vídeo renderizado antes de desenhar a moldura sobre ele.
+    const escalaDaPrevia = Math.max(
+      videoVisivel.width / video.videoWidth,
+      videoVisivel.height / video.videoHeight,
+    );
+    ladoDaOrigem = Math.min(ladoDoVideo, Math.min(guia.width, guia.height) / escalaDaPrevia);
+  }
+
+  const lado = tentativa === "moldura"
+    ? Math.max(1, Math.min(LADO_MAXIMO_DA_MOLDURA, Math.round(ladoDaOrigem)))
+    : tentativa === "contraste" ? 384 : 352;
+  if (tentativa === "contrasteAproximado") ladoDaOrigem *= 0.9;
+
+  return {
+    esquerda: (video.videoWidth - ladoDaOrigem) / 2,
+    topo: (video.videoHeight - ladoDaOrigem) / 2,
+    larguraDaOrigem: ladoDaOrigem,
+    alturaDaOrigem: ladoDaOrigem,
+    largura: lado,
+    altura: lado,
+  };
+}
+
 function calcularQuadroDeDecodificacao(
   video: HTMLVideoElement,
-  usarRecorteCentral: boolean
+  moldura: HTMLElement | null,
+  tentativa: TentativaDeLeitura,
 ): QuadroDeDecodificacao {
-  const { videoWidth: larguraDoVideo, videoHeight: alturaDoVideo } = video;
-  if (usarRecorteCentral) {
-    const lado = Math.min(larguraDoVideo, alturaDoVideo, LADO_MAXIMO_DE_DECODIFICACAO);
-    return {
-      esquerda: Math.floor((larguraDoVideo - lado) / 2),
-      topo: Math.floor((alturaDoVideo - lado) / 2),
-      larguraDaOrigem: lado,
-      alturaDaOrigem: lado,
-      largura: lado,
-      altura: lado,
-    };
+  if (tentativa !== "inteiro") {
+    return calcularRecorteDaMoldura(video, moldura, tentativa);
   }
+  const { videoWidth: larguraDoVideo, videoHeight: alturaDoVideo } = video;
   const escala = Math.min(
     1,
     LADO_MAXIMO_DE_DECODIFICACAO / Math.max(larguraDoVideo, alturaDoVideo)
@@ -65,7 +103,7 @@ function calcularQuadroDeDecodificacao(
   };
 }
 
-export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
+export function useScannerDeNfce(molduraRef?: React.RefObject<HTMLElement | null>): ResultadoDoScannerDeNfce {
   const [state, setState] = useState<EstadoDoScanner>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasTorch, setHasTorch] = useState(false);
@@ -137,7 +175,11 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
   }, [hasTorch, torchOn]);
 
   const decodeLoop = useCallback(
-    async (video: HTMLVideoElement, geracao: number, usarRecorteCentral = false): Promise<void> => {
+    async (
+      video: HTMLVideoElement,
+      geracao: number,
+      tentativa: TentativaDeLeitura = "inteiro",
+    ): Promise<void> => {
       if (
         !activeRef.current ||
         decodedRef.current ||
@@ -149,12 +191,12 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
       // O agendamento checa a geração nas duas pontas: uma moldura que
       // termina DEPOIS de stop/restart não pode religar o laço da sessão
       // antiga.
-      const agendaProximaMoldura = (proximoRecorte: boolean): void => {
+      const agendaProximaMoldura = (proximaTentativa: TentativaDeLeitura): void => {
         if (activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
           animFrameRef.current = requestAnimationFrame(() => {
             setTimeout(() => {
               if (activeRef.current && !decodedRef.current && geracaoRef.current === geracao) {
-                decodeLoop(video, geracao, proximoRecorte);
+                decodeLoop(video, geracao, proximaTentativa);
               }
             }, FRAME_INTERVAL_MS);
           });
@@ -167,7 +209,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         video.videoWidth === 0 ||
         video.videoHeight === 0
       ) {
-        agendaProximaMoldura(usarRecorteCentral);
+        agendaProximaMoldura(tentativa);
         return;
       }
 
@@ -184,7 +226,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
               mensagem: "Contexto 2D do canvas indisponível; a decodificação volta a ser tentada na próxima moldura.",
               chave: "contexto-do-canvas",
             });
-            agendaProximaMoldura(usarRecorteCentral);
+            agendaProximaMoldura(tentativa);
             return;
           }
           canvasRef.current = canvas;
@@ -194,7 +236,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
 
-        const quadro = calcularQuadroDeDecodificacao(video, usarRecorteCentral);
+        const quadro = calcularQuadroDeDecodificacao(video, molduraRef?.current ?? null, tentativa);
         if (canvas.width !== quadro.largura) canvas.width = quadro.largura;
         if (canvas.height !== quadro.altura) canvas.height = quadro.altura;
         ctx.drawImage(
@@ -222,7 +264,8 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
           }
         }
         const detector = detectorRef.current;
-        if (detector) {
+        const tentarComContraste = tentativa === "contraste" || tentativa === "contrasteAproximado";
+        if (detector && !tentarComContraste) {
           try {
             const barcodes = await detector.detect(canvas);
             for (const barcode of barcodes) {
@@ -245,6 +288,7 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         if (!rawData) {
           try {
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            if (tentarComContraste) realcarContrasteDoQr(imageData.data);
             const code = jsQR(imageData.data, imageData.width, imageData.height, {
               inversionAttempts: "dontInvert",
             });
@@ -286,10 +330,9 @@ export function useScannerDeNfce(): ResultadoDoScannerDeNfce {
         });
       }
 
-      // O recorte preserva os módulos de um QR pequeno; o quadro inteiro ainda encontra códigos fora do centro.
-      agendaProximaMoldura(!usarRecorteCentral);
+      agendaProximaMoldura(PROXIMA_TENTATIVA[tentativa]);
     },
-    [],
+    [molduraRef],
   );
 
   const start = useCallback(async () => {

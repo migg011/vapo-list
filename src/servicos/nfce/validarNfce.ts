@@ -1,4 +1,5 @@
 import type { ResultadoDaValidacaoDaNfce } from "./tipos";
+import { normalizarUrlDaNfce } from "./utilitarios";
 import {
   NOMES_DAS_UFS,
   UFS_DO_IBGE,
@@ -30,14 +31,11 @@ export function validarQrCodeDaNfce(rawData: string): ResultadoDaValidacaoDaNfce
     }
   }
 
-  let normalized = rawData.trim();
-  if (/^http:\/\//i.test(normalized)) {
-    normalized = "https://" + normalized.slice(7);
-  }
+  const urlNormalizada = normalizarUrlDaNfce(rawData);
 
   let url: URL;
   try {
-    url = new URL(normalized);
+    url = new URL(urlNormalizada);
   } catch {
     return { valid: false, error: "QR Code não contém uma URL válida" };
   }
@@ -115,7 +113,7 @@ export function validarQrCodeDaNfce(rawData: string): ResultadoDaValidacaoDaNfce
       accessKey,
       state,
       stateName: lookupStateName(state),
-      url: rawData,
+      url: urlNormalizada,
       raw: rawData,
     },
   };

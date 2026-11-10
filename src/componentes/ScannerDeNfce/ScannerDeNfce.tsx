@@ -42,7 +42,8 @@ export function ScannerDeNfce({
   onOpenChange,
   onScan,
 }: PropsDoScannerDeNfce) {
-  const { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop } = useScannerDeNfce();
+  const molduraRef = useRef<HTMLDivElement>(null);
+  const { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop } = useScannerDeNfce(molduraRef);
   const videoContainerRef = useRef<HTMLDivElement>(null);
   const [manualUrl, setManualUrl] = useState("");
   const [showManual, setShowManual] = useState(false);
@@ -153,7 +154,7 @@ export function ScannerDeNfce({
           {(state === "scanning" || state === "decoding") && (
             <>
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-56 h-56 border-2 border-white/60 rounded-lg shadow-lg" />
+                <div ref={molduraRef} className="w-56 h-56 border-2 border-white/60 rounded-lg shadow-lg" />
               </div>
               {hasTorch && (
                 <button
