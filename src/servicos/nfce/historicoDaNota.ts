@@ -1,4 +1,5 @@
 import { calcularSubtotalDoItem, montarRegistroDoMes } from "@/servicos/analises/calculos";
+import { obterListaUtilizada } from "@/servicos/analises/resumoDoMes";
 import type { Categoria, RegistroDoHistorico } from "@/tipos";
 import type { NotaPendente } from "./comprasPreservadas";
 
@@ -33,10 +34,12 @@ export function montarHistoricoComNota({
   const principal = Object.entries(categoryTotals)
     .filter(([, categoria]) => categoria.spent > 0)
     .sort(([, primeira], [, segunda]) => segunda.spent - primeira.spent)[0];
+  const listaUtilizada = anterior && obterListaUtilizada(anterior).length ? undefined : nota.listaUtilizada;
 
   return {
     ...anterior,
     ...compra,
+    ...(listaUtilizada?.length ? { listaUtilizada } : {}),
     items: [...(anterior?.items ?? []), ...compra.items],
     itemsCount: (anterior?.itemsCount ?? 0) + compra.itemsCount,
     totalSpent: somarMoeda(anterior?.totalSpent ?? 0, total),

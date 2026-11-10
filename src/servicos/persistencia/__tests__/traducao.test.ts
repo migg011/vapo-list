@@ -129,6 +129,7 @@ describe("traducao do schema persistido", () => {
     const dominio = {
       monthName: "abril de 2026",
       items: [{ id: "i1", name: "Leite", qty: 2, status: "bought", totalPrice: 11 }],
+      listaUtilizada: [{ id: "i2", name: "Arroz", qty: 1, status: "pending" }],
       categoryTotals: { laticinios: { name: "Laticínios", color: "#fff", spent: 11, projected: 11 } },
     };
 
@@ -137,10 +138,12 @@ describe("traducao do schema persistido", () => {
     expect(documento).toMatchObject({
       nomeDoMes: "abril de 2026",
       itens: [{ id: "i1", nome: "Leite", quantidade: 2, status: "comprado", precoTotal: 11 }],
+      listaUtilizada: [{ id: "i2", nome: "Arroz", quantidade: 1, status: "pendente" }],
       totaisPorCategoria: {
         laticinios: { nome: "Laticínios", cor: "#fff", gasto: 11, projetado: 11 },
       },
     });
+    expect(documentoParaODominio(caminho, documento)).toEqual(dominio);
   });
 
   it("lê os itens congelados do historico nos dois esquemas", () => {

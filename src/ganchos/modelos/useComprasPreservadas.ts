@@ -85,12 +85,15 @@ export function useComprasPreservadas({
       const { dados } = leitura;
       if (copia) guardarCopiaDaLista(chave, copia);
       const registro = historico.find((mes) => mes.notasFiscais?.some((nota) => nota.chaveDeAcesso === dados.accessKey));
-      const aguardando = lerComprasPreservadas(chave).notas.some((nota) => nota.chaveDeAcesso === dados.accessKey);
+      const aguardando = lerComprasPreservadas(chave).notas.find((nota) => nota.chaveDeAcesso === dados.accessKey);
       const resultado = !registro && !aguardando ? await buscarHtmlDaNfce(dados) : null;
       if (resultado && resultado.kind !== "success") {
         throw new ErroDeAplicacao(resultado.error ?? "A SEFAZ está indisponível no momento.");
       }
-      if (resultado) guardarNotaPendente(chave, prepararNotaPendente(resultado));
+      if (resultado) guardarNotaPendente(chave, prepararNotaPendente(resultado, copia));
+      if (!registro && aguardando && !aguardando.listaUtilizada && copia) {
+        guardarNotaPendente(chave, { ...aguardando, listaUtilizada: copia.itens });
+      }
       if (chaveAtual.current !== chave) return;
       showToast(registro ? `Nota já registrada em ${formatarMes(registro.id)}.`
         : aguardando ? "A nota já aguarda a escolha do mês."

@@ -47,6 +47,7 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
 
     const reaberta = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
     expect(reaberta.result.current.compras.notas).toHaveLength(1);
+    expect(reaberta.result.current.compras.notas[0].listaUtilizada).toMatchObject([{ name: "Arroz", qty: 2, status: "pending" }]);
     expect(reaberta.result.current.compras.copia).not.toBeNull();
     reaberta.rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
     expect(reaberta.result.current.compras).toEqual({ notas: [], copia: null });
@@ -80,5 +81,18 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
       idDaSala: "SALA-1", atuais: ITENS,
       copia: expect.objectContaining({ itens: [expect.objectContaining({ name: "Arroz", qty: 2 })] }),
     });
+  });
+
+  it("associa a lista a uma nota pendente sem consultar a SEFAZ de novo", async () => {
+    const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(false); });
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(true); });
+
+    expect(consultar).toHaveBeenCalledTimes(1);
+    expect(result.current.compras.notas).toMatchObject([{
+      chaveDeAcesso: CHAVE, listaUtilizada: [{ name: "Arroz" }],
+    }]);
   });
 });

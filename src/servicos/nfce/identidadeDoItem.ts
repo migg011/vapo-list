@@ -8,7 +8,11 @@
  * identidade persistida, amparada pela janela de migração (§9/§14).
  */
 export function gerarIdDeItemDaNfce(chaveDeAcesso: string, indiceDaLinha: number): string {
-  return `nfce-${chaveDeAcesso}-L${indiceDaLinha}`;
+  return `${gerarPrefixoDeItemDaNfce(chaveDeAcesso)}${indiceDaLinha}`;
+}
+
+export function gerarPrefixoDeItemDaNfce(chaveDeAcesso: string): string {
+  return `nfce-${chaveDeAcesso}-L`;
 }
 
 /** Pareia o id do item com a origem da escrita (rastreamento no documento). */

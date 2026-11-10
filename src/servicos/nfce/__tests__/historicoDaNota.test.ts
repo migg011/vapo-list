@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
 import { montarRegistroDoMes } from "@/servicos/analises/calculos";
+import { obterListaUtilizada } from "@/servicos/analises/resumoDoMes";
 import type { Categoria, Item } from "@/tipos";
 import { montarHistoricoComNota } from "../historicoDaNota";
+import { gerarIdDeItemDaNfce } from "../identidadeDoItem";
 
 const CATEGORIAS: Categoria[] = [{ id: "mercearia", name: "Mercearia", color: "blue" }];
 const COMPRADO: Item = {
@@ -23,4 +25,25 @@ it("acrescenta a nota ao mês escolhido e mantém o histórico e os valores ante
   expect(registro.notasFiscais).toMatchObject([{ quantidadeDeItens: 1, total: 6.75 }]);
   expect(anterior.items).toHaveLength(1);
   expect(anterior.totalSpent).toBe(10);
+});
+
+it("guarda a primeira lista planejada no mês sem somá-la aos gastos nem trocá-la em outra nota", () => {
+  const chaveDeAcesso = `13${"1".repeat(42)}`;
+  const itemDaNota = { ...COMPRADO, id: gerarIdDeItemDaNfce(chaveDeAcesso, 0) };
+  const listaUtilizada = [{ ...COMPRADO, name: "Feijão", status: "pending" as const }];
+  const dadosDoMes = { chaveDoMes: "2026-01", categorias: CATEGORIAS };
+  const nota = { chaveDeAcesso, itens: [itemDaNota], total: 10, listaUtilizada };
+  const primeiro = montarHistoricoComNota({ ...dadosDoMes, nota });
+  const segundo = montarHistoricoComNota({
+    ...dadosDoMes, anterior: primeiro,
+    nota: { ...nota, chaveDeAcesso: `13${"2".repeat(42)}`, listaUtilizada: [COMPRADO] },
+  });
+
+  expect(obterListaUtilizada(segundo)).toEqual(listaUtilizada);
+  expect(segundo.totalSpent).toBe(20);
+  expect(segundo.itemsCount).toBe(2);
+
+  const fechamento = montarRegistroDoMes({ ...dadosDoMes, itens: [COMPRADO] });
+  expect(obterListaUtilizada(montarHistoricoComNota({ ...dadosDoMes, nota, anterior: fechamento })))
+    .toEqual(fechamento.items);
 });

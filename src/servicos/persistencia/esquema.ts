@@ -219,6 +219,7 @@ export interface Subdocumento {
 export const SUBDOCUMENTOS: Record<string, Subdocumento[]> = {
   historico: [
     { chave: "items", mapa: CAMPOS_DO_ITEM_HISTORICO },
+    { chave: "listaUtilizada", mapa: CAMPOS_DO_ITEM_HISTORICO },
     { chave: "categoryTotals", mapa: CAMPOS_DO_TOTAL_DE_CATEGORIA, porChave: true },
   ],
 };

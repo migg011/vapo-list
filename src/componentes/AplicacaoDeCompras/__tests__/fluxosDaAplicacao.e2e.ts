@@ -128,6 +128,14 @@ testar('salvar mês grava histórico, mantém a lista por escolha e persiste ap�
   await abrirMenu(pagina);
   await pagina.getByRole('button', { name: 'Fechar Mês', exact: true }).click();
   await esperar(pagina.getByText('R$ 12,50', { exact: true }).first()).toBeVisible();
+  await pagina.getByRole('button', { name: /^\d{4}-\d{2}\b/ }).click();
+  const resumo = pagina.getByRole('dialog', { name: /Resumo do mês/ });
+  await resumo.locator('summary').filter({ hasText: 'Maior gasto · Arroz' }).click();
+  const comprados = resumo.getByRole('list', { name: /Itens comprados em/ });
+  await esperar(comprados.getByRole('listitem')).toContainText('Arroz');
+  await esperar(comprados.getByRole('listitem')).toContainText('R$ 12,50');
+  await esperar(resumo.getByRole('region', { name: 'Lista usada no mês' })).toContainText('Comprado');
+  await pagina.keyboard.press('Escape');
   await pagina.getByRole('button', { name: 'Finalizar Mês Atual', exact: true }).click();
   await pagina.getByRole('button', { name: /Mês Atual Fecha/ }).click();
   await esperar(pagina.getByRole('heading', { name: 'Mês já registrado', exact: true })).toBeVisible();
@@ -324,6 +332,12 @@ testar('registra a NFC-e em um mês anterior e permite reutilizar a lista planej
   await esperar(pagina.getByRole('heading', { name: 'Notas fiscais pendentes' })).toHaveCount(0);
   await pagina.getByRole('button', { name: new RegExp(String(mesEscolhido)) }).click();
   await esperar(pagina.getByRole('heading', { name: 'Notas fiscais registradas' })).toBeVisible();
+  const resumo = pagina.getByRole('dialog', { name: /Resumo do mês/ });
+  await resumo.locator('summary').filter({ hasText: /Maior gasto · Leite integral/i }).click();
+  await esperar(resumo.getByRole('list', { name: /Itens comprados em/ })).toContainText('R$ 12,00');
+  const listaDoMes = resumo.getByRole('region', { name: 'Lista usada no mês' });
+  await esperar(listaDoMes.getByRole('listitem')).toContainText('Arroz');
+  await esperar(listaDoMes.getByRole('listitem')).toContainText('Pendente');
   const download = pagina.waitForEvent('download');
   await pagina.getByRole('button', { name: 'Exportar PDF', exact: true }).click();
   esperar((await download).suggestedFilename()).toMatch(/\.pdf$/i);

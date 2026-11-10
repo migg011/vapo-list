@@ -1,12 +1,16 @@
 import { useMemo, memo, useState } from 'react';
-import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download } from 'lucide-react';
+import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download, ChevronDown } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { RegistroDoHistorico } from '@/tipos';
+import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
+import { STATUS_DO_ITEM } from '@/constantes/categorias';
+import type { ItemDoHistorico, RegistroDoHistorico } from '@/tipos';
+import { detalharGastosPorCategoria, obterListaUtilizada } from '@/servicos/analises/resumoDoMes';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/componentes/ui/dialog';
@@ -20,6 +24,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/componentes/ui/alert-dialog';
+import estilos from './ModalDeDetalheDoMes.module.css';
+
+const ROTULOS_DA_SITUACAO: Record<ItemDoHistorico['status'], string> = {
+  [STATUS_DO_ITEM.COMPRADO]: 'Comprado',
+  [STATUS_DO_ITEM.PENDENTE]: 'Pendente',
+  [STATUS_DO_ITEM.IGNORADO]: 'Ignorado',
+};
 
 interface PropsDoModalDeDetalheDoMes {
   open: boolean;
@@ -50,19 +61,8 @@ function MonthDetailModalComponent({
     }
   }
 
-  const categoryData = useMemo(() => {
-    if (!record?.categoryTotals) return [];
-
-    return Object.entries(record.categoryTotals)
-      .map(([id, cat]) => ({
-        id,
-        name: cat.name,
-        color: cat.color,
-        spent: cat.spent,
-        percentage: record.totalSpent > 0 ? (cat.spent / record.totalSpent) * 100 : 0,
-      }))
-      .sort((a, b) => b.spent - a.spent);
-  }, [record]);
+  const gastosPorCategoria = useMemo(() => record ? detalharGastosPorCategoria(record) : [], [record]);
+  const listaUtilizada = useMemo(() => record ? obterListaUtilizada(record) : [], [record]);
 
   const comparison = useMemo(() => {
     if (!previousRecord || !record) return null;
@@ -74,8 +74,6 @@ function MonthDetailModalComponent({
 
     return { diff, pctChange, direction: diff > 0 ? 'up' : diff < 0 ? 'down' : 'same' };
   }, [record, previousRecord]);
-
-  const topCategories = useMemo(() => categoryData.slice(0, 6), [categoryData]);
 
   const handleDelete = () => {
     if (record && onDeleteRecord) {
@@ -93,6 +91,7 @@ function MonthDetailModalComponent({
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-6 sm:p-7 [&>button:last-child]:hidden">
           <button
             onClick={() => onOpenChange(false)}
+            aria-label="Fechar resumo"
             className="absolute right-4 top-4 w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/40 hover:bg-emerald-200 dark:hover:bg-emerald-800/60 flex items-center justify-center transition-colors z-10"
           >
             <X className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
@@ -105,6 +104,7 @@ function MonthDetailModalComponent({
               </div>
               Resumo do mês de {record.monthName}
             </DialogTitle>
+            <DialogDescription className="sr-only">Gastos detalhados e lista de compras do mês.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-6 pt-6">
@@ -197,37 +197,75 @@ function MonthDetailModalComponent({
               </div>
             )}
 
-            {topCategories.length > 0 && (
-              <div className="space-y-4">
+            {gastosPorCategoria.length > 0 && (
+              <section className="space-y-4">
                 <h3 className="text-sm font-bold tracking-wide text-foreground">Gastos por categoria</h3>
                 <div className="space-y-2.5">
-                  {topCategories.map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="bg-card rounded-xl border border-border p-4 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="font-semibold text-foreground truncate min-w-0 text-sm">
-                          {cat.name}
-                        </span>
-                        <span className="font-extrabold text-foreground whitespace-nowrap tabular-nums text-sm">
-                          {formatarMoeda(cat.spent)}
-                        </span>
-                      </div>
-                      <div className="mt-3 h-2.5 bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.min(cat.percentage, 100)}%`,
-                            backgroundColor: cat.color,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                  {gastosPorCategoria.map((categoria) => {
+                    const principal = categoria.produtos[0];
+                    const proporcao = record.totalSpent > 0 ? categoria.gasto / record.totalSpent : 0;
+                    return (
+                      <details key={categoria.id} className="group rounded-xl border border-border bg-card shadow-sm">
+                        <summary className={`${estilos.resumoDaCategoria} cursor-pointer rounded-xl p-4 focus-visible:outline focus-visible:outline-ring`}>
+                          <div className="flex items-center gap-2 text-sm text-foreground">
+                            <span className="min-w-0 flex-1 break-words font-semibold">{categoria.nome}</span>
+                            <span className="shrink-0 font-bold tabular-nums">{formatarMoeda(categoria.gasto)}</span>
+                            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+                          </div>
+                          {principal && principal.gasto > 0 && (
+                            <p className="mt-1 break-words text-xs text-muted-foreground">
+                              Maior gasto · {principal.nome} · {formatarMoeda(principal.gasto)}
+                            </p>
+                          )}
+                          <div aria-hidden="true" className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full"
+                              style={{ width: `${Math.min(Math.max(proporcao, 0), 1) * 100}%`, backgroundColor: categoria.cor }}
+                            />
+                          </div>
+                        </summary>
+                        {categoria.produtos.length > 0 ? (
+                          <ol aria-label={`Itens comprados em ${categoria.nome}`} className="divide-y border-t border-border px-4 text-sm">
+                            {categoria.produtos.map((produto) => (
+                              <li key={produto.nome} className="flex justify-between gap-2 py-3">
+                                <div className="min-w-0 break-words">
+                                  <div className="font-medium">{produto.nome}</div>
+                                  <div className="text-xs text-muted-foreground">Qtd. {formatarQuantidade(produto.quantidade)}</div>
+                                </div>
+                                <span className="shrink-0 font-semibold tabular-nums">{formatarMoeda(produto.gasto)}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+                            Nenhum item comprado disponível para esta categoria.
+                          </p>
+                        )}
+                      </details>
+                    );
+                  })}
                 </div>
-              </div>
+              </section>
             )}
+
+            <section aria-label="Lista usada no mês" className="space-y-3">
+              <h3 className="text-sm font-bold text-foreground">Lista usada no mês</h3>
+              {listaUtilizada.length > 0 ? (
+                <ul className="divide-y rounded-xl border border-border bg-card px-4 text-sm">
+                  {listaUtilizada.map((item) => (
+                    <li key={item.id} className="flex items-start justify-between gap-2 py-3">
+                      <div className="min-w-0 break-words">
+                        <div className="font-medium">{item.name}</div>
+                        <div className="text-xs text-muted-foreground">Qtd. {formatarQuantidade(item.qty)}</div>
+                      </div>
+                      <span className="shrink-0 text-xs text-muted-foreground">{ROTULOS_DA_SITUACAO[item.status]}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Nenhuma lista de compras foi salva para este mês.</p>
+              )}
+            </section>
           </div>
 
           <div className="pt-5 mt-6 border-t border-border flex items-center justify-between">
@@ -284,10 +322,4 @@ function MonthDetailModalComponent({
   );
 }
 
-export const ModalDeDetalheDoMes = memo(MonthDetailModalComponent, (prevProps, nextProps) => {
-  return (
-    prevProps.open === nextProps.open &&
-    prevProps.record?.id === nextProps.record?.id &&
-    prevProps.previousRecord?.id === nextProps.previousRecord?.id
-  );
-});
+export const ModalDeDetalheDoMes = memo(MonthDetailModalComponent);

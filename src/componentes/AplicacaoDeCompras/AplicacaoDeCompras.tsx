@@ -391,6 +391,11 @@ export default function AplicacaoDeCompras() {
             />
             <span>Salvar uma cópia da lista atual para reutilizar depois neste navegador</span>
           </label>
+          {guardarCopia && (
+            <p className="text-sm text-muted-foreground">
+              Ao registrar a nota, a lista também ficará disponível no resumo do mês para os participantes da sala, caso o mês ainda não tenha uma lista salva.
+            </p>
+          )}
           {guardarCopia && comprasPreservadas.compras.copia && (
             <p className="text-sm text-muted-foreground">A nova cópia substitui a que está salva.</p>
           )}

@@ -128,6 +128,7 @@ export interface RegistroDoHistorico {
   itemsCount: number;
   /** Itens individuais congelados no momento do fechamento. */
   items: ItemDoHistorico[];
+  listaUtilizada?: ItemDoHistorico[];
   notasFiscais?: NotaFiscalDoHistorico[];
   /** Mapa categoryId -> total gasto/estimado na categoria naquele mês. */
   categoryTotals: Record<

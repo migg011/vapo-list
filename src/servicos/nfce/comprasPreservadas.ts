@@ -8,6 +8,7 @@ import type { ResultadoDaConsultaDaNfce } from "./tipos";
 export interface NotaPendente {
   chaveDeAcesso: string;
   itens: ItemDoHistorico[];
+  listaUtilizada?: ItemDoHistorico[];
   total?: number;
 }
 
@@ -72,10 +73,14 @@ export function copiarLista(itens: Item[]): CopiaDaLista {
   return { salvaEm: Date.now(), itens: itens.map(guardarCamposDoItem) };
 }
 
-export function prepararNotaPendente(consulta: Extract<ResultadoDaConsultaDaNfce, { kind: "success" }>): NotaPendente {
+export function prepararNotaPendente(
+  consulta: Extract<ResultadoDaConsultaDaNfce, { kind: "success" }>,
+  copia?: CopiaDaLista,
+): NotaPendente {
   return {
     chaveDeAcesso: consulta.accessKey,
     total: consulta.totalValue,
+    ...(copia ? { listaUtilizada: copia.itens } : {}),
     itens: consulta.items.map((item, indice) => guardarCamposDoItem({
       ...item,
       id: gerarIdDeItemDaNfce(consulta.accessKey, indice),

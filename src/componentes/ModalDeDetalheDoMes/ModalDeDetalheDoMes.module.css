@@ -1,0 +1,7 @@
+.resumoDaCategoria {
+  list-style: none;
+}
+
+.resumoDaCategoria::-webkit-details-marker {
+  display: none;
+}
