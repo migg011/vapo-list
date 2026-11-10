@@ -242,6 +242,23 @@ service cloud.firestore {
         allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }
 
+      match /presencas/{sessaoId} {
+        function sinalValido() {
+          let sinal = request.resource.data;
+          return isAuthenticated() && isExistingRoomMember(salaId) &&
+            salaAtiva(get(/databases/$(database)/documents/salas/$(salaId)).data) &&
+            sinal.keys().hasOnly(['uid', 'atualizadoEm', 'validoAte']) &&
+            sinal.uid == request.auth.uid &&
+            sinal.atualizadoEm == request.time &&
+            sinal.validoAte is timestamp &&
+            sinal.validoAte > request.time && sinal.validoAte <= request.time + duration.value(16, 's');
+        }
+
+        allow create: if sinalValido();
+        allow update: if sinalValido() && resource.data.uid == request.auth.uid;
+        allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      }
+
       // --- ITENS (nome novo: itens; nome antigo: items) ---
       match /itens/{itemId} {
         allow read: if isAuthenticated() && isExistingRoomMember(salaId);

@@ -46,6 +46,53 @@ async function abrirParticipantes(pagina: Pagina): Promise<void> {
   await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
 }
 
+testar('indica a lista em primeiro plano e retira o sinal ao ocultar, desfocar, navegar ou perder conexão', async ({ page: pagina, browser: navegador }) => {
+  testar.setTimeout(100_000);
+  await iniciar(pagina, 'Ana');
+  const codigo = await lerCodigo(pagina);
+  await abrirParticipantes(pagina);
+  const contexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    await contexto.addInitScript(() => {
+      let modo = 'visivel';
+      Object.defineProperty(document, 'visibilityState', { get: () => modo === 'oculta' ? 'hidden' : 'visible' });
+      Object.defineProperty(document, 'hasFocus', { value: () => modo !== 'sem-foco' });
+      window.addEventListener('simular-primeiro-plano', (evento) => {
+        modo = (evento as CustomEvent<string>).detail;
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event(modo === 'sem-foco' ? 'blur' : 'focus'));
+      });
+    });
+    const comprador = await contexto.newPage();
+    await iniciar(comprador, 'Bruno');
+    await comprador.goto(`/join/${codigo}`);
+    const bruno = pagina.getByRole('listitem').filter({ hasText: 'Bruno' });
+    const sinal = bruno.getByText('Com a lista aberta', { exact: true });
+    await esperar(sinal).toBeVisible();
+    await esperar(pagina.getByRole('listitem').filter({ hasText: 'Ana' })
+      .getByText('Com a lista aberta', { exact: true })).toHaveCount(0);
+
+    for (const modo of ['oculta', 'sem-foco']) {
+      await comprador.evaluate((valor) => window.dispatchEvent(new CustomEvent('simular-primeiro-plano', { detail: valor })), modo);
+      await esperar(sinal).toHaveCount(0);
+      await comprador.evaluate(() => window.dispatchEvent(new CustomEvent('simular-primeiro-plano', { detail: 'visivel' })));
+      await esperar(sinal).toBeVisible();
+    }
+
+    await comprador.getByRole('button', { name: 'Ver Gastos', exact: true }).click();
+    await esperar(sinal).toHaveCount(0);
+    await comprador.getByRole('button', { name: 'Retornar à lista principal', exact: true }).click();
+    await esperar(sinal).toBeVisible();
+
+    await contexto.setOffline(true);
+    await esperar(sinal).toHaveCount(0, { timeout: 18_000 });
+    await contexto.setOffline(false);
+    await esperar(sinal).toBeVisible({ timeout: 18_000 });
+  } finally {
+    await contexto.close();
+  }
+});
+
 testar('transfere a lista, bloqueia o convite do perfil removido e libera a entrada novamente', async ({ page: pagina, browser: navegador }) => {
   testar.setTimeout(100_000);
   await iniciar(pagina, 'Ana');

@@ -4,11 +4,11 @@ name: Firestore Rules
 # O filtro de arquivos vive em `on.paths` (não existe contexto github.changed_files).
 on:
   push:
-    branches: [main]
-    paths: ['firestore.rules']
+    branches: [main, 'codex/**']
+    paths: ['firestore.rules', '.github/workflows/firestore-rules.yml']
   pull_request:
     branches: [main]
-    paths: ['firestore.rules']
+    paths: ['firestore.rules', '.github/workflows/firestore-rules.yml']
 
 env:
   NODE_VERSION: '20'
@@ -30,9 +30,11 @@ jobs:
       - name: Install Firebase CLI
         run: npm i -g firebase-tools
 
-      - name: Load rules in emulator
-        # O emulator falha na inicialização se a sintaxe das regras estiver inválida.
-        run: firebase emulators:exec --only firestore --project demo-test "echo 'regras carregadas'"
+      - name: Instalar dependências do projeto
+        run: npm ci
+
+      - name: Testar regras no emulador
+        run: npm run validar:regras
 
   publicar:
     name: Deploy Firestore Rules
@@ -40,6 +42,9 @@ jobs:
     needs: [validar]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: production
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -53,5 +58,21 @@ jobs:
       - name: Install Firebase CLI
         run: npm i -g firebase-tools
 
+      - name: Verificar configuração de publicação
+        env:
+          PROVEDOR_DE_IDENTIDADE: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          CONTA_DE_PUBLICACAO: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$PROVEDOR_DE_IDENTIDADE" ] || [ -z "$CONTA_DE_PUBLICACAO" ]; then
+            echo "::error::Configure FIREBASE_WORKLOAD_IDENTITY_PROVIDER e FIREBASE_DEPLOY_SERVICE_ACCOUNT no ambiente production."
+            exit 1
+          fi
+
+      - name: Autenticar no Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
+
       - name: Deploy rules
-        run: firebase deploy --only firestore:rules --project=${{ secrets.FIREBASE_PROJECT_ID }} --token=${{ secrets.FIREBASE_TOKEN }}
+        run: firebase deploy --only firestore:rules --non-interactive

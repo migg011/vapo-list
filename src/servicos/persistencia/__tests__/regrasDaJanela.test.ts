@@ -148,6 +148,30 @@ async function prepararSalaParaGestao(sala: string, comVinculoDoDono = true): Pr
   });
 }
 
+it("limita os sinais de presença ao próprio perfil, à sala compartilhada e à validade curta", async () => {
+  const sala = "PRESENCA-A";
+  await prepararSalaParaGestao(sala);
+  const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+  const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+  const estranho = ambiente.authenticatedContext("estranho-presenca").firestore();
+  const sinal = doc(membro, "salas", sala, "presencas", "aba-1");
+  const dados = () => ({
+    uid: "membro-gestao",
+    atualizadoEm: serverTimestamp(),
+    validoAte: Timestamp.fromMillis(Date.now() + 12_000),
+  });
+  await assertFails(setDoc(sinal, { ...dados(), uid: "dono-gestao" }));
+  await assertFails(setDoc(sinal, { ...dados(), validoAte: Timestamp.fromMillis(Date.now() - 1000) }));
+  await assertFails(setDoc(sinal, { ...dados(), validoAte: Timestamp.fromMillis(Date.now() + 60_000) }));
+  await assertFails(setDoc(sinal, { ...dados(), atualizadoEm: Timestamp.fromMillis(0) }));
+  await assertSucceeds(setDoc(sinal, dados()));
+  await assertFails(setDoc(doc(dono, "salas", sala, "presencas", "aba-1"), { ...dados(), uid: "dono-gestao" }));
+  await assertSucceeds(getDocs(collection(dono, "salas", sala, "presencas")));
+  await assertFails(getDocs(collection(estranho, "salas", sala, "presencas")));
+  await assertFails(setDoc(doc(estranho, "salas", sala, "presencas", "outra-aba"), { ...dados(), uid: "estranho-presenca" }));
+  await assertSucceeds(deleteDoc(sinal));
+});
+
 describe("gestão de papéis e acesso da sala", () => {
   it("reserva transferência ao dono, exige um contribuidor ativo e conserva o vínculo do antigo dono", async () => {
     const sala = "GESTAO-A";

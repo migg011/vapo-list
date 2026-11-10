@@ -8,6 +8,7 @@ vi.mock("@/servicos/persistencia/participantesDaSala", () => ({ acompanharPartic
 vi.mock("@/utilitarios/registroDeDegradacao", () => ({ registrarDegradacao: vi.fn() }));
 vi.mock("@/ganchos/modelos/useIdentidade", () => ({ useIdentidade: () => ({ tipo: "carregada", identidade: null }) }));
 vi.mock("@/servicos/persistencia/gestaoDeParticipantes", () => ({ acompanharBloqueios: vi.fn(() => () => undefined) }));
+vi.mock("@/ganchos/modelos/usePresencasDaSala", () => ({ usePresencasDaSala: () => new Set(["atual"]) }));
 vi.mock("@/biblioteca/useAutenticacao", () => ({ useAutenticacao: () => ({ user: null }) }));
 
 const acompanhar = vi.mocked(acompanharParticipantesDaSala);
@@ -31,6 +32,8 @@ it("distingue homônimos pelo vínculo e oculta a consulta quando o aparelho est
   expect(within(linhas[0]).queryByText("Você")).not.toBeInTheDocument();
   expect(within(linhas[1]).getByText("Contribuidor")).toBeVisible();
   expect(within(linhas[1]).getByText("Você")).toBeVisible();
+  expect(within(linhas[1]).getByText("Com a lista aberta")).toBeVisible();
+  expect(within(linhas[0]).queryByText("Com a lista aberta")).not.toBeInTheDocument();
 
   tela.rerender(<TelaDeParticipantes {...PROPRIEDADES} estaOnline={false} />);
   expect(screen.getByRole("status")).toHaveTextContent("Conecte-se");
