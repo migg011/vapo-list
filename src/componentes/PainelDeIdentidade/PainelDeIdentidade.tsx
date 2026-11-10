@@ -5,6 +5,7 @@ import { ErroDeAplicacao } from "@/servicos/erros/erros";
 import { criarIdentidade, trocarApelido } from "@/servicos/persistencia/identidades";
 import { normalizarNomeFixo, type Identidade } from "@/servicos/salas/identidade";
 import { protegerPerfilComGoogle } from "@/servicos/salas/recuperacaoDoPerfil";
+import { TransferirPerfilParaOutroAparelho } from "@/componentes/TransferenciaDePerfil/TransferenciaDePerfil";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import estilos from "./PainelDeIdentidade.module.css";
 
@@ -153,6 +154,7 @@ export function PainelDeIdentidade(propriedades: PropsDoPainelDeIdentidade) {
           />
         )}
         <ProtecaoDoPerfil />
+        <TransferirPerfilParaOutroAparelho />
       </div>
     </details>
   );

@@ -45,6 +45,8 @@ import { enriquecerItemDoDicionario } from "@/servicos/semantico/gravacaoDeRetor
 import { carregarPreguizosamente } from "@/utilitarios/carregarPreguizosamente";
 import { useAutenticacao } from "@/biblioteca/useAutenticacao";
 import { useRecuperacaoDoPerfil } from "@/ganchos/modelos/useRecuperacaoDoPerfil";
+import { usePresencaNaLista } from "@/ganchos/ui/usePresencaNaLista";
+import { ReceberPerfilDeOutroAparelho } from "@/componentes/TransferenciaDePerfil/TransferenciaDePerfil";
 
 const ScannerDeNfce = carregarPreguizosamente(async () => {
   const modulo = await import('@/componentes/ScannerDeNfce/ScannerDeNfce');
@@ -67,7 +69,7 @@ class LazyModalBoundary extends Component<{ children: ReactNode; name: string },
 
 export default function AplicacaoDeCompras() {
   const { showToast } = useAvisoSuperior();
-  const { endSession, resetSession } = useIntegridadeDeSessao();
+  const { endSession, resetSession, session } = useIntegridadeDeSessao();
   const { user } = useAutenticacao();
   const state = useShoppingAppState();
   const avisarFalha = useCallback((mensagem: string) => showToast(mensagem, 'erro'), [showToast]);
@@ -94,6 +96,9 @@ export default function AplicacaoDeCompras() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [guardarCopia, definirGuardarCopia] = useState(false);
   const comprasPreservadas = useComprasPreservadas(list);
+  usePresencaNaLista(list.idDaSala, list.idDoDono, state.views.isList && session.status === "active" &&
+    !state.sidebar.open && !scannerOpen && !comprasPreservadas.leitura && !list.estaCarregando &&
+    list.estaOnline && Boolean(list.nomeDeExibicao));
 
   // Referencias estaveis para handleBulkImportItem: evita closure obsoleto
   const sharedListIdRef = useRef(list.idDaSala);
@@ -323,6 +328,7 @@ export default function AplicacaoDeCompras() {
           onClick={() => void recuperacao.recuperar()}>
           {recuperacao.recuperando ? "Recuperando perfil…" : "Recuperar perfil com Google"}
         </button>
+        <ReceberPerfilDeOutroAparelho recuperando={recuperacao.recuperando} aoConcluir={recuperacao.concluirPorCodigo} />
         {recuperacao.mensagem && <p role="status" className="text-sm">{recuperacao.mensagem}</p>}
       </div>
     );

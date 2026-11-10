@@ -16,6 +16,7 @@ export const SUBCOLECAO_ITENS = "items";
 export const SUBCOLECAO_HISTORICO = "historico";
 export const SUBCOLECAO_PARTICIPANTES = "participantes";
 export const SUBCOLECAO_BLOQUEIOS = "bloqueios";
+export const SUBCOLECAO_PRESENCAS = "presencas";
 export const COLECAO_MAPEAMENTOS_DE_PRODUTO = "product_mappings";
 export const COLECAO_DICIONARIO_SEMANTICO = "semanticDictionary";
 
@@ -117,6 +118,12 @@ export const segmentosDaColecaoDeBloqueios = (idDaSala: string): [string, string
 
 export const segmentosDoBloqueio = (idDaSala: string, uid: string): [string, string, string, string] =>
   [...segmentosDaColecaoDeBloqueios(idDaSala), montarSegmento(uid, "segmentosDoBloqueio")];
+
+export const segmentosDaColecaoDePresencas = (idDaSala: string): [string, string, string] =>
+  segmentosDaSubcolecao(idDaSala, SUBCOLECAO_PRESENCAS);
+
+export const segmentosDaPresenca = (idDaSala: string, idDaSessao: string): [string, string, string, string] =>
+  [...segmentosDaColecaoDePresencas(idDaSala), montarSegmento(idDaSessao, "segmentosDaPresenca")];
 
 /* ---------- índice privado de salas (perfil do usuário) ---------- */
 

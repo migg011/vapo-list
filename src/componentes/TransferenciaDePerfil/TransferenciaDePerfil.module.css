@@ -1,0 +1,38 @@
+.painel {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.painel > * + * {
+  margin-top: 0.625rem;
+}
+
+.campo, .botao {
+  border: 1px solid hsl(var(--input));
+  border-radius: 0.375rem;
+  padding: 0.4rem 0.65rem;
+}
+
+.campo {
+  display: block;
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+  background: hsl(var(--background));
+}
+
+.botao {
+  font-size: 0.875rem;
+}
+
+.botao:disabled {
+  opacity: 0.5;
+}
+
+.codigo {
+  display: block;
+  font-family: monospace;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

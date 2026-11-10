@@ -1,7 +1,7 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, connectFirestoreEmulator, Firestore } from "firebase/firestore";
 import { getAuth, connectAuthEmulator, Auth } from "firebase/auth";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from "firebase/app-check";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 const ENV_FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -44,6 +44,7 @@ export const firebaseEstaConfigurado = validacaoDoFirebase.valid;
 let aplicativo: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
+let appCheck: AppCheck | null = null;
 
 // Initialize eagerly at module level
 if (firebaseEstaConfigurado && typeof window !== "undefined") {
@@ -59,7 +60,7 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
     // Desenvolvimento: não inicializar — App Check exige chave real ou token registrado
     try {
       if (!USAR_EMULADORES && ENV_RECAPTCHA_SITE_KEY && ENV_RECAPTCHA_SITE_KEY.trim() !== "") {
-        initializeAppCheck(aplicativo, {
+        appCheck = initializeAppCheck(aplicativo, {
           provider: new ReCaptchaEnterpriseProvider(ENV_RECAPTCHA_SITE_KEY),
           isTokenAutoRefreshEnabled: true,
         });
@@ -123,7 +124,7 @@ if (firebaseEstaConfigurado && typeof window !== "undefined") {
   }
 }
 
-export { db, auth };
+export { db, auth, appCheck };
 
 export function obterFirestore(): Firestore {
   if (!db) throw new Error("Firestore não inicializado. Verifique a configuração do Firebase.");

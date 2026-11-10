@@ -46,6 +46,101 @@ async function abrirParticipantes(pagina: Pagina): Promise<void> {
   await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
 }
 
+testar('transfere por código entre aparelhos após confirmação e preserva o dono da lista', async ({ page: origem, browser: navegador }) => {
+  testar.setTimeout(90_000);
+  await iniciar(origem, 'Ana');
+  const sala = await lerCodigo(origem);
+  await adicionarItem(origem, 'Arroz');
+  await esperar(origem.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  await abrirParticipantes(origem);
+  await origem.getByText('Meu perfil', { exact: true }).click();
+  await origem.getByRole('textbox', { name: 'Nome fixo', exact: true }).fill('ana_transferencia');
+  await origem.getByRole('textbox', { name: 'Apelido', exact: true }).fill('Aninha');
+  await origem.getByRole('checkbox', { name: /Confirmo que/ }).check();
+  await origem.getByRole('button', { name: 'Reservar nome fixo', exact: true }).click();
+  await esperar(origem.getByText(/Próxima troca em/)).toBeVisible();
+  await origem.getByText('Transferir perfil para outro aparelho', { exact: true }).click();
+  await origem.getByRole('button', { name: 'Gerar código', exact: true }).click();
+  const codigo = await origem.getByLabel('Código de transferência', { exact: true }).innerText();
+
+  const novoContexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    const novo = await novoContexto.newPage();
+    await novo.goto('/');
+    await novo.getByText('Receber perfil por código', { exact: true }).click();
+    await novo.getByRole('textbox', { name: 'Código do aparelho antigo', exact: true }).fill(codigo);
+    await novo.getByRole('button', { name: 'Solicitar transferência', exact: true }).click();
+    const prova = await novo.getByLabel('Número no novo aparelho', { exact: true }).innerText();
+    await novo.getByRole('button', { name: 'Concluir transferência', exact: true }).click();
+    await esperar(novo.getByText(/Confirme o número no aparelho antigo/)).toBeVisible();
+
+    const confirmar = origem.getByRole('textbox', { name: 'Número mostrado no novo aparelho', exact: true });
+    await confirmar.fill(prova === '000000' ? '111111' : '000000');
+    await origem.getByRole('button', { name: 'Autorizar novo aparelho', exact: true }).click();
+    await esperar(origem.getByText(/O número não confere/)).toBeVisible();
+    await confirmar.fill(prova);
+    await origem.getByRole('button', { name: 'Autorizar novo aparelho', exact: true }).click();
+    await esperar(origem.getByText(/Conclua a transferência no novo aparelho/)).toBeVisible();
+    await novo.getByRole('button', { name: 'Concluir transferência', exact: true }).click();
+    await novo.getByRole('button', { name: sala, exact: true }).click();
+    await esperar(novo.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await abrirParticipantes(novo);
+    const pessoa = novo.getByRole('listitem').filter({ hasText: '@ana_transferencia' });
+    await esperar(pessoa).toContainText('Aninha');
+    await esperar(pessoa).toContainText('Você');
+    await esperar(pessoa).toContainText('Dono da lista');
+  } finally {
+    await novoContexto.close();
+  }
+});
+
+testar('indica a lista em primeiro plano e retira o sinal ao ocultar, desfocar, navegar ou perder conexão', async ({ page: pagina, browser: navegador }) => {
+  testar.setTimeout(100_000);
+  await iniciar(pagina, 'Ana');
+  const codigo = await lerCodigo(pagina);
+  await abrirParticipantes(pagina);
+  const contexto = await navegador.newContext({ baseURL: 'http://127.0.0.1:8081' });
+  try {
+    await contexto.addInitScript(() => {
+      let modo = 'visivel';
+      Object.defineProperty(document, 'visibilityState', { get: () => modo === 'oculta' ? 'hidden' : 'visible' });
+      Object.defineProperty(document, 'hasFocus', { value: () => modo !== 'sem-foco' });
+      window.addEventListener('simular-primeiro-plano', (evento) => {
+        modo = (evento as CustomEvent<string>).detail;
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event(modo === 'sem-foco' ? 'blur' : 'focus'));
+      });
+    });
+    const comprador = await contexto.newPage();
+    await iniciar(comprador, 'Bruno');
+    await comprador.goto(`/join/${codigo}`);
+    const bruno = pagina.getByRole('listitem').filter({ hasText: 'Bruno' });
+    const sinal = bruno.getByText('Com a lista aberta', { exact: true });
+    await esperar(sinal).toBeVisible();
+    await esperar(pagina.getByRole('listitem').filter({ hasText: 'Ana' })
+      .getByText('Com a lista aberta', { exact: true })).toHaveCount(0);
+
+    for (const modo of ['oculta', 'sem-foco']) {
+      await comprador.evaluate((valor) => window.dispatchEvent(new CustomEvent('simular-primeiro-plano', { detail: valor })), modo);
+      await esperar(sinal).toHaveCount(0);
+      await comprador.evaluate(() => window.dispatchEvent(new CustomEvent('simular-primeiro-plano', { detail: 'visivel' })));
+      await esperar(sinal).toBeVisible();
+    }
+
+    await comprador.getByRole('button', { name: 'Ver Gastos', exact: true }).click();
+    await esperar(sinal).toHaveCount(0);
+    await comprador.getByRole('button', { name: 'Retornar à lista principal', exact: true }).click();
+    await esperar(sinal).toBeVisible();
+
+    await contexto.setOffline(true);
+    await esperar(sinal).toHaveCount(0, { timeout: 18_000 });
+    await contexto.setOffline(false);
+    await esperar(sinal).toBeVisible({ timeout: 18_000 });
+  } finally {
+    await contexto.close();
+  }
+});
+
 testar('transfere a lista, bloqueia o convite do perfil removido e libera a entrada novamente', async ({ page: pagina, browser: navegador }) => {
   testar.setTimeout(100_000);
   await iniciar(pagina, 'Ana');

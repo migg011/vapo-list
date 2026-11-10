@@ -2,6 +2,7 @@ import CabecalhoSecundario from "@/componentes/CabecalhoSecundario/CabecalhoSecu
 import { useParticipantesDaSala } from "@/ganchos/modelos/useParticipantesDaSala";
 import { useIdentidade } from "@/ganchos/modelos/useIdentidade";
 import { useGestaoDeParticipantes } from "@/ganchos/modelos/useGestaoDeParticipantes";
+import { usePresencasDaSala } from "@/ganchos/modelos/usePresencasDaSala";
 import { PainelDeIdentidade } from "@/componentes/PainelDeIdentidade/PainelDeIdentidade";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -55,6 +56,7 @@ export function TelaDeParticipantes({
 }: PropsDaTelaDeParticipantes) {
   const { consulta, tentarNovamente } = useParticipantesDaSala(idDaSala);
   const participantes = consulta.tipo === "carregada" ? consulta.participantes : [];
+  const presentes = usePresencasDaSala(idDaSala, estaOnline);
   const podeGerenciar = estaOnline && Boolean(idDaPessoaAtual && idDaPessoaAtual === idDoDonoDaSala);
   const gestao = useGestaoDeParticipantes(idDaSala, podeGerenciar);
   const confirmacao = gestao.pedido ? CONFIRMACOES[gestao.pedido.acao] : null;
@@ -96,6 +98,11 @@ export function TelaDeParticipantes({
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{papel}</span>
+                    {presentes.has(participante.id) && (
+                      <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                        Com a lista aberta
+                      </span>
+                    )}
                     {podeGerenciar && participante.id !== idDaPessoaAtual && (
                       <>
                         <button type="button" className={estilos.acao}
