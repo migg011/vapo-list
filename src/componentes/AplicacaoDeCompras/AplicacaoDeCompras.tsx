@@ -370,8 +370,8 @@ export default function AplicacaoDeCompras() {
         onExportPDF={handlers.handleExportPDF}
         listId={list.idDaSala ?? undefined}
         onCopyCode={handlers.handleCopyCode}
-        onDeleteList={() => setDeleteDialogOpen(true)}
-        onLeaveList={() => setLeaveDialogOpen(true)}
+        onDeleteList={() => list.estaCarregando || list.erroDeSincronizacao ? list.fecharSala() : setDeleteDialogOpen(true)}
+        onLeaveList={() => list.estaCarregando || list.erroDeSincronizacao ? list.fecharSala() : setLeaveDialogOpen(true)}
         ehDono={list.ehDono}
         ownerName={list.nomeDoDonoDaSala}
         onResetItems={() => state.modals.reset.setOpen(true)}
@@ -382,6 +382,16 @@ export default function AplicacaoDeCompras() {
         onRenomearSala={list.renomearSala}
         onAbrirDialogoNovaSala={handleAbrirDialogoNovaSala}
       />
+
+      {list.erroDeSincronizacao && (
+        <div role="alert" className={styles.avisoDeSincronizacao}>
+          <p>{list.erroDeSincronizacao}</p>
+          <div className={styles.acoesDeSincronizacao}>
+            <button type="button" onClick={list.tentarNovamenteSincronizacao}>Tentar novamente</button>
+            <button type="button" onClick={list.fecharSala}>Voltar às minhas listas</button>
+          </div>
+        </div>
+      )}
 
       <DialogoCriarOuEntrarNaSala
         aberto={dialogoNovaSalaAberto}

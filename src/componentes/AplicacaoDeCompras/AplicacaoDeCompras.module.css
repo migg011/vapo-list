@@ -7,6 +7,21 @@
   padding-bottom: max(24px, env(safe-area-inset-bottom));
 }
 
+.avisoDeSincronizacao {
+  margin: 16px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+}
+
+.acoesDeSincronizacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  text-decoration: underline;
+}
+
 /* Main content area for list view */
 .main {
   padding: 8px 8px 0;

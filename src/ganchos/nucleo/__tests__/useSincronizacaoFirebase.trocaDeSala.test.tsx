@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, act, cleanup } from "@testing-library/react";
 import { useSincronizacaoFirebase } from "../useSincronizacaoFirebase";
 import type { Item } from "@/tipos";
@@ -92,6 +92,8 @@ interface EstadoObservado {
   estaCarregando: boolean;
   idDoDonoDaSala: string | null;
   nomeDoDonoDaSala: string | null;
+  erroDeSincronizacao: string | null;
+  tentarNovamenteSincronizacao: () => void;
 }
 
 let estado: EstadoObservado | null = null;
@@ -104,6 +106,8 @@ function Harness({ sala, onSessionEnd }: { sala: string | null; onSessionEnd?: (
     estaCarregando: sync.estaCarregando,
     idDoDonoDaSala: sync.idDoDonoDaSala,
     nomeDoDonoDaSala: sync.nomeDoDonoDaSala,
+    erroDeSincronizacao: sync.erroDeSincronizacao,
+    tentarNovamenteSincronizacao: sync.tentarNovamenteSincronizacao,
   };
   return null;
 }
@@ -116,9 +120,47 @@ beforeEach(() => {
   estado = null;
 });
 
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
 /* ────────────────────────── Tests ────────────────────────── */
 
 describe("useSincronizacaoFirebase — troca de sala", () => {
+  it("avisa quando a conexão fica pendente e permite tentar novamente sem aceitar respostas antigas", () => {
+    vi.useFakeTimers();
+    const aoEncerrar = vi.fn();
+    render(<Harness sala="room-1" onSessionEnd={aoEncerrar} />);
+    const respostaAntiga = listeners.get("salas/room-1");
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(estado?.erroDeSincronizacao).toMatch(/demorando/);
+    expect(estado?.estaPronto).toBe(false);
+    expect(aoEncerrar).not.toHaveBeenCalled();
+    act(() => estado?.tentarNovamenteSincronizacao());
+    expect(estado?.erroDeSincronizacao).toBeNull();
+    act(() => respostaAntiga?.({
+      exists: () => true, data: () => SALA,
+      metadata: { fromCache: false, hasPendingWrites: false },
+    }));
+    expect(estado?.estaPronto).toBe(false);
+    emitSala("room-1");
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(estado?.estaPronto).toBe(true);
+    expect(estado?.erroDeSincronizacao).toBeNull();
+  });
+
+  it("cancela o aviso pendente ao fechar a sala", () => {
+    vi.useFakeTimers();
+    const tela = render(<Harness sala="room-1" />);
+    act(() => vi.advanceTimersByTime(10_000));
+    tela.rerender(<Harness sala={null} />);
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(estado?.estaCarregando).toBe(false);
+    expect(estado?.erroDeSincronizacao).toBeNull();
+    expect(listeners.size).toBe(0);
+  });
+
   it.each(["", "/items", "/historico"])("encerra a sessão ao perder permissão em salas/room-1%s", (suffix) => {
     const onSessionEnd = vi.fn();
     render(<Harness sala="room-1" onSessionEnd={onSessionEnd} />);

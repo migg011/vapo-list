@@ -12,6 +12,8 @@ const { syncState, roomMgmt, indice, mocks, capturado } = vi.hoisted(() => ({
     historico: [] as RegistroDoHistorico[],
     estaPronto: true,
     estaCarregando: false,
+    erroDeSincronizacao: null as string | null,
+    tentarNovamenteSincronizacao: vi.fn(),
     idDoDonoDaSala: "u1",
     nomeDoDonoDaSala: "User",
     statusDaSala: "active",
@@ -114,6 +116,8 @@ function makeHistory(id: string): RegistroDoHistorico {
 
 beforeEach(() => {
   authState.loading = false;
+  syncState.estaCarregando = false;
+  syncState.erroDeSincronizacao = null;
   syncState.itens = [];
   syncState.categorias = [];
   syncState.categoriasCustomizadas = {};
@@ -125,6 +129,23 @@ beforeEach(() => {
 });
 
 describe("useListaDeCompras render stability", () => {
+  it("fecha a sala durante o carregamento mantendo o índice e o vínculo para reabrir depois", () => {
+    syncState.estaCarregando = true;
+    const { result } = renderHook(() => useListaDeCompras());
+    act(() => result.current.fecharSala());
+    expect(roomMgmt.sairDaSala).toHaveBeenCalledTimes(1);
+    expect(indice.esquecer).not.toHaveBeenCalled();
+  });
+
+  it("apresenta o erro de sincronização e encaminha a nova tentativa", () => {
+    const { result, rerender } = renderHook(() => useListaDeCompras());
+    syncState.erroDeSincronizacao = "A conexão está demorando.";
+    rerender();
+    expect(result.current.erroDeSincronizacao).toBe("A conexão está demorando.");
+    act(() => result.current.tentarNovamenteSincronizacao());
+    expect(syncState.tentarNovamenteSincronizacao).toHaveBeenCalledTimes(1);
+  });
+
   it("referência nova com conteúdo idêntico: lista inteira estável (bailout em cascata)", () => {
     syncState.categorias = [CATEGORY];
     syncState.itens = [makeItem("a")];

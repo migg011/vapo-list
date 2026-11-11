@@ -46,6 +46,38 @@ async function abrirParticipantes(pagina: Pagina): Promise<void> {
   await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
 }
 
+testar('conexão pendente mostra recuperação e permite fechar a sala mantendo o acesso e os itens', async ({ page: origem, browser: navegador }) => {
+  testar.setTimeout(70_000);
+  await iniciar(origem);
+  await adicionarItem(origem, 'Arroz');
+  await esperar(origem.getByTitle('Sincronizado', { exact: true })).toBeVisible();
+  const sala = await lerCodigo(origem);
+  const estado = await origem.context().storageState({ indexedDB: true });
+  const dominiosComBancos: Array<(typeof estado.origins)[number] & {
+    indexedDB?: Array<{ name: string }>;
+  }> = estado.origins;
+  for (const dominio of dominiosComBancos) {
+    dominio.indexedDB = dominio.indexedDB?.filter((banco) => !banco.name.startsWith('firestore/'));
+  }
+  const contexto = await navegador.newContext({ storageState: estado });
+  try {
+    await contexto.route('http://127.0.0.1:8080/**', (pedido) => pedido.abort());
+    const pagina = await contexto.newPage();
+    await pagina.goto('http://127.0.0.1:8081/');
+    await esperar(pagina.getByText('A conexão está demorando e a lista ainda não pôde ser carregada.')).toBeVisible({ timeout: 25_000 });
+    await pagina.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
+    await esperar(pagina.getByText('A conexão está demorando e a lista ainda não pôde ser carregada.')).not.toBeVisible();
+    await abrirMenu(pagina);
+    await pagina.getByRole('button', { name: 'Sair da sala', exact: true }).click();
+    await esperar(pagina.getByRole('button', { name: sala, exact: true })).toBeVisible();
+    await contexto.unrouteAll();
+    await pagina.getByRole('button', { name: sala, exact: true }).click();
+    await esperar(pagina.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+  } finally {
+    await contexto.close();
+  }
+});
+
 testar('transfere por código entre aparelhos após confirmação e preserva o dono da lista', async ({ page: origem, browser: navegador }) => {
   testar.setTimeout(90_000);
   await iniciar(origem, 'Ana');

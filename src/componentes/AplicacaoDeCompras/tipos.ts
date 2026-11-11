@@ -12,6 +12,9 @@ export interface ResultadoDaListaDeCompras {
   criarSala: (rotulo?: string) => Promise<string>;
   entrarNaSala: (code: string) => Promise<string>;
   sairDaSala: () => void;
+  fecharSala: () => void;
+  erroDeSincronizacao: string | null;
+  tentarNovamenteSincronizacao: () => void;
   desvincularDaSala: () => Promise<void>;
   trocarDeSala: (idDaSala: string) => void;
   salas: SalaDoIndice[];

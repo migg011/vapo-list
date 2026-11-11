@@ -14,6 +14,12 @@ export default defineConfig(({ mode, command }) => ({
   plugins: [
     {
       name: 'politica-de-conexao-do-firebase',
+      configResolved(configuracao) {
+        if (command === "build" && mode === "production" &&
+            !/^AIza[\w-]{35}$/.test(configuracao.env.VITE_FIREBASE_API_KEY ?? "")) {
+          throw new Error("A chave pública do Firebase está ausente ou inválida. Execute o build de produção no ambiente da Vercel.");
+        }
+      },
       configureServer(servidor) {
         if (process.env.VITE_USAR_EMULADORES !== "true" || process.env.GCLOUD_PROJECT !== "demo-vapolist") return;
         servidor.middlewares.use("/api/transferir-perfil", (requisicao, resposta, continuar) => {

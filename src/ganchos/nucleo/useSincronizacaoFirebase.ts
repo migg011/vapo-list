@@ -1,5 +1,5 @@
 import { dadosDoDocumento, dadosDosDocumentos } from "@/servicos/persistencia/leitura";
-import { startTransition, useEffect, useState, useRef } from "react";
+import { startTransition, useCallback, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { registrarEventoDeEscrita } from "@/servicos/foraLinha/metricas";
@@ -40,6 +40,8 @@ export function useSincronizacaoFirebase(
   estaPronto: boolean;
   idDoDonoDaSala: string | null;
   nomeDoDonoDaSala: string | null;
+  erroDeSincronizacao: string | null;
+  tentarNovamenteSincronizacao: () => void;
 } {
   const [itens, setItens] = useState<Item[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -50,6 +52,20 @@ export function useSincronizacaoFirebase(
   const [estaCarregando, setIsLoading] = useState(true);
   const [idDoDonoDaSala, setIdDoDonoDaSala] = useState<string | null>(null);
   const [nomeDoDonoDaSala, setRoomOwnerName] = useState<string | null>(null);
+  const [erroDeSincronizacao, definirErroDeSincronizacao] = useState<string | null>(null);
+  const [tentativa, definirTentativa] = useState(0);
+  const tentarNovamenteSincronizacao = useCallback(() => definirTentativa((anterior) => anterior + 1), []);
+
+  // Mesmo motivo dos refs abaixo: setState com valor idêntico re-renderiza
+  // na primeira chamada após uma mudança real. O snapshot da sala só deve
+  // acordar a tela quando o aviso realmente muda.
+  const erroDeSincronizacaoRef = useRef(erroDeSincronizacao);
+  erroDeSincronizacaoRef.current = erroDeSincronizacao;
+  const atualizarErroDeSincronizacao = useCallback((mensagem: string | null) => {
+    if (erroDeSincronizacaoRef.current === mensagem) return;
+    erroDeSincronizacaoRef.current = mensagem;
+    definirErroDeSincronizacao(mensagem);
+  }, []);
 
   // Referencias estaveis: evita reassinar o onSnapshot quando os itens mudam
   const refDeItens = useRef(itens);
@@ -81,6 +97,7 @@ export function useSincronizacaoFirebase(
     // na tela com `estaPronto` verdadeiro — janela em que uma edição usaria o
     // caminho da sala B sobre dados de A.
     setEstaPronto(false);
+    atualizarErroDeSincronizacao(null);
     setItens([]);
     setCategorias([]);
     setCustomCategories({});
@@ -99,6 +116,11 @@ export function useSincronizacaoFirebase(
     let bootstrapConfirmed = false;
     let cancelled = false;
     setIsLoading(true);
+    const limiteDoCarregamento = setTimeout(() => {
+      if (isMounted && !bootstrapConfirmed && !sessionEnded) {
+        atualizarErroDeSincronizacao("A conexão está demorando e a lista ainda não pôde ser carregada.");
+      }
+    }, 15_000);
 
     const triggerSessionEnd = (reason: MotivoDeFimDeSessao) => {
       if (isMounted && !sessionEnded && sharedListIdRef.current) {
@@ -110,7 +132,9 @@ export function useSincronizacaoFirebase(
     const handleListenerError = (error: { code: string; message: string }) => {
       console.error("[FirebaseSync] Falha na sincronização da sala:", error);
       if (!isMounted || sessionEnded) return;
+      clearTimeout(limiteDoCarregamento);
       setIsLoading(false);
+      atualizarErroDeSincronizacao("Não foi possível sincronizar a lista. Verifique sua conexão e tente novamente.");
       if (error.code === "permission-denied") triggerSessionEnd("not_found");
     };
 
@@ -158,6 +182,8 @@ export function useSincronizacaoFirebase(
       }
 
       bootstrapConfirmed = true;
+      clearTimeout(limiteDoCarregamento);
+      atualizarErroDeSincronizacao(null);
 
       if (Array.isArray(data.categories) && data.categories.length > 0) {
         const candidates = data.categories as Categoria[];
@@ -267,9 +293,10 @@ export function useSincronizacaoFirebase(
     return () => {
       isMounted = false;
       cancelled = true;
+      clearTimeout(limiteDoCarregamento);
       unsubSala(); unsubItems(); unsubHistorico();
     };
-  }, [idDaSala]);
+  }, [idDaSala, tentativa, atualizarErroDeSincronizacao]);
 
-  return { itens, categorias, categoriasCustomizadas, preferenciasDeCategorizacao, historico, estaCarregando, estaPronto, idDoDonoDaSala, nomeDoDonoDaSala };
+  return { itens, categorias, categoriasCustomizadas, preferenciasDeCategorizacao, historico, estaCarregando, estaPronto, idDoDonoDaSala, nomeDoDonoDaSala, erroDeSincronizacao, tentarNovamenteSincronizacao };
 }
