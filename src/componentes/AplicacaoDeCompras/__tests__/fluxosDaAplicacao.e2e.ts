@@ -46,6 +46,19 @@ async function abrirParticipantes(pagina: Pagina): Promise<void> {
   await esperar(pagina.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
 }
 
+testar('abre o menu à esquerda a partir do botão à esquerda do título', async ({ page: pagina }) => {
+  await iniciar(pagina);
+  const botao = pagina.getByRole('button', { name: 'Abrir menu', exact: true });
+  const titulo = pagina.getByRole('heading', { name: 'VapoList', exact: true });
+  const posicaoDoBotao = await botao.boundingBox();
+  const posicaoDoTitulo = await titulo.boundingBox();
+  esperar(posicaoDoBotao?.x).toBeLessThan(posicaoDoTitulo?.x ?? 0);
+  await botao.click();
+  const menu = pagina.getByRole('dialog', { name: 'Menu', exact: true });
+  await esperar(menu).toBeVisible();
+  await esperar.poll(async () => (await menu.boundingBox())?.x).toBeCloseTo(0);
+});
+
 testar('conexão pendente mostra recuperação e permite fechar a sala mantendo o acesso e os itens', async ({ page: origem, browser: navegador }) => {
   testar.setTimeout(70_000);
   await iniciar(origem);

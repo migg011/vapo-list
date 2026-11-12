@@ -17,6 +17,15 @@ export default function Cabecalho({ onMenuClick, list }: PropsDoCabecalho) {
       <div className={styles.glow} aria-hidden />
       <div className={styles.topRow}>
         <div className={styles.brand}>
+          <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Abrir menu"
+            aria-haspopup="dialog"
+            className={styles.iconBtn}
+          >
+            <Menu className="h-[18px] w-[18px]" />
+          </button>
           <h1 className={styles.title}>
             Vapo<span className={styles.titleAccent}>List</span>
           </h1>
@@ -24,14 +33,6 @@ export default function Cabecalho({ onMenuClick, list }: PropsDoCabecalho) {
         <div className={styles.iconBar}>
           {list && <AcoesDoCabecalho list={list} />}
           <IndicadorDeSincronizacao />
-          <button
-            type="button"
-            onClick={onMenuClick}
-            aria-label="Abrir menu"
-            className={styles.iconBtn}
-          >
-            <Menu className="h-[18px] w-[18px]" />
-          </button>
         </div>
       </div>
     </header>
