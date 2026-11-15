@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from "react";
 import CabecalhoSecundario from "@/componentes/CabecalhoSecundario/CabecalhoSecundario";
 import { useParticipantesDaSala } from "@/ganchos/modelos/useParticipantesDaSala";
 import { useIdentidade } from "@/ganchos/modelos/useIdentidade";
@@ -11,6 +12,8 @@ import {
 import type { AcaoDeParticipante } from "@/servicos/persistencia/gestaoDeParticipantes";
 import type { ParticipanteDaSala } from "@/servicos/persistencia/participantesDaSala";
 import estilos from "./TelaDeParticipantes.module.css";
+import { identificarApelidosRepetidos } from "@/servicos/salas/rotulosDosParticipantes";
+import type { Identidade } from "@/servicos/salas/identidade";
 
 const CONFIRMACOES: Record<AcaoDeParticipante, { titulo: string; descricao: string; botao: string }> = {
   transferir: {
@@ -51,12 +54,35 @@ function NomeDoParticipante({ id, nome }: ParticipanteDaSala) {
   );
 }
 
+function ObservarIdentidade({ uid, aoConsultar }: {
+  uid: string;
+  aoConsultar: (uid: string, identidade: Identidade | null) => void;
+}) {
+  const consulta = useIdentidade(uid);
+  const identidade = consulta.tipo === "carregada" ? consulta.identidade : null;
+  useEffect(() => aoConsultar(uid, identidade), [uid, identidade, aoConsultar]);
+  return null;
+}
+
 export function TelaDeParticipantes({
   idDaSala, idDaPessoaAtual, idDoDonoDaSala, estaOnline, apelidoInicial = "", aoAbrirMenu, aoVoltarParaLista,
 }: PropsDaTelaDeParticipantes) {
   const { consulta, tentarNovamente } = useParticipantesDaSala(idDaSala);
   const participantes = consulta.tipo === "carregada" ? consulta.participantes : [];
   const presentes = usePresencasDaSala(idDaSala, estaOnline);
+  const [identidades, definirIdentidades] = useState<Record<string, Identidade | null>>({});
+  const consultarIdentidade = useCallback((uid: string, identidade: Identidade | null) => {
+    definirIdentidades((atuais) => {
+      const anterior = atuais[uid];
+      if (anterior?.apelido === identidade?.apelido && anterior?.nomeFixo === identidade?.nomeFixo) return atuais;
+      return { ...atuais, [uid]: identidade };
+    });
+  }, []);
+  const pessoas = participantes.map(({ id, nome }) => ({
+    id, apelido: identidades[id]?.apelido ?? nome, nomeFixo: identidades[id]?.nomeFixo,
+  }));
+  const identificadores = identificarApelidosRepetidos(pessoas);
+  const pessoasPresentes = pessoas.filter(({ id }) => presentes.has(id));
   const podeGerenciar = estaOnline && Boolean(idDaPessoaAtual && idDaPessoaAtual === idDoDonoDaSala);
   const gestao = useGestaoDeParticipantes(idDaSala, podeGerenciar);
   const confirmacao = gestao.pedido ? CONFIRMACOES[gestao.pedido.acao] : null;
@@ -85,13 +111,30 @@ export function TelaDeParticipantes({
         ) : participantes.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhum participante disponível.</p>
         ) : (
+          <>
+          {pessoasPresentes.length > 0 && (
+            <section aria-label="Vendo agora">
+              <h2 className="text-base font-semibold">Vendo agora</h2>
+              <ul className="flex flex-wrap gap-2">
+                {pessoasPresentes.map(({ id, apelido }) => (
+                  <li key={id} className="rounded-full bg-primary/10 px-2 py-1 text-sm">
+                    {apelido}{identificadores.has(id) && ` · ${identificadores.get(id)}`}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <ul aria-label="Pessoas com acesso à lista" className="divide-y rounded-xl border border-border bg-card px-4">
-            {participantes.map((participante) => {
+            {participantes.map((participante, indice) => {
+              const pessoa = pessoas[indice];
+              const identificador = identificadores.get(pessoa.id) ?? (pessoa.nomeFixo ? `@${pessoa.nomeFixo}` : null);
               const papel = !idDoDonoDaSala ? "Participante" : participante.id === idDoDonoDaSala ? "Dono da lista" : "Contribuidor";
               return (
                 <li key={participante.id} className={estilos.participante}>
                   <div className="min-w-0 break-words font-medium">
-                    <NomeDoParticipante {...participante} />
+                    <ObservarIdentidade uid={pessoa.id} aoConsultar={consultarIdentidade} />
+                    {pessoa.apelido}
+                    {identificador && <span className="block break-all text-xs font-normal text-muted-foreground">{identificador}</span>}
                     {participante.id === idDaPessoaAtual && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">Você</span>
                     )}
@@ -116,6 +159,7 @@ export function TelaDeParticipantes({
               );
             })}
           </ul>
+          </>
         )}
         {podeGerenciar && gestao.falhaNaConsulta && (
           <p className="text-sm text-muted-foreground">Não foi possível consultar os acessos removidos. Abra a tela novamente para tentar.</p>

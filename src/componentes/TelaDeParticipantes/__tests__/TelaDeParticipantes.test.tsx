@@ -27,7 +27,9 @@ beforeEach(() => {
 it("distingue homônimos pelo vínculo e oculta a consulta quando o aparelho está sem conexão", () => {
   const tela = render(<TelaDeParticipantes {...PROPRIEDADES} />);
   act(() => acompanhar.mock.calls[0][1]([{ id: "dono", nome: "Ana" }, { id: "atual", nome: "Ana" }]));
-  const linhas = screen.getAllByRole("listitem");
+  const linhas = within(screen.getByRole("list", { name: "Pessoas com acesso à lista" })).getAllByRole("listitem");
+  expect(within(screen.getByRole("region", { name: "Vendo agora" })).getByRole("listitem")).toHaveTextContent("Ana · #atual");
+  expect(within(linhas[0]).getByText("#dono")).toBeVisible();
   expect(within(linhas[0]).getByText("Dono da lista")).toBeVisible();
   expect(within(linhas[0]).queryByText("Você")).not.toBeInTheDocument();
   expect(within(linhas[1]).getByText("Contribuidor")).toBeVisible();
