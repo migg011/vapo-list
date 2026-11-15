@@ -4,7 +4,7 @@ import { inferirValoresFinanceiros } from "@/servicos/financeiro/invariantes";
 import type { ProdutoDaNfce } from "./tipos";
 import type { ItemAnalisado } from "@/biblioteca/analisarListaDeCompras";
 import { deduplicarPorChave, removerHtml } from "./utilitarios";
-import { chaveDeDeduplicacaoDaNfce } from "./normalizarNomeDaNfce";
+import { chaveDeDeduplicacaoDaNfce, formatarNomeFiscalParaLista } from "./normalizarNomeDaNfce";
 import { sanitizarNomeDeProduto } from "@/servicos/ean/sanitizacaoDeNome";
 import { extrairEan } from "@/servicos/ean/extracao";
 import { funcionalidadeEstaAtiva } from "../semantico/bandeirasDeFuncionalidade";
@@ -14,7 +14,6 @@ import { buscarSemantica, registrarAPartirDoBruto } from "../semantico/dicionari
 import { registrarMetricaSemantica } from "../semantico/metricas";
 import { ROTULO_POR_ID_DE_CATEGORIA, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { atualizarOuInserirEntrada } from "../semantico/dicionario";
-import { salvarMapeamentoDeProduto } from "../semantico/mapeamentosDeProduto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { ProdutoNormalizado } from "../semantico/normalizador";
 import type { ResultadoDaBuscaSemantica } from "../semantico/tipos";
@@ -49,14 +48,15 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     ...item,
     rawName: sanitizarNomeBruto(item.name),
     name: sanitizarNomeDeProduto(item.name),
+    nomeDeExibicao: formatarNomeFiscalParaLista(item.name),
   }));
 
   const itensValidos = normalizados.filter(
-    (item) => item.name.length >= 2
+    (item) => item.nomeDeExibicao.length >= 2 && /\p{L}/u.test(item.nomeDeExibicao)
   );
 
   const semDuplicatas = deduplicarPorChave(itensValidos, (item) =>
-    chaveDeDeduplicacaoDaNfce(item.name)
+    chaveDeDeduplicacaoDaNfce(item.nomeDeExibicao)
   );
 
   const usarSemantico = funcionalidadeEstaAtiva("HABILITAR_PIPELINE_SEMANTICO");
@@ -160,7 +160,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
       const precoEfetivo = item.price ?? item.totalPrice!;
       const idDaCategoria = categorizarParaId(item.name);
       resultado.push({
-        name: item.name,
+        name: item.nomeDeExibicao,
         rawName: nomeBruto,
         qty: 1,
         price: precoEfetivo,
@@ -190,7 +190,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     const idDaCategoria = categorizarParaId(item.name);
 
     let nomeCanonico = item.name;
-    let nomeDeExibicao = item.name;
+    const nomeDeExibicao = item.nomeDeExibicao;
     let idDaCategoriaResolvido = idDaCategoria;
     let rotuloDaCategoriaResolvido = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
     let semantico: ItemAnalisado["semantic"] | undefined = undefined;
@@ -200,9 +200,6 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
 
       if (normalizado && normalizado.nomeCanonico) {
         nomeCanonico = normalizado.nomeCanonico;
-        // Exibição separa número da unidade e a minúscula ("5 kg");
-        // o canonical permanece compacto ("5kg") para o fingerprint estável.
-        nomeDeExibicao = sanitizarNomeDeProduto(nomeCanonico);
         if (normalizado.categoryId) {
           idDaCategoriaResolvido = normalizado.categoryId;
           rotuloDaCategoriaResolvido = normalizado.categoryLabel ?? rotuloDaCategoriaResolvido;
@@ -229,24 +226,6 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
         registrarMetricaSemantica("pipeline:ausencia:registrada", { fingerprint: busca.fingerprint });
       }
 
-      // Persistir mapeamento rawName → displayName + category no product_mappings
-      // para que normalizedName() encontre cache completo no próximo processamento
-      if (nomeDeExibicao && nomeDeExibicao !== item.name) {
-        salvarMapeamentoDeProduto({
-          nomeBruto: item.name,
-          nomeDeExibicao,
-          idDaCategoria: idDaCategoriaResolvido,
-          rotuloDaCategoria: rotuloDaCategoriaResolvido,
-        }).catch((erro: unknown) => {
-          // O mapeamento é enriquecimento: a conversão da nota continua.
-          registrarDegradacao({
-            modulo: "Nfce",
-            mensagem: "Falha ao salvar o mapeamento do produto; a conversão da nota continua.",
-            causa: erro,
-          });
-        });
-      }
-
       semantico = {
         canonicalFingerprint: "",
         canonicalName: nomeCanonico,
@@ -258,7 +237,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     }
 
     resultado.push({
-      name: nomeDeExibicao !== item.name ? nomeDeExibicao : item.name,
+      name: nomeDeExibicao,
       rawName: nomeBruto,
       qty: inferido.quantidade,
       price: inferido.precoUnitario ?? validacao.price ?? undefined,

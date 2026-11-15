@@ -126,3 +126,29 @@ export function chaveDeDeduplicacaoDaNfce(nome: string): string {
     .replace(/[^a-z0-9]/g, "")
     .trim();
 }
+
+export function formatarNomeFiscalParaLista(nomeBruto: string): string {
+  return removerRuido(nomeBruto)
+    .replace(/\b(?:EAN|GTIN|SKU|C[ÓO]D(?:IGO)?(?:\s+DE\s+BARRAS)?)\.?\s*[:#-]?\s*(?=[\p{L}\d-]*\d)[\p{L}\d-]+/giu, " ")
+    .replace(/\b\d{5,}(?:[ -]\d{3}(?=\s*$))?\b(?![.,]\d|\s*(?:kg|mg|g|ml|l|cm|mm|m|un|a|v)\b)/giu, " ")
+    .replace(/^\s*\d[\p{L}\d-]{7,}(?=\s+\p{L})/gu, " ")
+    .replace(/\b(?:L|LV)(\d+)P(?:G)?(\d+)\b/gi, "Leve $1 Pague $2")
+    .replace(/\b(\d+)\s*[x×]\s*(?=\d)/gi, "$1 × ")
+    .replace(/\bPT(?=\d+\s*L\b)/gi, "Pt ")
+    .replace(/(\d)\s*(kg|mg|g|ml|l|cm|mm|m|un|a|v)\b/gi, (_, numero: string, unidade: string) => {
+      return `${numero} ${unidade.toLowerCase()}`;
+    })
+    .replace(/\bBISC\b\.?/gi, "Biscoito")
+    .replace(/\bREC(?:H)?\b\.?/gi, "Recheado")
+    .replace(/[:/]/g, " ")
+    .replace(/\.(?=\s|$)/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("pt-BR")
+    .replace(/(^|[^\p{L}\d])(\p{L}+)/gu, (trecho, separador: string, palavra: string, indice: number, texto: string) => {
+      if (UNIDADES_DE_EXIBICAO.has(palavra) && /\d\s*$/.test(texto.slice(0, indice))) return trecho;
+      return separador + palavra.charAt(0).toLocaleUpperCase("pt-BR") + palavra.slice(1);
+    });
+}
+
+const UNIDADES_DE_EXIBICAO = new Set(["kg", "mg", "g", "ml", "l", "cm", "mm", "un", "a", "v"]);

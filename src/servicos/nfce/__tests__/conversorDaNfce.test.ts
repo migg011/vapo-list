@@ -33,6 +33,26 @@ function makeItem(overrides: Partial<ProdutoDaNfce> = {}): ProdutoDaNfce {
 }
 
 describe("converterItensDaNfce", () => {
+  it.each([
+    ["BISC. REC. BAUDDUCO", "Biscoito Recheado Baudduco"],
+    ["REF. REAL ORANGE 1X350ML", "Ref Real Orange 1 × 350 ml"],
+    ["REF. REAL CLASSICO 1X350ML", "Ref Real Classico 1 × 350 ml"],
+    ["BERMUDA EPP ERGONOMIC:PRETO:M", "Bermuda Epp Ergonomic Preto M"],
+    ["32593LPMVDM1 REL. DE PULSO MONDAINE", "Rel De Pulso Mondaine"],
+    ["TOMADA TRAMONT 2PT 10A 250V AR 57241 010", "Tomada Tramont 2pt 10 a 250 v Ar"],
+    ["AGUA OXIG ALYNE CR V40 100ML 25211", "Agua Oxig Alyne Cr V40 100 ml"],
+    ["ESPONJA ESFREB MULTIUSO L4P3", "Esponja Esfreb Multiuso Leve 4 Pague 3"],
+    ["BISC NEST NESGRESCO RECH BAUNILHA 90G", "Biscoito Nest Nesgresco Recheado Baunilha 90 g"],
+    ["GTIN: 7891025301511 LEITE SEM LACTOSE 1L", "Leite Sem Lactose 1 l"],
+  ])("preserva os dados do produto ao formatar %s", async (nome, esperado) => {
+    const [item] = await converterItensDaNfce([makeItem({ name: nome })]);
+    expect(item).toMatchObject({ name: esperado, rawName: nome, qty: 1, price: 25.9 });
+  });
+
+  it("descarta descrições que contêm apenas um código identificado", async () => {
+    expect(await converterItensDaNfce([makeItem({ name: "SKU: ABC-1234" })])).toEqual([]);
+  });
+
   it("converte um único ProdutoDaNfce em ItemParseado", async () => {
     const items = await converterItensDaNfce([makeItem()]);
     expect(items).toHaveLength(1);
