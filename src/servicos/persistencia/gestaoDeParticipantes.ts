@@ -3,10 +3,9 @@ import { ErroDeAplicacao, ErroDePersistencia, ErroDeValidacao } from "@/servicos
 import { COLECAO_SALAS, segmentosDaColecaoDeBloqueios, segmentosDoBloqueio, segmentosDoParticipante } from "./caminhos";
 import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from "./firestore";
 import { dadosDoDocumento } from "./leitura";
-import { payloadParaODocumento } from "./traducao";
 import type { ParticipanteDaSala } from "./participantesDaSala";
 
-export type AcaoDeParticipante = "remover" | "liberar" | "transferir";
+export type AcaoDeParticipante = "remover" | "liberar";
 
 interface GestaoDoParticipante {
   idDaSala: string;
@@ -42,7 +41,6 @@ export async function gerenciarParticipante({ idDaSala, idDaPessoa, acao }: Gest
 
   const sala = doc(banco, COLECAO_SALAS, idDaSala);
   const participante = doc(banco, ...segmentosDoParticipante(idDaSala, idDaPessoa));
-  const vinculoDoDono = doc(banco, ...segmentosDoParticipante(idDaSala, uid));
   const bloqueio = doc(banco, ...segmentosDoBloqueio(idDaSala, idDaPessoa));
   try {
     await runTransaction(banco, async (transacao) => {
@@ -58,18 +56,8 @@ export async function gerenciarParticipante({ idDaSala, idDaPessoa, acao }: Gest
       const registro = await transacao.get(participante);
       if (!registro.exists()) throw new ErroDeValidacao("Esta pessoa já saiu da lista.");
       const nome = obterNomeParaGestao(dadosDoDocumento<{ name?: unknown }>(registro).name);
-      if (acao === "remover") {
-        transacao.set(bloqueio, { nome, bloqueadoEm: serverTimestamp() });
-        transacao.delete(participante);
-        return;
-      }
-
-      if (!(await transacao.get(vinculoDoDono)).exists()) {
-        transacao.set(vinculoDoDono, payloadParaODocumento(vinculoDoDono.path, {
-          uid, name: obterNomeParaGestao(registroDaSala.ownerName), joinedAt: serverTimestamp(),
-        }));
-      }
-      transacao.update(sala, payloadParaODocumento(sala.path, { ownerId: idDaPessoa, ownerName: nome }));
+      transacao.set(bloqueio, { nome, bloqueadoEm: serverTimestamp() });
+      transacao.delete(participante);
     });
   } catch (erro) {
     if (erro instanceof ErroDeAplicacao) throw erro;

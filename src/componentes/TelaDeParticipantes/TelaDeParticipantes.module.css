@@ -7,11 +7,18 @@
 }
 
 .participante {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
   padding-block: 0.75rem;
+}
+
+@media (max-width: 480px) {
+  .participante {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .acao {

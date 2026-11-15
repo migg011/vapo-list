@@ -138,18 +138,6 @@ service cloud.firestore {
       return dados.get('status', '') in ['ativa', 'active'];
     }
 
-    function transferiuPosse(salaId) {
-      let novoDono = request.resource.data.get('idDoDono', '');
-      return salaAtiva(resource.data) && isRoomOwner(salaId) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['idDoDono', 'nomeDoDono']) &&
-        novoDono is string && novoDono.size() > 0 && novoDono != request.auth.uid &&
-        isValidName(request.resource.data.nomeDoDono) &&
-        exists(/databases/$(database)/documents/salas/$(salaId)/participantes/$(novoDono)) &&
-        existsAfter(/databases/$(database)/documents/salas/$(salaId)/participantes/$(novoDono)) &&
-        existsAfter(/databases/$(database)/documents/salas/$(salaId)/participantes/$(request.auth.uid)) &&
-        !existsAfter(/databases/$(database)/documents/salas/$(salaId)/bloqueios/$(novoDono));
-    }
-
     // --- REGRAS GLOBAIS (RAIZ) ---
     // mapeamentosProduto (antes product_mappings): compartilhado entre todos
     // os usuários (base de normalização). Leitura liberada para
@@ -196,9 +184,6 @@ service cloud.firestore {
                     'atualizadoEm', 'updatedAt', 'ultimaAtividade', 'lastActivity', 'status']) &&
         request.resource.data.get('categorizationPreferences', {}) is map &&
         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || isRoomOwner(salaId));
-
-      allow update: if isAuthenticated() && transferiuPosse(salaId);
-
       // Exclusão: apenas owner
       allow delete: if isAuthenticated() && isRoomOwner(salaId);
 

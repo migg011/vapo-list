@@ -16,11 +16,6 @@ import { identificarApelidosRepetidos } from "@/servicos/salas/rotulosDosPartici
 import type { Identidade } from "@/servicos/salas/identidade";
 
 const CONFIRMACOES: Record<AcaoDeParticipante, { titulo: string; descricao: string; botao: string }> = {
-  transferir: {
-    titulo: "Transferir propriedade?",
-    descricao: "A outra pessoa passará a gerenciar a lista. Você continuará na lista como contribuidor.",
-    botao: "Transferir propriedade",
-  },
   remover: {
     titulo: "Remover acesso?",
     descricao: "Este perfil perderá o acesso à lista. O convite voltará a funcionar para ele após a liberação.",
@@ -139,7 +134,7 @@ export function TelaDeParticipantes({
                       <span className="ml-2 text-xs font-normal text-muted-foreground">Você</span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{papel}</span>
                     {presentes.has(participante.id) && (
                       <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
@@ -148,8 +143,6 @@ export function TelaDeParticipantes({
                     )}
                     {podeGerenciar && participante.id !== idDaPessoaAtual && (
                       <>
-                        <button type="button" className={estilos.acao}
-                          onClick={() => gestao.selecionar({ acao: "transferir", participante })}>Transferir propriedade</button>
                         <button type="button" className={`${estilos.acao} text-destructive`}
                           onClick={() => gestao.selecionar({ acao: "remover", participante })}>Remover acesso</button>
                       </>

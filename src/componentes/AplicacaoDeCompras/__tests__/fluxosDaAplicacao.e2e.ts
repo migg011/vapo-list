@@ -186,8 +186,9 @@ testar('indica a lista em primeiro plano e retira o sinal ao ocultar, desfocar, 
   }
 });
 
-testar('transfere a lista, bloqueia o convite do perfil removido e libera a entrada novamente', async ({ page: pagina, browser: navegador }) => {
+testar('mantém o dono, bloqueia o convite do perfil removido e libera a entrada novamente', async ({ page: pagina, browser: navegador }) => {
   testar.setTimeout(100_000);
+  await pagina.setViewportSize({ width: 375, height: 800 });
   await iniciar(pagina, 'Ana');
   const codigo = await lerCodigo(pagina);
   await adicionarItem(pagina, 'Arroz');
@@ -202,30 +203,26 @@ testar('transfere a lista, bloqueia o convite do perfil removido e libera a entr
     await esperar(convidado.getByRole('listitem').filter({ hasText: 'Bruno' })).toContainText('Contribuidor');
     await esperar(convidado.getByRole('button', { name: 'Remover acesso', exact: true })).toHaveCount(0);
     const bruno = pagina.getByRole('listitem').filter({ hasText: 'Bruno' });
-    await bruno.getByRole('button', { name: 'Transferir propriedade', exact: true }).click();
-    await pagina.getByRole('alertdialog', { name: 'Transferir propriedade?' })
-      .getByRole('button', { name: 'Transferir propriedade', exact: true }).click();
-    await esperar(bruno).toContainText('Dono da lista');
-    await esperar(pagina.getByRole('listitem').filter({ hasText: 'Ana' })).toContainText('Contribuidor');
-    await esperar(pagina.getByRole('button', { name: 'Remover acesso', exact: true })).toHaveCount(0);
-
-    const ana = convidado.getByRole('listitem').filter({ hasText: 'Ana' });
-    await ana.getByRole('button', { name: 'Remover acesso', exact: true }).click();
-    await convidado.getByRole('alertdialog', { name: 'Remover acesso?' })
+    await esperar(bruno).toBeVisible();
+    esperar(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await esperar(bruno.getByRole('button', { name: 'Transferir propriedade', exact: true })).toHaveCount(0);
+    await esperar(pagina.getByRole('listitem').filter({ hasText: 'Ana' })).toContainText('Dono da lista');
+    await bruno.getByRole('button', { name: 'Remover acesso', exact: true }).click();
+    await pagina.getByRole('alertdialog', { name: 'Remover acesso?' })
       .getByRole('button', { name: 'Remover acesso', exact: true }).click();
-    const removidos = convidado.getByRole('region', { name: 'Acessos removidos' });
-    await esperar(removidos).toContainText('Ana');
-    await esperar(pagina.getByRole('heading', { name: 'Lista indisponível' })).toBeVisible();
-    await pagina.goto(`/join/${codigo}`);
-    await esperar(pagina.getByText('Acesso removido', { exact: true })).toBeVisible();
+    const removidos = pagina.getByRole('region', { name: 'Acessos removidos' });
+    await esperar(removidos).toContainText('Bruno');
+    await esperar(convidado.getByRole('heading', { name: 'Lista indisponível' })).toBeVisible();
+    await convidado.goto(`/join/${codigo}`);
+    await esperar(convidado.getByText('Acesso removido', { exact: true })).toBeVisible();
 
     await removidos.getByRole('button', { name: 'Liberar entrada', exact: true }).click();
-    await convidado.getByRole('alertdialog', { name: 'Liberar entrada?' })
+    await pagina.getByRole('alertdialog', { name: 'Liberar entrada?' })
       .getByRole('button', { name: 'Liberar entrada', exact: true }).click();
     await esperar(removidos).toHaveCount(0);
-    await pagina.goto(`/join/${codigo}`);
-    await esperar(pagina.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
-    await esperar(convidado.getByRole('listitem').filter({ hasText: 'Ana' })).toContainText('Contribuidor');
+    await convidado.goto(`/join/${codigo}`);
+    await esperar(convidado.getByRole('button', { name: 'Editar Arroz', exact: true })).toBeVisible();
+    await esperar(bruno).toContainText('Contribuidor');
   } finally {
     await contexto.close();
   }

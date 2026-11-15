@@ -232,7 +232,7 @@ it("limita os sinais de presença ao próprio perfil, à sala compartilhada e à
 });
 
 describe("gestão de papéis e acesso da sala", () => {
-  it("reserva transferência ao dono, exige um contribuidor ativo e conserva o vínculo do antigo dono", async () => {
+  it("impede trocar o dono mesmo em lote com vínculo para o dono atual", async () => {
     const sala = "GESTAO-A";
     await prepararSalaParaGestao(sala, false);
     const dono = ambiente.authenticatedContext("dono-gestao").firestore();
@@ -245,10 +245,10 @@ describe("gestão de papéis e acesso da sala", () => {
     const lote = writeBatch(dono);
     lote.set(doc(dono, "salas", sala, "participantes", "dono-gestao"), { nome: "Ana" });
     lote.update(salaDoDono, destino);
-    await assertSucceeds(lote.commit());
+    await assertFails(lote.commit());
     await assertSucceeds(getDoc(salaDoDono));
-    await assertFails(deleteDoc(salaDoDono));
-    await assertFails(deleteDoc(doc(membro, "salas", sala, "participantes", "membro-gestao")));
+    await assertFails(deleteDoc(doc(membro, "salas", sala)));
+    expect((await getDoc(salaDoDono)).data()?.ownerId).toBe("dono-gestao");
   });
 
   it("impede reentrada e leitura do histórico até o dono liberar o acesso", async () => {
