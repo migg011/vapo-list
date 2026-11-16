@@ -59,6 +59,11 @@ describe("converterItensDaNfce", () => {
     expect(await converterItensDaNfce([makeItem({ name: "SKU: ABC-1234" })])).toEqual([]);
   });
 
+  it("classifica a escova dental abreviada na nota como Higiene", async () => {
+    const [item] = await converterItensDaNfce([makeItem({ name: "ESC DENT COLGATE ZIG ZAG CARVAO 16FH 4UN" })]);
+    expect(item.categoryId).toBe("higiene");
+  });
+
   it("converte um único ProdutoDaNfce em ItemParseado", async () => {
     const items = await converterItensDaNfce([makeItem()]);
     expect(items).toHaveLength(1);

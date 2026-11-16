@@ -48,6 +48,7 @@ const PADROES: EntradaDePadrao[] = [
   { padrao: /papel\s+higienico/i, pontuacoes: { higiene: 90 } },
   { padrao: /papel\s+toalha/i, pontuacoes: { limpeza: 60, higiene: 30 } },
   { padrao: /pasta\s+de\s+dente/i, pontuacoes: { higiene: 90 } },
+  { padrao: /\b(?:esc\s+dent|escova\s+(?:dental|de\s+dentes?))\b/i, pontuacoes: { higiene: 90 } },
   { padrao: /creme\s+dental/i, pontuacoes: { higiene: 88 } },
   { padrao: /fio\s+dental/i, pontuacoes: { higiene: 88 } },
   { padrao: /sabonete\s+liquido/i, pontuacoes: { higiene: 85 } },
