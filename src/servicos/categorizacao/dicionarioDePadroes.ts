@@ -4,6 +4,9 @@ export interface EntradaDePadrao {
 }
 
 const PADROES: EntradaDePadrao[] = [
+  { padrao: /^(?:descolor(?:ante)?)\b/i, pontuacoes: { higiene: 200 } },
+  { padrao: /^pate\b/i, pontuacoes: { mercearia: 200 } },
+  { padrao: /^(?:pres|presunto)\s+(?:de\s+)?(?:peito\s+de\s+)?peru\b/i, pontuacoes: { laticinios: 200 } },
   // O prefixo fiscal identifica o produto mesmo quando a variante pontua em outra categoria.
   { padrao: /^(?:agua\s+sanit(?:aria)?|lava\s+roupas?|deterg(?:ente)?|desinf(?:etante)?|amac(?:iante)?|inset(?:icida)?)\b/i, pontuacoes: { limpeza: 200 } },
   { padrao: /^(?:agua\s+oxig(?:enada)?|cr\s+dent|sab(?:onete)?\s+palm(?:olive)?|apar\s+barb|abs\s+s\s+livre|prot\s+dia\s+carefree|hastes?\s+flex(?:iveis)?|talco)\b/i, pontuacoes: { higiene: 200 } },
