@@ -266,7 +266,7 @@ describe("analisarLista - Categorização", () => {
     }
   });
 
-  it("deve categorizar proteínas", () => {
+  it("classifica carnes de açougue e mantém o atum genérico em Básicos", () => {
     const { items } = analisarLista(`
       carne
       frango
@@ -274,9 +274,12 @@ describe("analisarLista - Categorização", () => {
       atum
     `);
 
-    for (const item of items) {
-      expect(item.categoryId).toBe("mercearia");
-    }
+    expect(items.map(({ name, categoryId }) => [name, categoryId])).toEqual([
+      ["carne", "carnes"],
+      ["frango", "carnes"],
+      ["peixe", "carnes"],
+      ["atum", "mercearia"],
+    ]);
   });
 
   it("deve categorizar laticínios", () => {

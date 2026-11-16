@@ -4,6 +4,10 @@ export interface EntradaDePadrao {
 }
 
 const PADROES: EntradaDePadrao[] = [
+  { padrao: /^(?:pizza|lasanha|nuggets?|empanados?|steak\s+(?:fgo|frango))\b/i, pontuacoes: { congelados: 180 } },
+  { padrao: /^(?:polpa\s+(?:de\s+)?(?:frutas?|acerola|acai|cupuacu|maracuja|manga|goiaba|graviola|tapereba)|batata\s+pre\s*frita|sorvete)\b/i, pontuacoes: { congelados: 180 } },
+  { padrao: /\bcongelad[oa]s?\b/i, pontuacoes: { congelados: 110 } },
+  { padrao: /^(?:carnes?|frangos?|peixes?|linguicas?|ling\s+fgo|tambaqui|tilapia|osso\s+buco|picanha|alcatra|acem|patinho|coxao|sobrecoxa|pernil|lombo|costela|file\s+(?:de\s+)?(?:peixe|frango)|contra\s+file)\b/i, pontuacoes: { carnes: 180 } },
   // ── LEITE (desambiguação multi-palavra) ─────────
   { padrao: /leite\s*(em\s*)?po/i, pontuacoes: { laticinios: 95, mercearia: 5 } },
   { padrao: /leite\s+condensado/i, pontuacoes: { laticinios: 80, mercearia: 25 } },
@@ -26,7 +30,7 @@ const PADROES: EntradaDePadrao[] = [
   // ── ACHOCOLATADO / CHOCOLATE ──────────────────
   { padrao: /chocolate\s*(em\s*)?po/i, pontuacoes: { mercearia: 50, bebidas: 25, laticinios: 15 } },
   { padrao: /po\s+de\s+chocolate/i, pontuacoes: { mercearia: 50, bebidas: 25, laticinios: 15 } },
-  { padrao: /chocolate\s+ao\s+leite/i, pontuacoes: { mercearia: 70, laticinios: 15 } },
+  { padrao: /^chocolates?\b(?!\s+(?:em\s+)?po\b)/i, pontuacoes: { 'lanches-doces': 100 } },
   { padrao: /(nescau|toddy|todinho|ovomaltine)/i, pontuacoes: { bebidas: 55, laticinios: 23, mercearia: 15 } },
 
   // ── LIMPEZA ────────────────────────────────────
@@ -67,8 +71,7 @@ const PADROES: EntradaDePadrao[] = [
   { padrao: /molho\s+shoyu/i, pontuacoes: { mercearia: 75 } },
   { padrao: /fermento\s+em\s+po/i, pontuacoes: { mercearia: 78 } },
   { padrao: /\bvinagre\b/i, pontuacoes: { mercearia: 80 } },
-  { padrao: /\bbalas?\b/i, pontuacoes: { mercearia: 70 } },
-  { padrao: /\bchicletes?\b/i, pontuacoes: { mercearia: 70 } },
+  { padrao: /^(?:bisc|biscoitos?|bolachas?|wafer|balas?|chicletes?|bombons?|goiabada|doces?|salgadinhos?)\b/i, pontuacoes: { 'lanches-doces': 100 } },
 
   // ── CARNES / FRIOS (desambiguação multi-palavra) ──
   { padrao: /carne\s+moida/i,        pontuacoes: { mercearia: 90 } },

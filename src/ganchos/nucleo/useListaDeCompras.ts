@@ -125,8 +125,8 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
 
   const categories: Categoria[] =
     firebaseSync.categorias.length > 0
-      ? firebaseSync.categorias
-      : (CATEGORIAS_PADRAO as Categoria[]);
+      ? [...new Map([...CATEGORIAS_PADRAO, ...firebaseSync.categorias].map((categoria) => [categoria.id, categoria])).values()]
+      : CATEGORIAS_PADRAO;
 
   const ready = Boolean(roomMgmt.idDaSala) && firebaseSync.estaPronto;
 

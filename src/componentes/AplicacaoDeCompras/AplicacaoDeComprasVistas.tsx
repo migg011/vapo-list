@@ -5,7 +5,7 @@ import PainelDeConfiguracoes from '@/componentes/PainelDeConfiguracoes/PainelDeC
 import CabecalhoSecundario from '@/componentes/CabecalhoSecundario/CabecalhoSecundario';
 import type { ResultadoDaListaDeCompras } from '@/componentes/AplicacaoDeCompras/tipos';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
-import { STATUS_DO_ITEM } from '@/constantes/categorias';
+import { ROTULO_POR_ID_DE_CATEGORIA, STATUS_DO_ITEM } from '@/constantes/categorias';
 
 interface PropsDaAplicacaoDeComprasFinalizacao {
   list: ResultadoDaListaDeCompras;
@@ -118,16 +118,7 @@ export function AplicacaoDeComprasConfiguracoes({
   onRemoveCategory,
 }: PropsDaAplicacaoDeComprasConfiguracoes) {
   const categoriasCustomizadas = list.categorias.filter(
-    (c) =>
-      ![
-        'hortifruti',
-        'laticinios',
-        'mercearia',
-        'limpeza',
-        'higiene',
-        'bebidas',
-        'outros',
-      ].includes(c.id),
+    (categoria) => !ROTULO_POR_ID_DE_CATEGORIA.has(categoria.id),
   );
 
   return (
