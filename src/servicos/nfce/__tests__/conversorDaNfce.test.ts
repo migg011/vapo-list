@@ -50,6 +50,8 @@ describe("converterItensDaNfce", () => {
     ["ESC DENT COLGATE ZIG ZAG CARVAO 16FH 4UND", "Escova Dental Colgate Zig Zag Carvao 16fh 4 un"],
     ["ESC DENT COLGATE ZIG ZAG CARVAO REF: 16FH 4UN", "Escova Dental Colgate Zig Zag Carvao 4 un"],
     ["DETERG LIQ BRILUX COCO 500ML", "Detergente Líquido Brilux Coco 500 ml"],
+    ["ENERG ELEV ORIGINAL", "Energético Elev Original"],
+    ["HAMB EXCELSIOR 56G", "Hambúrger Excelsior 56 g"],
     ["GTIN: 7891025301511 LEITE SEM LACTOSE 1L", "Leite Sem Lactose 1 l"],
   ])("preserva os dados do produto ao formatar %s", async (nome, esperado) => {
     const [item] = await converterItensDaNfce([makeItem({ name: nome })]);

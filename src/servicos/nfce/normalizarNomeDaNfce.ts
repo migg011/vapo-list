@@ -142,6 +142,8 @@ export function formatarNomeFiscalParaLista(nomeBruto: string): string {
     })
     .replace(/^\s*ESC\.?\s+DENT\b\.?/i, "Escova Dental")
     .replace(/^\s*DETERG\.?\s+LIQ\b\.?/i, "Detergente Líquido")
+    .replace(/^\s*ENERG\b\.?/i, "Energético")
+    .replace(/^\s*HAMB\b\.?/i, "Hambúrger")
     .replace(/\bBISC\b\.?/gi, "Biscoito")
     .replace(/\bREC(?:H)?\b\.?/gi, "Recheado")
     .replace(/[:/]/g, " ")
