@@ -140,6 +140,8 @@ export function formatarNomeFiscalParaLista(nomeBruto: string): string {
       const unidadeMinuscula = unidade.toLowerCase();
       return `${numero} ${UNIDADES_FISCAIS_ALTERNATIVAS[unidadeMinuscula] ?? unidadeMinuscula}`;
     })
+    .replace(/^\s*ESC\.?\s+DENT\b\.?/i, "Escova Dental")
+    .replace(/^\s*DETERG\.?\s+LIQ\b\.?/i, "Detergente Líquido")
     .replace(/\bBISC\b\.?/gi, "Biscoito")
     .replace(/\bREC(?:H)?\b\.?/gi, "Recheado")
     .replace(/[:/]/g, " ")
