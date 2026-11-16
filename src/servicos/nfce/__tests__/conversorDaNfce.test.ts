@@ -52,6 +52,18 @@ describe("converterItensDaNfce", () => {
     ["DETERG LIQ BRILUX COCO 500ML", "Detergente Líquido Brilux Coco 500 ml"],
     ["ENERG ELEV ORIGINAL", "Energético Elev Original"],
     ["HAMB EXCELSIOR 56G", "Hambúrger Excelsior 56 g"],
+    ["REFRIG PEPSI 200ML", "Refrigerante Pepsi 200 ml"],
+    ["REFRIG GUARANA ANTAR", "Refrigerante Guarana Antar"],
+    ["DESINF PIN URCA 2L UN", "Desinfetante Pin Urca 2 l Un"],
+    ["DESINF BAK 5L", "Desinfetante Bak 5 l"],
+    ["DOVE HID FAC NOT 50ML", "Dove Hid Fac Not 50 ml"],
+    ["PAO QJO BH TRAD 1KG", "Pao Qjo Bh Trad 1 kg"],
+    ["REFRIG FRUKI REFRIG 2L", "Refrig Fruki Refrig 2 l"],
+    ["SHAMP DARLING 650ML 2X1", "Shampoo Darling 650 ml 2 × 1"],
+    ["LEITE UHT TIROL 1 L T ROSCA INTEG", "Leite Uht Tirol 1 l T Rosca Integral"],
+    ["MASSA C/OVOS NORDESTE 500 G ESPAG", "Massa Com Ovos Nordeste 500 g Espag"],
+    ["QUEIJO MUSSARELA RODEIO 400 G FAT", "Queijo Mussarela Rodeio 400 g Fatiado"],
+    ["AGUA MINERAL ELAN 500 ML C/G", "Agua Mineral Elan 500 ml Com Gás"],
     ["GTIN: 7891025301511 LEITE SEM LACTOSE 1L", "Leite Sem Lactose 1 l"],
   ])("preserva os dados do produto ao formatar %s", async (nome, esperado) => {
     const [item] = await converterItensDaNfce([makeItem({ name: nome })]);

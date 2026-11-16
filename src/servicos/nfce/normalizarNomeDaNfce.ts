@@ -1,6 +1,7 @@
 import { PALAVRAS_DE_PARADA_DO_NOME_FISCAL } from "@/constantes/nomesDeProduto";
 import { removerEanDoInicio } from "@/servicos/ean/extracao";
 import { construirClasseDeExclusao } from "@/utilitarios/classeDeExclusao";
+import { expandirAbreviacaoFiscal } from "./expandirAbreviacaoFiscal";
 
 const SIGLAS = new Set([
   "usb", "hdmi", "nfc", "led", "rgb", "ssd", "nvme", "cpu", "gpu",
@@ -128,7 +129,7 @@ export function chaveDeDeduplicacaoDaNfce(nome: string): string {
 }
 
 export function formatarNomeFiscalParaLista(nomeBruto: string): string {
-  return removerRuido(nomeBruto)
+  const nome = removerRuido(nomeBruto)
     .replace(/\bREF(?:ER[ÊE]NCIA)?\.?\s*[:#]\s*(?=[\p{L}\d-]*\d)[\p{L}\d-]+/giu, " ")
     .replace(/\b(?:EAN|GTIN|SKU|C[ÓO]D(?:IGO)?(?:\s+DE\s+BARRAS)?)\.?\s*[:#-]?\s*(?=[\p{L}\d-]*\d)[\p{L}\d-]+/giu, " ")
     .replace(/\b\d{5,}(?:[ -]\d{3}(?=\s*$))?\b(?![.,]\d|\s*(?:kg|mg|gr|g|ml|lts?|l|cm|mm|m|unid|und|un|a|v)\b)/giu, " ")
@@ -155,6 +156,7 @@ export function formatarNomeFiscalParaLista(nomeBruto: string): string {
       if (UNIDADES_DE_EXIBICAO.has(palavra) && /\d\s*$/.test(texto.slice(0, indice))) return trecho;
       return separador + palavra.charAt(0).toLocaleUpperCase("pt-BR") + palavra.slice(1);
     });
+  return expandirAbreviacaoFiscal(nome);
 }
 
 const UNIDADES_FISCAIS_ALTERNATIVAS: Readonly<Record<string, string>> = {
