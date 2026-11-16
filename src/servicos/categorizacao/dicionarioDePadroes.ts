@@ -4,6 +4,11 @@ export interface EntradaDePadrao {
 }
 
 const PADROES: EntradaDePadrao[] = [
+  // O prefixo fiscal identifica o produto mesmo quando a variante pontua em outra categoria.
+  { padrao: /^(?:agua\s+sanit(?:aria)?|lava\s+roupas?|deterg(?:ente)?|desinf(?:etante)?|amac(?:iante)?|inset(?:icida)?)\b/i, pontuacoes: { limpeza: 200 } },
+  { padrao: /^(?:agua\s+oxig(?:enada)?|cr\s+dent|sab(?:onete)?\s+palm(?:olive)?|apar\s+barb|abs\s+s\s+livre|prot\s+dia\s+carefree|hastes?\s+flex(?:iveis)?|talco)\b/i, pontuacoes: { higiene: 200 } },
+  { padrao: /^refrescos?\b/i, pontuacoes: { bebidas: 200 } },
+  { padrao: /^(?:seleta\s+leg(?:umes)?|mac\s+(?:paraf|ovos)|temp\s+comp|colorau|cravo\s+(?:da\s+)?india|milho\s+(?:p|para)\s+pipoca|folha\s+(?:de\s+)?louro)\b/i, pontuacoes: { mercearia: 200 } },
   { padrao: /^(?:pizza|lasanha|nuggets?|empanados?|steak\s+(?:fgo|frango))\b/i, pontuacoes: { congelados: 180 } },
   { padrao: /^(?:polpa\s+(?:de\s+)?(?:frutas?|acerola|acai|cupuacu|maracuja|manga|goiaba|graviola|tapereba)|batata\s+pre\s*frita|sorvete)\b/i, pontuacoes: { congelados: 180 } },
   { padrao: /\bcongelad[oa]s?\b/i, pontuacoes: { congelados: 110 } },
