@@ -43,6 +43,12 @@ describe("converterItensDaNfce", () => {
     ["AGUA OXIG ALYNE CR V40 100ML 25211", "Agua Oxig Alyne Cr V40 100 ml"],
     ["ESPONJA ESFREB MULTIUSO L4P3", "Esponja Esfreb Multiuso Leve 4 Pague 3"],
     ["BISC NEST NESGRESCO RECH BAUNILHA 90G", "Biscoito Nest Nesgresco Recheado Baunilha 90 g"],
+    ["BISC TORTINI CHOCOLATE 90GR", "Biscoito Tortini Chocolate 90 g"],
+    ["SUCO PTO FAZEND FRUTA CITRICA 5LTS", "Suco Pto Fazend Fruta Citrica 5 l"],
+    ["FILME PVC WYDA 25X15M", "Filme Pvc Wyda 25 × 15 m"],
+    ["FARINHA MARCA BRANCA 10000 GR", "Farinha Marca Branca 10000 g"],
+    ["ESC DENT COLGATE ZIG ZAG CARVAO 16FH 4UND", "Esc Dent Colgate Zig Zag Carvao 16fh 4 un"],
+    ["ESC DENT COLGATE ZIG ZAG CARVAO REF: 16FH 4UN", "Esc Dent Colgate Zig Zag Carvao 4 un"],
     ["GTIN: 7891025301511 LEITE SEM LACTOSE 1L", "Leite Sem Lactose 1 l"],
   ])("preserva os dados do produto ao formatar %s", async (nome, esperado) => {
     const [item] = await converterItensDaNfce([makeItem({ name: nome })]);

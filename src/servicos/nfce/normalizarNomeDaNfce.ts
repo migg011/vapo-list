@@ -129,14 +129,16 @@ export function chaveDeDeduplicacaoDaNfce(nome: string): string {
 
 export function formatarNomeFiscalParaLista(nomeBruto: string): string {
   return removerRuido(nomeBruto)
+    .replace(/\bREF(?:ER[ÊE]NCIA)?\.?\s*[:#]\s*(?=[\p{L}\d-]*\d)[\p{L}\d-]+/giu, " ")
     .replace(/\b(?:EAN|GTIN|SKU|C[ÓO]D(?:IGO)?(?:\s+DE\s+BARRAS)?)\.?\s*[:#-]?\s*(?=[\p{L}\d-]*\d)[\p{L}\d-]+/giu, " ")
-    .replace(/\b\d{5,}(?:[ -]\d{3}(?=\s*$))?\b(?![.,]\d|\s*(?:kg|mg|g|ml|l|cm|mm|m|un|a|v)\b)/giu, " ")
+    .replace(/\b\d{5,}(?:[ -]\d{3}(?=\s*$))?\b(?![.,]\d|\s*(?:kg|mg|gr|g|ml|lts?|l|cm|mm|m|unid|und|un|a|v)\b)/giu, " ")
     .replace(/^\s*\d[\p{L}\d-]{7,}(?=\s+\p{L})/gu, " ")
     .replace(/\b(?:L|LV)(\d+)P(?:G)?(\d+)\b/gi, "Leve $1 Pague $2")
     .replace(/\b(\d+)\s*[x×]\s*(?=\d)/gi, "$1 × ")
     .replace(/\bPT(?=\d+\s*L\b)/gi, "Pt ")
-    .replace(/(\d)\s*(kg|mg|g|ml|l|cm|mm|m|un|a|v)\b/gi, (_, numero: string, unidade: string) => {
-      return `${numero} ${unidade.toLowerCase()}`;
+    .replace(/\b(\d+(?:[.,]\d+)?)\s*(kg|mg|gr|g|ml|lts?|l|cm|mm|m|unid|und|un|a|v)\b/gi, (_, numero: string, unidade: string) => {
+      const unidadeMinuscula = unidade.toLowerCase();
+      return `${numero} ${UNIDADES_FISCAIS_ALTERNATIVAS[unidadeMinuscula] ?? unidadeMinuscula}`;
     })
     .replace(/\bBISC\b\.?/gi, "Biscoito")
     .replace(/\bREC(?:H)?\b\.?/gi, "Recheado")
@@ -151,4 +153,8 @@ export function formatarNomeFiscalParaLista(nomeBruto: string): string {
     });
 }
 
-const UNIDADES_DE_EXIBICAO = new Set(["kg", "mg", "g", "ml", "l", "cm", "mm", "un", "a", "v"]);
+const UNIDADES_FISCAIS_ALTERNATIVAS: Readonly<Record<string, string>> = {
+  gr: "g", lt: "l", lts: "l", und: "un", unid: "un",
+};
+
+const UNIDADES_DE_EXIBICAO = new Set(["kg", "mg", "g", "ml", "l", "cm", "mm", "m", "un", "a", "v"]);
