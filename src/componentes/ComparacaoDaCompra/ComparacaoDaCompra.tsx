@@ -1,0 +1,72 @@
+import { useMemo } from "react";
+import type { ItemDoHistorico } from "@/tipos";
+import { compararPlanejadoComComprado, type LinhaDaComparacao } from "@/servicos/analises/compararPlanejadoComComprado";
+import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
+import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
+import estilos from "./ComparacaoDaCompra.module.css";
+
+interface PropsDaComparacaoDaCompra {
+  planejados?: ItemDoHistorico[];
+  comprados: ItemDoHistorico[];
+}
+
+const GRUPOS: ReadonlyArray<{ situacao: LinhaDaComparacao["situacao"]; titulo: string }> = [
+  { situacao: "encontrado", titulo: "Encontrados na lista" },
+  { situacao: "conferir", titulo: "A conferir" },
+  { situacao: "semCorrespondencia", titulo: "Comprados sem correspondência" },
+];
+
+export function ComparacaoDaCompra({ planejados, comprados }: PropsDaComparacaoDaCompra) {
+  const comparacao = useMemo(() => compararPlanejadoComComprado({
+    planejados: planejados ?? [], comprados,
+  }), [planejados, comprados]);
+
+  return (
+    <section className={estilos.painel} aria-label="Planejado × comprado">
+      <h3>Planejado × comprado</h3>
+      {planejados === undefined ? (
+        <p>A lista anterior à leitura desta nota não está disponível para comparação.</p>
+      ) : (
+        <>
+          <p>Comparação por nome com a lista guardada ao processar esta nota. Confira substituições e quantidades nas duas listas.</p>
+          {planejados.length === 0 && <p>A lista estava vazia quando esta nota foi processada.</p>}
+          <dl className={estilos.totais}>
+            <div><dt>Encontrados</dt><dd>{formatarMoeda(comparacao.gastoEncontrado)}</dd></div>
+            <div><dt>A conferir</dt><dd>{formatarMoeda(comparacao.gastoAConferir)}</dd></div>
+            <div><dt>Sem correspondência</dt><dd>{formatarMoeda(comparacao.gastoSemCorrespondencia)}</dd></div>
+          </dl>
+          <p>Os valores somam as linhas dos produtos da nota. Diferenças no total da nota podem incluir descontos e outros ajustes.</p>
+          {GRUPOS.map(({ situacao, titulo }) => {
+            const linhas = comparacao.linhas.filter((linha) => linha.situacao === situacao);
+            return linhas.length > 0 && (
+              <details key={situacao} open={situacao === "conferir"}>
+                <summary>{titulo} · {linhas.length}</summary>
+                <ul aria-label={titulo}>
+                  {linhas.map((linha, indice) => (
+                    <li key={indice}>
+                      <strong>{linha.comprado.name}</strong>
+                      <span>Na nota · Qtd. {formatarQuantidade(linha.comprado.qty)} · {formatarMoeda(linha.gasto)}</span>
+                      {linha.planejados.map((item, posicao) => (
+                        <span key={posicao}>Na lista · {item.name} · Qtd. {formatarQuantidade(item.qty)}</span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            );
+          })}
+          {comparacao.semCompraIdentificada.length > 0 && (
+            <details>
+              <summary>Na lista, sem compra confirmada · {comparacao.semCompraIdentificada.length}</summary>
+              <ul aria-label="Na lista, sem compra confirmada">
+                {comparacao.semCompraIdentificada.map((item, indice) => (
+                  <li key={indice}>{item.name} · Qtd. {formatarQuantidade(item.qty)}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

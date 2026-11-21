@@ -21,6 +21,19 @@ import {
   statusParaODocumento,
 } from "../traducao";
 
+it("traduz o planejamento de cada nota e recupera os itens no schema novo e no antigo", () => {
+  const caminho = "salas/SALA/historico/2026-11";
+  const itens = [{ id: "p1", name: "Arroz", categoryId: "mercearia", qty: 2, status: "pending", price: 5 }];
+  const dominio = { notasFiscais: [{ chaveDeAcesso: "chave", total: 10, listaUtilizada: itens }] };
+  const documento = payloadParaODocumento(caminho, dominio);
+  expect(documento).toMatchObject({
+    notasFiscais: [{ listaUtilizada: [{ nome: "Arroz", quantidade: 2, status: "pendente", preco: 5 }] }],
+  });
+  expect(documentoParaODominio(caminho, documento)).toEqual(dominio);
+  expect(documentoParaODominio(caminho, dominio)).toEqual(dominio);
+  expect(itens[0]).toMatchObject({ name: "Arroz", status: "pending", qty: 2 });
+});
+
 describe("traducao do schema persistido", () => {
   it("escreve o nome novo do campo", () => {
     const documento = documentoDoDominio({ name: "Leite", qty: 2 }, CAMPOS_DO_ITEM);

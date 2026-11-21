@@ -80,10 +80,10 @@ export function useComprasPreservadas({
 
   async function processarLeitura(guardarCopia: boolean): Promise<boolean> {
     if (!chave || leitura?.chave !== chave) return false;
-    const copia = guardarCopia && itens.length ? copiarLista(itens) : undefined;
+    const copia = copiarLista(itens);
     const processada = await executar(async () => {
       const { dados } = leitura;
-      if (copia) guardarCopiaDaLista(chave, copia);
+      if (guardarCopia && copia.itens.length) guardarCopiaDaLista(chave, copia);
       const registro = historico.find((mes) => mes.notasFiscais?.some((nota) => nota.chaveDeAcesso === dados.accessKey));
       const aguardando = lerComprasPreservadas(chave).notas.find((nota) => nota.chaveDeAcesso === dados.accessKey);
       const resultado = !registro && !aguardando ? await buscarHtmlDaNfce(dados) : null;
@@ -91,13 +91,10 @@ export function useComprasPreservadas({
         throw new ErroDeAplicacao(resultado.error ?? "A SEFAZ está indisponível no momento.");
       }
       if (resultado) guardarNotaPendente(chave, prepararNotaPendente(resultado, copia));
-      if (!registro && aguardando && !aguardando.listaUtilizada && copia) {
-        guardarNotaPendente(chave, { ...aguardando, listaUtilizada: copia.itens });
-      }
       if (chaveAtual.current !== chave) return;
       showToast(registro ? `Nota já registrada em ${formatarMes(registro.id)}.`
         : aguardando ? "A nota já aguarda a escolha do mês."
-          : copia ? "Nota encaminhada e cópia da lista salva." : "Nota encaminhada para Finalizar mês.");
+          : guardarCopia && copia.itens.length ? "Nota encaminhada e cópia da lista salva." : "Nota encaminhada para Finalizar mês.");
     }, "Não foi possível processar a nota fiscal.");
     if (processada) definirLeitura((atual) => atual === leitura ? null : atual);
     return processada && chaveAtual.current === chave;

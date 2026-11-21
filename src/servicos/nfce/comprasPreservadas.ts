@@ -80,7 +80,7 @@ export function prepararNotaPendente(
   return {
     chaveDeAcesso: consulta.accessKey,
     total: consulta.totalValue,
-    ...(copia ? { listaUtilizada: copia.itens } : {}),
+    ...(copia ? { listaUtilizada: copia.itens.map(guardarCamposDoItem) } : {}),
     itens: consulta.items.map((item, indice) => guardarCamposDoItem({
       ...item,
       id: gerarIdDeItemDaNfce(consulta.accessKey, indice),

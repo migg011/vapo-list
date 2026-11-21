@@ -113,6 +113,7 @@ export interface NotaFiscalDoHistorico {
   chaveDeAcesso: string;
   quantidadeDeItens: number;
   total: number;
+  listaUtilizada?: ItemDoHistorico[];
 }
 
 /** Registro histórico de um mês finalizado. */

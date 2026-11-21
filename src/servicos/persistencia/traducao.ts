@@ -8,6 +8,7 @@
 
 import {
   CAMPOS_DA_SALA,
+  CAMPOS_DA_NOTA_FISCAL,
   CAMPOS_DA_SALA_DO_USUARIO,
   CAMPOS_DO_DICIONARIO,
   CAMPOS_DO_HISTORICO,
@@ -235,6 +236,7 @@ export function documentoParaODominio(
 
 /** O tipo de cada mapa (para achar as estruturas aninhadas). */
 const CHAVE_DO_TIPO = new Map<MapeamentoDeCampos, string>([
+  [CAMPOS_DA_NOTA_FISCAL, "notaFiscal"],
   [CAMPOS_DO_ITEM, "item"],
   [CAMPOS_DA_SALA, "sala"],
   [CAMPOS_DO_PARTICIPANTE, "participante"],
@@ -266,9 +268,10 @@ function traduzirSubdocumento(
       ? origemParaODocumento(comValores.source)
       : origemDoDocumento(comValores.source);
   }
-  return paraODocumento
+  const traduzido = paraODocumento
     ? documentoDoDominio(comValores, mapa)
     : dominioDoDocumento(comValores, mapa);
+  return traduzirSubdocumentos(traduzido, mapa, paraODocumento);
 }
 
 /**

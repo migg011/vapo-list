@@ -130,6 +130,13 @@ export const CAMPOS_DO_ITEM_HISTORICO: MapeamentoDeCampos = {
   totalPrice: "precoTotal",
 };
 
+export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
+  chaveDeAcesso: "chaveDeAcesso",
+  quantidadeDeItens: "quantidadeDeItens",
+  total: "total",
+  listaUtilizada: "listaUtilizada",
+};
+
 /** Cada entrada do mapa de totais por categoria. */
 export const CAMPOS_DO_TOTAL_DE_CATEGORIA: MapeamentoDeCampos = {
   name: "nome",
@@ -194,6 +201,7 @@ export const MAPAS_POR_DOCUMENTO: Record<string, MapeamentoDeCampos> = {
   salaDoUsuario: CAMPOS_DA_SALA_DO_USUARIO,
   historico: CAMPOS_DO_HISTORICO,
   itemDoHistorico: CAMPOS_DO_ITEM_HISTORICO,
+  notaFiscal: CAMPOS_DA_NOTA_FISCAL,
   totalDeCategoria: CAMPOS_DO_TOTAL_DE_CATEGORIA,
   mapeamento: CAMPOS_DO_MAPEAMENTO,
   dicionario: CAMPOS_DO_DICIONARIO,
@@ -221,5 +229,7 @@ export const SUBDOCUMENTOS: Record<string, Subdocumento[]> = {
     { chave: "items", mapa: CAMPOS_DO_ITEM_HISTORICO },
     { chave: "listaUtilizada", mapa: CAMPOS_DO_ITEM_HISTORICO },
     { chave: "categoryTotals", mapa: CAMPOS_DO_TOTAL_DE_CATEGORIA, porChave: true },
+    { chave: "notasFiscais", mapa: CAMPOS_DA_NOTA_FISCAL },
   ],
+  notaFiscal: [{ chave: "listaUtilizada", mapa: CAMPOS_DO_ITEM_HISTORICO }],
 };

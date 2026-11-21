@@ -95,4 +95,17 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
       chaveDeAcesso: CHAVE, listaUtilizada: [{ name: "Arroz" }],
     }]);
   });
+
+  it("guarda o planejamento mesmo sem pedir cópia para reuso e mantém a primeira versão ao reler", async () => {
+    const { result, rerender } = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(false); });
+    expect(result.current.compras.copia).toBeNull();
+    expect(result.current.compras.notas[0].listaUtilizada).toEqual(ITENS.map(({ createdAt: _instante, ...campos }) => campos));
+    rerender({ ...CONTEXTO, itens: [{ ...ITENS[0], name: "Lista modificada", qty: 9 }] });
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(false); });
+    expect(result.current.compras.notas[0].listaUtilizada?.[0]).toMatchObject({ name: "Arroz", qty: 2 });
+    expect(consultar).toHaveBeenCalledTimes(1);
+  });
 });

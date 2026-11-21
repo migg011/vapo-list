@@ -4,6 +4,7 @@ import type { ComprasPreservadas, NotaPendente } from "@/servicos/nfce/comprasPr
 import type { RegistroDoHistorico } from "@/tipos";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import estilos from "./PainelDeNotasFiscais.module.css";
+import { ComparacaoDaCompra } from "@/componentes/ComparacaoDaCompra/ComparacaoDaCompra";
 
 interface PropsDoPainelDeNotasFiscais {
   compras: ComprasPreservadas;
@@ -29,7 +30,8 @@ export function PainelDeNotasFiscais({
           <p>Escolha o mês de cada nota para registrá-la no histórico.</p>
           <ul className={estilos.notas}>
             {compras.notas.map((nota) => (
-              <li key={nota.chaveDeAcesso} className={estilos.linha}>
+              <li key={nota.chaveDeAcesso}>
+                <div className={estilos.linha}>
                 <div>
                   <strong>NFC-e final {nota.chaveDeAcesso.slice(-6)}</strong>
                   <p>{nota.itens.length} {nota.itens.length === 1 ? "item" : "itens"}
@@ -39,6 +41,8 @@ export function PainelDeNotasFiscais({
                 <button type="button" disabled={ocupado} onClick={() => selecionarChave(nota.chaveDeAcesso)}>
                   Escolher mês
                 </button>
+                </div>
+                <ComparacaoDaCompra planejados={nota.listaUtilizada} comprados={nota.itens} />
               </li>
             ))}
           </ul>

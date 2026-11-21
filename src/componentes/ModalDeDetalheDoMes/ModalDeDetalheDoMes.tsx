@@ -25,6 +25,8 @@ import {
   AlertDialogTitle,
 } from '@/componentes/ui/alert-dialog';
 import estilos from './ModalDeDetalheDoMes.module.css';
+import { ComparacaoDaCompra } from '@/componentes/ComparacaoDaCompra/ComparacaoDaCompra';
+import { gerarPrefixoDeItemDaNfce } from '@/servicos/nfce/identidadeDoItem';
 
 const ROTULOS_DA_SITUACAO: Record<ItemDoHistorico['status'], string> = {
   [STATUS_DO_ITEM.COMPRADO]: 'Comprado',
@@ -156,6 +158,10 @@ function MonthDetailModalComponent({
                   {record.notasFiscais?.map((nota) => (
                     <li key={nota.chaveDeAcesso}>
                       NFC-e final {nota.chaveDeAcesso.slice(-6)} · {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? "item" : "itens"} · {formatarMoeda(nota.total)}
+                      <ComparacaoDaCompra
+                        planejados={nota.listaUtilizada}
+                        comprados={record.items.filter((item) => item.id.startsWith(gerarPrefixoDeItemDaNfce(nota.chaveDeAcesso)))}
+                      />
                     </li>
                   ))}
                 </ul>

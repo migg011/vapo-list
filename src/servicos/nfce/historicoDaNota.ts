@@ -50,6 +50,7 @@ export function montarHistoricoComNota({
       chaveDeAcesso: nota.chaveDeAcesso,
       quantidadeDeItens: compra.itemsCount,
       total,
+      ...(nota.listaUtilizada ? { listaUtilizada: nota.listaUtilizada.map((item) => ({ ...item })) } : {}),
     }],
   };
 }

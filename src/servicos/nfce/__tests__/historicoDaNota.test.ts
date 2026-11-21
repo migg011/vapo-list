@@ -41,6 +41,9 @@ it("guarda a primeira lista planejada no mês sem somá-la aos gastos nem trocá
 
   expect(obterListaUtilizada(segundo)).toEqual(listaUtilizada);
   expect(segundo.totalSpent).toBe(20);
+  expect(segundo.notasFiscais?.[0].listaUtilizada).toEqual(listaUtilizada);
+  expect(segundo.notasFiscais?.[1].listaUtilizada).toEqual([COMPRADO]);
+  expect(primeiro.notasFiscais?.[0].listaUtilizada).toEqual(listaUtilizada);
   expect(segundo.itemsCount).toBe(2);
 
   const fechamento = montarRegistroDoMes({ ...dadosDoMes, itens: [COMPRADO] });
