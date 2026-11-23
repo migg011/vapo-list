@@ -1,8 +1,9 @@
-import { normalizarOrdenadoParaDeduplicar, normalizarParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
+import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { formatarNomeFiscalParaLista } from "@/servicos/nfce/normalizarNomeDaNfce";
 import type { ItemDoHistorico } from "@/tipos";
 import { calcularSubtotalDoItem } from "./calculos";
+import { obterTipoDoProdutoParaComparacao } from "./tipoDoProdutoParaComparacao";
 
 export interface LinhaDaComparacao {
   comprado: ItemDoHistorico;
@@ -31,20 +32,9 @@ function chaveDoNome(nome: string): string {
   return normalizarOrdenadoParaDeduplicar(formatarNomeFiscalParaLista(nome));
 }
 
-const TOKENS_SEM_IDENTIDADE = new Set([
-  "de", "do", "da", "dos", "das", "com", "sem", "para", "e", "c", "s",
-  "kg", "g", "mg", "ml", "l", "un", "lt", "pct", "pc", "cx",
-]);
-
-function tokensDoNome(nome: string): string[] {
-  return normalizarParaDeduplicar(formatarNomeFiscalParaLista(nome)).split(" ")
-    .filter((token) => token.length >= 2 && !/\d/.test(token) && !TOKENS_SEM_IDENTIDADE.has(token));
-}
-
 function podeCorresponder(planejado: ItemDoHistorico, comprado: ItemDoHistorico): boolean {
-  const primeiros = tokensDoNome(planejado.name);
-  const segundos = new Set(tokensDoNome(comprado.name));
-  return primeiros.some((token) => segundos.has(token));
+  const tipoPlanejado = obterTipoDoProdutoParaComparacao(planejado.name);
+  return tipoPlanejado !== undefined && tipoPlanejado === obterTipoDoProdutoParaComparacao(comprado.name);
 }
 
 export function compararPlanejadoComComprado({

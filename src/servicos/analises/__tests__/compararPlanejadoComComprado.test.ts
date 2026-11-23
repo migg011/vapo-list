@@ -7,6 +7,20 @@ function item(name: string, campos: Partial<ItemDoHistorico> = {}): ItemDoHistor
 }
 
 describe("planejado × comprado", () => {
+  it.each([
+    ["Leite", "Biscoito Trigolino Rosq Leite 300 g"],
+    ["Arroz Bco Faccio", "Ovos Bco Granja Vitoria Gd 30 un"],
+    ["Detergente Ype", "Sabao Ype Neutro 200 g"],
+    ["Suco Morango", "Bala Morango 100 g"],
+    ["Integral", "Leite Integral 1 l"],
+    ["Ninho", "Leite Ninho 380 g"],
+    ["Acme Especial", "Acme Tradicional"],
+  ])("não sugere %s para %s apenas por uma palavra compartilhada", (planejado, comprado) => {
+    const resultado = compararPlanejadoComComprado({ planejados: [item(planejado)], comprados: [item(comprado)] });
+    expect(resultado.linhas[0]).toMatchObject({ situacao: "semCorrespondencia", planejados: [] });
+    expect(resultado.semCompraIdentificada).toHaveLength(1);
+  });
+
   it("reconhece o mesmo nome e preserva os dados originais e a autoridade do total da nota", () => {
     const planejados = [Object.freeze(item("ARROZ FACCIO 1KG", { qty: 2, price: 5 }))];
     const comprados = [Object.freeze(item("Arroz Faccio 1 kg", { qty: 1, price: 9, totalPrice: 7, status: "bought" }))];
