@@ -8,6 +8,31 @@ function item(name: string, campos: Partial<ItemDoHistorico> = {}): ItemDoHistor
 
 describe("planejado × comprado", () => {
   it.each([
+    ["Leite", "Leite Condensado Moca 395 g"],
+    ["Leite", "Leite De Coco Sococo 200 ml"],
+    ["Agua Mineral", "Agua Sanitaria Brilux 1 l"],
+    ["Agua Mineral", "Agua Oxigenada Alyne 100 ml"],
+    ["Escova Dental Colgate", "Escova De Cabelo Colgate"],
+    ["Creme De Leite", "Creme Dental Colgate 90 g"],
+    ["Papel Higienico", "Papel Toalha Lotus 2 un"],
+    ["Papel Toalha", "Papel Aluminio Wyda 1 un"],
+    ["Escova", "Escova Dental Colgate"],
+    ["Papel", "Papel Higienico Lotus"],
+  ])("separa o tipo composto %s de %s", (planejado, comprado) => {
+    const resultado = compararPlanejadoComComprado({ planejados: [item(planejado)], comprados: [item(comprado)] });
+    expect(resultado.linhas[0].situacao).toBe("semCorrespondencia");
+  });
+
+  it.each([
+    ["Creme Dental", "Pasta Dental Colgate 90 g"],
+    ["Creme De Leite", "Creme Leite Italac 200 g"],
+    ["Agua Sanitaria", "Agua Sanit Brilux 1 l"],
+  ])("mantém o mesmo tipo composto %s para %s em conferência", (planejado, comprado) => {
+    const resultado = compararPlanejadoComComprado({ planejados: [item(planejado)], comprados: [item(comprado)] });
+    expect(resultado.linhas[0].situacao).toBe("conferir");
+  });
+
+  it.each([
     ["Leite", "Biscoito Trigolino Rosq Leite 300 g"],
     ["Arroz Bco Faccio", "Ovos Bco Granja Vitoria Gd 30 un"],
     ["Detergente Ype", "Sabao Ype Neutro 200 g"],
