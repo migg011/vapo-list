@@ -28,7 +28,7 @@ export function ComparacaoDaCompra({ planejados, comprados }: PropsDaComparacaoD
         <p>A lista anterior à leitura desta nota não está disponível para comparação.</p>
       ) : (
         <>
-          <p>Comparação por nome com a lista guardada ao processar esta nota. Confira substituições e quantidades nas duas listas.</p>
+          <p>Comparação com a lista guardada ao processar esta nota. As sugestões exigem o mesmo tipo de produto. Confira marca, variante, medida e quantidade nas duas listas.</p>
           {planejados.length === 0 && <p>A lista estava vazia quando esta nota foi processada.</p>}
           <dl className={estilos.totais}>
             <div><dt>Encontrados</dt><dd>{formatarMoeda(comparacao.gastoEncontrado)}</dd></div>

@@ -8,6 +8,18 @@ const PLANEJADO: ItemDoHistorico = {
 };
 
 describe("comparação da compra na interface", () => {
+  it("mostra o biscoito sabor leite sem sugerir o leite planejado e mantém sua quantidade", () => {
+    render(<ComparacaoDaCompra planejados={[PLANEJADO]} comprados={[
+      { ...PLANEJADO, id: "b1", name: "Biscoito Marca Alfa Sabor Leite 250 g", qty: 1, totalPrice: 3.75, status: "bought" },
+    ]} />);
+    expect(screen.queryByText(/A conferir ·/)).not.toBeInTheDocument();
+    expect(screen.getByText("Comprados sem correspondência · 1")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Na lista, sem compra confirmada" }))
+      .getByText("Leite · Qtd. 2")).toBeInTheDocument();
+    expect(screen.getByText(/As sugestões exigem o mesmo tipo de produto/)).toBeInTheDocument();
+    expect(PLANEJADO.qty).toBe(2);
+  });
+
   it("mostra a descrição fiscal como uma correspondência a conferir e preserva a quantidade planejada", () => {
     render(<ComparacaoDaCompra planejados={[PLANEJADO]} comprados={[
       { ...PLANEJADO, id: "c1", name: "Leite Tirol 1 l", qty: 1, totalPrice: 5, status: "bought" },
