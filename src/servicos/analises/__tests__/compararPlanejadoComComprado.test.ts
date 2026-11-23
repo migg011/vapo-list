@@ -8,6 +8,39 @@ function item(name: string, campos: Partial<ItemDoHistorico> = {}): ItemDoHistor
 
 describe("planejado × comprado", () => {
   it.each([
+    ["Escova Dental", "ESC DENT COLGATE ZIG ZAG CARVAO 16FH 4UN"],
+    ["Creme Dental", "CR DENT COLGATE MPA 180GR"],
+    ["Macarrao", "MAC PARAF SEMOLA D BENTA 500G"],
+    ["Queijo", "QJ MUSSARELA ITALAC FAT KG"],
+    ["Presunto", "PRES PERU PERD FAT KG"],
+    ["Linguica", "LING FGO AURORA EMB KG"],
+    ["Margarina", "MARGAR DELINE C S 250G PO"],
+    ["Descolorante", "DESCOLOR MARCIA CAMOMILA 50G"],
+    ["Bolacha", "BISC TORTINI MORANGO 90G"],
+    ["Ovo", "OVOS BCO GRANJA VITORIA GD 30UN"],
+    ["Escova De Dente", "Escova Dental Colgate 4 un"],
+  ])("reconhece o tipo fiscal %s sem alterar a descrição %s", (planejado, comprado) => {
+    const original = Object.freeze(item(planejado, { qty: 3, price: 9 }));
+    const fiscal = Object.freeze(item(comprado, { qty: .75, totalPrice: 5.13 }));
+    const resultado = compararPlanejadoComComprado({ planejados: [original], comprados: [fiscal] });
+    expect(resultado.linhas[0]).toMatchObject({ situacao: "conferir", comprado: fiscal, planejados: [original] });
+    expect(fiscal.name).toBe(comprado);
+    expect(original).toMatchObject({ name: planejado, qty: 3, price: 9 });
+    expect(resultado.gastoAConferir).toBe(5.13);
+  });
+
+  it.each([
+    ["Macarrao", "MAC FUJI 1 KG"],
+    ["Sabao", "SAB PALM NAT KARITE 85G"],
+    ["Frango", "LING FGO AURORA EMB KG"],
+    ["Cha Camomila", "DESCOLOR MARCIA CAMOMILA 50G"],
+    ["Leite Italac", "QJ MUSSARELA ITALAC FAT KG"],
+  ])("não usa a abreviação ambígua ou o ingrediente de %s para %s", (planejado, comprado) => {
+    const resultado = compararPlanejadoComComprado({ planejados: [item(planejado)], comprados: [item(comprado)] });
+    expect(resultado.linhas[0].situacao).toBe("semCorrespondencia");
+  });
+
+  it.each([
     ["Leite", "Leite Condensado Moca 395 g"],
     ["Leite", "Leite De Coco Sococo 200 ml"],
     ["Agua Mineral", "Agua Sanitaria Brilux 1 l"],

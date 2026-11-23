@@ -16,7 +16,28 @@ const TIPOS_DE_PRODUTO = new Set([
   "hamburguer", "pizza", "sorvete", "detergente", "desinfetante", "amaciante",
   "sabao", "esponja", "sabonete", "shampoo", "condicionador", "desodorante",
   "descolorante", "escova", "papel", "absorvente", "fralda", "pilha", "bateria",
+  "inseticida", "talco", "saco", "tomada", "couve", "pimentao", "filme", "steak",
 ]);
+
+const INICIOS_FISCAIS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^esc dent\b/, "escova dental"],
+  [/^cr dent\b/, "creme dental"],
+  [/^mac (?=paraf\b|ovos\b|espag\b|semola\b)/, "macarrao "],
+  [/^qj\b/, "queijo"],
+  [/^pres\b/, "presunto"],
+  [/^ling\b/, "linguica"],
+  [/^fgo\b/, "frango"],
+  [/^margar\b/, "margarina"],
+  [/^amac\b/, "amaciante"],
+  [/^abs\b/, "absorvente"],
+  [/^inset\b/, "inseticida"],
+  [/^deterg\b/, "detergente"],
+  [/^descolor\b/, "descolorante"],
+  [/^temp comp\b/, "tempero completo"],
+  [/^bolacha\b/, "biscoito"],
+  [/^ovos\b/, "ovo"],
+  [/^hamburger\b/, "hamburguer"],
+];
 
 const TIPOS_COMPOSTOS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^leite (?:de )?coco\b/, "leite de coco"],
@@ -24,7 +45,7 @@ const TIPOS_COMPOSTOS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^doce (?:de )?leite\b/, "doce de leite"],
   [/^creme (?:de )?leite\b/, "creme de leite"],
   [/^(?:creme|pasta) dental\b/, "creme dental"],
-  [/^escova (?:de dentes|dental)\b/, "escova dental"],
+  [/^escova (?:de dentes?|dental)\b/, "escova dental"],
   [/^escova (?:de )?cabelo\b/, "escova de cabelo"],
   [/^papel (?:higienico|hig)\b/, "papel higienico"],
   [/^papel toalha\b/, "papel toalha"],
@@ -32,12 +53,18 @@ const TIPOS_COMPOSTOS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^papel manteiga\b/, "papel manteiga"],
   [/^agua (?:sanitaria|sanit)\b/, "agua sanitaria"],
   [/^agua (?:oxigenada|oxig)\b/, "agua oxigenada"],
+  [/^lava roupa\b/, "lava roupa"],
+  [/^aparelho (?:de )?barbear\b/, "aparelho de barbear"],
+  [/^apar barb\b/, "aparelho de barbear"],
+  [/^saco (?:de )?lixo\b/, "saco de lixo"],
 ];
 
 const TIPOS_QUE_EXIGEM_COMPLEMENTO = new Set(["escova", "papel"]);
 
 export function obterTipoDoProdutoParaComparacao(nome: string): string | undefined {
-  const descricao = normalizarParaDeduplicar(formatarNomeFiscalParaLista(nome));
+  const normalizado = normalizarParaDeduplicar(formatarNomeFiscalParaLista(nome));
+  const abreviacao = INICIOS_FISCAIS.find(([padrao]) => padrao.test(normalizado));
+  const descricao = abreviacao ? normalizado.replace(abreviacao[0], abreviacao[1]) : normalizado;
   const composto = TIPOS_COMPOSTOS.find(([padrao]) => padrao.test(descricao));
   if (composto) return composto[1];
   const inicio = descricao.split(" ")[0];
