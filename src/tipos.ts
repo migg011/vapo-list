@@ -109,11 +109,14 @@ export interface ItemDoHistorico {
   totalPrice?: number;
 }
 
+export type CorrespondenciasDaCompra = Record<string, string>;
+
 export interface NotaFiscalDoHistorico {
   chaveDeAcesso: string;
   quantidadeDeItens: number;
   total: number;
   listaUtilizada?: ItemDoHistorico[];
+  correspondencias?: CorrespondenciasDaCompra;
 }
 
 /** Registro histórico de um mês finalizado. */

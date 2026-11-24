@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { ComparacaoDaCompra } from "../ComparacaoDaCompra";
 import type { ItemDoHistorico } from "@/tipos";
 
@@ -40,5 +40,34 @@ describe("comparação da compra na interface", () => {
     render(<ComparacaoDaCompra planejados={[]} comprados={[PLANEJADO]} />);
     expect(screen.getByText("A lista estava vazia quando esta nota foi processada.")).toBeInTheDocument();
     expect(screen.getByText("Comprados sem correspondência · 1")).toBeInTheDocument();
+  });
+
+  it("permite confirmar e desfazer sem alterar o item planejado", () => {
+    const comprado = { ...PLANEJADO, id: "c1", name: "Leite Marca Alfa 1 l", status: "bought" as const };
+    const aoAlterarCorrespondencia = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(<ComparacaoDaCompra
+      planejados={[PLANEJADO]}
+      comprados={[comprado]}
+      aoAlterarCorrespondencia={aoAlterarCorrespondencia}
+    />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar este item" }));
+    expect(aoAlterarCorrespondencia).toHaveBeenCalledWith({
+      idDoComprado: "c1", idDoPlanejado: "p1", idAnterior: null,
+    });
+
+    rerender(<ComparacaoDaCompra
+      planejados={[PLANEJADO]}
+      comprados={[comprado]}
+      correspondencias={{ c1: "p1" }}
+      aoAlterarCorrespondencia={aoAlterarCorrespondencia}
+    />);
+    expect(screen.getByText("Confirmados · 1")).toBeInTheDocument();
+    expect(screen.queryByText("Na lista, sem compra confirmada · 1")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    expect(aoAlterarCorrespondencia).toHaveBeenLastCalledWith({
+      idDoComprado: "c1", idDoPlanejado: null, idAnterior: "p1",
+    });
+    expect(PLANEJADO).toMatchObject({ qty: 2, status: "pending" });
   });
 });

@@ -6,6 +6,7 @@ import CabecalhoSecundario from '@/componentes/CabecalhoSecundario/CabecalhoSecu
 import type { ResultadoDaListaDeCompras } from '@/componentes/AplicacaoDeCompras/tipos';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
 import { ROTULO_POR_ID_DE_CATEGORIA, STATUS_DO_ITEM } from '@/constantes/categorias';
+import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 
 interface PropsDaAplicacaoDeComprasFinalizacao {
   list: ResultadoDaListaDeCompras;
@@ -14,6 +15,8 @@ interface PropsDaAplicacaoDeComprasFinalizacao {
   onFinalizeMonth: (monthKey?: string) => void;
   onRemoveRecord?: (id: string) => void;
   children?: React.ReactNode;
+  ocupado?: boolean;
+  aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
 
 export function AplicacaoDeComprasFinalizacao({
@@ -23,6 +26,8 @@ export function AplicacaoDeComprasFinalizacao({
   onFinalizeMonth,
   onRemoveRecord,
   children,
+  ocupado = false,
+  aoAlterarCorrespondencia,
 }: PropsDaAplicacaoDeComprasFinalizacao) {
   const pendingCount = list.itens.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE).length;
 
@@ -41,6 +46,8 @@ export function AplicacaoDeComprasFinalizacao({
           onRemoveRecord={onRemoveRecord}
           estaFinalizando={list.estaFinalizando}
           pendingCount={pendingCount}
+          ocupado={ocupado}
+          aoAlterarCorrespondencia={aoAlterarCorrespondencia}
         />
       </div>
     </div>

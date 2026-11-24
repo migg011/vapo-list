@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
-import { ErroDeAplicacao } from "@/servicos/erros/erros";
+import { ErroDeAplicacao, ErroDeValidacao } from "@/servicos/erros/erros";
+import { atualizarCorrespondenciasDaCompra, type PedidoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
 import { buscarHtmlDaNfce } from "@/servicos/nfce/consultaDaNfce";
 import {
   chaveDasComprasPreservadas, copiarLista, guardarCopiaDaLista, guardarNotaPendente,
   lerComprasPreservadas, prepararNotaPendente, removerNotaPendente, type NotaPendente,
 } from "@/servicos/nfce/comprasPreservadas";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
-import { restaurarCopiaDaLista, salvarNotaNoHistorico } from "@/servicos/persistencia/comprasPreservadas";
+import { restaurarCopiaDaLista, salvarNotaNoHistorico, salvarCorrespondenciaNoHistorico } from "@/servicos/persistencia/comprasPreservadas";
 import { formatarMes } from "@/utilitarios/formatacao/mes";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { Categoria, Item, RegistroDoHistorico } from "@/tipos";
@@ -103,13 +104,31 @@ export function useComprasPreservadas({
   async function registrarNota(nota: NotaPendente, chaveDoMes: string): Promise<void> {
     if (!chave || !idDaSala) return;
     await executar(async () => {
-      const resultado = await salvarNotaNoHistorico({ idDaSala, chaveDoMes, nota, categorias, historico });
+      const atual = lerComprasPreservadas(chave).notas.find((pendente) => pendente.chaveDeAcesso === nota.chaveDeAcesso) ?? nota;
+      const resultado = await salvarNotaNoHistorico({ idDaSala, chaveDoMes, nota: atual, categorias, historico });
       removerNotaPendente(chave, nota);
       if (chaveAtual.current !== chave) return;
       showToast(resultado.tipo === "duplicada"
         ? `Nota já registrada em ${formatarMes(resultado.mes)}.`
         : `Nota registrada em ${formatarMes(chaveDoMes)}.`, resultado.tipo === "duplicada" ? "informacao" : "sucesso");
     }, "Não foi possível salvar a nota no mês escolhido.");
+  }
+
+  async function alterarCorrespondencia(pedido: PedidoDeCorrespondencia): Promise<void> {
+    if (!chave || !idDaSala) return;
+    await executar(async () => {
+      if (pedido.mes) {
+        await salvarCorrespondenciaNoHistorico({ ...pedido, idDaSala });
+      } else {
+        const nota = lerComprasPreservadas(chave).notas.find((pendente) => pendente.chaveDeAcesso === pedido.chaveDeAcesso);
+        if (!nota) throw new ErroDeValidacao("Esta nota não está mais pendente. Confira o histórico do mês.");
+        const correspondencias = atualizarCorrespondenciasDaCompra({
+          planejados: nota.listaUtilizada ?? [], comprados: nota.itens, correspondencias: nota.correspondencias,
+        }, pedido);
+        guardarNotaPendente(chave, { ...nota, correspondencias });
+      }
+      if (chaveAtual.current === chave) showToast(pedido.idDoPlanejado ? "Correspondência confirmada." : "Correspondência desfeita.");
+    }, "Não foi possível alterar a correspondência.");
   }
 
   async function reutilizarCopia(): Promise<void> {
@@ -125,6 +144,6 @@ export function useComprasPreservadas({
 
   return {
     compras, ocupado, leitura: leitura?.chave === chave ? leitura.dados : null,
-    receberLeitura, cancelarLeitura, processarLeitura, registrarNota, reutilizarCopia,
+    receberLeitura, cancelarLeitura, processarLeitura, registrarNota, reutilizarCopia, alterarCorrespondencia,
   };
 }

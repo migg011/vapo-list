@@ -3,13 +3,18 @@ import { Trophy, Eye } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
+import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 
 interface PropsDaTelaDeHistorico {
   history: RegistroDoHistorico[];
   onRemoveRecord?: (id: string) => void;
+  ocupado?: boolean;
+  aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
 
-export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTelaDeHistorico) {
+export default function TelaDeHistorico({
+  history, onRemoveRecord, ocupado = false, aoAlterarCorrespondencia,
+}: PropsDaTelaDeHistorico) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -28,15 +33,20 @@ export default function TelaDeHistorico({ history, onRemoveRecord }: PropsDaTela
     if (index <= 0) return null;
     return sortedHistory[index - 1];
   }, [selectedRecord, sortedHistory]);
+  const registroSelecionadoAtual = selectedRecord
+    ? history.find((registro) => registro.id === selectedRecord.id) ?? null
+    : null;
 
   return (
     <section className="px-4 pb-24 pt-2 space-y-6">
       <ModalDeDetalheDoMes
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
-        record={selectedRecord}
+        record={registroSelecionadoAtual}
         previousRecord={previousRecord ?? undefined}
         onDeleteRecord={onRemoveRecord}
+        ocupado={ocupado}
+        aoAlterarCorrespondencia={aoAlterarCorrespondencia}
       />
       
       {/* Container visualmente separado do restante da tela */}

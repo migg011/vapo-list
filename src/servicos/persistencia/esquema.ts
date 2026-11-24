@@ -135,6 +135,7 @@ export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
   quantidadeDeItens: "quantidadeDeItens",
   total: "total",
   listaUtilizada: "listaUtilizada",
+  correspondencias: "correspondencias",
 };
 
 /** Cada entrada do mapa de totais por categoria. */

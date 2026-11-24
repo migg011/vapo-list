@@ -4,14 +4,15 @@ import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import type { Item } from "@/tipos";
 import { useComprasPreservadas } from "../useComprasPreservadas";
 
-const { consultar, salvar, restaurar, avisar } = vi.hoisted(() => ({
-  consultar: vi.fn(), salvar: vi.fn(), restaurar: vi.fn(), avisar: vi.fn(),
+const { consultar, salvar, salvarCorrespondencia, restaurar, avisar } = vi.hoisted(() => ({
+  consultar: vi.fn(), salvar: vi.fn(), salvarCorrespondencia: vi.fn(), restaurar: vi.fn(), avisar: vi.fn(),
 }));
 
 vi.mock("@/contextos/ContextoDeAvisoSuperior", () => ({ useAvisoSuperior: () => ({ showToast: avisar }) }));
 vi.mock("@/servicos/nfce/consultaDaNfce", () => ({ buscarHtmlDaNfce: consultar }));
 vi.mock("@/servicos/persistencia/comprasPreservadas", () => ({
   salvarNotaNoHistorico: salvar,
+  salvarCorrespondenciaNoHistorico: salvarCorrespondencia,
   restaurarCopiaDaLista: restaurar,
 }));
 
@@ -107,5 +108,27 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
     await act(async () => { await result.current.processarLeitura(false); });
     expect(result.current.compras.notas[0].listaUtilizada?.[0]).toMatchObject({ name: "Arroz", qty: 2 });
     expect(consultar).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirma e desfaz uma correspondência pendente sem alterar a lista original", async () => {
+    consultar.mockResolvedValueOnce({
+      kind: "success", accessKey: CHAVE, totalValue: 12,
+      items: [{ name: "Arroz Marca Alfa 1 kg", qty: 1, categoryId: "outros", price: 12 }],
+    });
+    const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(false); });
+    const idDoComprado = result.current.compras.notas[0].itens[0].id;
+
+    await act(async () => { await result.current.alterarCorrespondencia({
+      chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: "planejado", idAnterior: null,
+    }); });
+    expect(result.current.compras.notas[0].correspondencias).toEqual({ [idDoComprado]: "planejado" });
+    expect(ITENS[0]).toMatchObject({ name: "Arroz", qty: 2, status: "pending", price: 8 });
+
+    await act(async () => { await result.current.alterarCorrespondencia({
+      chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: null, idAnterior: "planejado",
+    }); });
+    expect(result.current.compras.notas[0].correspondencias).toEqual({});
   });
 });

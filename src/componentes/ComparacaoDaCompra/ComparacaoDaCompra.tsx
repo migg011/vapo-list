@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import type { ItemDoHistorico } from "@/tipos";
+import type { CorrespondenciasDaCompra, ItemDoHistorico } from "@/tipos";
+import type { AlteracaoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
 import { compararPlanejadoComComprado, type LinhaDaComparacao } from "@/servicos/analises/compararPlanejadoComComprado";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
@@ -8,18 +9,24 @@ import estilos from "./ComparacaoDaCompra.module.css";
 interface PropsDaComparacaoDaCompra {
   planejados?: ItemDoHistorico[];
   comprados: ItemDoHistorico[];
+  correspondencias?: CorrespondenciasDaCompra;
+  ocupado?: boolean;
+  aoAlterarCorrespondencia?: (alteracao: AlteracaoDeCorrespondencia) => Promise<void>;
 }
 
 const GRUPOS: ReadonlyArray<{ situacao: LinhaDaComparacao["situacao"]; titulo: string }> = [
   { situacao: "encontrado", titulo: "Encontrados na lista" },
+  { situacao: "confirmado", titulo: "Confirmados" },
   { situacao: "conferir", titulo: "A conferir" },
   { situacao: "semCorrespondencia", titulo: "Comprados sem correspondência" },
 ];
 
-export function ComparacaoDaCompra({ planejados, comprados }: PropsDaComparacaoDaCompra) {
+export function ComparacaoDaCompra({
+  planejados, comprados, correspondencias, ocupado = false, aoAlterarCorrespondencia,
+}: PropsDaComparacaoDaCompra) {
   const comparacao = useMemo(() => compararPlanejadoComComprado({
-    planejados: planejados ?? [], comprados,
-  }), [planejados, comprados]);
+    planejados: planejados ?? [], comprados, correspondencias,
+  }), [planejados, comprados, correspondencias]);
 
   return (
     <section className={estilos.painel} aria-label="Planejado × comprado">
@@ -32,6 +39,7 @@ export function ComparacaoDaCompra({ planejados, comprados }: PropsDaComparacaoD
           {planejados.length === 0 && <p>A lista estava vazia quando esta nota foi processada.</p>}
           <dl className={estilos.totais}>
             <div><dt>Encontrados</dt><dd>{formatarMoeda(comparacao.gastoEncontrado)}</dd></div>
+            <div><dt>Confirmados</dt><dd>{formatarMoeda(comparacao.gastoConfirmado)}</dd></div>
             <div><dt>A conferir</dt><dd>{formatarMoeda(comparacao.gastoAConferir)}</dd></div>
             <div><dt>Sem correspondência</dt><dd>{formatarMoeda(comparacao.gastoSemCorrespondencia)}</dd></div>
           </dl>
@@ -46,8 +54,24 @@ export function ComparacaoDaCompra({ planejados, comprados }: PropsDaComparacaoD
                     <li key={indice}>
                       <strong>{linha.comprado.name}</strong>
                       <span>Na nota · Qtd. {formatarQuantidade(linha.comprado.qty)} · {formatarMoeda(linha.gasto)}</span>
-                      {linha.planejados.map((item, posicao) => (
-                        <span key={posicao}>Na lista · {item.name} · Qtd. {formatarQuantidade(item.qty)}</span>
+                      {linha.planejados.map((item) => (
+                        <div className={estilos.candidato} key={item.id}>
+                          <span>Na lista · {item.name} · Qtd. {formatarQuantidade(item.qty)}</span>
+                          {situacao === "conferir" && aoAlterarCorrespondencia && (
+                            <button type="button" disabled={ocupado} onClick={() => void aoAlterarCorrespondencia({
+                              idDoComprado: linha.comprado.id,
+                              idDoPlanejado: item.id,
+                              idAnterior: correspondencias?.[linha.comprado.id] ?? null,
+                            })}>Confirmar este item</button>
+                          )}
+                          {situacao === "confirmado" && aoAlterarCorrespondencia && (
+                            <button type="button" disabled={ocupado} onClick={() => void aoAlterarCorrespondencia({
+                              idDoComprado: linha.comprado.id,
+                              idDoPlanejado: null,
+                              idAnterior: item.id,
+                            })}>Desfazer</button>
+                          )}
+                        </div>
                       ))}
                     </li>
                   ))}

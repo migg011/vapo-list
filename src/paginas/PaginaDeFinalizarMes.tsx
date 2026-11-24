@@ -122,6 +122,7 @@ export default function PaginaDeFinalizarMes() {
           ocupado={comprasPreservadas.ocupado || list.estaCarregando || list.estaFinalizando}
           aoRegistrarNota={comprasPreservadas.registrarNota}
           aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
+          aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
         />
         {/* Resumo Financeiro Atual */}
         <section className="space-y-4">
@@ -217,6 +218,8 @@ export default function PaginaDeFinalizarMes() {
         <TelaDeHistorico
           history={list.historico}
           onRemoveRecord={list.ehDono ? list.removerRegistroDoHistorico : undefined}
+          ocupado={comprasPreservadas.ocupado}
+          aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
         />
 
         {/* Ações de Fechamento */}

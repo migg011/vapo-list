@@ -1,7 +1,7 @@
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { formatarNomeFiscalParaLista } from "@/servicos/nfce/normalizarNomeDaNfce";
-import type { ItemDoHistorico } from "@/tipos";
+import type { CorrespondenciasDaCompra, ItemDoHistorico } from "@/tipos";
 import { calcularSubtotalDoItem } from "./calculos";
 import { obterTipoDoProdutoParaComparacao } from "./tipoDoProdutoParaComparacao";
 
@@ -9,7 +9,7 @@ export interface LinhaDaComparacao {
   comprado: ItemDoHistorico;
   gasto: number;
   planejados: ItemDoHistorico[];
-  situacao: "encontrado" | "conferir" | "semCorrespondencia";
+  situacao: "encontrado" | "confirmado" | "conferir" | "semCorrespondencia";
 }
 
 function calcularValorDaLinha(item: ItemDoHistorico): number {
@@ -24,6 +24,7 @@ export interface ComparacaoDaCompra {
   linhas: LinhaDaComparacao[];
   semCompraIdentificada: ItemDoHistorico[];
   gastoEncontrado: number;
+  gastoConfirmado: number;
   gastoAConferir: number;
   gastoSemCorrespondencia: number;
 }
@@ -38,8 +39,8 @@ function podeCorresponder(planejado: ItemDoHistorico, comprado: ItemDoHistorico)
 }
 
 export function compararPlanejadoComComprado({
-  planejados, comprados,
-}: { planejados: readonly ItemDoHistorico[]; comprados: readonly ItemDoHistorico[] }): ComparacaoDaCompra {
+  planejados, comprados, correspondencias = {},
+}: { planejados: readonly ItemDoHistorico[]; comprados: readonly ItemDoHistorico[]; correspondencias?: Readonly<CorrespondenciasDaCompra> }): ComparacaoDaCompra {
   const ativos = planejados.filter((item) => item.status !== STATUS_DO_ITEM.IGNORADO);
   const encontrados = new Set<ItemDoHistorico>();
   const linhas = comprados.map((comprado): LinhaDaComparacao => {
@@ -51,6 +52,12 @@ export function compararPlanejadoComComprado({
       return { comprado, gasto, planejados: exatos, situacao: "encontrado" };
     }
     const candidatos = exatos.length ? exatos : ativos.filter((item) => podeCorresponder(item, comprado));
+    const idConfirmado = Object.prototype.hasOwnProperty.call(correspondencias, comprado.id) ? correspondencias[comprado.id] : undefined;
+    const confirmado = candidatos.find((item) => item.id === idConfirmado);
+    if (confirmado) {
+      encontrados.add(confirmado);
+      return { comprado, gasto, planejados: [confirmado], situacao: "confirmado" };
+    }
     return {
       comprado, gasto, planejados: candidatos,
       situacao: candidatos.length ? "conferir" : "semCorrespondencia",
@@ -64,6 +71,7 @@ export function compararPlanejadoComComprado({
     linhas,
     semCompraIdentificada: ativos.filter((item) => !encontrados.has(item)),
     gastoEncontrado: somarGasto("encontrado"),
+    gastoConfirmado: somarGasto("confirmado"),
     gastoAConferir: somarGasto("conferir"),
     gastoSemCorrespondencia: somarGasto("semCorrespondencia"),
   };

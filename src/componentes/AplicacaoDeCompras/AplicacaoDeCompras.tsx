@@ -526,6 +526,8 @@ export default function AplicacaoDeCompras() {
             monthKey,
           )}
           onRemoveRecord={list.ehDono ? handlers.handleRemoveHistoryRecord : undefined}
+          ocupado={comprasPreservadas.ocupado}
+          aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
         >
           <PainelDeNotasFiscais
             key={list.idDaSala}
@@ -534,6 +536,7 @@ export default function AplicacaoDeCompras() {
             ocupado={comprasPreservadas.ocupado || list.estaCarregando || list.estaFinalizando}
             aoRegistrarNota={comprasPreservadas.registrarNota}
             aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
+            aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
           />
         </AplicacaoDeComprasFinalizacao>
       )}

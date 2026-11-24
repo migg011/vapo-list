@@ -5,6 +5,7 @@ import type { RegistroDoHistorico } from "@/tipos";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import estilos from "./PainelDeNotasFiscais.module.css";
 import { ComparacaoDaCompra } from "@/componentes/ComparacaoDaCompra/ComparacaoDaCompra";
+import type { PedidoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
 
 interface PropsDoPainelDeNotasFiscais {
   compras: ComprasPreservadas;
@@ -12,10 +13,11 @@ interface PropsDoPainelDeNotasFiscais {
   ocupado: boolean;
   aoRegistrarNota: (nota: NotaPendente, mes: string) => Promise<void>;
   aoReutilizarCopia: () => Promise<void>;
+  aoAlterarCorrespondencia: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
 
 export function PainelDeNotasFiscais({
-  compras, historico, ocupado, aoRegistrarNota, aoReutilizarCopia,
+  compras, historico, ocupado, aoRegistrarNota, aoReutilizarCopia, aoAlterarCorrespondencia,
 }: PropsDoPainelDeNotasFiscais) {
   const [chaveSelecionada, selecionarChave] = useState<string | null>(null);
   const notaSelecionada = compras.notas.find((nota) => nota.chaveDeAcesso === chaveSelecionada);
@@ -42,7 +44,15 @@ export function PainelDeNotasFiscais({
                   Escolher mês
                 </button>
                 </div>
-                <ComparacaoDaCompra planejados={nota.listaUtilizada} comprados={nota.itens} />
+                <ComparacaoDaCompra
+                  planejados={nota.listaUtilizada}
+                  comprados={nota.itens}
+                  correspondencias={nota.correspondencias}
+                  ocupado={ocupado}
+                  aoAlterarCorrespondencia={(alteracao) => aoAlterarCorrespondencia({
+                    ...alteracao, chaveDeAcesso: nota.chaveDeAcesso,
+                  })}
+                />
               </li>
             ))}
           </ul>

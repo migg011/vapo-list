@@ -1,4 +1,4 @@
-import type { Item, ItemDoHistorico } from "@/tipos";
+import type { CorrespondenciasDaCompra, Item, ItemDoHistorico } from "@/tipos";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { ErroDePersistencia } from "@/servicos/erros/erros";
 import { armazenamento } from "@/utilitarios/armazenamento";
@@ -9,6 +9,7 @@ export interface NotaPendente {
   chaveDeAcesso: string;
   itens: ItemDoHistorico[];
   listaUtilizada?: ItemDoHistorico[];
+  correspondencias?: CorrespondenciasDaCompra;
   total?: number;
 }
 

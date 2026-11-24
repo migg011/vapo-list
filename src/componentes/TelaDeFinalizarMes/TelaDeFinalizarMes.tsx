@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from '@/componentes/ui/select';
 import styles from './TelaDeFinalizarMes.module.css';
+import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 
 interface PropsDaTelaDeFinalizarMes {
   history: RegistroDoHistorico[];
@@ -25,6 +26,8 @@ interface PropsDaTelaDeFinalizarMes {
   onInfoClick?: () => void;
   estaFinalizando?: boolean;
   pendingCount?: number;
+  ocupado?: boolean;
+  aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
 
 export default function TelaDeFinalizarMes({
@@ -34,6 +37,8 @@ export default function TelaDeFinalizarMes({
   onInfoClick,
   estaFinalizando = false,
   pendingCount = 0,
+  ocupado = false,
+  aoAlterarCorrespondencia,
 }: PropsDaTelaDeFinalizarMes) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -70,6 +75,9 @@ export default function TelaDeFinalizarMes({
     if (index <= 0) return null;
     return sortedHistory[index - 1];
   }, [selectedRecord, sortedHistory]);
+  const registroSelecionadoAtual = selectedRecord
+    ? history.find((registro) => registro.id === selectedRecord.id) ?? null
+    : null;
 
   const getTopCategoryColors = (record: RegistroDoHistorico) => {
     if (!record.categoryTotals) return [];
@@ -100,9 +108,11 @@ export default function TelaDeFinalizarMes({
       <ModalDeDetalheDoMes
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
-        record={selectedRecord}
+        record={registroSelecionadoAtual}
         previousRecord={previousRecord ?? undefined}
         onDeleteRecord={onRemoveRecord}
+        ocupado={ocupado}
+        aoAlterarCorrespondencia={aoAlterarCorrespondencia}
       />
 
       <div className={styles.header}>

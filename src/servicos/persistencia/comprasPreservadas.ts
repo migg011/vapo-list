@@ -4,6 +4,8 @@ import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { ErroDePersistencia, ErroDeValidacao } from "@/servicos/erros/erros";
 import type { CopiaDaLista, NotaPendente } from "@/servicos/nfce/comprasPreservadas";
 import { montarHistoricoComNota } from "@/servicos/nfce/historicoDaNota";
+import { gerarPrefixoDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
+import { atualizarCorrespondenciasDaCompra, type PedidoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
 import type { Categoria, Item, ItemDoHistorico, RegistroDoHistorico } from "@/tipos";
 import { ehMesFuturo, obterMesesParaFechamento } from "@/utilitarios/formatacao/mes";
 import { segmentosDoHistorico, segmentosDoItem } from "./caminhos";
@@ -17,6 +19,31 @@ function obterBanco(): Firestore {
     throw new ErroDePersistencia("Conecte-se à internet para concluir esta operação.");
   }
   return db;
+}
+
+export async function salvarCorrespondenciaNoHistorico(
+  pedido: PedidoDeCorrespondencia & { idDaSala: string },
+): Promise<void> {
+  if (!pedido.mes || !/^\d{4}-(0[1-9]|1[0-2])$/.test(pedido.mes) || !/^\d{44}$/.test(pedido.chaveDeAcesso)) {
+    throw new ErroDeValidacao("O mês ou a nota da correspondência é inválido.");
+  }
+  const banco = obterBanco();
+  const referencia = doc(banco, ...segmentosDoHistorico(pedido.idDaSala, pedido.mes));
+  await runTransaction(banco, async (transacao) => {
+    const documento = await transacao.get(referencia);
+    if (!documento.exists()) throw new ErroDeValidacao("Este mês não está mais disponível.");
+    const registro = dadosDoDocumento<RegistroDoHistorico>(documento);
+    const nota = registro.notasFiscais?.find((salva) => salva.chaveDeAcesso === pedido.chaveDeAcesso);
+    if (!nota) throw new ErroDeValidacao("Esta nota não pertence ao mês escolhido.");
+    const prefixo = gerarPrefixoDeItemDaNfce(pedido.chaveDeAcesso);
+    const correspondencias = atualizarCorrespondenciasDaCompra({
+      planejados: nota.listaUtilizada ?? [],
+      comprados: registro.items.filter((item) => item.id.startsWith(prefixo)),
+      correspondencias: nota.correspondencias,
+    }, pedido);
+    const notasFiscais = registro.notasFiscais?.map((salva) => salva === nota ? { ...salva, correspondencias } : salva);
+    transacao.update(referencia, payloadParaODocumento(referencia.path, { notasFiscais }));
+  });
 }
 
 interface DestinoDaNota {

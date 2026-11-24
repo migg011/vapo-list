@@ -51,6 +51,7 @@ export function montarHistoricoComNota({
       quantidadeDeItens: compra.itemsCount,
       total,
       ...(nota.listaUtilizada ? { listaUtilizada: nota.listaUtilizada.map((item) => ({ ...item })) } : {}),
+      ...(nota.correspondencias ? { correspondencias: { ...nota.correspondencias } } : {}),
     }],
   };
 }
