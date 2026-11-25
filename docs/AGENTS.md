@@ -64,6 +64,35 @@ sprint/NN-nome ──PR──▶ dev ──release──▶ main ──▶ produ
 
 Detalhes e comandos: `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+### Ciclo de uma sprint, na prática
+
+```bash
+git fetch origin --prune
+git switch -c sprint/NN-nome origin/dev
+# ... trabalha, commita ...
+git push -u origin sprint/NN-nome
+# abre o PR para dev ANTES de terminar (ver abaixo)
+```
+
+Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **release**
+(publica Vercel + rules). Nada é commitado direto em `main` nem em `dev`.
+
+### O que a sprint 1 ensinou (e não está óbvio no fluxo)
+
+| Fato | Consequência prática |
+|---|---|
+| `push` roda CI **só** na `main`; `pull_request` roda em `dev` e `main` | **A branch de sprint é cega**: commits nela não passam por lint/teste/build. Abra o PR para `dev` cedo — é o único lugar onde o sprint é validado antes do merge |
+| O `push` em `main` publica **site e rules** no mesmo evento | Se a sprint mexer em `firestore.rules`, prefira rules **aditivas** (aceitam os dois formatos) para a ordem do deploy não importar |
+| `concurrency: cancel-in-progress` na mesma ref | Dois pushes seguidos = o primeiro run é cancelado; não é falha, não vale investigar |
+| Squash reescreve os commits | `git branch -d` e `git branch --merged` dizem "não mergeada" — **falso positivo**. Confirme com `git diff --stat origin/sprint/NN origin/dev` (vazio = conteúdo idêntico) e apague com `-D` |
+| PR mergeado não se apaga | O PR é o registro da revisão; fechar não apaga nada. O que se apaga é a **branch** |
+| Contrato de sprint concluída permanece | `05-CONTRATO-SPRINT.md` é memória de decisão. Não apague nem reescreva; a próxima sprint nasce no `06-`/`07-` |
+
+> Escolha de notificação (25/11/2026): o usuário só quer ser avisado de **falha na `main`**.
+> Por isso `push` foi restrito à `main` e o `cancel-in-progress` entrou. Não devolva
+> `dev`/`sprint/**` ao gatilho de `push` sem combinar antes — é o que gera rajada de
+> notificação no celular.
+
 ## 5. Onde está cada verdade
 
 | Assunto | Arquivo |
@@ -130,5 +159,7 @@ Nenhuma sprint começa sem contrato em `05-`/`06-`.
 ## 10. Como este arquivo deve ser mantido
 
 - É documentação viva: atualize a seção 6 quando a sprint mudar.
+- Mudou o fluxo de branches ou de CI? Atualize a **§4 aqui** e o
+  `docs/processo/FLUXO-DE-BRANCHES.md` — este arquivo é o que o agente lê primeiro.
 - Não copie regra da raiz para cá — aponte para ela. Duas fontes de verdade divergem.
 - Se o conteúdo crescer, quebre em `docs/AGENTS/` e transforme isto em índice.
