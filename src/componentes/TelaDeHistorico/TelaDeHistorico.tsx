@@ -12,10 +12,11 @@ interface PropsDaTelaDeHistorico {
   apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
+  aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
 }
 
 export default function TelaDeHistorico({
-  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia,
+  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia, aoEsquecerApelido,
 }: PropsDaTelaDeHistorico) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -50,6 +51,7 @@ export default function TelaDeHistorico({
         onDeleteRecord={onRemoveRecord}
         ocupado={ocupado}
         aoAlterarCorrespondencia={aoAlterarCorrespondencia}
+        aoEsquecerApelido={aoEsquecerApelido}
       />
       
       {/* Container visualmente separado do restante da tela */}

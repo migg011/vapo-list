@@ -45,6 +45,7 @@ interface PropsDoModalDeDetalheDoMes {
   onDeleteRecord?: (id: string) => void;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
+  aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
 }
 
 function MonthDetailModalComponent({
@@ -56,6 +57,7 @@ function MonthDetailModalComponent({
   onDeleteRecord,
   ocupado = false,
   aoAlterarCorrespondencia,
+  aoEsquecerApelido,
 }: PropsDoModalDeDetalheDoMes) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { showToast } = useAvisoSuperior();
@@ -175,6 +177,7 @@ function MonthDetailModalComponent({
                         aoAlterarCorrespondencia={aoAlterarCorrespondencia ? (alteracao) => aoAlterarCorrespondencia({
                           ...alteracao, chaveDeAcesso: nota.chaveDeAcesso, mes: record.id,
                         }) : undefined}
+                        aoEsquecerApelido={aoEsquecerApelido}
                       />
                     </li>
                   ))}

@@ -313,7 +313,9 @@ service cloud.firestore {
         allow read: if isAuthenticated() && isExistingRoomMember(salaId);
         allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
           apelidoValido(request.resource.data);
-        allow delete: if isAuthenticated() && isRoomOwner(salaId);
+        // O aprendizado é da casa, não do dono: qualquer membro precisa poder
+        // esquecer um par errado (autorizado pelo usuário na sprint 2).
+        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
       }
     }
 

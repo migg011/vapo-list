@@ -19,6 +19,7 @@ interface PropsDaAplicacaoDeComprasFinalizacao {
   apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
+  aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
 }
 
 export function AplicacaoDeComprasFinalizacao({
@@ -31,6 +32,7 @@ export function AplicacaoDeComprasFinalizacao({
   apelidos,
   ocupado = false,
   aoAlterarCorrespondencia,
+  aoEsquecerApelido,
 }: PropsDaAplicacaoDeComprasFinalizacao) {
   const pendingCount = list.itens.filter((it) => it.status === STATUS_DO_ITEM.PENDENTE).length;
 
@@ -52,6 +54,7 @@ export function AplicacaoDeComprasFinalizacao({
           apelidos={apelidos}
           ocupado={ocupado}
           aoAlterarCorrespondencia={aoAlterarCorrespondencia}
+          aoEsquecerApelido={aoEsquecerApelido}
         />
       </div>
     </div>

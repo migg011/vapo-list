@@ -9,6 +9,7 @@ import {
 } from "@/servicos/persistencia/caminhos";
 import {
   collection,
+  deleteDoc,
   doc,
   getDocs,
   serverTimestamp,
@@ -43,6 +44,11 @@ export interface DadosDoApelido {
   nomeFiscal: string;
   nomePlanejado: string;
   fingerprintPlanejado?: string;
+}
+
+export interface DadosDoApelidoAEsquecer {
+  idDaSala: string;
+  chaveFiscal: string;
 }
 
 interface DocumentoDoApelido {
@@ -184,4 +190,34 @@ export async function registrarApelidoDeProduto({
     confirmadoEm: Date.now(),
     origem: "manual",
   };
+}
+
+export async function esquecerApelidoDeProduto({
+  idDaSala,
+  chaveFiscal,
+}: DadosDoApelidoAEsquecer): Promise<void> {
+  const chave = chaveFiscal.trim();
+  if (!chave || chave !== chaveFiscal || chave.includes("/") || chave === "." || chave === "..") {
+    throw new ErroDeValidacao("O aprendizado a esquecer precisa ser identificado.");
+  }
+  if (!db) {
+    throw new ErroDePersistencia("Não foi possível esquecer este aprendizado agora.");
+  }
+  const banco = db;
+
+  const resultado = await escreverNoFirestore({
+    caminho: caminhoDoApelido(idDaSala, chave),
+    operacao: "deleteDoc",
+    escritaDireta: () =>
+      deleteDoc(doc(banco, ...segmentosDoApelido(idDaSala, chave))),
+    prioridade: "low",
+    chaveDeDeduplicacao: `apelido:${idDaSala}:${chave}`,
+  });
+
+  if (resultado.kind === "error") {
+    throw new ErroDePersistencia(
+      "Não foi possível esquecer este aprendizado agora.",
+      resultado.error,
+    );
+  }
 }
