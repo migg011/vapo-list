@@ -7,6 +7,36 @@
 > (25/11/2026). O backlog continua organizado por épicos/histórias; o "Sprint 0/1/2..."
 > de `03-SPRINTS.md` é a *sequência planejada*, não o número da branch.
 
+---
+
+## 0. Status (revisado em 25/11/2026)
+
+**Entregue** em `d57adc2` (app) + `51bef7e` (rules), na branch
+`sprint/01-conferencia-aprendida`:
+
+| Critério (§8) | Situação |
+|---|---|
+| 1. Confirmação grava um documento em `salas/{sala}/apelidos/...` | ✅ |
+| 2. Confirmar duas vezes não duplica | ✅ (id determinístico) |
+| 3. Nota nova casa sem passar por `conferir` | ✅ |
+| 4. Antes de aprender, o par cai em `conferir` | ✅ |
+| 5. `sabão` × `sabonete` não casa sozinho | ✅ |
+| 6. Isolamento entre salas | ✅ (teste + estado guardado com o `idDaSala`) |
+| 7. Falha ao aprender não derruba a confirmação | ✅ (degradação, confirmação preservada) |
+| 8. Rules no emulador | ✅ (3 testes novos; suíte de regras 38/38) |
+| 9. Nenhum valor financeiro muda | ✅ (teste dedicado) |
+
+Gates locais: `test` 114 arquivos / 1.635 testes · `lint` limpo · `tsc` limpo ·
+`validar:regras` 38/38. `build` local falha pelo problema conhecido do esbuild
+(`Acesso negado`), não pelo diff.
+
+**Ficou de fora (por escopo, §9) e virou pendência registrada em `AGENTS.md` §11:**
+remoção/edição do apelido (desaprender), apelido automático por confiança, e derivar a
+chave do fingerprint fiscal. Além disso, o mapa de apelidos é lido **uma vez por sala**
+(`getDocs`), não em tempo real — aprendizado feito em outro aparelho só aparece ao
+remontar a sala.
+
+
 ## 1. Contexto (por que esta sprint)
 
 A conferência planejado × comprado já existe e funciona **dentro de uma nota**: o usuário

@@ -81,11 +81,15 @@ Detalhes e comandos: `docs/processo/FLUXO-DE-BRANCHES.md`.
 
 ## 6. Sprint atual
 
-**Sprint 1 — conferência aprendida** (`sprint/01-conferencia-aprendida`).
+**Sprint 1 — conferência aprendida: concluída** em `sprint/01-conferencia-aprendida`
+(`51bef7e` rules + `d57adc2` app). Critérios de aceite cumpridos; o que ficou de fora
+(desaprender, apelido automático, leitura em tempo real) está registrado em
+`docs/produto/previsao-de-compra/05-CONTRATO-SPRINT.md` §0 e em `AGENTS.md` §11.
 
-Escopo, modelo de dados, critérios de aceite e invariantes estão em
-`docs/produto/previsao-de-compra/05-CONTRATO-SPRINT.md`. Não amplie escopo: o que ficou de
-fora está listado lá e pertence à sprint seguinte.
+**Próxima sprint — a definir com o usuário.** A ordem sugerida está em
+`docs/produto/previsao-de-compra/04-ESTADO-ATUAL.md` §4: US-05/US-06 (compra imutável +
+aba de metadados) e, junto, o desaprender do apelido. Nada começa antes de existir
+contrato em `05-CONTRATO-SPRINT.md` (ou em um `06-` novo).
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
 
