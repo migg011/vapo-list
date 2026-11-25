@@ -18,6 +18,7 @@ import {
 } from '@/componentes/ui/select';
 import styles from './TelaDeFinalizarMes.module.css';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
+import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 
 interface PropsDaTelaDeFinalizarMes {
   history: RegistroDoHistorico[];
@@ -26,6 +27,7 @@ interface PropsDaTelaDeFinalizarMes {
   onInfoClick?: () => void;
   estaFinalizando?: boolean;
   pendingCount?: number;
+  apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
@@ -37,6 +39,7 @@ export default function TelaDeFinalizarMes({
   onInfoClick,
   estaFinalizando = false,
   pendingCount = 0,
+  apelidos,
   ocupado = false,
   aoAlterarCorrespondencia,
 }: PropsDaTelaDeFinalizarMes) {
@@ -110,6 +113,7 @@ export default function TelaDeFinalizarMes({
         onOpenChange={setIsModalOpen}
         record={registroSelecionadoAtual}
         previousRecord={previousRecord ?? undefined}
+        apelidos={apelidos}
         onDeleteRecord={onRemoveRecord}
         ocupado={ocupado}
         aoAlterarCorrespondencia={aoAlterarCorrespondencia}

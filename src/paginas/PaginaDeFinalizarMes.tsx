@@ -119,6 +119,7 @@ export default function PaginaDeFinalizarMes() {
           key={list.idDaSala}
           compras={comprasPreservadas.compras}
           historico={list.historico}
+          apelidos={comprasPreservadas.apelidos}
           ocupado={comprasPreservadas.ocupado || list.estaCarregando || list.estaFinalizando}
           aoRegistrarNota={comprasPreservadas.registrarNota}
           aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
@@ -218,6 +219,7 @@ export default function PaginaDeFinalizarMes() {
         <TelaDeHistorico
           history={list.historico}
           onRemoveRecord={list.ehDono ? list.removerRegistroDoHistorico : undefined}
+          apelidos={comprasPreservadas.apelidos}
           ocupado={comprasPreservadas.ocupado}
           aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
         />

@@ -526,6 +526,7 @@ export default function AplicacaoDeCompras() {
             monthKey,
           )}
           onRemoveRecord={list.ehDono ? handlers.handleRemoveHistoryRecord : undefined}
+          apelidos={comprasPreservadas.apelidos}
           ocupado={comprasPreservadas.ocupado}
           aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
         >
@@ -533,6 +534,7 @@ export default function AplicacaoDeCompras() {
             key={list.idDaSala}
             compras={comprasPreservadas.compras}
             historico={list.historico}
+            apelidos={comprasPreservadas.apelidos}
             ocupado={comprasPreservadas.ocupado || list.estaCarregando || list.estaFinalizando}
             aoRegistrarNota={comprasPreservadas.registrarNota}
             aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
