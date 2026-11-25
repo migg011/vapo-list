@@ -3,6 +3,41 @@
 > Ler junto com `00-VISAO.md`, `01-DESCOBERTA.md`, `02-BACKLOG.md`,
 > `05-CONTRATO-SPRINT.md` (o que já existe) e `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+## 0. Estado da implementação (25/11/2026)
+
+US-27 e US-28 implementadas em `sprint/02-apelido-sob-controle`, preparadas para
+revisão por PR para `dev`. Em 25/11/2026, o usuário autorizou explicitamente
+qualquer membro da sala a esquecer apelidos e autorizou o commit e a abertura
+do PR, sem deploy. A permissão da §6 está aprovada e validada no emulador;
+quem não participa da sala continua sem poder excluir apelidos.
+
+- O botão da linha aprendida envia a chave determinística, não o nome fiscal.
+- Esquecer atualiza o mapa local, trava ações concorrentes e ignora retornos de
+  outra sala. Falha mantém o mapa e produz degradação + aviso em português.
+- Nota, cópia da lista, correspondência e valores financeiros permanecem intactos.
+- O bloco recolhível lista os pares e permite esquecer cada um.
+- A fila não funde uma exclusão com uma criação, nem transforma uma nova
+  aprendizagem em exclusão ao reaprender antes da reconexão.
+
+**Justificativa das correções dos testes:** o cenário aprendido usava um apelido
+para biscoito com planejamento de leite e uma chave escrita manualmente, diferente
+da chave real. Os testes agora usam o par consistente e a chave do domínio,
+abrem as seções antes de procurar botões e consultam a lista, não o `summary`.
+A ausência de "Desfazer" é testada sem vínculo da nota; um teste separado prova que
+o vínculo explícito continua desfazível mesmo depois de esquecer. O teste do
+serviço executa o callback `escritaDireta`: o mock do ponto único apenas
+enfileirava e, portanto, não chamaria o SDK sozinho.
+
+**Validação local:** `npm run test` — 115 arquivos / 1.663 testes verdes;
+`npm run lint` e `npm run typecheck` limpos; `npm run build` verde;
+`npm run validar:regras` — 39/39 no emulador local, com Java 21 e CLI já em cache.
+O emulador precisou executar fora do sandbox para abrir suas portas locais.
+Nenhum deploy ou migração foi executado.
+
+**US-29 adiada:** a leitura continua única por sala (`getDocs`). A entrega desta
+rodada fica em US-27/US-28; a sincronização em tempo real exige a assinatura e os
+testes de cancelamento/isolamento da §5.6 numa próxima rodada.
+
 ## 1. Contexto (por que esta sprint)
 
 A sprint 1 ensinou a casa a aprender: confirmado o par `produto fiscal → produto
@@ -63,6 +98,10 @@ Regras de negócio que valem para o desaprender:
    listener. Se não fechar com teste, **não entrega** — fica registrado em §11.
 
 ## 6. ⚠️ Decisão que precisa de autorização explícita do usuário
+
+**Autorizada em 25/11/2026:** “Sim, autorizo qualquer membro da sala a esquecer
+apelidos.” A autorização inclui registrar a decisão, fazer o commit e abrir PR
+para `dev`, **sem deploy**. O trecho abaixo documenta a mudança aprovada.
 
 Hoje: `allow delete: if isAuthenticated() && isRoomOwner(salaId);`
 

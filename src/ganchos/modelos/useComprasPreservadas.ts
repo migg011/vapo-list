@@ -12,6 +12,7 @@ import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import { restaurarCopiaDaLista, salvarNotaNoHistorico, salvarCorrespondenciaNoHistorico } from "@/servicos/persistencia/comprasPreservadas";
 import {
   carregarApelidos,
+  esquecerApelidoDeProduto,
   registrarApelidoDeProduto,
   type MapaDeApelidos,
 } from "@/servicos/salas/apelidosDeProduto";
@@ -206,6 +207,37 @@ export function useComprasPreservadas({
     }
   }
 
+  async function esquecerApelido(chaveFiscal: string): Promise<void> {
+    if (!idDaSala || !chave || trava.current || estaCarregando) return;
+    trava.current = true;
+    definirOcupado(true);
+    try {
+      await esquecerApelidoDeProduto({ idDaSala, chaveFiscal });
+      if (chaveAtual.current !== chave) return;
+      definirApelidosDaSala((anterior) => {
+        if (!anterior || anterior.idDaSala !== idDaSala) return anterior;
+        return {
+          idDaSala,
+          mapa: Object.fromEntries(
+            Object.entries(anterior.mapa).filter(([chave]) => chave !== chaveFiscal),
+          ),
+        };
+      });
+      showToast("Aprendizado esquecido. A próxima compra volta a perguntar.", "informacao");
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ApelidosDeProduto",
+        mensagem: "Não foi possível esquecer este aprendizado.",
+        causa: erro,
+        chave: "esquecer-apelido",
+      });
+      if (chaveAtual.current === chave) showToast("Não foi possível esquecer este aprendizado.", "erro");
+    } finally {
+      trava.current = false;
+      definirOcupado(false);
+    }
+  }
+
   async function alterarCorrespondencia(pedido: PedidoDeCorrespondencia): Promise<void> {
     if (!chave || !idDaSala) return;
     const origemDoAprendizado = itensDaNota(pedido);
@@ -238,6 +270,6 @@ export function useComprasPreservadas({
 
   return {
     compras, apelidos, ocupado, leitura: leitura?.chave === chave ? leitura.dados : null,
-    receberLeitura, cancelarLeitura, processarLeitura, registrarNota, reutilizarCopia, alterarCorrespondencia,
+    receberLeitura, cancelarLeitura, processarLeitura, registrarNota, reutilizarCopia, alterarCorrespondencia, esquecerApelido,
   };
 }

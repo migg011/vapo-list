@@ -30,6 +30,7 @@ interface PropsDaTelaDeFinalizarMes {
   apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
+  aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
 }
 
 export default function TelaDeFinalizarMes({
@@ -42,6 +43,7 @@ export default function TelaDeFinalizarMes({
   apelidos,
   ocupado = false,
   aoAlterarCorrespondencia,
+  aoEsquecerApelido,
 }: PropsDaTelaDeFinalizarMes) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -117,6 +119,7 @@ export default function TelaDeFinalizarMes({
         onDeleteRecord={onRemoveRecord}
         ocupado={ocupado}
         aoAlterarCorrespondencia={aoAlterarCorrespondencia}
+        aoEsquecerApelido={aoEsquecerApelido}
       />
 
       <div className={styles.header}>

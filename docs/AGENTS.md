@@ -105,22 +105,26 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 | Produto: backlog por épico e história | `.../02-BACKLOG.md` |
 | Produto: sequência de sprints | `.../03-SPRINTS.md` |
 | Produto: estado real da `main` e o que falta | `.../04-ESTADO-ATUAL.md` |
-| Produto: contrato da sprint em execução | `.../05-CONTRATO-SPRINT.md` (sprint 1, concluída) |
-| Produto: contrato da próxima sprint | `.../06-CONTRATO-SPRINT-2.md` |
+| Produto: contrato da sprint concluída | `.../05-CONTRATO-SPRINT.md` (sprint 1) |
+| Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` |
 | Glossário de renomeações | `docs/GLOSSARIO.md` |
 
 ## 6. Sprint atual
 
-**Sprint 1 — conferência aprendida: concluída e em revisão no PR #1**
-(`sprint/01-conferencia-aprendida → dev`, todos os jobs verdes, incluindo build e
-regras no emulador). `51bef7e` rules + `d57adc2` app.
+**Sprint 1 — conferência aprendida: integrada pelo PR #1**, commit `af0c7b6`.
 
-**Sprint 2 — apelido sob controle da casa** (próxima, ainda não iniciada):
+**Sprint 2 — apelido sob controle da casa** (em execução na branch `sprint/02-apelido-sob-controle`):
 `docs/produto/previsao-de-compra/06-CONTRATO-SPRINT-2.md`. Escopo: US-27 desaprender
 (obrigatória), US-28 lista do que a casa aprendeu (desejável), US-29 tempo real
 (stretch). **Atenção:** o desaprender numa sala compartilhada exige mudar a rule de
 `delete` de `isRoomOwner` para `isExistingRoomMember` — isso é afrouxamento de rules
 (§8.4) e **só acontece com autorização explícita do usuário** (contrato §6).
+
+US-27 e US-28 implementadas: 1.663 testes e 39 testes de rules verdes,
+lint/typecheck/build verdes. Em 25/11/2026, o usuário autorizou explicitamente
+qualquer membro da sala a esquecer apelidos, além do commit e PR para `dev`,
+sem deploy. A exclusão continua recusada a quem não participa da sala.
+US-29 permanece pendente: a leitura dos apelidos continua sendo única por sala.
 
 Nenhuma sprint começa sem contrato em `05-`/`06-`.
 

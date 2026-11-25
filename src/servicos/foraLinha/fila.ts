@@ -113,11 +113,14 @@ export async function enfileirarEscrita(
     roomId: extrairIdDaSalaDoCaminho(path) ?? undefined,
   };
 
-  if (funcionalidadeOfflineEstaAtiva('HABILITAR_COALESCING_DE_ESCRITAS') && op.deduplicationKey) {
+  // A remoção nunca se funde com a escrita pendente: o merge por campos
+  // transformaria o setDoc pendente num set sem dados e a remoção se perderia
+  // (o ramo de deleteDoc abaixo é quem descarta as escritas do mesmo caminho).
+  if (funcionalidadeOfflineEstaAtiva('HABILITAR_COALESCING_DE_ESCRITAS') && op.deduplicationKey && operation !== 'deleteDoc') {
     const existing = await obterEscritasPorChaveDeDeduplicacao(op.deduplicationKey);
     if (existing.length > 0) {
       const last = existing.reduce((a, b) => a.createdAt > b.createdAt ? a : b);
-      if (last.status === 'pending' || last.status === 'failed') {
+      if (last.path === path && last.operation === operation && (last.status === 'pending' || last.status === 'failed')) {
         last.data = sumIncrementDeltas(last.data, op.data);
         last.attemptCount = 0;
         last.lastError = undefined;

@@ -16,10 +16,11 @@ interface PropsDoPainelDeNotasFiscais {
   aoRegistrarNota: (nota: NotaPendente, mes: string) => Promise<void>;
   aoReutilizarCopia: () => Promise<void>;
   aoAlterarCorrespondencia: (pedido: PedidoDeCorrespondencia) => Promise<void>;
+  aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
 }
 
 export function PainelDeNotasFiscais({
-  compras, historico, apelidos, ocupado, aoRegistrarNota, aoReutilizarCopia, aoAlterarCorrespondencia,
+  compras, historico, apelidos, ocupado, aoRegistrarNota, aoReutilizarCopia, aoAlterarCorrespondencia, aoEsquecerApelido,
 }: PropsDoPainelDeNotasFiscais) {
   const [chaveSelecionada, selecionarChave] = useState<string | null>(null);
   const notaSelecionada = compras.notas.find((nota) => nota.chaveDeAcesso === chaveSelecionada);
@@ -55,6 +56,7 @@ export function PainelDeNotasFiscais({
                   aoAlterarCorrespondencia={(alteracao) => aoAlterarCorrespondencia({
                     ...alteracao, chaveDeAcesso: nota.chaveDeAcesso,
                   })}
+                  aoEsquecerApelido={aoEsquecerApelido}
                 />
               </li>
             ))}

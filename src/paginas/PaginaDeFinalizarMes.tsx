@@ -124,6 +124,7 @@ export default function PaginaDeFinalizarMes() {
           aoRegistrarNota={comprasPreservadas.registrarNota}
           aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
           aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
+          aoEsquecerApelido={comprasPreservadas.esquecerApelido}
         />
         {/* Resumo Financeiro Atual */}
         <section className="space-y-4">
@@ -222,6 +223,7 @@ export default function PaginaDeFinalizarMes() {
           apelidos={comprasPreservadas.apelidos}
           ocupado={comprasPreservadas.ocupado}
           aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
+          aoEsquecerApelido={comprasPreservadas.esquecerApelido}
         />
 
         {/* Ações de Fechamento */}

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroDePersistencia, ErroDeValidacao } from "@/servicos/erros/erros";
 import { chaveDoApelido } from "../chaveDoApelido";
-import { carregarApelidos, registrarApelidoDeProduto } from "../apelidosDeProduto";
+import { carregarApelidos, esquecerApelidoDeProduto, registrarApelidoDeProduto } from "../apelidosDeProduto";
 
 const estadoDoBanco = vi.hoisted(() => ({ db: "banco-de-teste" as string | null }));
 
 const escreverNoFirestoreSpy = vi.hoisted(() => vi.fn());
 const setDocSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+const deleteDocSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const getDocsSpy = vi.hoisted(() => vi.fn());
 const collectionSpy = vi.hoisted(() => vi.fn((...segmentos: unknown[]) => ({ segmentos })));
 const docSpy = vi.hoisted(() => vi.fn((...segmentos: unknown[]) => ({ segmentos })));
@@ -28,6 +29,7 @@ vi.mock("@/servicos/persistencia/firestore", () => ({
   getDocs: getDocsSpy,
   serverTimestamp: vi.fn(() => "instante-do-servidor"),
   setDoc: setDocSpy,
+  deleteDoc: deleteDocSpy,
 }));
 
 vi.mock("@/utilitarios/registroDeDegradacao", () => ({
@@ -147,5 +149,63 @@ describe("leitura dos apelidos da sala", () => {
   it("sem banco disponível, falha como erro de persistência", async () => {
     estadoDoBanco.db = null;
     await expect(carregarApelidos("SALA-1")).rejects.toBeInstanceOf(ErroDePersistencia);
+  });
+});
+
+describe("remoção do apelido de produto", () => {
+  it("remove pelo ponto único, no caminho da sala, com a chave determinística", async () => {
+    await esquecerApelidoDeProduto({ idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g" });
+
+    expect(escreverNoFirestoreSpy).toHaveBeenCalledWith(expect.objectContaining({
+      caminho: "salas/SALA-1/apelidos/biscoito-choc-180g",
+      operacao: "deleteDoc",
+      prioridade: "low",
+      chaveDeDeduplicacao: "apelido:SALA-1:biscoito-choc-180g",
+    }));
+    // O ponto único executa o callback somente na escrita direta, nunca ao enfileirar.
+    const configuracao: { escritaDireta: () => Promise<void> } = escreverNoFirestoreSpy.mock.calls[0][0];
+    expect(deleteDocSpy).not.toHaveBeenCalled();
+    await configuracao.escritaDireta();
+    expect(docSpy).toHaveBeenCalledWith("banco-de-teste", "salas", "SALA-1", "apelidos", "biscoito-choc-180g");
+    expect(deleteDocSpy).toHaveBeenCalledWith(expect.anything());
+  });
+
+  it("é idempotente: esquecer duas vezes não lança", async () => {
+    await esquecerApelidoDeProduto({ idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g" });
+    await expect(esquecerApelidoDeProduto({ idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g" })).resolves.toBeUndefined();
+  });
+
+  it("transforma a falha da escrita em exceção estruturada", async () => {
+    escreverNoFirestoreSpy.mockResolvedValue({ kind: "error", error: "permission-denied" });
+    await expect(esquecerApelidoDeProduto({
+      idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g",
+    })).rejects.toBeInstanceOf(ErroDePersistencia);
+  });
+
+  it("recusa chave fiscal vazia antes de escrever", async () => {
+    await expect(esquecerApelidoDeProduto({
+      idDaSala: "SALA-1", chaveFiscal: "   ",
+    })).rejects.toBeInstanceOf(ErroDeValidacao);
+    expect(escreverNoFirestoreSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(["../outro", "produto/outro", ".", "..", " chave "])("recusa chave que não identifica um único documento: %s", async (chaveFiscal) => {
+    await expect(esquecerApelidoDeProduto({ idDaSala: "SALA-1", chaveFiscal })).rejects.toBeInstanceOf(ErroDeValidacao);
+    expect(escreverNoFirestoreSpy).not.toHaveBeenCalled();
+  });
+
+  it("isola salas diferentes: remover de uma não afeta a outra", async () => {
+    await esquecerApelidoDeProduto({ idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g" });
+    await esquecerApelidoDeProduto({ idDaSala: "SALA-2", chaveFiscal: "biscoito-choc-180g" });
+
+    const [primeiro, segundo] = escreverNoFirestoreSpy.mock.calls.map(([configuracao]) => configuracao.caminho);
+    expect(primeiro).not.toBe(segundo);
+    expect(primeiro).toContain("SALA-1");
+    expect(segundo).toContain("SALA-2");
+  });
+
+  it("sem banco disponível, falha como erro de persistência", async () => {
+    estadoDoBanco.db = null;
+    await expect(esquecerApelidoDeProduto({ idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g" })).rejects.toBeInstanceOf(ErroDePersistencia);
   });
 });
