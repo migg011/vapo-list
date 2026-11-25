@@ -5,11 +5,17 @@
 
 ## 0. Estado da implementação (25/11/2026)
 
-US-27 e US-28 implementadas em `sprint/02-apelido-sob-controle`, preparadas para
-revisão por PR para `dev`. Em 25/11/2026, o usuário autorizou explicitamente
+US-27 e US-28 concluídas em `sprint/02-apelido-sob-controle`, revisadas no
+[PR #2](https://github.com/migg011/vapo-list/pull/2) para `dev`. Em 25/11/2026, o usuário autorizou explicitamente
 qualquer membro da sala a esquecer apelidos e autorizou o commit e a abertura
 do PR, sem deploy. A permissão da §6 está aprovada e validada no emulador;
 quem não participa da sala continua sem poder excluir apelidos.
+
+**Release autorizado na sequência:** o usuário solicitou concluir a sprint e
+fazer o merge na `main`. O fluxo é squash do PR #2 para `dev`, seguido de PR
+de `dev` para `main`. Esse último merge aciona os deploys automáticos da Vercel
+e das rules do Firestore. A restrição anterior de "sem deploy" foi substituída
+por essa autorização de release; nenhuma migração de dados faz parte da sprint.
 
 - O botão da linha aprendida envia a chave determinística, não o nome fiscal.
 - Esquecer atualiza o mapa local, trava ações concorrentes e ignora retornos de
@@ -32,7 +38,8 @@ enfileirava e, portanto, não chamaria o SDK sozinho.
 `npm run lint` e `npm run typecheck` limpos; `npm run build` verde;
 `npm run validar:regras` — 39/39 no emulador local, com Java 21 e CLI já em cache.
 O emulador precisou executar fora do sandbox para abrir suas portas locais.
-Nenhum deploy ou migração foi executado.
+Esses gates foram executados antes do release. A publicação segue o fluxo
+autorizado acima; nenhuma migração de dados foi executada.
 
 **US-29 adiada:** a leitura continua única por sala (`getDocs`). A entrega desta
 rodada fica em US-27/US-28; a sincronização em tempo real exige a assinatura e os

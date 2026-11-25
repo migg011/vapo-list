@@ -113,7 +113,7 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 
 **Sprint 1 — conferência aprendida: integrada pelo PR #1**, commit `af0c7b6`.
 
-**Sprint 2 — apelido sob controle da casa** (em execução na branch `sprint/02-apelido-sob-controle`):
+**Sprint 2 — apelido sob controle da casa** (US-27/US-28 concluídas, PR #2):
 `docs/produto/previsao-de-compra/06-CONTRATO-SPRINT-2.md`. Escopo: US-27 desaprender
 (obrigatória), US-28 lista do que a casa aprendeu (desejável), US-29 tempo real
 (stretch). **Atenção:** o desaprender numa sala compartilhada exige mudar a rule de
@@ -124,6 +124,8 @@ US-27 e US-28 implementadas: 1.663 testes e 39 testes de rules verdes,
 lint/typecheck/build verdes. Em 25/11/2026, o usuário autorizou explicitamente
 qualquer membro da sala a esquecer apelidos, além do commit e PR para `dev`,
 sem deploy. A exclusão continua recusada a quem não participa da sala.
+Na sequência, o usuário autorizou concluir o release: squash do PR #2 para `dev`
+e PR de `dev` para `main`, acionando a publicação automática do site e das rules.
 US-29 permanece pendente: a leitura dos apelidos continua sendo única por sala.
 
 Nenhuma sprint começa sem contrato em `05-`/`06-`.
