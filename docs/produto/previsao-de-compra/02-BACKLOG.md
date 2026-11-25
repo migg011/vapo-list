@@ -1,0 +1,72 @@
+# Backlog — Previsão de compra e memória de preços
+
+> Convenção: **Épico → História (US-nn)**. Esforço em P (pequeno, ≤1 dia), M (2–3 dias),
+> G (4–5 dias). Toda história carrega critério de aceite observável.
+> Regra do §11 do AGENTS.md: pendência nova descoberta no caminho vira entrada lá, não
+> conserto de passagem.
+
+## Épico E0 — Fundação invisível
+
+Prepara os dados sem mudar nada na tela. Sem isso, tudo o resto é frágil.
+
+| ID | História | Critérios de aceite | Esf. | Depende |
+|---|---|---|---|---|
+| US-01 | Derivar **CNPJ** e **UF** da chave de acesso de 44 dígitos | `cnpjPelaChaveDeAcesso` e `ufPelaChaveDeAcesso` puras, com teste de chave real; chave inválida → `ErroDeValidacao` | P | — |
+| US-02 | Levar metadados da nota (**CNPJ, loja, data, total, itens**) para dentro do registro do mês | `notasFiscais[]` do histórico passa a carregar esses campos; leitura tolera notas antigas sem eles (janela §14) | M | US-01 |
+| US-03 | localStorage vira **cache** do anti-duplicata, não fonte de metadados | Reabrir o app em outro dispositivo mostra os metadados da nota; nenhum teste depende só do localStorage | M | US-02 |
+| US-04 | Garantir que **nada** da nota escreve na lista viva | Teste de integração: importar nota não altera `salas/{sala}/items` | M | US-02 |
+
+## Épico E1 — Compra imutável e metadados da nota
+
+| ID | História | Critérios de aceite | Esf. | Depende |
+|---|---|---|---|---|
+| US-05 | **Compra** (visão somente-leitura) criada no histórico do mês | Lista com nomes transcritos, quantidade e valor; sem botão de editar/adicionar/remover | M | E0 |
+| US-06 | Aba **Metadados da nota** | Mostra loja, CNPJ, local (UF/cidade quando houver), data, total, nº de itens, chave | P | US-05 |
+| US-07 | Navegação mês → nota → compra | Tocar uma nota abre a Compra e a Conferência daquela nota | P | US-05 |
+| US-08 | Várias notas no mesmo mês, somadas no mês | Total do mês = soma das notas; cada nota permanece independente | P | US-05 |
+| US-09 | "Trazer itens para a lista" como ação **explícita** | Botão na Compra leva itens escolhidos para a lista viva; padrão é não trazer nada | M | US-05 |
+
+## Épico E2 — Conferência aprendida
+
+| ID | História | Critérios de aceite | Esf. | Depende |
+|---|---|---|---|---|
+| US-10 | Apelido **produto da lista ↔ produto fiscal** persistido por sala | Confirmar uma correspondência grava o apelido; a próxima compra já casa sem perguntar | M | E0 |
+| US-11 | Casamento automático por apelido antes do fuzzy | `reconciliarListaComNfce` consulta apelidos primeiro; teste prova que "biscoito" casa com "BISC CHOC 180G" depois de aprendido | M | US-10 |
+| US-12 | Nunca casar por engano | Teste de falso positivo: "sabão" × "sabonete" **não** casa sozinho; cai em `conferir` | P | US-11 |
+| US-13 | Estados de conferência explícitos na tela | `encontrado` / `confirmado` / `conferir` / `sem correspondência`, com contagem e valor em cada | P | US-10 |
+
+## Épico E3 — Base de preços (memória)
+
+| ID | História | Critérios de aceite | Esf. | Depende |
+|---|---|---|---|---|
+| US-14 | Serviço puro de estatística de preço por produto | Entrada: observações (valor, data, loja, volume). Saída: mediana, faixa, contagem, data da mais recente, escopo usado | M | US-02 |
+| US-15 | Normalização por unidade | 500g × 1kg comparáveis **somente** quando o volume existir nos dois lados; senão, só mesma gramatura | M | US-14 |
+| US-16 | Escopo em cascata: mesma loja (CNPJ) → todas as lojas → categoria | Cada resposta declara o escopo; teste cobre os três níveis e o fallback | M | US-14 |
+| US-17 | Janela e robustez | Janela de 90 dias; promoção isolada não move a mediana (teste com outlier) | P | US-14 |
+| US-18 | Cache de leitura do histórico | Segunda abertura da lista não relê todos os meses | P | US-14 |
+
+## Épico E4 — Estimativa na lista
+
+| ID | História | Critérios de aceite | Esf. | Depende |
+|---|---|---|---|---|
+| US-19 | **Total estimado** da lista | Uma linha no topo/resumo: `≈ R$ 420 · 5 compras nesta loja · última em out/2026` | M | E3 |
+| US-20 | Rótulo de honestidade obrigatório | Componente único de rótulo; nenhuma tela exibe estimativa sem ele | P | US-19 |
+| US-21 | Estimativa **por item** (opcional, não invasiva) | Dica ao lado do campo; campo nunca é preenchido à força; sem dados, nada aparece | M | US-19 |
+| US-22 | Degradação por quantidade de notas | 0 nota → nada; 1 nota → "como na última vez"; 2+ → mediana. Testes dos três casos | P | US-19 |
+| US-23 | Estimativa não interfere na autoridade financeira | Nenhum valor estimado é gravado no item; `stripFinancialFields`/invariantes intactas | P | US-21 |
+
+## Épico E5 — Ciclo da lista
+
+| ID | História | Critérios de aceite | Esf. | Depende |
+|---|---|---|---|---|
+| US-24 | "Repetir esta lista" no fim do ciclo | Copia itens (sem preços e sem status) para uma lista nova, com confirmação | M | E1 |
+| US-25 | "Limpar para o próximo mês" | Zera status/quantidade, preserva nomes e categorias | P | US-24 |
+| US-26 | Fechamento do mês já existente continua funcionando | Testes de fechamento atuais verdes após E1 | P | E1 |
+
+## Fora de escopo (registrado para não voltar como zumbi)
+
+- Orçamento/teto por categoria (Épico futuro, depende de E4).
+- Comparação entre mercados ("onde está mais barato") — é consequência de E3, mas é feature própria.
+- Alertas de preço ("subiu 12%") — depende de E3 e de notificação.
+- Rateio por pessoa — exige autor no item (modelo novo).
+- Qualquer IA externa/OCR de foto — não nesta frente.
