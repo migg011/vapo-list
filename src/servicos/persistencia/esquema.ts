@@ -138,6 +138,19 @@ export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
   correspondencias: "correspondencias",
 };
 
+/**
+ * Apelido aprendido na conferência (`salas/{sala}/apelidos/{chave}`).
+ * Nasceu em PT-BR — o mapa é a declaração do contrato, não uma tradução.
+ */
+export const CAMPOS_DO_APELIDO: MapeamentoDeCampos = {
+  chaveFiscal: "chaveFiscal",
+  rotuloFiscal: "rotuloFiscal",
+  nomePlanejado: "nomePlanejado",
+  fingerprintPlanejado: "fingerprintPlanejado",
+  confirmadoEm: "confirmadoEm",
+  origem: "origem",
+};
+
 /** Cada entrada do mapa de totais por categoria. */
 export const CAMPOS_DO_TOTAL_DE_CATEGORIA: MapeamentoDeCampos = {
   name: "nome",
@@ -204,6 +217,7 @@ export const MAPAS_POR_DOCUMENTO: Record<string, MapeamentoDeCampos> = {
   itemDoHistorico: CAMPOS_DO_ITEM_HISTORICO,
   notaFiscal: CAMPOS_DA_NOTA_FISCAL,
   totalDeCategoria: CAMPOS_DO_TOTAL_DE_CATEGORIA,
+  apelido: CAMPOS_DO_APELIDO,
   mapeamento: CAMPOS_DO_MAPEAMENTO,
   dicionario: CAMPOS_DO_DICIONARIO,
 };

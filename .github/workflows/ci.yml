@@ -1,10 +1,18 @@
 name: CI/CD Pipeline
 
 on:
+  # Push só roda em produção: erro aqui é erro de verdade e merece notificação.
+  # Branches de sprint e a dev são validadas por pull request.
   push:
-    branches: [main, dev, 'sprint/**']
+    branches: [main]
   pull_request:
-    branches: [main, dev]
+    branches: [dev, main]
+
+# Um push novo cancela o run anterior da mesma referência: evita rajada de
+# notificações quando dois commits entram em sequência.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   NODE_VERSION: '22'
@@ -92,6 +100,13 @@ jobs:
 
       - name: Build project
         run: npm run build
+        env:
+          # A chave pública do Firebase vai no bundle (não é segredo: a segurança
+          # vem das regras do Firestore). O build do CI serve para provar que o
+          # código empacota; o artefato NÃO é publicado — o deploy real roda na
+          # Vercel, que tem as env vars de produção. Quando o secret existir no
+          # repositório, ele vence o valor de validação abaixo.
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || 'AIzaCIValidationBuildKey000000000000000' }}
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

@@ -19,7 +19,9 @@
 
 | Item | Estado |
 |---|---|
-| **US-10 de verdade** (apelido que generaliza) | ❌ A correspondência é **por item da nota** (`idDoComprado → idDoPlanejado`). Não aprende para a próxima nota: `biscoito` × `BISC CHOC` será perguntado de novo |
+| **US-10 de verdade** (apelido que generaliza) | ✅ **entregue na sprint 1** (`d57adc2`): ao confirmar, o par `nome fiscal → nome planejado` vira `salas/{sala}/apelidos/{chave}`, e a conferência consulta o apelido antes da heurística |
+| US-10b (US-27) desaprender (remover/editar apelido) | ❌ próxima sprint — a linha aprendida nem mostra "Desfazer", e as rules só deixam `delete` ao dono da sala |
+| US-10c (US-29) propagação em tempo real do apelido | ⚠️ parcial: `carregarApelidos` é um `getDocs` por sala; apelido aprendido em outro aparelho só aparece ao remontar a sala |
 | US-01 CNPJ/UF pela chave de acesso | ❌ não existe (`grep cnpj` só acha fixture de teste) |
 | US-02 metadados da nota no Firestore | ❌ `storeName`/`purchaseDate` seguem só em `nfce/registro.ts` (localStorage) |
 | US-05 Compra imutável na UI | ⚠️ parcial: existe comparação dentro do mês, mas não a "compra somente-leitura" como entidade navegável |
@@ -40,12 +42,16 @@ remoção em fase própria (mesmo padrão da fase 13 da reforma).
 
 ## 4. O que isso muda no plano
 
-1. **E2 está mais adiantado do que o backlog supõe** — falta só a parte que generaliza
-   (apelido por sala).
+1. **E2 está fechado** (sprint 1): a casa aprende o par fiscal ⇄ planejado e para de
+   perguntar o mesmo produto de novo.
 2. **E0 continua 100% intocado** — e é pré-requisito de E3/E4 (não de E2).
 3. **US-05/US-06 são o próximo valor visível** e não dependem de E0 para a parte de UI,
    só para os metadados ricos (CNPJ, loja).
-4. Ordem sugerida, revisada: **US-10 generalizado → US-05/US-06 → US-01/US-02 → E3 → E4 → E5.**
+4. Ordem sugerida, revisada: **~~US-10~~ → US-27/28/29 (desaprender, sprint 2) →
+   US-05/US-06 → US-01/US-02 → E3 → E4 → E5.**
+5. **Desaprender vem antes de qualquer previsão.** Um apelido errado contamina todas as
+   notas seguintes, e hoje não há caminho na UI para removê-lo (as rules só permitem
+   `delete` ao dono da sala). Contrato da sprint 2 em `06-CONTRATO-SPRINT-2.md`.
 
 ## 5. Coordenação entre agentes (regra prática)
 

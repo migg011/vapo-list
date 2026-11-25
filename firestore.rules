@@ -289,6 +289,32 @@ service cloud.firestore {
 
         allow delete: if isAuthenticated() && isRoomOwner(salaId);
       }
+
+      // --- APELIDOS DE PRODUTO (aprendizado da conferência) ---
+      // Sempre por sala, nunca global: o mesmo produto pode ser chamado de
+      // coisas diferentes em casas diferentes. O id é a chave determinística
+      // do nome fiscal, então confirmar de novo sobrescreve o mesmo documento.
+      match /apelidos/{chaveDoApelido} {
+        function apelidoValido(dados) {
+          return dados.keys().hasOnly([
+              'chaveFiscal', 'rotuloFiscal', 'nomePlanejado',
+              'fingerprintPlanejado', 'confirmadoEm', 'origem',
+            ]) &&
+            isValidName(dados.chaveFiscal) && hasNoHtmlTags(dados.chaveFiscal) &&
+            isValidName(dados.rotuloFiscal) && hasNoHtmlTags(dados.rotuloFiscal) &&
+            isValidName(dados.nomePlanejado) && hasNoHtmlTags(dados.nomePlanejado) &&
+            (!('fingerprintPlanejado' in dados) ||
+              (isString(dados.fingerprintPlanejado) &&
+               dados.fingerprintPlanejado.matches('^[a-f0-9]{64}$'))) &&
+            dados.confirmadoEm == request.time &&
+            dados.origem == 'manual';
+        }
+
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
+        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
+          apelidoValido(request.resource.data);
+        allow delete: if isAuthenticated() && isRoomOwner(salaId);
+      }
     }
 
     function identidadeValida(dados) {

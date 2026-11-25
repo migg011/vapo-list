@@ -7,6 +7,7 @@ import type { ResultadoDaListaDeCompras } from '@/componentes/AplicacaoDeCompras
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
 import { ROTULO_POR_ID_DE_CATEGORIA, STATUS_DO_ITEM } from '@/constantes/categorias';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
+import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 
 interface PropsDaAplicacaoDeComprasFinalizacao {
   list: ResultadoDaListaDeCompras;
@@ -15,6 +16,7 @@ interface PropsDaAplicacaoDeComprasFinalizacao {
   onFinalizeMonth: (monthKey?: string) => void;
   onRemoveRecord?: (id: string) => void;
   children?: React.ReactNode;
+  apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
@@ -26,6 +28,7 @@ export function AplicacaoDeComprasFinalizacao({
   onFinalizeMonth,
   onRemoveRecord,
   children,
+  apelidos,
   ocupado = false,
   aoAlterarCorrespondencia,
 }: PropsDaAplicacaoDeComprasFinalizacao) {
@@ -46,6 +49,7 @@ export function AplicacaoDeComprasFinalizacao({
           onRemoveRecord={onRemoveRecord}
           estaFinalizando={list.estaFinalizando}
           pendingCount={pendingCount}
+          apelidos={apelidos}
           ocupado={ocupado}
           aoAlterarCorrespondencia={aoAlterarCorrespondencia}
         />

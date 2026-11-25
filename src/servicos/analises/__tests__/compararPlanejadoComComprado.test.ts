@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ItemDoHistorico } from "@/tipos";
+import { chaveDoApelido } from "@/servicos/salas/chaveDoApelido";
+import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import { compararPlanejadoComComprado } from "../compararPlanejadoComComprado";
 
 function item(name: string, campos: Partial<ItemDoHistorico> = {}): ItemDoHistorico {
@@ -135,5 +137,103 @@ describe("planejado × comprado", () => {
     expect(resultado.gastoEncontrado).toBe(.3);
     expect(resultado.gastoAConferir).toBe(5);
     expect(resultado.gastoSemCorrespondencia).toBe(-1);
+  });
+
+  describe("apelidos aprendidos na conferência", () => {
+    const FISCAL = "BISC CHOC 180G";
+
+    function apelidosCom(
+      nomeFiscal: string,
+      nomePlanejado: string,
+    ): MapaDeApelidos {
+      const chave = chaveDoApelido(nomeFiscal);
+      if (!chave) throw new Error("O nome fiscal do teste deveria gerar uma chave.");
+      return {
+        [chave]: {
+          chaveFiscal: chave,
+          rotuloFiscal: nomeFiscal,
+          nomePlanejado,
+          confirmadoEm: 1,
+          origem: "manual",
+        },
+      };
+    }
+
+    it("antes de aprender, o mesmo par cai em conferir", () => {
+      const resultado = compararPlanejadoComComprado({
+        planejados: [item("biscoito")],
+        comprados: [item(FISCAL)],
+      });
+      expect(resultado.linhas[0].situacao).toBe("conferir");
+      expect(resultado.linhas[0].aprendido).toBeUndefined();
+    });
+
+    it("depois de aprendido, casa confirmado sem passar por conferir", () => {
+      const resultado = compararPlanejadoComComprado({
+        planejados: [item("biscoito"), item("Leite")],
+        comprados: [item(FISCAL, { totalPrice: 7.5 })],
+        apelidos: apelidosCom(FISCAL, "biscoito"),
+      });
+      expect(resultado.linhas[0]).toMatchObject({
+        situacao: "confirmado", aprendido: true, planejados: [{ name: "biscoito" }],
+      });
+      expect(resultado.gastoConfirmado).toBe(7.5);
+      expect(resultado.gastoAConferir).toBe(0);
+    });
+
+    it("o apelido vence a heurística de tipo", () => {
+      const resultado = compararPlanejadoComComprado({
+        planejados: [item("bolacha"), item("biscoito")],
+        comprados: [item(FISCAL)],
+        apelidos: apelidosCom(FISCAL, "bolacha"),
+      });
+      expect(resultado.linhas[0]).toMatchObject({
+        situacao: "confirmado", aprendido: true, planejados: [{ name: "bolacha" }],
+      });
+    });
+
+    it("mantém a confirmação desta nota à frente do apelido, para continuar desfazível", () => {
+      const comprado = item(FISCAL);
+      const resultado = compararPlanejadoComComprado({
+        planejados: [item("bolacha"), item("biscoito")],
+        comprados: [comprado],
+        correspondencias: { [comprado.id]: "biscoito" },
+        apelidos: apelidosCom(FISCAL, "bolacha"),
+      });
+      expect(resultado.linhas[0]).toMatchObject({
+        situacao: "confirmado", planejados: [{ name: "biscoito" }],
+      });
+      expect(resultado.linhas[0].aprendido).toBeUndefined();
+    });
+
+    it("apelido órfão não casa nada e devolve a conferência normal", () => {
+      const resultado = compararPlanejadoComComprado({
+        planejados: [item("biscoito")],
+        comprados: [item(FISCAL)],
+        apelidos: apelidosCom(FISCAL, "biscoito que não existe mais"),
+      });
+      expect(resultado.linhas[0].situacao).toBe("conferir");
+      expect(resultado.linhas[0].aprendido).toBeUndefined();
+    });
+
+    it("sabão × sabonete não casa nem com apelido de outro produto na sala", () => {
+      const apelidos = apelidosCom(FISCAL, "biscoito");
+      const resultado = compararPlanejadoComComprado({
+        planejados: [item("sabão"), item("biscoito")],
+        comprados: [item("SABONETE DOVE 90G")],
+        apelidos,
+      });
+      expect(resultado.linhas[0].situacao).toBe("semCorrespondencia");
+    });
+
+    it("não altera nenhum valor financeiro dos itens ao aprender", () => {
+      const planejado = Object.freeze(item("biscoito", { qty: 2, price: 4 }));
+      const comprado = Object.freeze(item(FISCAL, { qty: .75, price: 10, totalPrice: 7.5 }));
+      compararPlanejadoComComprado({
+        planejados: [planejado], comprados: [comprado], apelidos: apelidosCom(FISCAL, "biscoito"),
+      });
+      expect(planejado).toMatchObject({ name: "biscoito", qty: 2, price: 4 });
+      expect(comprado).toMatchObject({ qty: .75, price: 10, totalPrice: 7.5 });
+    });
   });
 });

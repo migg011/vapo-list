@@ -35,8 +35,11 @@ public/version.json
 backup/
 
 # Regras locais para agentes de IA — nunca versionar
-AGENTS.md
+/AGENTS.md
 
 # Resultados dos testes de navegador
 test-results/
 playwright-report/
+
+# Pesos de modelo locais (experimento fora do app)
+*.safetensors

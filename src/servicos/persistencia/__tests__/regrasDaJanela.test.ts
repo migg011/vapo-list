@@ -430,6 +430,59 @@ describe("rules da janela de migracao", () => {
   });
 });
 
+/* ────────────────────────── Apelidos de produto ────────────────────────── */
+
+describe("apelidos de produto por sala", () => {
+  const SALA = "SALA-APELIDOS";
+
+  beforeAll(async () => {
+    await prepararSalaParaGestao(SALA);
+  });
+
+  function documentoDoApelido(
+    campos: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      chaveFiscal: "biscoito-choc-180g",
+      rotuloFiscal: "BISC CHOC 180G",
+      nomePlanejado: "biscoito",
+      confirmadoEm: serverTimestamp(),
+      origem: "manual",
+      ...campos,
+    };
+  }
+
+  it("aceita o apelido gravado e lido por quem participa da sala", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const caminho = doc(membro, "salas", SALA, "apelidos", "biscoito-choc-180g");
+    await assertSucceeds(setDoc(caminho, documentoDoApelido()));
+
+    const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+    await assertSucceeds(getDoc(doc(dono, "salas", SALA, "apelidos", "biscoito-choc-180g")));
+  });
+
+  it("recusa gravar ou ler o apelido de fora da sala", async () => {
+    const estranho = ambiente.authenticatedContext("estranho-apelido").firestore();
+    await assertFails(setDoc(
+      doc(estranho, "salas", SALA, "apelidos", "outro-produto"),
+      documentoDoApelido(),
+    ));
+    await assertFails(getDoc(
+      doc(estranho, "salas", SALA, "apelidos", "biscoito-choc-180g"),
+    ));
+  });
+
+  it("recusa apelido com HTML, origem automatica, campo extra ou hora do cliente", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const caminho = (chave: string) => doc(membro, "salas", SALA, "apelidos", chave);
+
+    await assertFails(setDoc(caminho("html"), documentoDoApelido({ rotuloFiscal: "<b>BISC CHOC</b>" })));
+    await assertFails(setDoc(caminho("auto"), documentoDoApelido({ origem: "automatico" })));
+    await assertFails(setDoc(caminho("extra"), documentoDoApelido({ extra: true })));
+    await assertFails(setDoc(caminho("instante"), documentoDoApelido({ confirmadoEm: Timestamp.fromMillis(0) })));
+  });
+});
+
 /* ────────────────────────── Perfil privado ────────────────────────── */
 
 function entradaDoIndice(

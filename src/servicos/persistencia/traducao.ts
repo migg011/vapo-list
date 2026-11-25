@@ -10,6 +10,7 @@ import {
   CAMPOS_DA_SALA,
   CAMPOS_DA_NOTA_FISCAL,
   CAMPOS_DA_SALA_DO_USUARIO,
+  CAMPOS_DO_APELIDO,
   CAMPOS_DO_DICIONARIO,
   CAMPOS_DO_HISTORICO,
   CAMPOS_DO_ITEM,
@@ -165,6 +166,7 @@ export function mapaDoCaminho(caminho: string): MapeamentoDeCampos | null {
   if (segmentos.length === 2) return CAMPOS_DA_SALA;
   if (segmentos[2] === "participantes") return CAMPOS_DO_PARTICIPANTE;
   if (segmentos[2] === "historico") return CAMPOS_DO_HISTORICO;
+  if (segmentos[2] === "apelidos") return CAMPOS_DO_APELIDO;
   if (segmentos[2] === COLECAO_DE_ITENS.novo || segmentos[2] === COLECAO_DE_ITENS.antigo) {
     return CAMPOS_DO_ITEM;
   }
