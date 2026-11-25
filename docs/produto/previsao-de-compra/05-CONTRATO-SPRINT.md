@@ -28,7 +28,12 @@
 
 Gates locais: `test` 114 arquivos / 1.635 testes · `lint` limpo · `tsc` limpo ·
 `validar:regras` 38/38. `build` local falha pelo problema conhecido do esbuild
-(`Acesso negado`), não pelo diff.
+(`Acesso negado`), não pelo diff — e o build **passou no CI** do PR #1.
+
+**PR:** #1 (`sprint/01-conferencia-aprendida → dev`), verde em todos os jobs:
+ESLint, TypeScript, Tests (Vitest), Vite Build e Validar regras (emulator). Os jobs
+`Deploy to Vercel` e `Deploy Firestore Rules` ficaram `skipped`, como deve ser fora da
+`main`.
 
 **Ficou de fora (por escopo, §9) e virou pendência registrada em `AGENTS.md` §11:**
 remoção/edição do apelido (desaprender), apelido automático por confiança, e derivar a

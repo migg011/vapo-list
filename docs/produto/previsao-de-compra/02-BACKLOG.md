@@ -30,10 +30,13 @@ Prepara os dados sem mudar nada na tela. Sem isso, tudo o resto é frágil.
 
 | ID | História | Critérios de aceite | Esf. | Depende |
 |---|---|---|---|---|
-| US-10 | Apelido **produto da lista ↔ produto fiscal** persistido por sala | Confirmar uma correspondência grava o apelido; a próxima compra já casa sem perguntar | M | E0 |
-| US-11 | Casamento automático por apelido antes do fuzzy | `reconciliarListaComNfce` consulta apelidos primeiro; teste prova que "biscoito" casa com "BISC CHOC 180G" depois de aprendido | M | US-10 |
-| US-12 | Nunca casar por engano | Teste de falso positivo: "sabão" × "sabonete" **não** casa sozinho; cai em `conferir` | P | US-11 |
-| US-13 | Estados de conferência explícitos na tela | `encontrado` / `confirmado` / `conferir` / `sem correspondência`, com contagem e valor em cada | P | US-10 |
+| US-10 ✅ | Apelido **produto da lista ↔ produto fiscal** persistido por sala | Confirmar uma correspondência grava o apelido; a próxima compra já casa sem perguntar | M | E0 |
+| US-11 ✅ | Casamento automático por apelido antes do fuzzy | O comparador consulta o apelido **antes** da heurística; teste prova que "biscoito" casa com "BISC CHOC 180G" depois de aprendido. *(A ingestão real passa por `useComprasPreservadas`, não por `reconciliarListaComNfce` — esse módulo não tem consumidor de produção, ver `04-ESTADO-ATUAL.md` §3.)* | M | US-10 |
+| US-12 ✅ | Nunca casar por engano | Teste de falso positivo: "sabão" × "sabonete" **não** casa sozinho; cai em `conferir` | P | US-11 |
+| US-13 ✅ | Estados de conferência explícitos na tela | `encontrado` / `confirmado` / `conferir` / `sem correspondência`, com contagem e valor em cada | P | US-10 |
+| US-27 | **Desaprender** um apelido | A linha aprendida oferece "esquecer"; o documento é removido da sala; a próxima nota volta a perguntar; a confirmação da nota aberta não é afetada | M | US-10 |
+| US-28 | Ver o que a casa aprendeu | Lista recolhível com os pares `rótulo fiscal → nome planejado` da sala, com "esquecer" por linha | P | US-27 |
+| US-29 | Apelidos em tempo real | Aprender ou esquecer em um aparelho reflete no outro sem remontar a sala | P | US-27 |
 
 ## Épico E3 — Base de preços (memória)
 

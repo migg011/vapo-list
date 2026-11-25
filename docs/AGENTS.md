@@ -76,20 +76,24 @@ Detalhes e comandos: `docs/processo/FLUXO-DE-BRANCHES.md`.
 | Produto: backlog por épico e história | `.../02-BACKLOG.md` |
 | Produto: sequência de sprints | `.../03-SPRINTS.md` |
 | Produto: estado real da `main` e o que falta | `.../04-ESTADO-ATUAL.md` |
-| Produto: contrato da sprint em execução | `.../05-CONTRATO-SPRINT.md` |
+| Produto: contrato da sprint em execução | `.../05-CONTRATO-SPRINT.md` (sprint 1, concluída) |
+| Produto: contrato da próxima sprint | `.../06-CONTRATO-SPRINT-2.md` |
 | Glossário de renomeações | `docs/GLOSSARIO.md` |
 
 ## 6. Sprint atual
 
-**Sprint 1 — conferência aprendida: concluída** em `sprint/01-conferencia-aprendida`
-(`51bef7e` rules + `d57adc2` app). Critérios de aceite cumpridos; o que ficou de fora
-(desaprender, apelido automático, leitura em tempo real) está registrado em
-`docs/produto/previsao-de-compra/05-CONTRATO-SPRINT.md` §0 e em `AGENTS.md` §11.
+**Sprint 1 — conferência aprendida: concluída e em revisão no PR #1**
+(`sprint/01-conferencia-aprendida → dev`, todos os jobs verdes, incluindo build e
+regras no emulador). `51bef7e` rules + `d57adc2` app.
 
-**Próxima sprint — a definir com o usuário.** A ordem sugerida está em
-`docs/produto/previsao-de-compra/04-ESTADO-ATUAL.md` §4: US-05/US-06 (compra imutável +
-aba de metadados) e, junto, o desaprender do apelido. Nada começa antes de existir
-contrato em `05-CONTRATO-SPRINT.md` (ou em um `06-` novo).
+**Sprint 2 — apelido sob controle da casa** (próxima, ainda não iniciada):
+`docs/produto/previsao-de-compra/06-CONTRATO-SPRINT-2.md`. Escopo: US-27 desaprender
+(obrigatória), US-28 lista do que a casa aprendeu (desejável), US-29 tempo real
+(stretch). **Atenção:** o desaprender numa sala compartilhada exige mudar a rule de
+`delete` de `isRoomOwner` para `isExistingRoomMember` — isso é afrouxamento de rules
+(§8.4) e **só acontece com autorização explícita do usuário** (contrato §6).
+
+Nenhuma sprint começa sem contrato em `05-`/`06-`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
 
