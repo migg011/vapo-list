@@ -92,6 +92,13 @@ jobs:
 
       - name: Build project
         run: npm run build
+        env:
+          # A chave pública do Firebase vai no bundle (não é segredo: a segurança
+          # vem das regras do Firestore). O build do CI serve para provar que o
+          # código empacota; o artefato NÃO é publicado — o deploy real roda na
+          # Vercel, que tem as env vars de produção. Quando o secret existir no
+          # repositório, ele vence o valor de validação abaixo.
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || 'AIzaCIValidationBuildKey000000000000000' }}
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
