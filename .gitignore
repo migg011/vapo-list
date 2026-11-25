@@ -40,3 +40,6 @@ backup/
 # Resultados dos testes de navegador
 test-results/
 playwright-report/
+
+# Pesos de modelo locais (experimento fora do app)
+*.safetensors
