@@ -1,11 +1,16 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gerarIdDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
-import type { Item } from "@/tipos";
+import type { Item, RegistroDoHistorico } from "@/tipos";
 import { useComprasPreservadas } from "../useComprasPreservadas";
 
-const { consultar, salvar, salvarCorrespondencia, restaurar, avisar } = vi.hoisted(() => ({
+const {
+  consultar, salvar, salvarCorrespondencia, restaurar, avisar,
+  carregarApelidos, registrarApelidoDeProduto,
+} = vi.hoisted(() => ({
   consultar: vi.fn(), salvar: vi.fn(), salvarCorrespondencia: vi.fn(), restaurar: vi.fn(), avisar: vi.fn(),
+  carregarApelidos: vi.fn(), registrarApelidoDeProduto: vi.fn(),
 }));
 
 vi.mock("@/contextos/ContextoDeAvisoSuperior", () => ({ useAvisoSuperior: () => ({ showToast: avisar }) }));
@@ -14,6 +19,10 @@ vi.mock("@/servicos/persistencia/comprasPreservadas", () => ({
   salvarNotaNoHistorico: salvar,
   salvarCorrespondenciaNoHistorico: salvarCorrespondencia,
   restaurarCopiaDaLista: restaurar,
+}));
+vi.mock("@/servicos/salas/apelidosDeProduto", () => ({
+  carregarApelidos,
+  registrarApelidoDeProduto,
 }));
 
 const CHAVE = `13${"1".repeat(42)}`;
@@ -24,6 +33,10 @@ const CONTEXTO = { idDaSala: "SALA-1", idDoDono: "pessoa", itens: ITENS, categor
 beforeEach(() => {
   localStorage.clear();
   vi.resetAllMocks();
+  carregarApelidos.mockResolvedValue({});
+  registrarApelidoDeProduto.mockResolvedValue({
+    chaveFiscal: "chave", rotuloFiscal: "produto", nomePlanejado: "planejado", confirmadoEm: 1, origem: "manual",
+  });
   consultar.mockResolvedValue({
     kind: "success", accessKey: CHAVE, totalValue: 12,
     items: [{ name: "Leite", qty: 3, categoryId: "outros", price: 4 }],
@@ -37,6 +50,7 @@ afterEach(() => {
 describe("preservação da lista durante a leitura da NFC-e", () => {
   it("guarda a nota e uma cópia da lista por sala e usuário sem mudar os itens atuais", async () => {
     const primeira = renderHook(() => useComprasPreservadas(CONTEXTO));
+    await act(async () => { await Promise.resolve(); });
     act(() => primeira.result.current.receberLeitura(DADOS));
     expect(consultar).not.toHaveBeenCalled();
     await act(async () => { await primeira.result.current.processarLeitura(true); });
@@ -47,12 +61,15 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
     primeira.unmount();
 
     const reaberta = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
+    await act(async () => { await Promise.resolve(); });
     expect(reaberta.result.current.compras.notas).toHaveLength(1);
     expect(reaberta.result.current.compras.notas[0].listaUtilizada).toMatchObject([{ name: "Arroz", qty: 2, status: "pending" }]);
     expect(reaberta.result.current.compras.copia).not.toBeNull();
     reaberta.rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
+    await act(async () => { await Promise.resolve(); });
     expect(reaberta.result.current.compras).toEqual({ notas: [], copia: null });
     reaberta.rerender({ ...CONTEXTO, idDoDono: "outra-pessoa" });
+    await act(async () => { await Promise.resolve(); });
     expect(reaberta.result.current.compras).toEqual({ notas: [], copia: null });
   });
 
@@ -130,5 +147,86 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
       chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: null, idAnterior: "planejado",
     }); });
     expect(result.current.compras.notas[0].correspondencias).toEqual({});
+  });
+
+  it("aprende o par confirmado e mantém a confirmação mesmo se o apelido falhar", async () => {
+    consultar.mockResolvedValueOnce({
+      kind: "success", accessKey: CHAVE, totalValue: 12,
+      items: [{ name: "Arroz Marca Alfa 1 kg", qty: 1, categoryId: "outros", price: 12 }],
+    });
+    const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+    act(() => result.current.receberLeitura(DADOS));
+    await act(async () => { await result.current.processarLeitura(false); });
+    const idDoComprado = result.current.compras.notas[0].itens[0].id;
+
+    await act(async () => { await result.current.alterarCorrespondencia({
+      chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: "planejado", idAnterior: null,
+    }); });
+    expect(registrarApelidoDeProduto).toHaveBeenCalledWith({
+      idDaSala: "SALA-1", nomeFiscal: "Arroz Marca Alfa 1 kg", nomePlanejado: "Arroz",
+    });
+
+    await act(async () => { await result.current.alterarCorrespondencia({
+      chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: null, idAnterior: "planejado",
+    }); });
+    expect(registrarApelidoDeProduto).toHaveBeenCalledTimes(1);
+
+    registrarApelidoDeProduto.mockRejectedValueOnce(new Error("falha simulada no apelido"));
+    await act(async () => { await result.current.alterarCorrespondencia({
+      chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: "planejado", idAnterior: null,
+    }); });
+    expect(result.current.compras.notas[0].correspondencias).toEqual({ [idDoComprado]: "planejado" });
+    expect(avisar).toHaveBeenCalledWith("Correspondência confirmada.");
+  });
+
+  it("aprende também ao confirmar em um mês do histórico", async () => {
+    const idDoItem = gerarIdDeItemDaNfce(CHAVE, 0);
+    const registro: RegistroDoHistorico = {
+      id: "2026-01", monthName: "janeiro de 2026", finalizedAt: 1,
+      totalSpent: 12, totalProjected: 10, itemsCount: 1,
+      items: [{
+        id: idDoItem, name: "Arroz Marca Alfa 1 kg", qty: 1, categoryId: "outros",
+        status: "bought", totalPrice: 12,
+      }],
+      listaUtilizada: [{ id: "planejado", name: "Arroz", qty: 2, categoryId: "outros", status: "pending" }],
+      notasFiscais: [{
+        chaveDeAcesso: CHAVE, quantidadeDeItens: 1, total: 12,
+        listaUtilizada: [{ id: "planejado", name: "Arroz", qty: 2, categoryId: "outros", status: "pending" }],
+      }],
+      categoryTotals: {},
+    };
+    salvarCorrespondencia.mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() => useComprasPreservadas({ ...CONTEXTO, historico: [registro] }));
+
+    await act(async () => { await result.current.alterarCorrespondencia({
+      chaveDeAcesso: CHAVE, mes: "2026-01", idDoComprado: idDoItem,
+      idDoPlanejado: "planejado", idAnterior: null,
+    }); });
+
+    expect(salvarCorrespondencia).toHaveBeenCalledWith(expect.objectContaining({
+      idDaSala: "SALA-1", mes: "2026-01", idDoComprado: idDoItem,
+    }));
+    expect(registrarApelidoDeProduto).toHaveBeenCalledWith({
+      idDaSala: "SALA-1", nomeFiscal: "Arroz Marca Alfa 1 kg", nomePlanejado: "Arroz",
+    });
+  });
+
+  it("não mostra o aprendizado de uma sala na conferência de outra", async () => {
+    const mapa = {
+      chave: {
+        chaveFiscal: "chave", rotuloFiscal: "BISC CHOC 180G",
+        nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" as const,
+      },
+    };
+    carregarApelidos.mockResolvedValueOnce(mapa);
+    const { result, rerender } = renderHook((contexto) => useComprasPreservadas(contexto), {
+      initialProps: CONTEXTO,
+    });
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.apelidos).toEqual(mapa);
+
+    carregarApelidos.mockReturnValueOnce(new Promise(() => undefined));
+    rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
+    expect(result.current.apelidos).toEqual({});
   });
 });

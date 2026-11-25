@@ -28,6 +28,7 @@ import estilos from './ModalDeDetalheDoMes.module.css';
 import { ComparacaoDaCompra } from '@/componentes/ComparacaoDaCompra/ComparacaoDaCompra';
 import { gerarPrefixoDeItemDaNfce } from '@/servicos/nfce/identidadeDoItem';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
+import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 
 const ROTULOS_DA_SITUACAO: Record<ItemDoHistorico['status'], string> = {
   [STATUS_DO_ITEM.COMPRADO]: 'Comprado',
@@ -40,6 +41,7 @@ interface PropsDoModalDeDetalheDoMes {
   onOpenChange: (open: boolean) => void;
   record: RegistroDoHistorico | null;
   previousRecord?: RegistroDoHistorico | null;
+  apelidos?: MapaDeApelidos;
   onDeleteRecord?: (id: string) => void;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
@@ -50,6 +52,7 @@ function MonthDetailModalComponent({
   onOpenChange,
   record,
   previousRecord,
+  apelidos,
   onDeleteRecord,
   ocupado = false,
   aoAlterarCorrespondencia,
@@ -167,6 +170,7 @@ function MonthDetailModalComponent({
                         planejados={nota.listaUtilizada}
                         comprados={record.items.filter((item) => item.id.startsWith(gerarPrefixoDeItemDaNfce(nota.chaveDeAcesso)))}
                         correspondencias={nota.correspondencias}
+                        apelidos={apelidos}
                         ocupado={ocupado}
                         aoAlterarCorrespondencia={aoAlterarCorrespondencia ? (alteracao) => aoAlterarCorrespondencia({
                           ...alteracao, chaveDeAcesso: nota.chaveDeAcesso, mes: record.id,

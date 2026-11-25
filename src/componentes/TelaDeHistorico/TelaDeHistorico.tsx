@@ -4,16 +4,18 @@ import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
+import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 
 interface PropsDaTelaDeHistorico {
   history: RegistroDoHistorico[];
   onRemoveRecord?: (id: string) => void;
+  apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
 }
 
 export default function TelaDeHistorico({
-  history, onRemoveRecord, ocupado = false, aoAlterarCorrespondencia,
+  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia,
 }: PropsDaTelaDeHistorico) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,6 +46,7 @@ export default function TelaDeHistorico({
         onOpenChange={setIsModalOpen}
         record={registroSelecionadoAtual}
         previousRecord={previousRecord ?? undefined}
+        apelidos={apelidos}
         onDeleteRecord={onRemoveRecord}
         ocupado={ocupado}
         aoAlterarCorrespondencia={aoAlterarCorrespondencia}

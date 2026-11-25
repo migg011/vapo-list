@@ -1,6 +1,8 @@
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { formatarNomeFiscalParaLista } from "@/servicos/nfce/normalizarNomeDaNfce";
+import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
+import { chaveDoApelido } from "@/servicos/salas/chaveDoApelido";
 import type { CorrespondenciasDaCompra, ItemDoHistorico } from "@/tipos";
 import { calcularSubtotalDoItem } from "./calculos";
 import { obterTipoDoProdutoParaComparacao } from "./tipoDoProdutoParaComparacao";
@@ -10,6 +12,8 @@ export interface LinhaDaComparacao {
   gasto: number;
   planejados: ItemDoHistorico[];
   situacao: "encontrado" | "confirmado" | "conferir" | "semCorrespondencia";
+  /** Confirmado por apelido aprendido, não por um vínculo desta nota. */
+  aprendido?: boolean;
 }
 
 function calcularValorDaLinha(item: ItemDoHistorico): number {
@@ -38,25 +42,52 @@ function podeCorresponder(planejado: ItemDoHistorico, comprado: ItemDoHistorico)
   return tipoPlanejado !== undefined && tipoPlanejado === obterTipoDoProdutoParaComparacao(comprado.name);
 }
 
+/**
+ * O par já confirmado por um humano antes (apelido aprendido) tem prioridade
+ * sobre qualquer heurística. Só vale quando o produto planejado ainda existe
+ * na lista: apelido órfão não casa nada.
+ */
+function encontrarAprendido(
+  comprado: ItemDoHistorico,
+  ativos: readonly ItemDoHistorico[],
+  apelidos: MapaDeApelidos,
+): ItemDoHistorico | undefined {
+  const chave = chaveDoApelido(comprado.name);
+  if (!chave) return undefined;
+  const apelido = apelidos[chave];
+  if (!apelido) return undefined;
+  const chavePlanejada = chaveDoNome(apelido.nomePlanejado);
+  return chavePlanejada
+    ? ativos.find((item) => chaveDoNome(item.name) === chavePlanejada)
+    : undefined;
+}
+
 export function compararPlanejadoComComprado({
-  planejados, comprados, correspondencias = {},
-}: { planejados: readonly ItemDoHistorico[]; comprados: readonly ItemDoHistorico[]; correspondencias?: Readonly<CorrespondenciasDaCompra> }): ComparacaoDaCompra {
+  planejados, comprados, correspondencias = {}, apelidos = {},
+}: { planejados: readonly ItemDoHistorico[]; comprados: readonly ItemDoHistorico[]; correspondencias?: Readonly<CorrespondenciasDaCompra>; apelidos?: Readonly<MapaDeApelidos> }): ComparacaoDaCompra {
   const ativos = planejados.filter((item) => item.status !== STATUS_DO_ITEM.IGNORADO);
   const encontrados = new Set<ItemDoHistorico>();
   const linhas = comprados.map((comprado): LinhaDaComparacao => {
     const gasto = calcularValorDaLinha(comprado);
     const chave = chaveDoNome(comprado.name);
     const exatos = chave ? ativos.filter((item) => chaveDoNome(item.name) === chave) : [];
-    if (exatos.length === 1) {
-      encontrados.add(exatos[0]);
-      return { comprado, gasto, planejados: exatos, situacao: "encontrado" };
-    }
     const candidatos = exatos.length ? exatos : ativos.filter((item) => podeCorresponder(item, comprado));
+    // A confirmação desta própria nota é a decisão mais específica e continua
+    // desfazível; só depois entra o que a sala aprendeu.
     const idConfirmado = Object.prototype.hasOwnProperty.call(correspondencias, comprado.id) ? correspondencias[comprado.id] : undefined;
     const confirmado = candidatos.find((item) => item.id === idConfirmado);
     if (confirmado) {
       encontrados.add(confirmado);
       return { comprado, gasto, planejados: [confirmado], situacao: "confirmado" };
+    }
+    const aprendido = encontrarAprendido(comprado, ativos, apelidos);
+    if (aprendido) {
+      encontrados.add(aprendido);
+      return { comprado, gasto, planejados: [aprendido], situacao: "confirmado", aprendido: true };
+    }
+    if (exatos.length === 1) {
+      encontrados.add(exatos[0]);
+      return { comprado, gasto, planejados: exatos, situacao: "encontrado" };
     }
     return {
       comprado, gasto, planejados: candidatos,

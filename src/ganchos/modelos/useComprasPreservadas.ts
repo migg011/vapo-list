@@ -7,11 +7,21 @@ import {
   chaveDasComprasPreservadas, copiarLista, guardarCopiaDaLista, guardarNotaPendente,
   lerComprasPreservadas, prepararNotaPendente, removerNotaPendente, type NotaPendente,
 } from "@/servicos/nfce/comprasPreservadas";
+import { gerarPrefixoDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import { restaurarCopiaDaLista, salvarNotaNoHistorico, salvarCorrespondenciaNoHistorico } from "@/servicos/persistencia/comprasPreservadas";
+import {
+  carregarApelidos,
+  registrarApelidoDeProduto,
+  type MapaDeApelidos,
+} from "@/servicos/salas/apelidosDeProduto";
 import { formatarMes } from "@/utilitarios/formatacao/mes";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
-import type { Categoria, Item, RegistroDoHistorico } from "@/tipos";
+import type { Categoria, Item, ItemDoHistorico, RegistroDoHistorico } from "@/tipos";
+
+// Identidade estável para o caso comum (sala sem apelido): o comparador
+// memoizado não recalcula a conferência a cada render por causa de um `{}` novo.
+const APELIDOS_VAZIOS: MapaDeApelidos = {};
 
 interface ContextoDasCompras {
   idDaSala: string | null;
@@ -38,10 +48,40 @@ export function useComprasPreservadas({
   const [ocupado, definirOcupado] = useState(false);
   const trava = useRef(false);
   const [revisao, definirRevisao] = useState(0);
+  // Guardar junto o id da sala impede que o aprendizado de uma sala apareça,
+  // ainda que por um render, na conferência de outra.
+  const [apelidosDaSala, definirApelidosDaSala] = useState<{
+    idDaSala: string;
+    mapa: MapaDeApelidos;
+  } | null>(null);
+  const apelidos = apelidosDaSala && apelidosDaSala.idDaSala === idDaSala ? apelidosDaSala.mapa : APELIDOS_VAZIOS;
   const compras = useMemo(() => {
     void revisao;
     return lerComprasPreservadas(chave);
   }, [chave, revisao]);
+
+  useEffect(() => {
+    if (!idDaSala) {
+      definirApelidosDaSala(null);
+      return;
+    }
+    let ativo = true;
+    carregarApelidos(idDaSala)
+      .then((carregados) => {
+        if (ativo) definirApelidosDaSala({ idDaSala, mapa: carregados });
+      })
+      .catch((erro: unknown) => {
+        registrarDegradacao({
+          modulo: "ApelidosDeProduto",
+          mensagem: "Não foi possível carregar os produtos aprendidos desta lista.",
+          causa: erro,
+          chave: "carregar-apelidos",
+        });
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [idDaSala]);
 
   useEffect(() => {
     const atualizar = (evento: StorageEvent): void => {
@@ -114,9 +154,62 @@ export function useComprasPreservadas({
     }, "Não foi possível salvar a nota no mês escolhido.");
   }
 
+  function itensDaNota(pedido: PedidoDeCorrespondencia): {
+    comprados: ItemDoHistorico[];
+    planejados: ItemDoHistorico[];
+  } {
+    if (pedido.mes) {
+      const registro = historico.find((mes) => mes.id === pedido.mes);
+      const nota = registro?.notasFiscais?.find((fiscal) => fiscal.chaveDeAcesso === pedido.chaveDeAcesso);
+      const prefixo = gerarPrefixoDeItemDaNfce(pedido.chaveDeAcesso);
+      return {
+        comprados: registro ? registro.items.filter((item) => item.id.startsWith(prefixo)) : [],
+        planejados: nota?.listaUtilizada ?? [],
+      };
+    }
+    const nota = chave
+      ? lerComprasPreservadas(chave).notas.find((pendente) => pendente.chaveDeAcesso === pedido.chaveDeAcesso)
+      : undefined;
+    return { comprados: nota?.itens ?? [], planejados: nota?.listaUtilizada ?? [] };
+  }
+
+  async function aprenderProduto(
+    pedido: PedidoDeCorrespondencia,
+    origem: { comprados: ItemDoHistorico[]; planejados: ItemDoHistorico[] },
+  ): Promise<void> {
+    if (!idDaSala || !pedido.idDoPlanejado) return;
+    const comprado = origem.comprados.find((item) => item.id === pedido.idDoComprado);
+    const planejado = origem.planejados.find((item) => item.id === pedido.idDoPlanejado);
+    if (!comprado || !planejado) return;
+    try {
+      const apelido = await registrarApelidoDeProduto({
+        idDaSala,
+        nomeFiscal: comprado.name,
+        nomePlanejado: planejado.name,
+      });
+      if (chaveAtual.current === chave) {
+        definirApelidosDaSala((anterior) => ({
+          idDaSala,
+          mapa: {
+            ...(anterior?.idDaSala === idDaSala ? anterior.mapa : {}),
+            [apelido.chaveFiscal]: apelido,
+          },
+        }));
+      }
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ApelidosDeProduto",
+        mensagem: "A correspondência foi salva, mas o produto não pôde ser aprendido para as próximas notas.",
+        causa: erro,
+        chave: "gravar-apelido",
+      });
+    }
+  }
+
   async function alterarCorrespondencia(pedido: PedidoDeCorrespondencia): Promise<void> {
     if (!chave || !idDaSala) return;
-    await executar(async () => {
+    const origemDoAprendizado = itensDaNota(pedido);
+    const confirmada = await executar(async () => {
       if (pedido.mes) {
         await salvarCorrespondenciaNoHistorico({ ...pedido, idDaSala });
       } else {
@@ -129,6 +222,7 @@ export function useComprasPreservadas({
       }
       if (chaveAtual.current === chave) showToast(pedido.idDoPlanejado ? "Correspondência confirmada." : "Correspondência desfeita.");
     }, "Não foi possível alterar a correspondência.");
+    if (confirmada) await aprenderProduto(pedido, origemDoAprendizado);
   }
 
   async function reutilizarCopia(): Promise<void> {
@@ -143,7 +237,7 @@ export function useComprasPreservadas({
   }
 
   return {
-    compras, ocupado, leitura: leitura?.chave === chave ? leitura.dados : null,
+    compras, apelidos, ocupado, leitura: leitura?.chave === chave ? leitura.dados : null,
     receberLeitura, cancelarLeitura, processarLeitura, registrarNota, reutilizarCopia, alterarCorrespondencia,
   };
 }

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CorrespondenciasDaCompra, ItemDoHistorico } from "@/tipos";
 import type { AlteracaoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
 import { compararPlanejadoComComprado, type LinhaDaComparacao } from "@/servicos/analises/compararPlanejadoComComprado";
+import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
 import estilos from "./ComparacaoDaCompra.module.css";
@@ -10,6 +11,7 @@ interface PropsDaComparacaoDaCompra {
   planejados?: ItemDoHistorico[];
   comprados: ItemDoHistorico[];
   correspondencias?: CorrespondenciasDaCompra;
+  apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (alteracao: AlteracaoDeCorrespondencia) => Promise<void>;
 }
@@ -22,11 +24,11 @@ const GRUPOS: ReadonlyArray<{ situacao: LinhaDaComparacao["situacao"]; titulo: s
 ];
 
 export function ComparacaoDaCompra({
-  planejados, comprados, correspondencias, ocupado = false, aoAlterarCorrespondencia,
+  planejados, comprados, correspondencias, apelidos, ocupado = false, aoAlterarCorrespondencia,
 }: PropsDaComparacaoDaCompra) {
   const comparacao = useMemo(() => compararPlanejadoComComprado({
-    planejados: planejados ?? [], comprados, correspondencias,
-  }), [planejados, comprados, correspondencias]);
+    planejados: planejados ?? [], comprados, correspondencias, apelidos,
+  }), [planejados, comprados, correspondencias, apelidos]);
 
   return (
     <section className={estilos.painel} aria-label="Planejado × comprado">
@@ -64,7 +66,7 @@ export function ComparacaoDaCompra({
                               idAnterior: correspondencias?.[linha.comprado.id] ?? null,
                             })}>Confirmar este item</button>
                           )}
-                          {situacao === "confirmado" && aoAlterarCorrespondencia && (
+                          {situacao === "confirmado" && !linha.aprendido && aoAlterarCorrespondencia && (
                             <button type="button" disabled={ocupado} onClick={() => void aoAlterarCorrespondencia({
                               idDoComprado: linha.comprado.id,
                               idDoPlanejado: null,

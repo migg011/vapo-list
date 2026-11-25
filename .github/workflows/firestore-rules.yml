@@ -4,14 +4,14 @@ name: Firestore Rules
 # O filtro de arquivos vive em `on.paths` (não existe contexto github.changed_files).
 on:
   push:
-    branches: [main, 'codex/**']
+    branches: [main]
     paths:
       - firestore.rules
       - .github/workflows/firestore-rules.yml
       - api/_transferenciasDePerfil.ts
       - src/servicos/persistencia/__tests__/regrasDaJanela.test.ts
   pull_request:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - firestore.rules
       - .github/workflows/firestore-rules.yml
