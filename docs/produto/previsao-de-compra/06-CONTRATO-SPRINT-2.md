@@ -41,9 +41,29 @@ O emulador precisou executar fora do sandbox para abrir suas portas locais.
 Esses gates foram executados antes do release. A publicação segue o fluxo
 autorizado acima; nenhuma migração de dados foi executada.
 
-**US-29 adiada:** a leitura continua única por sala (`getDocs`). A entrega desta
-rodada fica em US-27/US-28; a sincronização em tempo real exige a assinatura e os
-testes de cancelamento/isolamento da §5.6 numa próxima rodada.
+**US-29 ficou adiada na primeira entrega**, publicada pelo PR #3 (`d139da2`).
+
+### Continuação — US-29 (26/11/2026)
+
+O usuário solicitou concluir as pendências e publicar na `main`. A leitura
+`carregarApelidos` recebe uma configuração tipada e usa `onSnapshot`, devolvendo
+a função de cancelamento. Cada atualização substitui o mapa da sala, incluindo
+aprendizagens, alterações e remoções recebidas de outros aparelhos.
+
+O gancho cancela a assinatura ao trocar de sala ou desmontar, ignora eventos e
+falhas atrasadas (inclusive após voltar à mesma sala) e mantém o último mapa
+válido quando a leitura falha. Falhas de início e da assinatura são tratadas
+como erro de persistência e registradas como degradação em português.
+
+Os testes anteriores de leitura foram adaptados do retorno de uma promessa para
+as emissões da assinatura, preservando as verificações de caminho, conversão,
+documento corrompido e banco ausente. Novos testes cobrem emissões sucessivas,
+cancelamento, erros estruturados, duas instâncias da sala e isolamento de eventos.
+Nenhum campo financeiro, schema persistido ou regra de acesso foi alterado.
+
+**Gates da continuação:** 115 arquivos / 1.672 testes verdes em `npm run test`;
+`npm run lint`, `npm run typecheck` e `npm run build` verdes. As rules não mudam,
+portanto esta continuação não requer novo deploy de rules nem migração.
 
 ## 1. Contexto (por que esta sprint)
 
