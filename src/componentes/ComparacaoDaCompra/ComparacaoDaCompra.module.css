@@ -26,3 +26,24 @@
 .candidato button { min-height: 2.75rem; border: 1px solid hsl(var(--border)); border-radius: .5rem; padding: .5rem .75rem; color: hsl(var(--foreground)); }
 .candidato button:hover:not(:disabled) { background: hsl(var(--muted)); }
 .candidato button:disabled { cursor: not-allowed; opacity: .55; }
+
+.listaAprendidos { display: grid; gap: .5rem; margin-top: .5rem; }
+.painel .itemAprendido {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .5rem .75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .5rem;
+  background: hsl(var(--muted) / 0.5);
+}
+.parAprendido { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; font-size: .8125rem; }
+.parAprendido code { background: hsl(var(--muted)); padding: .125rem .375rem; border-radius: .25rem; font-size: .75rem; }
+.painel .botaoEsquecer {
+  min-height: 2.75rem;
+  border: 1px solid hsl(var(--destructive) / 0.5);
+  border-radius: .5rem;
+  padding: .375rem .75rem;
+  color: hsl(var(--destructive));
+  background: transparent;
+}
+.botaoEsquecer:hover:not(:disabled) { background: hsl(var(--destructive) / 0.1); }
+.botaoEsquecer:disabled { cursor: not-allowed; opacity: .55; }

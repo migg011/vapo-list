@@ -4,16 +4,18 @@ import { gerarIdDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import type { Item, RegistroDoHistorico } from "@/tipos";
 import { useComprasPreservadas } from "../useComprasPreservadas";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
 const {
   consultar, salvar, salvarCorrespondencia, restaurar, avisar,
-  carregarApelidos, registrarApelidoDeProduto,
+  carregarApelidos, registrarApelidoDeProduto, esquecerApelidoDeProduto,
 } = vi.hoisted(() => ({
   consultar: vi.fn(), salvar: vi.fn(), salvarCorrespondencia: vi.fn(), restaurar: vi.fn(), avisar: vi.fn(),
-  carregarApelidos: vi.fn(), registrarApelidoDeProduto: vi.fn(),
+  carregarApelidos: vi.fn(), registrarApelidoDeProduto: vi.fn(), esquecerApelidoDeProduto: vi.fn(),
 }));
 
 vi.mock("@/contextos/ContextoDeAvisoSuperior", () => ({ useAvisoSuperior: () => ({ showToast: avisar }) }));
+vi.mock("@/utilitarios/registroDeDegradacao", () => ({ registrarDegradacao: vi.fn() }));
 vi.mock("@/servicos/nfce/consultaDaNfce", () => ({ buscarHtmlDaNfce: consultar }));
 vi.mock("@/servicos/persistencia/comprasPreservadas", () => ({
   salvarNotaNoHistorico: salvar,
@@ -23,6 +25,7 @@ vi.mock("@/servicos/persistencia/comprasPreservadas", () => ({
 vi.mock("@/servicos/salas/apelidosDeProduto", () => ({
   carregarApelidos,
   registrarApelidoDeProduto,
+  esquecerApelidoDeProduto,
 }));
 
 const CHAVE = `13${"1".repeat(42)}`;
@@ -37,6 +40,7 @@ beforeEach(() => {
   registrarApelidoDeProduto.mockResolvedValue({
     chaveFiscal: "chave", rotuloFiscal: "produto", nomePlanejado: "planejado", confirmadoEm: 1, origem: "manual",
   });
+  esquecerApelidoDeProduto.mockResolvedValue(undefined);
   consultar.mockResolvedValue({
     kind: "success", accessKey: CHAVE, totalValue: 12,
     items: [{ name: "Leite", qty: 3, categoryId: "outros", price: 4 }],
@@ -228,5 +232,97 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
     carregarApelidos.mockReturnValueOnce(new Promise(() => undefined));
     rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
     expect(result.current.apelidos).toEqual({});
+  });
+
+  describe("esquecer aprendizado", () => {
+    it("remove o apelido do mapa local após esquecer com sucesso", async () => {
+      const mapaInicial = {
+        "biscoito-choc-180g": {
+          chaveFiscal: "biscoito-choc-180g", rotuloFiscal: "BISC CHOC 180G",
+          nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" as const,
+        },
+      };
+      carregarApelidos.mockResolvedValueOnce(mapaInicial);
+      const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current.apelidos).toEqual(mapaInicial);
+
+      await act(async () => { await result.current.esquecerApelido("biscoito-choc-180g"); });
+
+      expect(esquecerApelidoDeProduto).toHaveBeenCalledWith({
+        idDaSala: "SALA-1", chaveFiscal: "biscoito-choc-180g",
+      });
+      expect(result.current.apelidos).toEqual({});
+      expect(avisar).toHaveBeenCalledWith("Aprendizado esquecido. A próxima compra volta a perguntar.", "informacao");
+    });
+
+    it("mantém o mapa local e avisa erro quando o esquecer falha", async () => {
+      const mapaInicial = {
+        "biscoito-choc-180g": {
+          chaveFiscal: "biscoito-choc-180g", rotuloFiscal: "BISC CHOC 180G",
+          nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" as const,
+        },
+      };
+      carregarApelidos.mockResolvedValueOnce(mapaInicial);
+      const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+      await act(async () => { await Promise.resolve(); });
+
+      esquecerApelidoDeProduto.mockRejectedValueOnce(new Error("falha simulada"));
+
+      await act(async () => { await result.current.esquecerApelido("biscoito-choc-180g"); });
+
+      expect(result.current.apelidos).toEqual(mapaInicial);
+      expect(avisar).toHaveBeenCalledWith("Não foi possível esquecer este aprendizado.", "erro");
+      expect(registrarDegradacao).toHaveBeenCalledWith(expect.objectContaining({ modulo: "ApelidosDeProduto", chave: "esquecer-apelido" }));
+    });
+
+    it("preserva a nota, a confirmação e os valores financeiros ao esquecer", async () => {
+      consultar.mockResolvedValueOnce({
+        kind: "success", accessKey: CHAVE, totalValue: 12,
+        items: [{ name: "Arroz Marca Alfa 1 kg", qty: .75, categoryId: "outros", price: 16, totalPrice: 12 }],
+      });
+      const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+      act(() => result.current.receberLeitura(DADOS));
+      await act(async () => { await result.current.processarLeitura(true); });
+      const idDoComprado = result.current.compras.notas[0].itens[0].id;
+      await act(async () => { await result.current.alterarCorrespondencia({
+        chaveDeAcesso: CHAVE, idDoComprado, idDoPlanejado: "planejado", idAnterior: null,
+      }); });
+      const comprasAntes = JSON.stringify(result.current.compras);
+      const itensAntes = JSON.stringify(ITENS);
+      await act(async () => { await result.current.esquecerApelido("chave"); });
+      expect(result.current.apelidos).toEqual({});
+      expect(JSON.stringify(result.current.compras)).toBe(comprasAntes);
+      expect(JSON.stringify(ITENS)).toBe(itensAntes);
+      expect(result.current.compras.notas[0].correspondencias).toEqual({ [idDoComprado]: "planejado" });
+      expect(salvarCorrespondencia).not.toHaveBeenCalled();
+      expect(salvar).not.toHaveBeenCalled();
+    });
+
+    it("trava ações concorrentes e ignora o retorno da remoção após trocar de sala", async () => {
+      const apelido = { chaveFiscal: "chave", rotuloFiscal: "Arroz", nomePlanejado: "Arroz", confirmadoEm: 1, origem: "manual" as const };
+      carregarApelidos.mockResolvedValue({ chave: apelido });
+      let concluirRemocao: () => void = () => { throw new Error("A remoção não foi iniciada."); };
+      esquecerApelidoDeProduto.mockReturnValueOnce(new Promise<void>((resolver) => { concluirRemocao = resolver; }));
+      const { result, rerender } = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
+      await act(async () => { await Promise.resolve(); });
+      let remocao: Promise<void> = Promise.resolve();
+      act(() => { remocao = result.current.esquecerApelido("chave"); });
+      expect(result.current.ocupado).toBe(true);
+      await act(async () => { await result.current.esquecerApelido("chave"); });
+      expect(esquecerApelidoDeProduto).toHaveBeenCalledTimes(1);
+      rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
+      await act(async () => { await Promise.resolve(); });
+      await act(async () => { concluirRemocao(); await remocao; });
+      expect(result.current.apelidos).toEqual({ chave: apelido });
+      expect(avisar).not.toHaveBeenCalled();
+      expect(result.current.ocupado).toBe(false);
+    });
+
+    it("não faz nada se não há idDaSala", async () => {
+      const { result } = renderHook(() => useComprasPreservadas({ ...CONTEXTO, idDaSala: null }));
+      await act(async () => { await result.current.esquecerApelido("biscoito-choc-180g"); });
+      expect(esquecerApelidoDeProduto).not.toHaveBeenCalled();
+    });
   });
 });

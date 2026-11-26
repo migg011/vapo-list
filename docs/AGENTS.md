@@ -64,6 +64,35 @@ sprint/NN-nome ──PR──▶ dev ──release──▶ main ──▶ produ
 
 Detalhes e comandos: `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+### Ciclo de uma sprint, na prática
+
+```bash
+git fetch origin --prune
+git switch -c sprint/NN-nome origin/dev
+# ... trabalha, commita ...
+git push -u origin sprint/NN-nome
+# abre o PR para dev ANTES de terminar (ver abaixo)
+```
+
+Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **release**
+(publica Vercel + rules). Nada é commitado direto em `main` nem em `dev`.
+
+### O que a sprint 1 ensinou (e não está óbvio no fluxo)
+
+| Fato | Consequência prática |
+|---|---|
+| `push` roda CI **só** na `main`; `pull_request` roda em `dev` e `main` | **A branch de sprint é cega**: commits nela não passam por lint/teste/build. Abra o PR para `dev` cedo — é o único lugar onde o sprint é validado antes do merge |
+| O `push` em `main` publica **site e rules** no mesmo evento | Se a sprint mexer em `firestore.rules`, prefira rules **aditivas** (aceitam os dois formatos) para a ordem do deploy não importar |
+| `concurrency: cancel-in-progress` na mesma ref | Dois pushes seguidos = o primeiro run é cancelado; não é falha, não vale investigar |
+| Squash reescreve os commits | `git branch -d` e `git branch --merged` dizem "não mergeada" — **falso positivo**. Confirme com `git diff --stat origin/sprint/NN origin/dev` (vazio = conteúdo idêntico) e apague com `-D` |
+| PR mergeado não se apaga | O PR é o registro da revisão; fechar não apaga nada. O que se apaga é a **branch** |
+| Contrato de sprint concluída permanece | `05-CONTRATO-SPRINT.md` é memória de decisão. Não apague nem reescreva; a próxima sprint nasce no `06-`/`07-` |
+
+> Escolha de notificação (25/11/2026): o usuário só quer ser avisado de **falha na `main`**.
+> Por isso `push` foi restrito à `main` e o `cancel-in-progress` entrou. Não devolva
+> `dev`/`sprint/**` ao gatilho de `push` sem combinar antes — é o que gera rajada de
+> notificação no celular.
+
 ## 5. Onde está cada verdade
 
 | Assunto | Arquivo |
@@ -76,22 +105,28 @@ Detalhes e comandos: `docs/processo/FLUXO-DE-BRANCHES.md`.
 | Produto: backlog por épico e história | `.../02-BACKLOG.md` |
 | Produto: sequência de sprints | `.../03-SPRINTS.md` |
 | Produto: estado real da `main` e o que falta | `.../04-ESTADO-ATUAL.md` |
-| Produto: contrato da sprint em execução | `.../05-CONTRATO-SPRINT.md` (sprint 1, concluída) |
-| Produto: contrato da próxima sprint | `.../06-CONTRATO-SPRINT-2.md` |
+| Produto: contrato da sprint concluída | `.../05-CONTRATO-SPRINT.md` (sprint 1) |
+| Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` |
 | Glossário de renomeações | `docs/GLOSSARIO.md` |
 
 ## 6. Sprint atual
 
-**Sprint 1 — conferência aprendida: concluída e em revisão no PR #1**
-(`sprint/01-conferencia-aprendida → dev`, todos os jobs verdes, incluindo build e
-regras no emulador). `51bef7e` rules + `d57adc2` app.
+**Sprint 1 — conferência aprendida: integrada pelo PR #1**, commit `af0c7b6`.
 
-**Sprint 2 — apelido sob controle da casa** (próxima, ainda não iniciada):
+**Sprint 2 — apelido sob controle da casa** (US-27/US-28 concluídas, PR #2):
 `docs/produto/previsao-de-compra/06-CONTRATO-SPRINT-2.md`. Escopo: US-27 desaprender
 (obrigatória), US-28 lista do que a casa aprendeu (desejável), US-29 tempo real
 (stretch). **Atenção:** o desaprender numa sala compartilhada exige mudar a rule de
 `delete` de `isRoomOwner` para `isExistingRoomMember` — isso é afrouxamento de rules
 (§8.4) e **só acontece com autorização explícita do usuário** (contrato §6).
+
+US-27 e US-28 implementadas: 1.663 testes e 39 testes de rules verdes,
+lint/typecheck/build verdes. Em 25/11/2026, o usuário autorizou explicitamente
+qualquer membro da sala a esquecer apelidos, além do commit e PR para `dev`,
+sem deploy. A exclusão continua recusada a quem não participa da sala.
+Na sequência, o usuário autorizou concluir o release: squash do PR #2 para `dev`
+e PR de `dev` para `main`, acionando a publicação automática do site e das rules.
+US-29 permanece pendente: a leitura dos apelidos continua sendo única por sala.
 
 Nenhuma sprint começa sem contrato em `05-`/`06-`.
 
@@ -130,5 +165,7 @@ Nenhuma sprint começa sem contrato em `05-`/`06-`.
 ## 10. Como este arquivo deve ser mantido
 
 - É documentação viva: atualize a seção 6 quando a sprint mudar.
+- Mudou o fluxo de branches ou de CI? Atualize a **§4 aqui** e o
+  `docs/processo/FLUXO-DE-BRANCHES.md` — este arquivo é o que o agente lê primeiro.
 - Não copie regra da raiz para cá — aponte para ela. Duas fontes de verdade divergem.
 - Se o conteúdo crescer, quebre em `docs/AGENTS/` e transforme isto em índice.

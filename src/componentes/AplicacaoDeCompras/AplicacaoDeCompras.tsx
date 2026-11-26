@@ -529,6 +529,7 @@ export default function AplicacaoDeCompras() {
           apelidos={comprasPreservadas.apelidos}
           ocupado={comprasPreservadas.ocupado}
           aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
+          aoEsquecerApelido={comprasPreservadas.esquecerApelido}
         >
           <PainelDeNotasFiscais
             key={list.idDaSala}
@@ -539,6 +540,7 @@ export default function AplicacaoDeCompras() {
             aoRegistrarNota={comprasPreservadas.registrarNota}
             aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
             aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
+            aoEsquecerApelido={comprasPreservadas.esquecerApelido}
           />
         </AplicacaoDeComprasFinalizacao>
       )}

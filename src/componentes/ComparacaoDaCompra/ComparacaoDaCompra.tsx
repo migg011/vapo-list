@@ -3,6 +3,7 @@ import type { CorrespondenciasDaCompra, ItemDoHistorico } from "@/tipos";
 import type { AlteracaoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
 import { compararPlanejadoComComprado, type LinhaDaComparacao } from "@/servicos/analises/compararPlanejadoComComprado";
 import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
+import { chaveDoApelido } from "@/servicos/salas/chaveDoApelido";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
 import estilos from "./ComparacaoDaCompra.module.css";
@@ -14,6 +15,7 @@ interface PropsDaComparacaoDaCompra {
   apelidos?: MapaDeApelidos;
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (alteracao: AlteracaoDeCorrespondencia) => Promise<void>;
+  aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
 }
 
 const GRUPOS: ReadonlyArray<{ situacao: LinhaDaComparacao["situacao"]; titulo: string }> = [
@@ -24,11 +26,14 @@ const GRUPOS: ReadonlyArray<{ situacao: LinhaDaComparacao["situacao"]; titulo: s
 ];
 
 export function ComparacaoDaCompra({
-  planejados, comprados, correspondencias, apelidos, ocupado = false, aoAlterarCorrespondencia,
+  planejados, comprados, correspondencias, apelidos, ocupado = false, aoAlterarCorrespondencia, aoEsquecerApelido,
 }: PropsDaComparacaoDaCompra) {
   const comparacao = useMemo(() => compararPlanejadoComComprado({
     planejados: planejados ?? [], comprados, correspondencias, apelidos,
   }), [planejados, comprados, correspondencias, apelidos]);
+
+  const temApelidos = apelidos && Object.keys(apelidos).length > 0;
+  const linhasAprendidas = Object.values(apelidos ?? {});
 
   return (
     <section className={estilos.painel} aria-label="Planejado × comprado">
@@ -73,6 +78,19 @@ export function ComparacaoDaCompra({
                               idAnterior: item.id,
                             })}>Desfazer</button>
                           )}
+                          {situacao === "confirmado" && linha.aprendido && aoEsquecerApelido && (
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              className={estilos.botaoEsquecer}
+                              onClick={() => {
+                                const chaveFiscal = chaveDoApelido(linha.comprado.name);
+                                if (chaveFiscal) void aoEsquecerApelido(chaveFiscal);
+                              }}
+                            >
+                              Esquecer este aprendizado
+                            </button>
+                          )}
                         </div>
                       ))}
                     </li>
@@ -87,6 +105,30 @@ export function ComparacaoDaCompra({
               <ul aria-label="Na lista, sem compra confirmada">
                 {comparacao.semCompraIdentificada.map((item, indice) => (
                   <li key={indice}>{item.name} · Qtd. {formatarQuantidade(item.qty)}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {temApelidos && (
+            <details>
+              <summary>O que esta casa aprendeu · {linhasAprendidas.length}</summary>
+              <ul aria-label="O que esta casa aprendeu" className={estilos.listaAprendidos}>
+                {linhasAprendidas.map((apelido) => (
+                  <li key={apelido.chaveFiscal} className={estilos.itemAprendido}>
+                    <span className={estilos.parAprendido}>
+                      <code>{apelido.rotuloFiscal}</code> → <strong>{apelido.nomePlanejado}</strong>
+                    </span>
+                    {aoEsquecerApelido && (
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        className={estilos.botaoEsquecer}
+                        onClick={() => void aoEsquecerApelido(apelido.chaveFiscal)}
+                      >
+                        Esquecer
+                      </button>
+                    )}
+                  </li>
                 ))}
               </ul>
             </details>

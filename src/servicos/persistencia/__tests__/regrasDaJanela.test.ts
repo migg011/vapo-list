@@ -481,6 +481,20 @@ describe("apelidos de produto por sala", () => {
     await assertFails(setDoc(caminho("extra"), documentoDoApelido({ extra: true })));
     await assertFails(setDoc(caminho("instante"), documentoDoApelido({ confirmadoEm: Timestamp.fromMillis(0) })));
   });
+
+  it("qualquer membro esquece um aprendizado; quem está fora da sala não", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const caminhoDoMembro = doc(membro, "salas", SALA, "apelidos", "par-a-esquecer");
+    await assertSucceeds(setDoc(caminhoDoMembro, documentoDoApelido({ chaveFiscal: "par-a-esquecer" })));
+    await assertSucceeds(deleteDoc(caminhoDoMembro));
+
+    const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+    const caminhoDoDono = doc(dono, "salas", SALA, "apelidos", "par-do-dono");
+    await assertSucceeds(setDoc(caminhoDoDono, documentoDoApelido({ chaveFiscal: "par-do-dono" })));
+
+    const estranho = ambiente.authenticatedContext("estranho-apelido").firestore();
+    await assertFails(deleteDoc(doc(estranho, "salas", SALA, "apelidos", "par-do-dono")));
+  });
 });
 
 /* ────────────────────────── Perfil privado ────────────────────────── */
