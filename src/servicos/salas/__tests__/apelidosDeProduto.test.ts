@@ -8,7 +8,8 @@ const estadoDoBanco = vi.hoisted(() => ({ db: "banco-de-teste" as string | null 
 const escreverNoFirestoreSpy = vi.hoisted(() => vi.fn());
 const setDocSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const deleteDocSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-const getDocsSpy = vi.hoisted(() => vi.fn());
+const observarInstantaneo = vi.hoisted(() => vi.fn());
+const cancelarObservacao = vi.hoisted(() => vi.fn());
 const collectionSpy = vi.hoisted(() => vi.fn((...segmentos: unknown[]) => ({ segmentos })));
 const docSpy = vi.hoisted(() => vi.fn((...segmentos: unknown[]) => ({ segmentos })));
 const degradacaoSpy = vi.hoisted(() => vi.fn());
@@ -26,7 +27,7 @@ vi.mock("@/servicos/foraLinha/escritaNoFirestore", () => ({
 vi.mock("@/servicos/persistencia/firestore", () => ({
   collection: collectionSpy,
   doc: docSpy,
-  getDocs: getDocsSpy,
+  onSnapshot: observarInstantaneo,
   serverTimestamp: vi.fn(() => "instante-do-servidor"),
   setDoc: setDocSpy,
   deleteDoc: deleteDocSpy,
@@ -45,6 +46,7 @@ function documentoLido(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  observarInstantaneo.mockReturnValue(cancelarObservacao);
   estadoDoBanco.db = "banco-de-teste";
   escreverNoFirestoreSpy.mockResolvedValue({ kind: "queued", id: "fila-1" });
 });
@@ -110,45 +112,77 @@ describe("gravação do apelido de produto", () => {
   });
 });
 
-describe("leitura dos apelidos da sala", () => {
-  it("devolve o mapa pela chave do documento", async () => {
-    const chave = chaveDoApelido("BISC CHOC 180G") ?? "chave";
-    getDocsSpy.mockResolvedValue({
-      docs: [documentoLido(chave, {
-        chaveFiscal: chave,
-        rotuloFiscal: "BISC CHOC 180G",
-        nomePlanejado: "biscoito",
-        confirmadoEm: { toMillis: () => 123 },
-        origem: "manual",
-      })],
-    });
+type InstantaneoDeTeste = { docs: ReturnType<typeof documentoLido>[] };
 
-    const apelidos = await carregarApelidos("SALA-1");
-    expect(apelidos[chave]).toMatchObject({ nomePlanejado: "biscoito", confirmadoEm: 123 });
+function emitirInstantaneo(documentos: InstantaneoDeTeste["docs"]): void {
+  const receber: (instantaneo: InstantaneoDeTeste) => void = observarInstantaneo.mock.calls[0][1];
+  receber({ docs: documentos });
+}
+
+describe("leitura dos apelidos da sala", () => {
+  it("devolve o mapa pela chave do documento", () => {
+    const chave = chaveDoApelido("BISC CHOC 180G") ?? "chave";
+    const aoAtualizar = vi.fn();
+    carregarApelidos({ idDaSala: "SALA-1", aoAtualizar, aoFalhar: vi.fn() });
+    emitirInstantaneo([documentoLido(chave, {
+      chaveFiscal: chave, rotuloFiscal: "BISC CHOC 180G", nomePlanejado: "biscoito",
+      confirmadoEm: { toMillis: () => 123 }, origem: "manual",
+    })]);
+    expect(aoAtualizar).toHaveBeenCalledWith({ [chave]: expect.objectContaining({ nomePlanejado: "biscoito", confirmadoEm: 123 }) });
     expect(collectionSpy).toHaveBeenCalledWith(expect.anything(), "salas", "SALA-1", "apelidos");
   });
 
-  it("ignora documento corrompido e registra a degradação sem derrubar a leitura", async () => {
+  it("ignora documento corrompido e registra a degradação sem derrubar a leitura", () => {
     const chave = chaveDoApelido("BISC CHOC 180G") ?? "chave";
-    getDocsSpy.mockResolvedValue({
-      docs: [
-        documentoLido("sem-origem", { nomePlanejado: "biscoito", origem: "automatico" }),
-        documentoLido(chave, {
-          chaveFiscal: chave, rotuloFiscal: "BISC CHOC 180G", nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual",
-        }),
-      ],
-    });
-
-    const apelidos = await carregarApelidos("SALA-1");
-    expect(Object.keys(apelidos)).toEqual([chave]);
-    expect(degradacaoSpy).toHaveBeenCalledWith(expect.objectContaining({
-      modulo: "ApelidosDeProduto", chave: "apelido-ilegivel",
-    }));
+    const aoAtualizar = vi.fn();
+    carregarApelidos({ idDaSala: "SALA-1", aoAtualizar, aoFalhar: vi.fn() });
+    emitirInstantaneo([
+      documentoLido("sem-origem", { nomePlanejado: "biscoito", origem: "automatico" }),
+      documentoLido(chave, { chaveFiscal: chave, rotuloFiscal: "BISC CHOC 180G", nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" }),
+    ]);
+    expect(Object.keys(aoAtualizar.mock.calls[0][0])).toEqual([chave]);
+    expect(degradacaoSpy).toHaveBeenCalledWith(expect.objectContaining({ modulo: "ApelidosDeProduto", chave: "apelido-ilegivel" }));
   });
 
-  it("sem banco disponível, falha como erro de persistência", async () => {
+  it("sem banco disponível, falha como erro de persistência", () => {
     estadoDoBanco.db = null;
-    await expect(carregarApelidos("SALA-1")).rejects.toBeInstanceOf(ErroDePersistencia);
+    expect(() => carregarApelidos({ idDaSala: "SALA-1", aoAtualizar: vi.fn(), aoFalhar: vi.fn() })).toThrow(ErroDePersistencia);
+  });
+
+  it("publica aprendizagem, alteração e remoção usando a mesma assinatura", () => {
+    const aoAtualizar = vi.fn();
+    carregarApelidos({ idDaSala: "SALA-1", aoAtualizar, aoFalhar: vi.fn() });
+    emitirInstantaneo([documentoLido("chave", { chaveFiscal: "chave", rotuloFiscal: "BISC", nomePlanejado: "biscoito", origem: "manual" })]);
+    emitirInstantaneo([documentoLido("chave", { chaveFiscal: "chave", rotuloFiscal: "BISC", nomePlanejado: "bolacha", origem: "manual" })]);
+    emitirInstantaneo([]);
+    expect(aoAtualizar).toHaveBeenNthCalledWith(1, { chave: expect.objectContaining({ nomePlanejado: "biscoito" }) });
+    expect(aoAtualizar).toHaveBeenNthCalledWith(2, { chave: expect.objectContaining({ nomePlanejado: "bolacha" }) });
+    expect(aoAtualizar).toHaveBeenNthCalledWith(3, {});
+    expect(observarInstantaneo).toHaveBeenCalledTimes(1);
+    expect(escreverNoFirestoreSpy).not.toHaveBeenCalled();
+  });
+
+  it("devolve a função que cancela a assinatura do Firestore", () => {
+    const cancelar = carregarApelidos({ idDaSala: "SALA-1", aoAtualizar: vi.fn(), aoFalhar: vi.fn() });
+    cancelar();
+    expect(cancelarObservacao).toHaveBeenCalledTimes(1);
+  });
+
+  it("encaminha falhas da assinatura como erro estruturado preservando a causa", () => {
+    const aoAtualizar = vi.fn();
+    const aoFalhar = vi.fn();
+    carregarApelidos({ idDaSala: "SALA-1", aoAtualizar, aoFalhar });
+    const receberFalha: (erro: Error) => void = observarInstantaneo.mock.calls[0][2];
+    const causa = new Error("permission-denied");
+    receberFalha(causa);
+    expect(aoFalhar).toHaveBeenCalledWith(expect.any(ErroDePersistencia));
+    expect(aoFalhar.mock.calls[0][0]).toMatchObject({ causa });
+    expect(aoAtualizar).not.toHaveBeenCalled();
+  });
+
+  it("converte a falha ao iniciar a assinatura em erro de persistência", () => {
+    observarInstantaneo.mockImplementationOnce(() => { throw new Error("Falha simulada no SDK."); });
+    expect(() => carregarApelidos({ idDaSala: "SALA-1", aoAtualizar: vi.fn(), aoFalhar: vi.fn() })).toThrow(ErroDePersistencia);
   });
 });
 

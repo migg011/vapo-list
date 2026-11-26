@@ -67,21 +67,31 @@ export function useComprasPreservadas({
       return;
     }
     let ativo = true;
-    carregarApelidos(idDaSala)
-      .then((carregados) => {
-        if (ativo) definirApelidosDaSala({ idDaSala, mapa: carregados });
-      })
-      .catch((erro: unknown) => {
-        registrarDegradacao({
-          modulo: "ApelidosDeProduto",
-          mensagem: "Não foi possível carregar os produtos aprendidos desta lista.",
-          causa: erro,
-          chave: "carregar-apelidos",
-        });
+    function registrarFalha(erro: unknown): void {
+      if (!ativo) return;
+      registrarDegradacao({
+        modulo: "ApelidosDeProduto",
+        mensagem: "Não foi possível acompanhar os produtos aprendidos desta lista.",
+        causa: erro,
+        chave: "carregar-apelidos",
       });
-    return () => {
-      ativo = false;
-    };
+    }
+    try {
+      const cancelar = carregarApelidos({
+        idDaSala,
+        aoAtualizar: (carregados) => {
+          if (ativo) definirApelidosDaSala({ idDaSala, mapa: carregados });
+        },
+        aoFalhar: registrarFalha,
+      });
+      return () => {
+        ativo = false;
+        cancelar();
+      };
+    } catch (erro) {
+      registrarFalha(erro);
+      return () => { ativo = false; };
+    }
   }, [idDaSala]);
 
   useEffect(() => {
