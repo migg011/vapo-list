@@ -11,9 +11,10 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
+  onSnapshot,
   serverTimestamp,
   setDoc,
+  type QuerySnapshot,
 } from "@/servicos/persistencia/firestore";
 import { dadosDoDocumento } from "@/servicos/persistencia/leitura";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -49,6 +50,12 @@ export interface DadosDoApelido {
 export interface DadosDoApelidoAEsquecer {
   idDaSala: string;
   chaveFiscal: string;
+}
+
+export interface OpcoesDaLeituraDeApelidos {
+  idDaSala: string;
+  aoAtualizar: (apelidos: MapaDeApelidos) => void;
+  aoFalhar: (erro: ErroDePersistencia) => void;
 }
 
 interface DocumentoDoApelido {
@@ -98,15 +105,7 @@ function apelidoDoDocumento(
   };
 }
 
-/**
- * Lê os apelidos da sala. Uma falha de rede vira `ErroDePersistencia` — quem
- * chama decide degradar sem quebrar a conferência; um documento corrompido é
- * ignorado e registrado (o apelido é enriquecimento, não fonte da verdade).
- */
-export async function carregarApelidos(idDaSala: string): Promise<MapaDeApelidos> {
-  if (!db) throw new ErroDePersistencia("Não foi possível consultar os produtos aprendidos desta lista.");
-  const instantaneo = await getDocs(collection(db, ...segmentosDaColecaoDeApelidos(idDaSala)));
-
+function apelidosDoInstantaneo(instantaneo: QuerySnapshot): MapaDeApelidos {
   const apelidos: Record<string, ApelidoDeProduto> = {};
   for (const documento of instantaneo.docs) {
     const apelido = apelidoDoDocumento(
@@ -124,6 +123,22 @@ export async function carregarApelidos(idDaSala: string): Promise<MapaDeApelidos
     apelidos[documento.id] = apelido;
   }
   return apelidos;
+}
+
+export function carregarApelidos({
+  idDaSala, aoAtualizar, aoFalhar,
+}: OpcoesDaLeituraDeApelidos): () => void {
+  if (!db) throw new ErroDePersistencia("Não foi possível consultar os produtos aprendidos desta lista.");
+  const colecao = collection(db, ...segmentosDaColecaoDeApelidos(idDaSala));
+  try {
+    return onSnapshot(
+      colecao,
+      (instantaneo) => aoAtualizar(apelidosDoInstantaneo(instantaneo)),
+      (erro) => aoFalhar(new ErroDePersistencia("Não foi possível acompanhar os produtos aprendidos desta lista.", erro)),
+    );
+  } catch (erro) {
+    throw new ErroDePersistencia("Não foi possível iniciar a leitura dos produtos aprendidos desta lista.", erro);
+  }
 }
 
 /**

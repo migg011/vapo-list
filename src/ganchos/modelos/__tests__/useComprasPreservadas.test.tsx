@@ -4,7 +4,9 @@ import { gerarIdDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import type { Item, RegistroDoHistorico } from "@/tipos";
 import { useComprasPreservadas } from "../useComprasPreservadas";
+import type { MapaDeApelidos, OpcoesDaLeituraDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import { ErroDePersistencia } from "@/servicos/erros/erros";
 
 const {
   consultar, salvar, salvarCorrespondencia, restaurar, avisar,
@@ -32,11 +34,17 @@ const CHAVE = `13${"1".repeat(42)}`;
 const DADOS: DadosDaNfce = { accessKey: CHAVE, state: "AM", stateName: "Amazonas", url: "https://sistemas.sefaz.am.gov.br", raw: "" };
 const ITENS: Item[] = [{ id: "planejado", name: "Arroz", qty: 2, categoryId: "outros", status: "pending", price: 8, createdAt: 1 }];
 const CONTEXTO = { idDaSala: "SALA-1", idDoDono: "pessoa", itens: ITENS, categorias: [], historico: [], estaCarregando: false };
+const MAPA_APRENDIDO: MapaDeApelidos = {
+  chave: { chaveFiscal: "chave", rotuloFiscal: "Arroz Marca Alfa", nomePlanejado: "Arroz", confirmadoEm: 1, origem: "manual" },
+};
 
 beforeEach(() => {
   localStorage.clear();
   vi.resetAllMocks();
-  carregarApelidos.mockResolvedValue({});
+  carregarApelidos.mockImplementation((opcoes: OpcoesDaLeituraDeApelidos) => {
+    opcoes.aoAtualizar({});
+    return vi.fn();
+  });
   registrarApelidoDeProduto.mockResolvedValue({
     chaveFiscal: "chave", rotuloFiscal: "produto", nomePlanejado: "planejado", confirmadoEm: 1, origem: "manual",
   });
@@ -52,6 +60,80 @@ afterEach(() => {
 });
 
 describe("preservação da lista durante a leitura da NFC-e", () => {
+  it("reflete aprendizagem e remoção em dois aparelhos sem remontar a sala", () => {
+    const primeiro = renderHook(() => useComprasPreservadas(CONTEXTO));
+    const segundo = renderHook(() => useComprasPreservadas({ ...CONTEXTO, idDoDono: "outra-pessoa" }));
+    const observacoes: OpcoesDaLeituraDeApelidos[] = carregarApelidos.mock.calls.map(([opcoes]) => opcoes);
+    const itensAntes = JSON.stringify(ITENS);
+    act(() => { observacoes.forEach((observacao) => observacao.aoAtualizar(MAPA_APRENDIDO)); });
+    expect(primeiro.result.current.apelidos).toEqual(MAPA_APRENDIDO);
+    expect(segundo.result.current.apelidos).toEqual(MAPA_APRENDIDO);
+    act(() => { observacoes.forEach((observacao) => observacao.aoAtualizar({})); });
+    expect(primeiro.result.current.apelidos).toEqual({});
+    expect(segundo.result.current.apelidos).toEqual({});
+    expect(carregarApelidos).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(ITENS)).toBe(itensAntes);
+    expect(salvar).not.toHaveBeenCalled();
+    expect(salvarCorrespondencia).not.toHaveBeenCalled();
+  });
+
+  it("cancela ao trocar de sala e desmontar, ignorando eventos e falhas antigos", () => {
+    const cancelarPrimeira = vi.fn();
+    const cancelarSegunda = vi.fn();
+    carregarApelidos.mockReturnValueOnce(cancelarPrimeira).mockReturnValueOnce(cancelarSegunda);
+    const { result, rerender, unmount } = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
+    const primeira: OpcoesDaLeituraDeApelidos = carregarApelidos.mock.calls[0][0];
+    act(() => primeira.aoAtualizar(MAPA_APRENDIDO));
+    expect(result.current.apelidos).toEqual(MAPA_APRENDIDO);
+    rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
+    expect(cancelarPrimeira).toHaveBeenCalledTimes(1);
+    expect(result.current.apelidos).toEqual({});
+    act(() => {
+      primeira.aoAtualizar(MAPA_APRENDIDO);
+      primeira.aoFalhar(new ErroDePersistencia("Falha atrasada."));
+    });
+    expect(result.current.apelidos).toEqual({});
+    expect(registrarDegradacao).not.toHaveBeenCalled();
+    const segunda: OpcoesDaLeituraDeApelidos = carregarApelidos.mock.calls[1][0];
+    act(() => segunda.aoAtualizar(MAPA_APRENDIDO));
+    expect(result.current.apelidos).toEqual(MAPA_APRENDIDO);
+    unmount();
+    expect(cancelarSegunda).toHaveBeenCalledTimes(1);
+    act(() => segunda.aoFalhar(new ErroDePersistencia("Falha depois da desmontagem.")));
+    expect(registrarDegradacao).not.toHaveBeenCalled();
+  });
+
+  it("mantém os últimos apelidos e registra a falha da assinatura sem quebrar a tela", () => {
+    const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
+    const observacao: OpcoesDaLeituraDeApelidos = carregarApelidos.mock.calls[0][0];
+    const causa = new ErroDePersistencia("Falha simulada na assinatura.");
+    act(() => observacao.aoAtualizar(MAPA_APRENDIDO));
+    act(() => observacao.aoFalhar(causa));
+    expect(result.current.apelidos).toEqual(MAPA_APRENDIDO);
+    expect(registrarDegradacao).toHaveBeenCalledWith(expect.objectContaining({ modulo: "ApelidosDeProduto", chave: "carregar-apelidos", causa }));
+    expect(avisar).not.toHaveBeenCalled();
+  });
+
+  it("não aceita a assinatura antiga quando volta para a mesma sala", () => {
+    const { result, rerender } = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
+    const antiga: OpcoesDaLeituraDeApelidos = carregarApelidos.mock.calls[0][0];
+    rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
+    rerender(CONTEXTO);
+    const atual: OpcoesDaLeituraDeApelidos = carregarApelidos.mock.calls[2][0];
+    act(() => atual.aoAtualizar(MAPA_APRENDIDO));
+    act(() => antiga.aoAtualizar({}));
+    expect(result.current.apelidos).toEqual(MAPA_APRENDIDO);
+  });
+
+  it("trata falha ao iniciar a assinatura e não assina sem sala", () => {
+    carregarApelidos.mockImplementationOnce(() => { throw new ErroDePersistencia("Banco indisponível."); });
+    const primeira = renderHook(() => useComprasPreservadas(CONTEXTO));
+    expect(primeira.result.current.apelidos).toEqual({});
+    expect(registrarDegradacao).toHaveBeenCalledWith(expect.objectContaining({ chave: "carregar-apelidos" }));
+    renderHook(() => useComprasPreservadas({ ...CONTEXTO, idDaSala: null }));
+    expect(carregarApelidos).toHaveBeenCalledTimes(1);
+  });
+
   it("guarda a nota e uma cópia da lista por sala e usuário sem mudar os itens atuais", async () => {
     const primeira = renderHook(() => useComprasPreservadas(CONTEXTO));
     await act(async () => { await Promise.resolve(); });
@@ -222,14 +304,14 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
         nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" as const,
       },
     };
-    carregarApelidos.mockResolvedValueOnce(mapa);
+    carregarApelidos.mockImplementationOnce((opcoes: OpcoesDaLeituraDeApelidos) => { opcoes.aoAtualizar(mapa); return vi.fn(); });
     const { result, rerender } = renderHook((contexto) => useComprasPreservadas(contexto), {
       initialProps: CONTEXTO,
     });
     await act(async () => { await Promise.resolve(); });
     expect(result.current.apelidos).toEqual(mapa);
 
-    carregarApelidos.mockReturnValueOnce(new Promise(() => undefined));
+    carregarApelidos.mockReturnValueOnce(vi.fn());
     rerender({ ...CONTEXTO, idDaSala: "SALA-2" });
     expect(result.current.apelidos).toEqual({});
   });
@@ -242,7 +324,7 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
           nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" as const,
         },
       };
-      carregarApelidos.mockResolvedValueOnce(mapaInicial);
+      carregarApelidos.mockImplementationOnce((opcoes: OpcoesDaLeituraDeApelidos) => { opcoes.aoAtualizar(mapaInicial); return vi.fn(); });
       const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
       await act(async () => { await Promise.resolve(); });
       expect(result.current.apelidos).toEqual(mapaInicial);
@@ -263,7 +345,7 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
           nomePlanejado: "biscoito", confirmadoEm: 1, origem: "manual" as const,
         },
       };
-      carregarApelidos.mockResolvedValueOnce(mapaInicial);
+      carregarApelidos.mockImplementationOnce((opcoes: OpcoesDaLeituraDeApelidos) => { opcoes.aoAtualizar(mapaInicial); return vi.fn(); });
       const { result } = renderHook(() => useComprasPreservadas(CONTEXTO));
       await act(async () => { await Promise.resolve(); });
 
@@ -301,7 +383,7 @@ describe("preservação da lista durante a leitura da NFC-e", () => {
 
     it("trava ações concorrentes e ignora o retorno da remoção após trocar de sala", async () => {
       const apelido = { chaveFiscal: "chave", rotuloFiscal: "Arroz", nomePlanejado: "Arroz", confirmadoEm: 1, origem: "manual" as const };
-      carregarApelidos.mockResolvedValue({ chave: apelido });
+      carregarApelidos.mockImplementation((opcoes: OpcoesDaLeituraDeApelidos) => { opcoes.aoAtualizar({ chave: apelido }); return vi.fn(); });
       let concluirRemocao: () => void = () => { throw new Error("A remoção não foi iniciada."); };
       esquecerApelidoDeProduto.mockReturnValueOnce(new Promise<void>((resolver) => { concluirRemocao = resolver; }));
       const { result, rerender } = renderHook((contexto) => useComprasPreservadas(contexto), { initialProps: CONTEXTO });
