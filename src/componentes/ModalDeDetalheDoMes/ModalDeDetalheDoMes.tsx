@@ -1,9 +1,9 @@
 import { useMemo, memo, useState } from 'react';
-import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download, ChevronDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download, ChevronDown, FileText } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
-import { STATUS_DO_ITEM } from '@/constantes/categorias';
-import type { ItemDoHistorico, RegistroDoHistorico } from '@/tipos';
+import { ROTULO_DO_STATUS } from '@/constantes/rotulosDoStatus';
+import type { RegistroDoHistorico } from '@/tipos';
 import { detalharGastosPorCategoria, obterListaUtilizada } from '@/servicos/analises/resumoDoMes';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
@@ -26,15 +26,10 @@ import {
 } from '@/componentes/ui/alert-dialog';
 import estilos from './ModalDeDetalheDoMes.module.css';
 import { ComparacaoDaCompra } from '@/componentes/ComparacaoDaCompra/ComparacaoDaCompra';
+import { DialogoDaNotaFiscal } from '@/componentes/DialogoDaNotaFiscal/DialogoDaNotaFiscal';
 import { gerarPrefixoDeItemDaNfce } from '@/servicos/nfce/identidadeDoItem';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
-
-const ROTULOS_DA_SITUACAO: Record<ItemDoHistorico['status'], string> = {
-  [STATUS_DO_ITEM.COMPRADO]: 'Comprado',
-  [STATUS_DO_ITEM.PENDENTE]: 'Pendente',
-  [STATUS_DO_ITEM.IGNORADO]: 'Ignorado',
-};
 
 interface PropsDoModalDeDetalheDoMes {
   open: boolean;
@@ -60,6 +55,7 @@ function MonthDetailModalComponent({
   aoEsquecerApelido,
 }: PropsDoModalDeDetalheDoMes) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [chaveDaNotaAberta, setChaveDaNotaAberta] = useState<string | null>(null);
   const { showToast } = useAvisoSuperior();
 
   async function exportarRegistro(): Promise<void> {
@@ -75,6 +71,22 @@ function MonthDetailModalComponent({
 
   const gastosPorCategoria = useMemo(() => record ? detalharGastosPorCategoria(record) : [], [record]);
   const listaUtilizada = useMemo(() => record ? obterListaUtilizada(record) : [], [record]);
+
+  const notaAberta = useMemo(() => {
+    if (!record || !chaveDaNotaAberta) return null;
+    return record.notasFiscais?.find((nota) => nota.chaveDeAcesso === chaveDaNotaAberta) ?? null;
+  }, [record, chaveDaNotaAberta]);
+
+  const itensDaNotaAberta = useMemo(() => {
+    if (!record || !notaAberta) return [];
+    const prefixo = gerarPrefixoDeItemDaNfce(notaAberta.chaveDeAcesso);
+    return record.items.filter((item) => item.id.startsWith(prefixo));
+  }, [record, notaAberta]);
+
+  const alterarAberturaDoResumo = (aberto: boolean): void => {
+    if (!aberto) setChaveDaNotaAberta(null);
+    onOpenChange(aberto);
+  };
 
   const comparison = useMemo(() => {
     if (!previousRecord || !record) return null;
@@ -99,7 +111,7 @@ function MonthDetailModalComponent({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={alterarAberturaDoResumo}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-6 sm:p-7 [&>button:last-child]:hidden">
           <button
             onClick={() => onOpenChange(false)}
@@ -166,8 +178,20 @@ function MonthDetailModalComponent({
                 <h3 className="text-sm font-bold text-foreground">Notas fiscais registradas</h3>
                 <ul className="space-y-1 text-sm text-muted-foreground">
                   {record.notasFiscais?.map((nota) => (
-                    <li key={nota.chaveDeAcesso}>
-                      NFC-e final {nota.chaveDeAcesso.slice(-6)} · {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? "item" : "itens"} · {formatarMoeda(nota.total)}
+                    <li key={nota.chaveDeAcesso} className="space-y-1 py-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>
+                          NFC-e final {nota.chaveDeAcesso.slice(-6)} · {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? "item" : "itens"} · {formatarMoeda(nota.total)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setChaveDaNotaAberta(nota.chaveDeAcesso)}
+                          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
+                        >
+                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                          Ver nota fiscal
+                        </button>
+                      </div>
                       <ComparacaoDaCompra
                         planejados={nota.listaUtilizada}
                         comprados={record.items.filter((item) => item.id.startsWith(gerarPrefixoDeItemDaNfce(nota.chaveDeAcesso)))}
@@ -281,7 +305,7 @@ function MonthDetailModalComponent({
                         <div className="font-medium">{item.name}</div>
                         <div className="text-xs text-muted-foreground">Qtd. {formatarQuantidade(item.qty)}</div>
                       </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">{ROTULOS_DA_SITUACAO[item.status]}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{ROTULO_DO_STATUS[item.status]}</span>
                     </li>
                   ))}
                 </ul>
@@ -313,6 +337,14 @@ function MonthDetailModalComponent({
           </div>
         </DialogContent>
       </Dialog>
+
+      <DialogoDaNotaFiscal
+        open={Boolean(notaAberta)}
+        onOpenChange={(aberto) => { if (!aberto) setChaveDaNotaAberta(null); }}
+        nomeDoMes={record.monthName}
+        nota={notaAberta}
+        itensDaNota={itensDaNotaAberta}
+      />
 
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent className="max-w-md">

@@ -50,3 +50,36 @@ export function ufPelaChaveDeAcesso(chave: string): string {
 
   return uf;
 }
+
+/**
+ * Mês de emissão derivado da chave no formato `MM/AAAA`. O dia não é derivável
+ * da chave — a precisão honesta é o mês.
+ */
+export function mesDeEmissaoPelaChaveDeAcesso(chave: string): string {
+  const chaveValida = validarChaveDeAcesso(chave);
+  const mes = Number(chaveValida.slice(4, 6));
+
+  if (mes < 1 || mes > 12) {
+    throw new ErroDeValidacao(
+      "Chave de acesso inválida: mês de emissão inexistente.",
+    );
+  }
+
+  return `${String(mes).padStart(2, "0")}/${2000 + Number(chaveValida.slice(2, 4))}`;
+}
+
+/**
+ * Indica se a chave pode ser usada para ler metadados (CNPJ, UF e mês): layout
+ * de 44 posições, UF conhecida e mês plausível. Chaves antigas gravadas no
+ * histórico podem não satisfazer isso; aí a ausência é legítima, não um erro.
+ */
+export function ehChaveDeAcessoValida(chave: string): boolean {
+  if (typeof chave !== "string" || chave.length !== TAMANHO_DA_CHAVE_DE_ACESSO) {
+    return false;
+  }
+  if (!FORMATO_DA_CHAVE_DE_ACESSO.test(chave)) return false;
+  if (!UF_POR_CODIGO_IBGE[chave.slice(0, 2)]) return false;
+
+  const mes = Number(chave.slice(4, 6));
+  return mes >= 1 && mes <= 12;
+}
