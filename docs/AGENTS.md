@@ -95,11 +95,17 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 
 ## 5. Onde está cada verdade
 
+> Índice completo do acervo: `docs/LEIA-ME.md`. Tudo em `docs/arquivo/` é histórico
+> (marcado LEGADO) e não orienta código novo.
+
 | Assunto | Arquivo |
 |---|---|
 | Regras normativas do código (idioma, camadas, proibições, fases) | `AGENTS.md` (raiz) |
 | Arquitetura vigente do sistema | `docs/architecture/OPERATIONAL_ARCHITECTURE.md` |
 | Fluxo de branches, deploy e ordem de schema | `docs/processo/FLUXO-DE-BRANCHES.md` |
+| CI, segredos e publicação (Vercel + rules) | `docs/processo/INTEGRACAO-CONTINUA.md` |
+| Convenção de commits | `docs/processo/CONVENCAO-DE-COMMITS.md` |
+| Cenários de regressão protegidos | `docs/processo/TESTES-DE-REGRESSAO.md` |
 | Produto: visão e regras de negócio da previsão de compra | `docs/produto/previsao-de-compra/00-VISAO.md` |
 | Produto: o que existe no código, lacunas e armadilhas | `.../01-DESCOBERTA.md` |
 | Produto: backlog por épico e história | `.../02-BACKLOG.md` |
@@ -109,6 +115,7 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 | Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` (sprint 2) |
 | Produto: contratos das próximas sprints (por épico) | `.../Epicos/INDICE.md` |
 | Glossário de renomeações | `docs/GLOSSARIO.md` |
+| Documentos históricos (LEGADO) | `docs/arquivo/` |
 
 ## 6. Sprint atual
 
