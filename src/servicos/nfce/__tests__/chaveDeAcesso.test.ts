@@ -3,6 +3,8 @@ import { UF_POR_CODIGO_IBGE } from "@/constantes/uf";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
 import {
   cnpjPelaChaveDeAcesso,
+  ehChaveDeAcessoValida,
+  mesDeEmissaoPelaChaveDeAcesso,
   ufPelaChaveDeAcesso,
 } from "@/servicos/nfce/chaveDeAcesso";
 
@@ -65,8 +67,7 @@ describe("ufPelaChaveDeAcesso", () => {
   });
 });
 
-describe("validação da chave de acesso", () => {
-  const chavesInvalidas: Array<[string, string]> = [
+describe("validação da chave de acesso", () => {  const chavesInvalidas: Array<[string, string]> = [
     ["vazia", ""],
     ["com 43 caracteres", CHAVE_DO_CONTRATO.slice(0, 43)],
     ["com 45 caracteres", `${CHAVE_DO_CONTRATO}0`],
@@ -99,5 +100,44 @@ describe("validação da chave de acesso", () => {
     expect(() => cnpjPelaChaveDeAcesso("A".repeat(44))).toThrow(
       /formato não reconhecido/,
     );
+  });
+});
+
+describe("mesDeEmissaoPelaChaveDeAcesso", () => {
+  it("devolve mês e ano no formato MM/AAAA", () => {
+    expect(mesDeEmissaoPelaChaveDeAcesso(CHAVE_DO_CONTRATO)).toBe("01/2024");
+  });
+
+  it("lê o mês de uma nota paulista real", () => {
+    expect(mesDeEmissaoPelaChaveDeAcesso(CHAVE_PAULISTA_REAL)).toBe("06/2020");
+  });
+
+  it("recusa mês inexistente", () => {
+    const chaveComMesInvalido = substituirCaractere(
+      substituirCaractere(CHAVE_DO_CONTRATO, 4, "1"),
+      5,
+      "3",
+    );
+    expect(() => mesDeEmissaoPelaChaveDeAcesso(chaveComMesInvalido)).toThrow(
+      /mês de emissão inexistente/,
+    );
+  });
+});
+
+describe("ehChaveDeAcessoValida", () => {
+  it("aceita chaves com UF conhecida e mês plausível", () => {
+    expect(ehChaveDeAcessoValida(CHAVE_DO_CONTRATO)).toBe(true);
+    expect(ehChaveDeAcessoValida(CHAVE_PAULISTA_REAL)).toBe(true);
+    expect(ehChaveDeAcessoValida(CHAVE_COM_CNPJ_ALFANUMERICO)).toBe(true);
+  });
+
+  it.each([
+    ["vazia", ""],
+    ["com 43 caracteres", CHAVE_DO_CONTRATO.slice(0, 43)],
+    ["com letra fora do CNPJ", "352A0112345678901234550010000000011234567890"],
+    ["com UF desconhecida", montarChave("99")],
+    ["com mês inexistente", "35241312345678901234550010000000011234567890"],
+  ])("recusa chave %s", (_caso, chave) => {
+    expect(ehChaveDeAcessoValida(chave)).toBe(false);
   });
 });

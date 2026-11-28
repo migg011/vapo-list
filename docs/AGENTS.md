@@ -147,10 +147,15 @@ local: não muda schema nem rules. Detalhes e gates no contrato §0.
 
 ---
 
-**Sprint E0-1 — CNPJ/UF pela chave de acesso: entregue em `sprint/03-cnpj-uf`.**
+**Sprint E0-1 — CNPJ/UF pela chave de acesso: entregue em `sprint/03-cnpj-uf` (PR #8/#9).**
 Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_1_US-01_CNPJ-UF.md`.
 As funções puras de `nfce/chaveDeAcesso.ts` leem o CNPJ nas posições 7–20 e aceitam
-o CNPJ alfanumérico (julho/2026). O consumo nos metadados da nota fica para E0-2.
+o CNPJ alfanumérico (julho/2026).
+
+**Extensão de 28/11/2026 (`sprint/04-nota-no-historico`):** no histórico do mês,
+cada nota registrada ganhou **"Ver nota fiscal"** — CNPJ/UF/mês derivados da chave,
+chave copiável, total, itens fiscais e link da SEFAZ (SP). É leitura pura, sem
+schema novo. Contrato §10 do arquivo acima.
 
 **Próxima sprint: E0-2 (US-02 — metadados da nota no Firestore).**
 Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_2_US-02_MetadadosFirestore.md`.
