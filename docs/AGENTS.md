@@ -106,7 +106,8 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 | Produto: sequência de sprints | `.../03-SPRINTS.md` |
 | Produto: estado real da `main` e o que falta | `.../04-ESTADO-ATUAL.md` |
 | Produto: contrato da sprint concluída | `.../05-CONTRATO-SPRINT.md` (sprint 1) |
-| Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` |
+| Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` (sprint 2) |
+| Produto: contratos das próximas sprints (por épico) | `.../Epicos/INDICE.md` |
 | Glossário de renomeações | `docs/GLOSSARIO.md` |
 
 ## 6. Sprint atual
@@ -137,7 +138,11 @@ rodada, o botão **Escanear** recebe uma borda elétrica pulsante e uma descriç
 acessível; o destaque some ao processar a nota e volta na próxima rodada. É estado
 local: não muda schema nem rules. Detalhes e gates no contrato §0.
 
-Nenhuma sprint começa sem contrato em `05-`/`06-`.
+---
+
+**Próxima sprint: E0-1 (US-01 CNPJ/UF pela chave de acesso).**
+Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_1_US-01_CNPJ-UF.md`.
+Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
 

@@ -1,0 +1,137 @@
+# Contrato — Sprint E0-2: Metadados da nota no Firestore
+
+> Ler junto com `../../00-VISAO.md`, `../../01-DESCOBERTA.md`, `../../02-BACKLOG.md`,
+> `../README.md`, `Sprint_1_US-01_CNPJ-UF.md` e `docs/processo/FLUXO-DE-BRANCHES.md`.
+
+---
+
+## 1. Contexto
+
+Hoje os metadados da nota (`storeName`, `purchaseDate`, `totalValue`, `itemCount`) ficam
+apenas no `localStorage` (`nfce/registro.ts`). Isso impede:
+- Sincronização entre dispositivos
+- Base de preços por loja (E3)
+- Aba de metadados na UI (E1)
+
+Esta sprint grava os metadados no histórico do mês (`historico/{YYYY-MM}/notasFiscais[]`)
+usando o schema que já existe em `servicos/persistencia/esquema.ts` (`CAMPOS_DA_NOTA_FISCAL`).
+
+---
+
+## 2. Escopo
+
+| ID | Entrega |
+|---|---|
+| US-02 | Gravar `notasFiscais[]` no registro do mês com: `chaveDeAcesso`, `storeName`, `purchaseDate` (YYYY-MM-DD), `cnpj`, `uf`, `totalValue`, `itemCount`, `listaUtilizada`, `correspondencias` |
+| US-02b | Ler do Firestore com fallback para schema antigo (janela §14) |
+| US-02c | `atualizarMetadadosDaNfce` (já existe em `nfce/registro.ts`) passa a gravar no Firestore |
+
+**Fora de escopo:** UI da aba de metadados (E1/US-06), cache do localStorage (US-03).
+
+---
+
+## 3. Modelo de dados
+
+Schema já definido em `servicos/persistencia/esquema.ts`:
+
+```ts
+export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
+  chaveDeAcesso: "chaveDeAcesso",
+  storeName: "storeName",
+  purchaseDate: "purchaseDate",      // "YYYY-MM-DD"
+  cnpj: "cnpj",                      // 14 dígitos, sem formatação
+  uf: "uf",                          // sigla: "SP", "RJ", ...
+  totalValue: "totalValue",          // number (centavos ou reais? → reais, 2 casas)
+  itemCount: "itemCount",            // number
+  listaUtilizada: "listaUtilizada",  // ItemDoHistorico[]
+  correspondencias: "correspondencias", // CorrespondenciasDaCompra
+};
+```
+
+Caminho: `salas/{salaId}/historico/{YYYY-MM}/notasFiscais` (array no documento do mês).
+
+---
+
+## 4. Comportamento exigido
+
+1. **Ao registrar a nota** (finalizar leitura da NFC-e), além de gravar a compra
+   preservada, gravar/atualizar o documento do mês em `historico/{mes}` com o array
+   `notasFiscais` contendo a nova nota.
+2. Usar `cnpjPelaChaveDeAcesso` e `ufPelaChaveDeAcesso` (US-01) para preencher
+   `cnpj` e `uf` automaticamente — **nunca** deixar o usuário digitar.
+3. `storeName` e `purchaseDate` vêm do parser da SEFAZ (`DadosDaNfce`).
+4. `totalValue` = soma dos `totalPrice` dos itens da nota (já calculado no parser).
+5. `itemCount` = `itens.length`.
+6. `listaUtilizada` = cópia da lista viva **no momento da leitura** (snapshot).
+7. `correspondencias` = vínculos confirmados pelo usuário nessa nota.
+8. **Escrita pelo ponto único** (`escreverNoFirestore`):
+   - `operacao: "updateDoc"` com `arrayUnion` ou leitura-modificação-escrita do array
+   - `chaveDeDeduplicacao: "notaFiscal:{chaveDeAcesso}"` (idempotente)
+   - prioridade `"high"` (a nota é o cano de entrada)
+8. **Leitura tolera schema antigo:** o adaptador (`traducao.ts`) já lê campos novos
+   e antigos. US-02 só garante que **grava o novo**.
+
+---
+
+## 5. Invariantes
+
+- ❌ Nenhum campo financeiro dos itens alterado (`qty`, `price`, `totalPrice`,
+  `financialIntegrity` intocados).
+- ❌ Nenhuma escrita fora de `escreverNoFirestore`.
+- ❌ `cnpj`/`uf` **nunca** editáveis pelo usuário — derivados da chave.
+- ✅ Idempotência: registrar a mesma `chaveDeAcesso` duas vezes não duplica.
+- ✅ Falha ao gravar metadados **não** derruba a conferência (registra degradação).
+
+---
+
+## 6. Arquivos que esta sprint pode tocar
+
+| Arquivo | Mudança |
+|---|---|
+| `src/servicos/nfce/historicoDaNota.ts` | gravar `notasFiscais[]` no histórico do mês |
+| `src/servicos/nfce/registro.ts` | `atualizarMetadadosDaNfce` passa a chamar Firestore |
+| `src/servicos/persistencia/caminhos.ts` | confirmar caminho do histórico (já existe) |
+| `src/servicos/persistencia/traducao.ts` | garantir leitura dos dois schemas (janela §14) |
+| `firestore.rules` | validar campos de `notasFiscais[]` (aditivo) |
+| `src/servicos/persistencia/__tests__/regrasDaJanela.test.ts` | testes das rules |
+| `src/servicos/nfce/__tests__/historicoDaNota.test.ts` | **novo** — testes de gravação/leitura |
+
+**Não tocar:** UI, hooks de conferência, `localStorage` (US-03).
+
+---
+
+## 7. Critérios de aceite (testáveis)
+
+1. Registrar nota → documento do mês em `historico/{YYYY-MM}` tem `notasFiscais[]`
+   com 1 entrada contendo todos os campos obrigatórios.
+2. Registrar a **mesma** `chaveDeAcesso` duas vezes → **uma** entrada no array
+   (idempotência).
+3. `cnpj` e `uf` conferem com o derivado da chave (US-01).
+4. `storeName`, `purchaseDate`, `totalValue`, `itemCount` vêm do parser.
+5. Ler o mês no Firestore → dados vêm no schema novo (campos em PT-BR).
+6. Ler mês antigo (schema anterior à migração) → adaptador traduz e devolve igual.
+6. Falha simulada na gravação → conferência continua, degradação registrada.
+
+---
+
+## 8. Gates de saída
+
+```bash
+npm run test
+npm run lint
+npx tsc -p tsconfig.app.json --noEmit
+npm run build
+npm run validar:regras      # obrigatório: toca firestore.rules
+```
+
+Verde nos cinco. Commit: `feat(nfce): grava metadados da nota no historico`. PR para `dev`.
+
+---
+
+## 9. Ordem de deploy (janela §14)
+
+1. **PR A** — só `firestore.rules` aditivas (aceita schema antigo e novo).
+2. **PR B** — app gravando campos novos (este contrato).
+3. **PR C** (após 2 semanas) — remove schema antigo das rules.
+
+Nunca A e B no mesmo merge.

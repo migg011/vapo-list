@@ -4,6 +4,9 @@
 > G (4–5 dias). Toda história carrega critério de aceite observável.
 > Regra do §11 do AGENTS.md: pendência nova descoberta no caminho vira entrada lá, não
 > conserto de passagem.
+>
+> **Contratos detalhados por sprint:** ver `Epicos/INDICE.md` e cada `Epicos/E{N}/Sprint_X_US-YY.md`.
+> Este arquivo mantém a visão tabular resumida; os contratos são a fonte de verdade para implementação.
 
 ## Épico E0 — Fundação invisível
 
