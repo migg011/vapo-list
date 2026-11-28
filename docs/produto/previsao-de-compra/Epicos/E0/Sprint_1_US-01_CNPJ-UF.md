@@ -7,10 +7,13 @@
 
 ## 1. Contexto
 
-A chave de acesso da NFC-e tem 44 dígitos. Os dígitos 3–16 (índices 2–15, base 0)
-contêm o **CNPJ** (14 dígitos) e o dígito 2 (índice 1) contém o **código da UF**
-(IBGE). Hoje o app não extrai isso — os metadados da nota ficam só no `localStorage`
-(`nfce/registro.ts`) e não sobem para o Firestore.
+A chave de acesso da NFC-e tem 44 posições. As duas primeiras (índices 0–1)
+contêm o **código da UF** (IBGE); as posições 7–20 (índices 6–19, base 0) contêm o
+**CNPJ** (14 posições). Desde julho de 2026 o CNPJ é **alfanumérico**: as 12
+primeiras posições aceitam letras maiúsculas (`A–Z`) e números (`0–9`), e as 2
+verificadoras continuam apenas numéricas. Hoje o app não extrai isso — os
+metadados da nota ficam só no `localStorage` (`nfce/registro.ts`) e não sobem
+para o Firestore.
 
 Extrair CNPJ/UF abre caminho para:
 - Agrupar compras por loja (CNPJ) na base de preços (E3)
@@ -24,7 +27,7 @@ Extrair CNPJ/UF abre caminho para:
 | ID | Entrega |
 |---|---|
 | US-01 | Duas funções puras: `cnpjPelaChaveDeAcesso(chave)` e `ufPelaChaveDeAcesso(chave)` |
-| US-01b | `ErroDeValidacao` se a chave não tem 44 dígitos numéricos |
+| US-01b | `ErroDeValidacao` se a chave não tem 44 caracteres ou foge do layout (UF e data numéricas, CNPJ alfanumérico, verificador numérico) |
 | US-01c | Testes com chaves reais (fixo: `35240112345678901234550010000000011234567890`) |
 
 **Fora de escopo:** gravação no Firestore, UI, metadados completos da nota (são US-02).
@@ -52,12 +55,15 @@ export const UF_POR_CODIGO_IBGE: Readonly<Record<string, string>> = {
 
 ## 4. Comportamento exigido
 
-1. `cnpjPelaChaveDeAcesso(chave: string): string` — devolve os 14 dígitos do CNPJ
-   (posições 3–16 da chave, base 1) **sem formatação** (só dígitos).
+1. `cnpjPelaChaveDeAcesso(chave: string): string` — devolve o CNPJ de 14 posições
+   (posições 7–20 da chave, base 1) **sem formatação**, preservando as letras
+   maiúsculas do CNPJ alfanumérico.
 2. `ufPelaChaveDeAcesso(chave: string): string` — devolve a sigla da UF (ex.: "SP")
    usando a tabela acima. Código inválido → `ErroDeValidacao`.
-3. Validação prévia: `chave` deve ter **exatamente 44 caracteres** e **só dígitos**.
-   Falha → `ErroDeValidacao("Chave de acesso inválida: ...")`.
+3. Validação prévia: `chave` deve ter **exatamente 44 caracteres** e respeitar o
+   layout — UF (2 dígitos) + data AAMM (4 dígitos) + CNPJ (12 alfanuméricos
+   maiúsculos + 2 verificadores numéricos) + 24 dígitos. Falha →
+   `ErroDeValidacao("Chave de acesso inválida: ...")`.
 4. Funções **puras**, exportadas de `src/servicos/nfce/chaveDeAcesso.ts` (novo).
 5. Zero dependências externas (Firebase, rede, `localStorage`).
 
@@ -79,6 +85,7 @@ export const UF_POR_CODIGO_IBGE: Readonly<Record<string, string>> = {
 | `src/constantes/uf.ts` | **novo** — tabela UF por código IBGE |
 | `src/servicos/nfce/chaveDeAcesso.ts` | **novo** — `cnpjPelaChaveDeAcesso`, `ufPelaChaveDeAcesso` |
 | `src/servicos/nfce/__tests__/chaveDeAcesso.test.ts` | **novo** — testes puros |
+| `src/servicos/nfce/constantes.ts` | reexporta a tabela única como `UFS_DO_IBGE` (sem duplicar) |
 | `src/servicos/nfce/index.ts` | reexport das novas funções (se houver barrel) |
 
 **Não tocar:** `firestore.rules`, `esquema.ts`, `traducao.ts`, componentes, hooks.
@@ -90,10 +97,12 @@ export const UF_POR_CODIGO_IBGE: Readonly<Record<string, string>> = {
 1. Chave válida de 44 dígitos → CNPJ de 14 dígitos correto.
 2. Chave válida → UF correta (ex.: chave começando com `35` → "SP").
 3. Chave com 43 dígitos → `ErroDeValidacao`.
-4. Chave com letra → `ErroDeValidacao`.
+4. Chave com letra fora do CNPJ (UF, data, verificador ou trecho final) →
+   `ErroDeValidacao`; letra maiúscula dentro do CNPJ é válida.
 5. Código UF inexistente (ex.: `99`) → `ErroDeValidacao`.
 6. Chave real de nota paulista (fixa no teste) → CNPJ e UF esperados.
 7. Funções não lançam em entrada válida; lançam `ErroDeValidacao` em inválida.
+8. Chave com CNPJ alfanumérico → CNPJ devolvido com as letras preservadas.
 
 ---
 
@@ -115,5 +124,6 @@ Verde nos quatro. Commit: `feat(nfce): extrai CNPJ e UF da chave de acesso`. PR 
 | Risco | Mitigação |
 |---|---|
 | Tabela UF incompleta | Tabela oficial IBGE tem 27 entradas; testar todas no array |
-| Chave de acesso com formato diferente (NFC-e vs NF-e) | NFC-e e NF-e usam o mesmo layout de 44 dígitos; validar só comprimento e dígitos |
+| Chave de acesso com formato diferente (NFC-e vs NF-e) | NFC-e e NF-e usam o mesmo layout de 44 posições; validar comprimento e layout |
+| CNPJ alfanumérico recusado em outros pontos | Fora do escopo desta sprint: `validarNfce.ts` e `dataDeEmissaoPelaChaveDeAcesso` ainda exigem `^\d{44}$`; integrar em US-02/US-03 |
 | Performance | Função pura O(1); sem I/O — irrelevante |

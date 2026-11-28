@@ -147,8 +147,13 @@ local: não muda schema nem rules. Detalhes e gates no contrato §0.
 
 ---
 
-**Próxima sprint: E0-1 (US-01 CNPJ/UF pela chave de acesso).**
+**Sprint E0-1 — CNPJ/UF pela chave de acesso: entregue em `sprint/03-cnpj-uf`.**
 Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_1_US-01_CNPJ-UF.md`.
+As funções puras de `nfce/chaveDeAcesso.ts` leem o CNPJ nas posições 7–20 e aceitam
+o CNPJ alfanumérico (julho/2026). O consumo nos metadados da nota fica para E0-2.
+
+**Próxima sprint: E0-2 (US-02 — metadados da nota no Firestore).**
+Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_2_US-02_MetadadosFirestore.md`.
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
