@@ -127,3 +127,32 @@ Verde nos quatro. Commit: `feat(nfce): extrai CNPJ e UF da chave de acesso`. PR 
 | Chave de acesso com formato diferente (NFC-e vs NF-e) | NFC-e e NF-e usam o mesmo layout de 44 posições; validar comprimento e layout |
 | CNPJ alfanumérico recusado em outros pontos | Fora do escopo desta sprint: `validarNfce.ts` e `dataDeEmissaoPelaChaveDeAcesso` ainda exigem `^\d{44}$`; integrar em US-02/US-03 |
 | Performance | Função pura O(1); sem I/O — irrelevante |
+
+---
+
+## 10. Extensão entregue junto (`sprint/04-nota-no-historico`)
+
+Pedido do usuário na mesma entrega: no **histórico de meses** (tela de fechar mês),
+cada nota já registrada passa a ter o botão **"Ver nota fiscal"**, que abre um
+diálogo com as informações daquela nota e um atalho para o portal da SEFAZ.
+
+| Arquivo | Mudança |
+|---|---|
+| `src/servicos/nfce/chaveDeAcesso.ts` | `ehChaveDeAcessoValida` e `mesDeEmissaoPelaChaveDeAcesso` |
+| `src/servicos/nfce/metadadosDaChave.ts` | **novo** — lê CNPJ/UF/mês e monta o link quando a UF tem portal mapeado |
+| `src/utilitarios/formatacao/cnpj.ts` | **novo** — máscara `00.000.000/0000-00` (aceita CNPJ alfanumérico) |
+| `src/utilitarios/formatacao/chaveDeAcesso.ts` | **novo** — chave em blocos de 4 |
+| `src/constantes/rotulosDoStatus.ts` | **novo** — rótulo PT-BR do status congelado (saiu do modal do mês) |
+| `src/componentes/DialogoDaNotaFiscal/**` | **novo** — diálogo com metadados, chave copiável, link e itens |
+| `src/componentes/ModalDeDetalheDoMes/ModalDeDetalheDoMes.tsx` | botão "Ver nota fiscal" por nota e diálogo |
+
+Comportamento:
+
+- CNPJ, UF e mês de emissão vêm da chave (E0-1). Nota sem chave no layout atual
+  mostra um aviso honesto e mantém total e itens.
+- Total e quantidade de itens vêm do registro do mês (`notasFiscais`).
+- Itens fiscais são os `record.items` cujo id começa pelo prefixo da nota.
+- Chave copiável em blocos de 4, com toast "Chave copiada".
+- Link para `https://www.nfce.fazenda.sp.gov.br/consulta?q={chave}` **apenas em SP**;
+  outras UFs mostram os dados sem inventar endereço.
+- Nenhuma escrita, nenhum campo financeiro alterado, nenhum schema novo.
