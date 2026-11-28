@@ -1,4 +1,4 @@
-# Estado atual — previsão de compra (atualizado em 26/11/2026)
+# Estado atual — previsão de compra (atualizado em 28/11/2026)
 
 > Leitura do código e do histórico, não do plano. Base: `git log 25b51ab..HEAD` (18 commits).
 > Serve para o backlog não pedir de novo o que já foi feito — e para achar o que ficou pela metade.
@@ -47,8 +47,11 @@ remoção em fase própria (mesmo padrão da fase 13 da reforma).
 2. **E0 continua 100% intocado** — e é pré-requisito de E3/E4 (não de E2).
 3. **US-05/US-06 são o próximo valor visível** e não dependem de E0 para a parte de UI,
    só para os metadados ricos (CNPJ, loja).
-4. Ordem sugerida, revisada: **~~US-10~~ → ~~US-27/28/29~~ (sprint 2) →
-   US-05/US-06 → US-01/US-02 → E3 → E4 → E5.**
+4. Ordem sugerida, revisada (**28/11/2026**): **~~US-10~~ → ~~US-27/28/29~~
+   (sprint 2) → E0 → (E1 ∥ E3) → E4 → E5.** A ordem anterior colocava US-05/US-06
+   antes de E0; a revisão de 28/11 percebeu que a compra imutável e a base de
+   preços dependem dos mesmos metadados de E0, então a fundação vem primeiro.
+   Sequência detalhada e contratos em `Epicos/INDICE.md`.
 5. **Desaprender vem antes de qualquer previsão.** A sprint 2 entregou a remoção por
    membros da sala e a continuação inclui tempo real. Contrato e decisões em
    `06-CONTRATO-SPRINT-2.md`.

@@ -1,0 +1,99 @@
+# Índice dos Épicos — Previsão de compra
+
+> Estrutura: `Epicos/E{N}/README.md` (visão do épico) + `Sprint_X_US-YY_Titulo.md` (contrato de cada sprint).
+
+---
+
+## E0 — Fundação invisível (pré-requisito de E1, E3, E4)
+
+| Sprint | História | Arquivo |
+|---|---|---|
+| 1 | US-01 | `E0/Sprint_1_US-01_CNPJ-UF.md` |
+| 2 | US-02 | `E0/Sprint_2_US-02_MetadadosFirestore.md` |
+| 3 | US-03 | `E0/Sprint_3_US-03_LocalStorageCache.md` |
+| 4 | US-04 | `E0/Sprint_4_US-04_NotaNaoEscreveListaViva.md` |
+
+> **Status:** Todas ⬜ Pendente. E0 deve ser concluído **antes** de E1 e E3.
+
+---
+
+## E1 — Compra imutável e metadados da nota
+
+| Sprint | História | Arquivo |
+|---|---|---|
+| 1 | US-05 | `E1/Sprint_1_US-05_CompraImutavel.md` |
+| 2 | US-06 | `E1/Sprint_2_US-06_AbaMetadados.md` |
+| 3 | US-07 | `E1/Sprint_3_US-07_Navegacao.md` |
+| 4 | US-08 | `E1/Sprint_4_US-08_SomaMes.md` |
+| 5 | US-09 | `E1/Sprint_5_US-09_TrazerItens.md` |
+
+> **Status:** Todas ⬜ Pendente. Depende de E0 (US-02, US-03).
+
+---
+
+## E2 — Conferência aprendida
+
+| Sprint | História | Status | Commit |
+|---|---|---|---|
+| 1 | US-10, US-11, US-12, US-13 | ✅ Concluída | `af0c7b6` |
+| 2 | US-27, US-28 | ✅ Concluída | `8db4e24` |
+| 2 (cont.) | US-29 | ✅ Concluída | `acac038` |
+
+> **Status:** ✅ **Todas entregues e released** (`de3d1f9` → `main`). Ver `E2/README.md`.
+
+---
+
+## E3 — Base de preços (memória)
+
+| Sprint | História | Arquivo |
+|---|---|---|
+| 1 | US-14 | `E3/Sprint_1_US-14_EstatisticaPreco.md` |
+| 2 | US-15 | `E3/Sprint_2_US-15_NormalizacaoUnidade.md` |
+| 3 | US-16 | `E3/Sprint_3_US-16_EscopoCascata.md` |
+| 4 | US-17 | `E3/Sprint_4_US-17_JanelaRobustez.md` |
+| 5 | US-18 | `E3/Sprint_5_US-18_CacheLeitura.md` |
+
+> **Status:** Todas ⬜ Pendente. Depende de E0 (US-01, US-02, US-03).
+
+---
+
+## E4 — Estimativa na lista
+
+| Sprint | História | Arquivo |
+|---|---|---|
+| 1 | US-19 | `E4/Sprint_1_US-19_TotalEstimado.md` |
+| 2 | US-20 | `E4/Sprint_2_US-20_RotuloHonestidade.md` |
+| 3 | US-21 | `E4/Sprint_3_US-21_EstimativaPorItem.md` |
+| 4 | US-22 | `E4/Sprint_4_US-22_Degradacao.md` |
+| 5 | US-23 | `E4/Sprint_5_US-23_NaoInterfereFinanca.md` |
+
+> **Status:** Todas ⬜ Pendente. Depende de E3 concluído.
+
+---
+
+## E5 — Ciclo da lista
+
+| Sprint | História | Arquivo |
+|---|---|---|
+| 1 | US-24 | `E5/Sprint_1_US-24_RepetirLista.md` |
+| 2 | US-25 | `E5/Sprint_2_US-25_LimparProximoMes.md` |
+| 3 | US-26 | `E5/Sprint_3_US-26_FechamentoExistente.md` |
+
+> **Status:** Todas ⬜ Pendente. Depende de E1 concluído.
+
+---
+
+## Ordem sugerida de execução
+
+```
+E0 (4 sprints) ──▶ E1 (5 sprints) ──▶ E5 (3 sprints)
+      │
+      └──▶ E3 (5 sprints) ──▶ E4 (5 sprints)
+```
+
+- **E0** desbloqueia **E1** e **E3** em paralelo.
+- **E1** desbloqueia **E5**.
+- **E3** desbloqueia **E4**.
+- **E2** já concluído (independente de E0).
+
+Total: **22 sprints** restantes (4 + 5 + 5 + 5 + 3).
