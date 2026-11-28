@@ -1,0 +1,41 @@
+/*
+ * "Borda de trovão": a lista terminou e a compra ainda não foi registrada,
+ * então o botão Escanear precisa chamar atenção sem depender de texto extra.
+ * O gradiente elétrico é desenhado na borda e o brilho pulsa em torno dele.
+ */
+.destaqueDeTrovao.destaqueDeTrovao {
+  position: relative;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(120deg, hsl(190 95% 55%), hsl(265 90% 65%), hsl(190 95% 55%)) border-box;
+  animation: pulsarTrovao 1.5s ease-in-out infinite;
+}
+
+.destaqueDeTrovao.destaqueDeTrovao:hover {
+  border-color: transparent;
+  background:
+    linear-gradient(hsl(var(--primary) / 0.05), hsl(var(--primary) / 0.05)) padding-box,
+    linear-gradient(120deg, hsl(190 95% 55%), hsl(265 90% 65%), hsl(190 95% 55%)) border-box;
+}
+
+@keyframes pulsarTrovao {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 hsl(190 95% 55% / 0.45),
+      0 0 10px 1px hsl(265 90% 65% / 0.25);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px hsl(190 95% 55% / 0.05),
+      0 0 20px 5px hsl(265 90% 65% / 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .destaqueDeTrovao.destaqueDeTrovao {
+    animation: none;
+    box-shadow: 0 0 0 3px hsl(190 95% 55% / 0.35);
+  }
+}

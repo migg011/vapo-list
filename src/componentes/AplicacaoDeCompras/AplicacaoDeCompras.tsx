@@ -95,6 +95,11 @@ export default function AplicacaoDeCompras() {
   const [batchSegments, setBatchSegments] = useState<SegmentoDeItem[] | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [guardarCopia, definirGuardarCopia] = useState(false);
+  // Guarda QUAL sala já teve a nota lida nesta rodada de compras. Enquanto a
+  // lista está terminada e a nota ainda não foi lida, o botão Escanear ganha o
+  // destaque elétrico; qualquer item novo volta a deixar a lista incompleta e
+  // limpa a marca (ver efeito abaixo), para a próxima rodada poder destacar de novo.
+  const [idDaSalaComNotaRegistrada, definirIdDaSalaComNotaRegistrada] = useState<string | null>(null);
   const comprasPreservadas = useComprasPreservadas(list);
   usePresencaNaLista(list.idDaSala, list.idDoDono, state.views.isList && session.status === "active" &&
     !state.sidebar.open && !scannerOpen && !comprasPreservadas.leitura && !list.estaCarregando &&
@@ -109,6 +114,18 @@ export default function AplicacaoDeCompras() {
   const handleOpenScanner = () => {
     if (!comprasPreservadas.ocupado) setScannerOpen(true);
   };
+
+  // Um item novo (ou desmarcado) reabre a rodada: a marca da nota lida não
+  // pode impedir o destaque quando a lista terminar de novo.
+  useEffect(() => {
+    if (list.estatisticas.pending > 0 && idDaSalaComNotaRegistrada === list.idDaSala) {
+      definirIdDaSalaComNotaRegistrada(null);
+    }
+  }, [list.idDaSala, list.estatisticas.pending, idDaSalaComNotaRegistrada]);
+
+  const aguardandoLeituraDaNota = list.estatisticas.total > 0
+    && list.estatisticas.pending === 0
+    && idDaSalaComNotaRegistrada !== list.idDaSala;
 
   const handleQRScan = (dados: DadosDaNfce): void => {
     definirGuardarCopia(false);
@@ -455,7 +472,10 @@ export default function AplicacaoDeCompras() {
               className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
               disabled={comprasPreservadas.ocupado || list.estaCarregando}
               onClick={async () => {
-                if (await comprasPreservadas.processarLeitura(guardarCopia)) definirVista('finalize');
+                if (await comprasPreservadas.processarLeitura(guardarCopia)) {
+                  definirIdDaSalaComNotaRegistrada(list.idDaSala);
+                  definirVista('finalize');
+                }
               }}
             >
               {comprasPreservadas.ocupado ? 'Consultando NFC-e…' : 'Processar nota'}
@@ -505,6 +525,7 @@ export default function AplicacaoDeCompras() {
           onHistoryClick={() => state.views.set('year')}
           onExportPDF={handlers.handleExportPDF}
           onOpenScanner={handleOpenScanner}
+          aguardandoLeituraDaNota={aguardandoLeituraDaNota}
           hasRecurring={false}
           recurringCount={0}
           onShowRecurring={() => {}}
