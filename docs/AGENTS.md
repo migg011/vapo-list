@@ -131,6 +131,12 @@ US-29 troca a leitura única pela assinatura `onSnapshot`: aprendizagem e remoç
 refletem nos aparelhos da sala sem remontagem. A assinatura é cancelada na troca
 de sala/desmontagem e eventos atrasados são ignorados. Não muda dados nem rules.
 
+**Ajuste de 28/11/2026** (`sprint/02-ajustes-da-lista`, sobre a `main` publicada):
+quando a lista está terminada (nenhum item pendente) e a nota ainda não foi lida na
+rodada, o botão **Escanear** recebe uma borda elétrica pulsante e uma descrição
+acessível; o destaque some ao processar a nota e volta na próxima rodada. É estado
+local: não muda schema nem rules. Detalhes e gates no contrato §0.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)

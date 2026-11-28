@@ -26,6 +26,7 @@ interface PropsDaAplicacaoDeComprasLista {
   onHistoryClick: () => void;
   onExportPDF: () => void;
   onOpenScanner: () => void;
+  aguardandoLeituraDaNota?: boolean;
   hasRecurring?: boolean;
   recurringCount?: number;
   onShowRecurring?: () => void;
@@ -45,6 +46,7 @@ export function AplicacaoDeComprasLista({
   onReportClick,
   onHistoryClick,
   onOpenScanner,
+  aguardandoLeituraDaNota,
   hasRecurring,
   recurringCount,
   onShowRecurring,
@@ -66,6 +68,7 @@ export function AplicacaoDeComprasLista({
         onFinalizeClick={onFinalizeClick}
         onHistoryClick={onHistoryClick}
         onOpenScanner={onOpenScanner}
+        aguardandoLeituraDaNota={aguardandoLeituraDaNota}
         nfcTotalValue={nfcTotalValue}
         reconcileVersion={reconcileVersion}
       />

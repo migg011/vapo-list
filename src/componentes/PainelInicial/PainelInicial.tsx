@@ -5,6 +5,7 @@ import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import { ModalDeImportacao } from '@/componentes/ModalDeImportacao/ModalDeImportacao';
 import { useState } from 'react';
+import estilos from './PainelInicial.module.css';
 
 interface AcaoRapida {
   id: string;
@@ -21,9 +22,12 @@ interface PropsDoPainelInicial {
   onFinalizeClick?: () => void;
   onHistoryClick: () => void;
   onOpenScanner?: () => void;
+  aguardandoLeituraDaNota?: boolean;
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
 }
+
+const MENSAGEM_DE_LEITURA_PENDENTE = 'Lista concluída — leia a nota fiscal para registrar a compra.';
 
 export function PainelInicial({
   stats,
@@ -32,6 +36,7 @@ export function PainelInicial({
   onFinalizeClick,
   onHistoryClick,
   onOpenScanner,
+  aguardandoLeituraDaNota = false,
 }: PropsDoPainelInicial) {
   const [importOpen, setImportOpen] = useState(false);
 
@@ -105,7 +110,8 @@ export function PainelInicial({
             type="button"
             onClick={onClick}
             disabled={disabled}
-            className="group flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-card border border-border/50 hover:border-primary/30 hover:bg-primary/5 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+            title={id === 'scan' && aguardandoLeituraDaNota ? MENSAGEM_DE_LEITURA_PENDENTE : undefined}
+            className={`group flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-card border border-border/50 hover:border-primary/30 hover:bg-primary/5 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100${id === 'scan' && aguardandoLeituraDaNota ? ` ${estilos.destaqueDeTrovao}` : ''}`}
           >
             <div className="w-9 h-9 rounded-xl bg-primary/10 group-hover:bg-primary/15 flex items-center justify-center transition-colors">
               <Icon className="h-[18px] w-[18px] text-primary" strokeWidth={2} />

@@ -65,6 +65,29 @@ Nenhum campo financeiro, schema persistido ou regra de acesso foi alterado.
 `npm run lint`, `npm run typecheck` e `npm run build` verdes. As rules não mudam,
 portanto esta continuação não requer novo deploy de rules nem migração.
 
+### Ajuste — destaque do scanner na lista concluída (28/11/2026)
+
+Na branch `sprint/02-ajustes-da-lista`, sobre a `main` já publicada. Quando a lista
+atual não tem nenhum item pendente (todos comprados ou pausados) e a nota ainda não
+foi lida nesta rodada, o botão **Escanear** ganha uma **borda elétrica pulsante**
+("borda de trovão") e uma descrição acessível (`title`). É um convite visual: a
+compra terminou, falta registrar a nota.
+
+- A decisão é local e transitória: não muda schema, rules, dados nem valores
+  financeiros. Lista vazia não destaca (`total > 0`).
+- O destaque some quando `processarLeitura` conclui com sucesso (nota encaminhada
+  para Finalizar mês). Um item novo ou desmarcado reabre a rodada e permite o
+  destaque voltar quando a lista terminar de novo.
+- `prefers-reduced-motion: reduce` desliga a animação e mantém um contorno estático.
+- O teste `coalescenciaDaRemocao.test.ts` guarda a correção da fila (uma remoção
+  pendente não pode ser fundida com um `setDoc` da mesma chave).
+- Nenhuma edição de apelido entra nesta fase: o caminho continua sendo esquecer e
+  confirmar de novo (fora de escopo desde a §10).
+
+**Gates do ajuste:** 117 arquivos / 1.678 testes verdes; `npm run lint`,
+`npm run typecheck` e `npm run build` limpos; `npm run validar:regras` — 39/39 no
+emulador local (Java 21).
+
 ## 1. Contexto (por que esta sprint)
 
 A sprint 1 ensinou a casa a aprender: confirmado o par `produto fiscal → produto
