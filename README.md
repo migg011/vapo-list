@@ -67,7 +67,7 @@ servidor dev da porta 8080 antes de executar. A configuração do teste
 substitui as variáveis do Firebase; não usa o perfil pessoal do Chrome nem
 o banco de produção. `JAVA_HOME` deve apontar para um Java 21 ou superior.
 As capturas e traces de falha ficam em `test-results/` (fora do git).
-Os cenários e pré-condições estão em [Testes de regressão](docs/TESTES_DE_REGRESSAO.md).
+Os cenários e pré-condições estão em [Testes de regressão](docs/processo/TESTES-DE-REGRESSAO.md).
 
 Criar e entrar em salas exigem autenticação concluída e confirmação do
 servidor. Reentrar preserva o participante existente. Para salvar um mês,

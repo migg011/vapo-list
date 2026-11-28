@@ -95,19 +95,27 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 
 ## 5. Onde está cada verdade
 
+> Índice completo do acervo: `docs/LEIA-ME.md`. Tudo em `docs/arquivo/` é histórico
+> (marcado LEGADO) e não orienta código novo.
+
 | Assunto | Arquivo |
 |---|---|
 | Regras normativas do código (idioma, camadas, proibições, fases) | `AGENTS.md` (raiz) |
 | Arquitetura vigente do sistema | `docs/architecture/OPERATIONAL_ARCHITECTURE.md` |
 | Fluxo de branches, deploy e ordem de schema | `docs/processo/FLUXO-DE-BRANCHES.md` |
+| CI, segredos e publicação (Vercel + rules) | `docs/processo/INTEGRACAO-CONTINUA.md` |
+| Convenção de commits | `docs/processo/CONVENCAO-DE-COMMITS.md` |
+| Cenários de regressão protegidos | `docs/processo/TESTES-DE-REGRESSAO.md` |
 | Produto: visão e regras de negócio da previsão de compra | `docs/produto/previsao-de-compra/00-VISAO.md` |
 | Produto: o que existe no código, lacunas e armadilhas | `.../01-DESCOBERTA.md` |
 | Produto: backlog por épico e história | `.../02-BACKLOG.md` |
 | Produto: sequência de sprints | `.../03-SPRINTS.md` |
 | Produto: estado real da `main` e o que falta | `.../04-ESTADO-ATUAL.md` |
 | Produto: contrato da sprint concluída | `.../05-CONTRATO-SPRINT.md` (sprint 1) |
-| Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` |
+| Produto: contrato da sprint em execução | `.../06-CONTRATO-SPRINT-2.md` (sprint 2) |
+| Produto: contratos das próximas sprints (por épico) | `.../Epicos/INDICE.md` |
 | Glossário de renomeações | `docs/GLOSSARIO.md` |
+| Documentos históricos (LEGADO) | `docs/arquivo/` |
 
 ## 6. Sprint atual
 
@@ -137,7 +145,16 @@ rodada, o botão **Escanear** recebe uma borda elétrica pulsante e uma descriç
 acessível; o destaque some ao processar a nota e volta na próxima rodada. É estado
 local: não muda schema nem rules. Detalhes e gates no contrato §0.
 
-Nenhuma sprint começa sem contrato em `05-`/`06-`.
+---
+
+**Sprint E0-1 — CNPJ/UF pela chave de acesso: entregue em `sprint/03-cnpj-uf`.**
+Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_1_US-01_CNPJ-UF.md`.
+As funções puras de `nfce/chaveDeAcesso.ts` leem o CNPJ nas posições 7–20 e aceitam
+o CNPJ alfanumérico (julho/2026). O consumo nos metadados da nota fica para E0-2.
+
+**Próxima sprint: E0-2 (US-02 — metadados da nota no Firestore).**
+Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_2_US-02_MetadadosFirestore.md`.
+Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
 
