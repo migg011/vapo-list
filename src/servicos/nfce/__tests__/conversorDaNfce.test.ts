@@ -64,6 +64,10 @@ describe("converterItensDaNfce", () => {
     ["MASSA C/OVOS NORDESTE 500 G ESPAG", "Massa Com Ovos Nordeste 500 g Espag"],
     ["QUEIJO MUSSARELA RODEIO 400 G FAT", "Queijo Mussarela Rodeio 400 g Fatiado"],
     ["AGUA MINERAL ELAN 500 ML C/G", "Agua Mineral Elan 500 ml Com Gás"],
+    ["BEB REFRIG ANTARTICA", "Bebida Refrigerante Antartica"],
+    ["MOLHO TOMATE OLE 300G SACHE TRADIC", "Molho Tomate Ole 300 g Sache Tradicional"],
+    ["COXA S/COXA TRAD IMEC KG CONG", "Coxa S Coxa Trad Imec Kg Congelada"],
+    ["LEITE PO ELEGE 400G INSTANT INT", "Leite Po Elege 400 g Instantâneo Int"],
     ["GTIN: 7891025301511 LEITE SEM LACTOSE 1L", "Leite Sem Lactose 1 l"],
   ])("preserva os dados do produto ao formatar %s", async (nome, esperado) => {
     const [item] = await converterItensDaNfce([makeItem({ name: nome })]);
