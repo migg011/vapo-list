@@ -203,7 +203,14 @@ export async function buscarHtmlDaNfce(data: DadosDaNfce): Promise<ResultadoDaCo
     }
 
     registrarTempoDaConsultaDaNfce(data.url, Date.now() - startTime, "success");
-    return { kind: "success", items, totalValue: parseResult.totalValue, accessKey: data.accessKey };
+    return {
+      kind: "success",
+      items,
+      totalValue: parseResult.totalValue,
+      accessKey: data.accessKey,
+      ...(parseResult.nomeDaLoja ? { nomeDaLoja: parseResult.nomeDaLoja } : {}),
+      ...(parseResult.dataDeEmissao ? { dataDeEmissao: parseResult.dataDeEmissao } : {}),
+    };
   } catch (err: unknown) {
     // Tempo esgotado no cliente: o fetch foi abortado (AbortSignal.timeout).
     if (ehTempoEsgotado(err)) {

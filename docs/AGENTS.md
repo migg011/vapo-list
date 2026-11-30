@@ -157,8 +157,16 @@ cada nota registrada ganhou **"Ver nota fiscal"** — CNPJ/UF/mês derivados da 
 chave copiável, total, itens fiscais e link da SEFAZ (SP). É leitura pura, sem
 schema novo. Contrato §10 do arquivo acima.
 
-**Próxima sprint: E0-2 (US-02 — metadados da nota no Firestore).**
+**Sprint E0-2 — metadados da nota no Firestore: implementada em `sprint/05-metadados-da-nota`.**
 Contrato em `docs/produto/previsao-de-compra/Epicos/E0/Sprint_2_US-02_MetadadosFirestore.md`.
+A nota gravada em `historico/{YYYY-MM}/notasFiscais[]` passou a carregar **loja e data de
+emissão lidas do HTML da SEFAZ** (best-effort por rótulo/bloco do emitente), além de
+CNPJ/UF derivados da chave. Os campos persistidos seguem os nomes PT-BR do schema
+(`nomeDaLoja`, `dataDeEmissao`, `total`, `quantidadeDeItens`), e o mês da chave passou a ter
+fonte única (`AAAA-MM`). A chave com CNPJ alfanumérico (julho/2026) é aceita pela validação
+do QR Code e pelas gravações. `firestore.rules` não mudou; a validação aditiva de
+`notasFiscais[]` nas rules fica como dívida registrada em `AGENTS.md` §11.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)

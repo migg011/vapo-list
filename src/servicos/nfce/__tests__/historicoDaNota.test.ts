@@ -50,3 +50,43 @@ it("guarda a primeira lista planejada no mês sem somá-la aos gastos nem trocá
   expect(obterListaUtilizada(montarHistoricoComNota({ ...dadosDoMes, nota, anterior: fechamento })))
     .toEqual(fechamento.items);
 });
+
+it("grava os metadados da nota: loja e dia do HTML, CNPJ e UF da chave", () => {
+  const chaveDeAcesso = "35200627089397000106550010000012341876543210";
+  const registro = montarHistoricoComNota({
+    chaveDoMes: "2020-06",
+    categorias: CATEGORIAS,
+    nota: {
+      chaveDeAcesso,
+      total: 10,
+      nomeDaLoja: "MERCADO CENTRAL EIRELI",
+      dataDeEmissao: "2020-06-02",
+      itens: [{ ...COMPRADO, id: gerarIdDeItemDaNfce(chaveDeAcesso, 0) }],
+    },
+  });
+
+  expect(registro.notasFiscais?.[0]).toMatchObject({
+    chaveDeAcesso,
+    nomeDaLoja: "MERCADO CENTRAL EIRELI",
+    dataDeEmissao: "2020-06-02",
+    cnpj: "27089397000106",
+    uf: "SP",
+  });
+});
+
+it("não inventa CNPJ nem UF quando a chave gravada está fora do layout", () => {
+  const registro = montarHistoricoComNota({
+    chaveDoMes: "2020-06",
+    categorias: CATEGORIAS,
+    nota: {
+      chaveDeAcesso: "chave-antiga-sem-layout",
+      total: 10,
+      itens: [COMPRADO],
+    },
+  });
+
+  const nota = registro.notasFiscais?.[0];
+  expect(nota?.chaveDeAcesso).toBe("chave-antiga-sem-layout");
+  expect(nota?.cnpj).toBeUndefined();
+  expect(nota?.uf).toBeUndefined();
+});

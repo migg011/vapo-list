@@ -83,3 +83,17 @@ export function ehChaveDeAcessoValida(chave: string): boolean {
   const mes = Number(chave.slice(4, 6));
   return mes >= 1 && mes <= 12;
 }
+
+/**
+ * Chave do mês de emissão no formato `AAAA-MM`, ou `null` quando a chave não
+ * segue o layout. O ano plausível começa em 2006, quando a NF-e de 44
+ * posições passou a circular — a mesma regra do registro local da NFC-e.
+ */
+export function chaveDoMesDeEmissaoPelaChaveDeAcesso(chave: string): string | null {
+  if (!ehChaveDeAcessoValida(chave)) return null;
+
+  const ano = Number(chave.slice(2, 4));
+  if (ano < 6) return null;
+
+  return `20${String(ano).padStart(2, "0")}-${chave.slice(4, 6)}`;
+}

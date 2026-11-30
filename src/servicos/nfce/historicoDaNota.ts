@@ -1,5 +1,6 @@
 import { calcularSubtotalDoItem, montarRegistroDoMes } from "@/servicos/analises/calculos";
 import { obterListaUtilizada } from "@/servicos/analises/resumoDoMes";
+import { metadadosDaChaveDeAcesso } from "@/servicos/nfce/metadadosDaChave";
 import type { Categoria, RegistroDoHistorico } from "@/tipos";
 import type { NotaPendente } from "./comprasPreservadas";
 
@@ -35,6 +36,7 @@ export function montarHistoricoComNota({
     .filter(([, categoria]) => categoria.spent > 0)
     .sort(([, primeira], [, segunda]) => segunda.spent - primeira.spent)[0];
   const listaUtilizada = anterior && obterListaUtilizada(anterior).length ? undefined : nota.listaUtilizada;
+  const metadadosDaChave = metadadosDaChaveDeAcesso(nota.chaveDeAcesso);
 
   return {
     ...anterior,
@@ -50,6 +52,9 @@ export function montarHistoricoComNota({
       chaveDeAcesso: nota.chaveDeAcesso,
       quantidadeDeItens: compra.itemsCount,
       total,
+      ...(nota.nomeDaLoja ? { nomeDaLoja: nota.nomeDaLoja } : {}),
+      ...(nota.dataDeEmissao ? { dataDeEmissao: nota.dataDeEmissao } : {}),
+      ...(metadadosDaChave ? { cnpj: metadadosDaChave.cnpj, uf: metadadosDaChave.uf } : {}),
       ...(nota.listaUtilizada ? { listaUtilizada: nota.listaUtilizada.map((item) => ({ ...item })) } : {}),
       ...(nota.correspondencias ? { correspondencias: { ...nota.correspondencias } } : {}),
     }],

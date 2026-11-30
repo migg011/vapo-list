@@ -134,6 +134,10 @@ export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
   chaveDeAcesso: "chaveDeAcesso",
   quantidadeDeItens: "quantidadeDeItens",
   total: "total",
+  nomeDaLoja: "nomeDaLoja",
+  dataDeEmissao: "dataDeEmissao",
+  cnpj: "cnpj",
+  uf: "uf",
   listaUtilizada: "listaUtilizada",
   correspondencias: "correspondencias",
 };

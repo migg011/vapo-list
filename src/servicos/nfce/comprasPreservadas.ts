@@ -11,6 +11,9 @@ export interface NotaPendente {
   listaUtilizada?: ItemDoHistorico[];
   correspondencias?: CorrespondenciasDaCompra;
   total?: number;
+  /** Metadados lidos do HTML da SEFAZ (quando o portal os mostra). */
+  nomeDaLoja?: string;
+  dataDeEmissao?: string;
 }
 
 export interface CopiaDaLista {
@@ -81,6 +84,8 @@ export function prepararNotaPendente(
   return {
     chaveDeAcesso: consulta.accessKey,
     total: consulta.totalValue,
+    ...(consulta.nomeDaLoja ? { nomeDaLoja: consulta.nomeDaLoja } : {}),
+    ...(consulta.dataDeEmissao ? { dataDeEmissao: consulta.dataDeEmissao } : {}),
     ...(copia ? { listaUtilizada: copia.itens.map(guardarCamposDoItem) } : {}),
     itens: consulta.items.map((item, indice) => guardarCamposDoItem({
       ...item,
