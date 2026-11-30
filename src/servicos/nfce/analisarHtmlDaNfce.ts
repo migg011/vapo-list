@@ -1,4 +1,5 @@
 import { converterNumeroBrasileiro, converterQuantidadeBrasileira, removerHtml, deduplicarPorChave, acumularPorNome } from "./utilitarios";
+import { extrairMetadadosDoHtml } from "./metadadosDoHtml";
 import { QUANTIDADE_MAXIMA } from "./constantes";
 import { PADRAO_DE_EAN } from "@/servicos/ean/constantes";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -536,7 +537,7 @@ export function analisarItensDaNfce(html: string): ResultadoDaAnalise {
     }
   }
 
-  return result;
+  return { ...result, ...extrairMetadadosDoHtml(html) };
 }
 
 const LINE_PRODUCT_RE = /^(\d{1,3})\s+[.\-|]\s*(.{3,80}?)\s+(\d+(?:[.,]\d+)?)\s*(?:x|X|\*)\s*(\d+(?:[.,]\d+)?)\s+(?:UN|KG|LT|L|G|ML|CX|PCT|PC)\s+R?\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2}))/i;

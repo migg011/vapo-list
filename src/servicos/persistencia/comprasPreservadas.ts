@@ -3,6 +3,7 @@ import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeText
 import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { ErroDePersistencia, ErroDeValidacao } from "@/servicos/erros/erros";
 import type { CopiaDaLista, NotaPendente } from "@/servicos/nfce/comprasPreservadas";
+import { ehChaveDeAcessoValida } from "@/servicos/nfce/chaveDeAcesso";
 import { montarHistoricoComNota } from "@/servicos/nfce/historicoDaNota";
 import { gerarPrefixoDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import { atualizarCorrespondenciasDaCompra, type PedidoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
@@ -24,7 +25,7 @@ function obterBanco(): Firestore {
 export async function salvarCorrespondenciaNoHistorico(
   pedido: PedidoDeCorrespondencia & { idDaSala: string },
 ): Promise<void> {
-  if (!pedido.mes || !/^\d{4}-(0[1-9]|1[0-2])$/.test(pedido.mes) || !/^\d{44}$/.test(pedido.chaveDeAcesso)) {
+  if (!pedido.mes || !/^\d{4}-(0[1-9]|1[0-2])$/.test(pedido.mes) || !ehChaveDeAcessoValida(pedido.chaveDeAcesso)) {
     throw new ErroDeValidacao("O mês ou a nota da correspondência é inválido.");
   }
   const banco = obterBanco();
@@ -60,7 +61,7 @@ export async function salvarNotaNoHistorico({
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(chaveDoMes) || ehMesFuturo(chaveDoMes)) {
     throw new ErroDeValidacao("Selecione o mês atual ou um mês anterior.");
   }
-  if (!/^\d{44}$/.test(nota.chaveDeAcesso) || nota.itens.length === 0) {
+  if (!ehChaveDeAcessoValida(nota.chaveDeAcesso) || nota.itens.length === 0) {
     throw new ErroDeValidacao("Esta nota não tem dados válidos para registrar.");
   }
   const banco = obterBanco();

@@ -71,6 +71,14 @@ describe("validarQrCodeDaNfce", () => {
     expect(r.valid).toBe(true);
   });
 
+  it("aceita a chave com CNPJ alfanumérico (formato de julho/2026)", () => {
+    const chaveAlfanumerica = "35260712ABC34501DE35550010000012341876543210";
+    const resultado = validarQrCodeDaNfce(`https://sefaz.sp.gov.br/NFCE?p=${chaveAlfanumerica}`);
+
+    expect(resultado.valid).toBe(true);
+    if (resultado.valid) expect(resultado.data.accessKey).toBe(chaveAlfanumerica);
+  });
+
   it("rejeita o protocolo ftp", () => {
     expect(validarQrCodeDaNfce(`ftp://sefaz.sp.gov.br/NFCE?p=${CHAVE_44}`).valid).toBe(false);
   });

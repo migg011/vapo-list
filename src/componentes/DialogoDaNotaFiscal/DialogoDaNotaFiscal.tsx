@@ -14,6 +14,7 @@ import { metadadosDaChaveDeAcesso } from "@/servicos/nfce/metadadosDaChave";
 import type { ItemDoHistorico, NotaFiscalDoHistorico } from "@/tipos";
 import { formatarChaveDeAcesso } from "@/utilitarios/formatacao/chaveDeAcesso";
 import { formatarCnpj } from "@/utilitarios/formatacao/cnpj";
+import { formatarData } from "@/utilitarios/formatacao/data";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -41,6 +42,13 @@ export function DialogoDaNotaFiscal({
   );
 
   if (!nota) return null;
+
+  // O que veio do HTML da SEFAZ (loja e dia) tem prioridade; o que falta cai
+  // na chave (CNPJ, UF e mês). Tudo é opcional: nota antiga não quebra a tela.
+  const cnpj = nota.cnpj ?? metadados?.cnpj;
+  const uf = nota.uf ?? metadados?.uf;
+  const emissao = nota.dataDeEmissao ? formatarData(nota.dataDeEmissao) : metadados?.mesDeEmissao;
+  const temDadosFiscais = Boolean(nota.nomeDaLoja || cnpj || uf || emissao);
 
   async function copiarChave(): Promise<void> {
     if (!nota) return;
@@ -77,32 +85,44 @@ export function DialogoDaNotaFiscal({
         </DialogHeader>
 
         <div className="space-y-5 pt-4">
-          {metadados ? (
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+            {nota.nomeDaLoja && (
+              <div className="col-span-2 sm:col-span-3">
+                <dt className="text-xs uppercase tracking-widest text-muted-foreground">Loja</dt>
+                <dd className="font-semibold break-words">{nota.nomeDaLoja}</dd>
+              </div>
+            )}
+            {cnpj && (
               <div>
                 <dt className="text-xs uppercase tracking-widest text-muted-foreground">CNPJ</dt>
-                <dd className="font-semibold" title={metadados.cnpj}>
-                  {formatarCnpj(metadados.cnpj)}
+                <dd className="font-semibold" title={cnpj}>
+                  {formatarCnpj(cnpj)}
                 </dd>
               </div>
+            )}
+            {uf && (
               <div>
                 <dt className="text-xs uppercase tracking-widest text-muted-foreground">UF</dt>
-                <dd className="font-semibold">{metadados.uf}</dd>
+                <dd className="font-semibold">{uf}</dd>
               </div>
+            )}
+            {emissao && (
               <div>
                 <dt className="text-xs uppercase tracking-widest text-muted-foreground">Emissão</dt>
-                <dd className="font-semibold">{metadados.mesDeEmissao}</dd>
+                <dd className="font-semibold">{emissao}</dd>
               </div>
-              <div>
-                <dt className="text-xs uppercase tracking-widest text-muted-foreground">Total da nota</dt>
-                <dd className="font-semibold tabular-nums">{formatarMoeda(nota.total)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-widest text-muted-foreground">Itens</dt>
-                <dd className="font-semibold tabular-nums">{nota.quantidadeDeItens}</dd>
-              </div>
-            </dl>
-          ) : (
+            )}
+            <div>
+              <dt className="text-xs uppercase tracking-widest text-muted-foreground">Total da nota</dt>
+              <dd className="font-semibold tabular-nums">{formatarMoeda(nota.total)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-widest text-muted-foreground">Itens</dt>
+              <dd className="font-semibold tabular-nums">{nota.quantidadeDeItens}</dd>
+            </div>
+          </dl>
+
+          {!temDadosFiscais && (
             <p className="rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
               Não foi possível ler o CNPJ e a UF desta chave de acesso antiga. O total e os itens abaixo
               continuam válidos.

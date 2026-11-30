@@ -7,7 +7,12 @@ import {
   TAMANHO_DA_CHAVE_DE_ACESSO,
 } from "./constantes";
 
-const ACCESS_KEY_RE = /^\d{44}$/;
+/**
+ * Layout da chave de acesso: UF (2) + AAMM (4) + CNPJ (12 alfanuméricos + 2
+ * verificadores numéricos) + 24 dígitos. Desde julho/2026 o CNPJ pode ter
+ * letras maiúsculas, então o padrão não pode ser só `\d{44}`.
+ */
+const ACCESS_KEY_RE = /^\d{6}[A-Z0-9]{12}\d{26}$/;
 
 function extractAccessKey(pValue: string): string | null {
   const parts = pValue.split("|");
