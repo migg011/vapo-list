@@ -22,11 +22,17 @@ usando o schema que já existe em `servicos/persistencia/esquema.ts` (`CAMPOS_DA
 
 | ID | Entrega |
 |---|---|
-| US-02 | Gravar `notasFiscais[]` no registro do mês com: `chaveDeAcesso`, `storeName`, `purchaseDate` (YYYY-MM-DD), `cnpj`, `uf`, `totalValue`, `itemCount`, `listaUtilizada`, `correspondencias` |
+| US-02 | Gravar `notasFiscais[]` no registro do mês com: `chaveDeAcesso`, `nomeDaLoja`, `dataDeEmissao` (YYYY-MM-DD), `cnpj`, `uf`, `total`, `quantidadeDeItens`, `listaUtilizada`, `correspondencias` |
 | US-02b | Ler do Firestore com fallback para schema antigo (janela §14) |
 | US-02c | `atualizarMetadadosDaNfce` (já existe em `nfce/registro.ts`) passa a gravar no Firestore |
 
 **Fora de escopo:** UI da aba de metadados (E1/US-06), cache do localStorage (US-03).
+
+> **Divergência de nomes registrada (30/11/2026):** o contrato original usava
+> `storeName`/`purchaseDate`/`totalValue`/`itemCount`. A implementação usa os nomes
+> persistidos em PT-BR do schema da fase 14 — `nomeDaLoja`/`dataDeEmissao`/`total`/
+> `quantidadeDeItens` — porque `esquema.ts` já é a fonte única do schema e o adaptador
+> traduz na fronteira. Os nomes do contrato não são contrato de dados; o schema é.
 
 ---
 
@@ -37,13 +43,13 @@ Schema já definido em `servicos/persistencia/esquema.ts`:
 ```ts
 export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
   chaveDeAcesso: "chaveDeAcesso",
-  storeName: "storeName",
-  purchaseDate: "purchaseDate",      // "YYYY-MM-DD"
-  cnpj: "cnpj",                      // 14 dígitos, sem formatação
-  uf: "uf",                          // sigla: "SP", "RJ", ...
-  totalValue: "totalValue",          // number (centavos ou reais? → reais, 2 casas)
-  itemCount: "itemCount",            // number
-  listaUtilizada: "listaUtilizada",  // ItemDoHistorico[]
+  nomeDaLoja: "nomeDaLoja",             // lido do HTML da SEFAZ (opcional)
+  dataDeEmissao: "dataDeEmissao",       // "YYYY-MM-DD" (lido do HTML; opcional)
+  cnpj: "cnpj",                         // 14 posições, aceita CNPJ alfanumérico
+  uf: "uf",                             // sigla: "SP", "RJ", ...
+  total: "total",                       // number em reais, 2 casas
+  quantidadeDeItens: "quantidadeDeItens", // number
+  listaUtilizada: "listaUtilizada",     // ItemDoHistorico[]
   correspondencias: "correspondencias", // CorrespondenciasDaCompra
 };
 ```
@@ -59,9 +65,11 @@ Caminho: `salas/{salaId}/historico/{YYYY-MM}/notasFiscais` (array no documento d
    `notasFiscais` contendo a nova nota.
 2. Usar `cnpjPelaChaveDeAcesso` e `ufPelaChaveDeAcesso` (US-01) para preencher
    `cnpj` e `uf` automaticamente — **nunca** deixar o usuário digitar.
-3. `storeName` e `purchaseDate` vêm do parser da SEFAZ (`DadosDaNfce`).
-4. `totalValue` = soma dos `totalPrice` dos itens da nota (já calculado no parser).
-5. `itemCount` = `itens.length`.
+3. `nomeDaLoja` e `dataDeEmissao` vêm do parser da SEFAZ (leitura best-effort no HTML
+   por rótulo/bloco do emitente); quando o portal não os mostra, o campo é omitido e
+   a tela cai no mês derivado da chave.
+4. `total` = soma dos `totalPrice` dos itens da nota (já calculado no parser).
+5. `quantidadeDeItens` = `itens.length`.
 6. `listaUtilizada` = cópia da lista viva **no momento da leitura** (snapshot).
 7. `correspondencias` = vínculos confirmados pelo usuário nessa nota.
 8. **Escrita pelo ponto único** (`escreverNoFirestore`):
@@ -88,15 +96,22 @@ Caminho: `salas/{salaId}/historico/{YYYY-MM}/notasFiscais` (array no documento d
 
 | Arquivo | Mudança |
 |---|---|
-| `src/servicos/nfce/historicoDaNota.ts` | gravar `notasFiscais[]` no histórico do mês |
-| `src/servicos/nfce/registro.ts` | `atualizarMetadadosDaNfce` passa a chamar Firestore |
-| `src/servicos/persistencia/caminhos.ts` | confirmar caminho do histórico (já existe) |
-| `src/servicos/persistencia/traducao.ts` | garantir leitura dos dois schemas (janela §14) |
-| `firestore.rules` | validar campos de `notasFiscais[]` (aditivo) |
-| `src/servicos/persistencia/__tests__/regrasDaJanela.test.ts` | testes das rules |
-| `src/servicos/nfce/__tests__/historicoDaNota.test.ts` | **novo** — testes de gravação/leitura |
+| `src/servicos/nfce/historicoDaNota.ts` | gravar `notasFiscais[]` no histórico do mês (com CNPJ/UF da chave) |
+| `src/servicos/nfce/metadadosDoHtml.ts` | **novo** — lê loja e data de emissão do HTML da SEFAZ |
+| `src/servicos/nfce/tipos.ts` · `analisarHtmlDaNfce.ts` · `consultaDaNfce.ts` | propagar `nomeDaLoja`/`dataDeEmissao` no resultado |
+| `src/servicos/nfce/comprasPreservadas.ts` | carregar os metadados na `NotaPendente` |
+| `src/servicos/nfce/chaveDeAcesso.ts` · `registro.ts` | mês da chave em fonte única (`AAAA-MM`) e chave alfanumérica |
+| `src/servicos/nfce/validarNfce.ts` | `ACCESS_KEY_RE` aceita CNPJ alfanumérico |
+| `src/servicos/persistencia/esquema.ts` | campos novos em `CAMPOS_DA_NOTA_FISCAL` |
+| `src/servicos/persistencia/comprasPreservadas.ts` | valida a chave pelo layout único |
+| `src/componentes/DialogoDaNotaFiscal` · `ModalDeDetalheDoMes` | exibir loja/data/CNPJ/UF |
+| `src/servicos/nfce/__tests__/historicoDaNota.test.ts` | testes de gravação/leitura |
 
-**Não tocar:** UI, hooks de conferência, `localStorage` (US-03).
+**Não tocar:** UI da aba de metadados (E1), hooks de conferência, `localStorage` (US-03).
+
+> **Rules não mudaram:** as regras atuais de `historico/{recordId}` aceitam create/update
+> livre, então os campos novos passam sem alteração. Validação aditiva de `notasFiscais[]`
+> nas rules fica registrada como dívida (evita deploy desnecessário, §8.4).
 
 ---
 
@@ -107,10 +122,11 @@ Caminho: `salas/{salaId}/historico/{YYYY-MM}/notasFiscais` (array no documento d
 2. Registrar a **mesma** `chaveDeAcesso` duas vezes → **uma** entrada no array
    (idempotência).
 3. `cnpj` e `uf` conferem com o derivado da chave (US-01).
-4. `storeName`, `purchaseDate`, `totalValue`, `itemCount` vêm do parser.
+4. `nomeDaLoja`, `dataDeEmissao`, `total`, `quantidadeDeItens` vêm do parser.
 5. Ler o mês no Firestore → dados vêm no schema novo (campos em PT-BR).
 6. Ler mês antigo (schema anterior à migração) → adaptador traduz e devolve igual.
-6. Falha simulada na gravação → conferência continua, degradação registrada.
+7. Falha simulada na gravação → conferência continua, degradação registrada.
+8. Nota cujo HTML não traz loja/data → campos omitidos, sem valor inventado.
 
 ---
 
@@ -121,7 +137,7 @@ npm run test
 npm run lint
 npx tsc -p tsconfig.app.json --noEmit
 npm run build
-npm run validar:regras      # obrigatório: toca firestore.rules
+# npm run validar:regras — só se `firestore.rules` for tocado (nesta entrega, não foi)
 ```
 
 Verde nos cinco. Commit: `feat(nfce): grava metadados da nota no historico`. PR para `dev`.

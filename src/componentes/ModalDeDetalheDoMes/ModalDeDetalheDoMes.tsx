@@ -181,7 +181,8 @@ function MonthDetailModalComponent({
                     <li key={nota.chaveDeAcesso} className="space-y-1 py-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span>
-                          NFC-e final {nota.chaveDeAcesso.slice(-6)} · {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? "item" : "itens"} · {formatarMoeda(nota.total)}
+                          {nota.nomeDaLoja ? `${nota.nomeDaLoja} · ` : `NFC-e final ${nota.chaveDeAcesso.slice(-6)} · `}
+                          {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? "item" : "itens"} · {formatarMoeda(nota.total)}
                         </span>
                         <button
                           type="button"

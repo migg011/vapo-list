@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { UF_POR_CODIGO_IBGE } from "@/constantes/uf";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
 import {
+  chaveDoMesDeEmissaoPelaChaveDeAcesso,
   cnpjPelaChaveDeAcesso,
   ehChaveDeAcessoValida,
   mesDeEmissaoPelaChaveDeAcesso,
@@ -121,6 +122,28 @@ describe("mesDeEmissaoPelaChaveDeAcesso", () => {
     expect(() => mesDeEmissaoPelaChaveDeAcesso(chaveComMesInvalido)).toThrow(
       /mês de emissão inexistente/,
     );
+  });
+});
+
+describe("chaveDoMesDeEmissaoPelaChaveDeAcesso", () => {
+  it("devolve a chave do mês no formato AAAA-MM", () => {
+    expect(chaveDoMesDeEmissaoPelaChaveDeAcesso(CHAVE_DO_CONTRATO)).toBe("2024-01");
+    expect(chaveDoMesDeEmissaoPelaChaveDeAcesso(CHAVE_PAULISTA_REAL)).toBe("2020-06");
+  });
+
+  it("aceita a chave com CNPJ alfanumérico", () => {
+    expect(chaveDoMesDeEmissaoPelaChaveDeAcesso(CHAVE_COM_CNPJ_ALFANUMERICO)).toBe("2026-07");
+  });
+
+  it("recusa chave fora do layout e ano implausível", () => {
+    expect(chaveDoMesDeEmissaoPelaChaveDeAcesso("chave-antiga-sem-layout")).toBeNull();
+    // Ano 2005 é anterior ao layout de 44 posições da NF-e.
+    const chaveDe2005 = substituirCaractere(
+      substituirCaractere(CHAVE_DO_CONTRATO, 2, "0"),
+      3,
+      "5",
+    );
+    expect(chaveDoMesDeEmissaoPelaChaveDeAcesso(chaveDe2005)).toBeNull();
   });
 });
 

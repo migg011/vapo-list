@@ -16,6 +16,7 @@ import type {
   SituacaoDeDuplicataDaNfce,
   ResultadoDoRegistroDaNfce,
 } from "./tiposDoRegistro";
+import { chaveDoMesDeEmissaoPelaChaveDeAcesso } from "./chaveDeAcesso";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import { armazenamento } from "@/utilitarios/armazenamento";
 
@@ -207,17 +208,12 @@ export function atualizarMetadadosDaNfce(
 }
 
 /**
- * Data de EMISSÃO derivada da chave de acesso: os dígitos 3–4 são o ano e os
- * 5–6 o mês (o layout padrão da NF-e grava AA/MM logo após o código da UF).
- * A precisão honesta é o mês — o dia não é derivável da chave.
+ * Data de EMISSÃO derivada da chave de acesso, no formato `AAAA-MM` (a
+ * precisão honesta é o mês — o dia não é derivável). Delega ao layout único
+ * da chave, que já aceita o CNPJ alfanumérico.
  */
 export function dataDeEmissaoPelaChaveDeAcesso(accessKey: string): string | null {
-  if (!/^\d{44}$/.test(accessKey)) return null;
-  const ano = Number(accessKey.slice(2, 4));
-  const mes = Number(accessKey.slice(4, 6));
-  // Ano plausível: a NF-e com layout de 44 dígitos começou a circular em 2006.
-  if (ano < 6 || mes < 1 || mes > 12) return null;
-  return `20${String(ano).padStart(2, "0")}-${String(mes).padStart(2, "0")}`;
+  return chaveDoMesDeEmissaoPelaChaveDeAcesso(accessKey);
 }
 
 /**

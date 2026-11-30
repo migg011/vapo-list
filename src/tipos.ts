@@ -115,6 +115,14 @@ export interface NotaFiscalDoHistorico {
   chaveDeAcesso: string;
   quantidadeDeItens: number;
   total: number;
+  /** Nome do emitente lido do HTML da SEFAZ (quando o portal o mostra). */
+  nomeDaLoja?: string;
+  /** Data de emissão no formato `AAAA-MM-DD` lida do HTML da SEFAZ. */
+  dataDeEmissao?: string;
+  /** CNPJ derivado da chave (14 posições, aceita o CNPJ alfanumérico). */
+  cnpj?: string;
+  /** Sigla da UF derivada do código IBGE que abre a chave. */
+  uf?: string;
   listaUtilizada?: ItemDoHistorico[];
   correspondencias?: CorrespondenciasDaCompra;
 }

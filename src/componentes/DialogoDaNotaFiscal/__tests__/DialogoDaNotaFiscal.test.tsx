@@ -36,6 +36,10 @@ const NOTA: NotaFiscalDoHistorico = {
   chaveDeAcesso: CHAVE_PAULISTA,
   quantidadeDeItens: 2,
   total: 30.5,
+  nomeDaLoja: "MERCADO CENTRAL EIRELI",
+  dataDeEmissao: "2020-06-02",
+  cnpj: "27089397000106",
+  uf: "SP",
 };
 
 function renderizar(nota: NotaFiscalDoHistorico, itensDaNota: ItemDoHistorico[] = ITENS) {
@@ -65,12 +69,24 @@ describe("DialogoDaNotaFiscal", () => {
 
     expect(screen.getByText("27.089.397/0001-06")).toHaveAttribute("title", "27089397000106");
     expect(screen.getByText("SP")).toBeInTheDocument();
-    expect(screen.getByText("06/2020")).toBeInTheDocument();
+    expect(screen.getByText("02/06/2020")).toBeInTheDocument();
+    expect(screen.getByText("MERCADO CENTRAL EIRELI")).toBeInTheDocument();
     expect(screen.getByText("R$ 30,50")).toBeInTheDocument();
     expect(screen.getByText("Itens da nota · 2")).toBeInTheDocument();
     expect(screen.getByText("Leite integral 1 l")).toBeInTheDocument();
     expect(screen.getByText("Café torrado 500 g")).toBeInTheDocument();
     expect(screen.getByText("R$ 12,50")).toBeInTheDocument();
+  });
+
+  it("cai para o mês da chave quando a nota antiga não guardou o dia", () => {
+    renderizar({
+      chaveDeAcesso: CHAVE_PAULISTA,
+      quantidadeDeItens: 1,
+      total: 12.5,
+    });
+
+    expect(screen.getByText("06/2020")).toBeInTheDocument();
+    expect(screen.queryByText("MERCADO CENTRAL EIRELI")).not.toBeInTheDocument();
   });
 
   it("abre o portal da SEFAZ com a chave da nota", () => {
