@@ -167,6 +167,17 @@ fonte única (`AAAA-MM`). A chave com CNPJ alfanumérico (julho/2026) é aceita 
 do QR Code e pelas gravações. `firestore.rules` não mudou; a validação aditiva de
 `notasFiscais[]` nas rules fica como dívida registrada em `AGENTS.md` §11.
 
+**Sprint `sprint/06-expansoes-revisadas` — expansões revisadas no piloto.** O dicionário
+de abreviações (`src/servicos/nfce/expandirAbreviacaoFiscal.ts`) ganhou quatro expansões
+revisadas em cupons reais — `Beb Refrig`, `Tradic`, `Cong` e `Instant` — com âncora de
+posição (início/fim/qualquer) para não expandir dentro de palavra já completa
+(`Instantâneo`, `Congelada`). O piloto LoRA foi encerrado: nos 22 pares reservados a trava
+determinística acerta 21/22 sem nenhum aceite indevido, enquanto o Qwen original aceita
+tudo e o LoRA troca marca/variante/medida. Por isso **o modelo não entra no runtime**; o
+que entra é o resultado revisado dele. O fallback é estrutural: sem exatamente uma regra
+revisada aplicável, o nome original é mantido. Detalhes e números em
+`piloto-lora-local/README.md` (untracked).
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
