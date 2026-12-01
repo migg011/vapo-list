@@ -4,7 +4,9 @@ import FormularioDeAdicao from '@/componentes/FormularioDeAdicao/FormularioDeAdi
 import CategorySection from '@/componentes/SecaoDeCategorias/SecaoDeCategorias';
 import EstadoVazio from '@/componentes/EstadoVazio/EstadoVazio';
 import { PainelInicial } from '@/componentes/PainelInicial/PainelInicial';
+import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 import type { ResultadoDaListaDeCompras, ManipuladoresDoItem, SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
+import type { EstimativaDaLista } from '@/servicos/analises/estimativaDaLista';
 import type { ResultadoDaAdicao, Item, Categoria } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
@@ -32,6 +34,7 @@ interface PropsDaAplicacaoDeComprasLista {
   onShowRecurring?: () => void;
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
+  estimativa?: EstimativaDaLista;
 }
 
 export function AplicacaoDeComprasLista({
@@ -52,6 +55,7 @@ export function AplicacaoDeComprasLista({
   onShowRecurring,
   nfcTotalValue,
   reconcileVersion,
+  estimativa,
 }: PropsDaAplicacaoDeComprasLista) {
   return (
     <div>
@@ -72,6 +76,8 @@ export function AplicacaoDeComprasLista({
         nfcTotalValue={nfcTotalValue}
         reconcileVersion={reconcileVersion}
       />
+
+      {estimativa && <TotalEstimadoLista estimativa={estimativa} />}
 
       <div className="px-4 mt-3">
         <FormularioDeAdicao

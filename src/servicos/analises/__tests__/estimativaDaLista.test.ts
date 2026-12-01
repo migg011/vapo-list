@@ -1,0 +1,228 @@
+import { describe, expect, it } from "vitest";
+import type { Item } from "@/tipos";
+import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
+import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
+import type { EstatisticaDePreco } from "../estatisticaDePreco";
+import {
+  degradacaoPorContagem,
+  montarEstimativaDaLista,
+  resolverProdutoChave,
+} from "../estimativaDaLista";
+
+function item(id: string, name: string, overrides: Partial<Item> = {}): Item {
+  return {
+    id,
+    name,
+    categoryId: "mercearia",
+    qty: 1,
+    status: "pending",
+    createdAt: 1,
+    ...overrides,
+  };
+}
+
+function estatistica(mediana: number, contagem = 3): EstatisticaDePreco {
+  return {
+    mediana,
+    faixa: { min: mediana, max: mediana },
+    contagem,
+    dataMaisRecente: "2026-06-10",
+    escopoUsado: "todasLojas",
+  };
+}
+
+describe("degradacaoPorContagem", () => {
+  it("classifica 0, 1 e 2+ observações", () => {
+    expect(degradacaoPorContagem(0)).toBe("nenhuma");
+    expect(degradacaoPorContagem(1)).toBe("ultimaVez");
+    expect(degradacaoPorContagem(2)).toBe("mediana");
+    expect(degradacaoPorContagem(9)).toBe("mediana");
+  });
+});
+
+describe("resolverProdutoChave", () => {
+  it("usa o fingerprint do próprio nome sem apelido", () => {
+    expect(resolverProdutoChave("Arroz", {})).toBe(
+      gerarFingerprintComoTexto("Arroz"),
+    );
+  });
+
+  it("usa o rótulo fiscal quando a casa aprendeu o apelido", () => {
+    const fingerprintPlanejado = gerarFingerprintComoTexto("Arroz");
+    const apelidos: MapaDeApelidos = {
+      "arroz-tipo-1": {
+        chaveFiscal: "arroz-tipo-1",
+        rotuloFiscal: "ARROZ TIPO 1 5KG",
+        nomePlanejado: "Arroz",
+        fingerprintPlanejado,
+        confirmadoEm: 1,
+        origem: "manual",
+      },
+    };
+
+    expect(resolverProdutoChave("Arroz", apelidos)).toBe(
+      gerarFingerprintComoTexto("ARROZ TIPO 1 5KG"),
+    );
+    expect(resolverProdutoChave("Feijão", apelidos)).toBe(
+      gerarFingerprintComoTexto("Feijão"),
+    );
+  });
+});
+
+describe("montarEstimativaDaLista", () => {
+  it("soma qty × mediana só dos itens com base", () => {
+    const arroz = item("1", "Arroz", { qty: 2 });
+    const feijao = item("2", "Feijão", { qty: 1 });
+    const cafe = item("3", "Café");
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+      [gerarFingerprintComoTexto("Feijão"), estatistica(20)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [arroz, feijao, cafe],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.totalEstimado).toBe(40);
+    expect(estimativa.itensComEstimativa).toBe(2);
+    expect(estimativa.itensSemEstimativa).toBe(1);
+    expect(estimativa.itens.map((estimado) => estimado.itemId)).toEqual(["1", "2"]);
+  });
+
+  it("ignora itens comprados e pausados na conta", () => {
+    const pendente = item("1", "Arroz", { qty: 1 });
+    const comprado = item("2", "Arroz", { status: "bought", qty: 5 });
+    const pausado = item("3", "Arroz", { status: "skip", qty: 5 });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [pendente, comprado, pausado],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.totalEstimado).toBe(10);
+    expect(estimativa.itensComEstimativa).toBe(1);
+    expect(estimativa.itensSemEstimativa).toBe(0);
+  });
+
+  it("não assume preço zero para item sem base", () => {
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Café")],
+      apelidos: {},
+      estatisticas: new Map(),
+    });
+
+    expect(estimativa.totalEstimado).toBe(0);
+    expect(estimativa.itensComEstimativa).toBe(0);
+    expect(estimativa.itensSemEstimativa).toBe(1);
+    expect(estimativa.degradacao).toBe("nenhuma");
+    expect(estimativa.itens).toEqual([]);
+  });
+
+  it("marca 'ultimaVez' quando o único item tem uma observação", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10, 1)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz")],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.degradacao).toBe("ultimaVez");
+  });
+
+  it("marca 'mediana' com 2+ itens estimados", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10, 1)],
+      [gerarFingerprintComoTexto("Feijão"), estatistica(20, 1)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz"), item("2", "Feijão")],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.degradacao).toBe("mediana");
+  });
+
+  it("carrega a degradação por item pela contagem", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10, 1)],
+      [gerarFingerprintComoTexto("Feijão"), estatistica(20, 4)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz"), item("2", "Feijão")],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.itens.map((estimado) => estimado.degradacao)).toEqual([
+      "ultimaVez",
+      "mediana",
+    ]);
+  });
+
+  it("arredonda o total em 2 casas", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(3.33, 3)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz", { qty: 3 })],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.totalEstimado).toBe(9.99);
+  });
+
+  it("usa o apelido aprendido para achar a base de preço", () => {
+    const fingerprintPlanejado = gerarFingerprintComoTexto("Arroz");
+    const apelidos: MapaDeApelidos = {
+      "arroz-tipo-1": {
+        chaveFiscal: "arroz-tipo-1",
+        rotuloFiscal: "ARROZ TIPO 1 5KG",
+        nomePlanejado: "Arroz",
+        fingerprintPlanejado,
+        confirmadoEm: 1,
+        origem: "manual",
+      },
+    };
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("ARROZ TIPO 1 5KG"), estatistica(25)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz")],
+      apelidos,
+      estatisticas,
+    });
+
+    expect(estimativa.totalEstimado).toBe(25);
+    expect(estimativa.itens[0].produtoChave).toBe(
+      gerarFingerprintComoTexto("ARROZ TIPO 1 5KG"),
+    );
+  });
+
+  it("não altera os campos financeiros do item", () => {
+    const arroz = item("1", "Arroz", { qty: 2, price: 7, totalPrice: 14 });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+    ]);
+
+    montarEstimativaDaLista({ itens: [arroz], apelidos: {}, estatisticas });
+
+    expect(arroz.price).toBe(7);
+    expect(arroz.totalPrice).toBe(14);
+    expect(arroz.price).not.toBe(10);
+  });
+});
