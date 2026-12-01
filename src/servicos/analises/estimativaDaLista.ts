@@ -10,6 +10,13 @@ import type {
 
 export type DegradacaoDaEstimativa = "nenhuma" | "ultimaVez" | "mediana";
 
+/**
+ * Estimativa da lista — ESTADO DERIVADO, NUNCA PERSISTIDO.
+ *
+ * Tudo aqui nasce do histórico e morre na UI; nenhum campo atravessa o ponto
+ * único de escrita. A autoridade financeira continua exclusiva do usuário.
+ */
+
 export interface EstimativaDoItem {
   itemId: string;
   produtoChave: string;
