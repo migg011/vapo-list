@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { gerarIdDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
+import type { RegistroDoHistorico } from "@/tipos";
+import { extrairObservacoesDePreco, volumeDoNomeDoProduto } from "../observacoesDePreco";
+
+const CHAVE = `35${"1".repeat(42)}`;
+
+function registro(parcial: Partial<RegistroDoHistorico> = {}): RegistroDoHistorico {
+  return {
+    id: "2026-06",
+    monthName: "junho de 2026",
+    finalizedAt: 1,
+    totalSpent: 0,
+    totalProjected: 0,
+    itemsCount: 0,
+    items: [],
+    categoryTotals: {},
+    ...parcial,
+  };
+}
+
+describe("volumeDoNomeDoProduto", () => {
+  it("extrai quilos, gramas, litros e mililitros do nome", () => {
+    expect(volumeDoNomeDoProduto("ARROZ TIPO 1 5KG")).toEqual({ valor: 5, unidade: "kg" });
+    expect(volumeDoNomeDoProduto("CAFE 500G")).toEqual({ valor: 500, unidade: "g" });
+    expect(volumeDoNomeDoProduto("LEITE 1L")).toEqual({ valor: 1, unidade: "l" });
+    expect(volumeDoNomeDoProduto("DETERGENTE 500ML")).toEqual({ valor: 500, unidade: "ml" });
+  });
+
+  it("devolve undefined quando o nome não tem volume", () => {
+    expect(volumeDoNomeDoProduto("SABONETE")).toBeUndefined();
+  });
+});
+
+describe("extrairObservacoesDePreco", () => {
+  it("liga o item da nota à loja, data e CNPJ do registro", () => {
+    const item = {
+      id: gerarIdDeItemDaNfce(CHAVE, 0),
+      name: "ARROZ TIPO 1 5KG",
+      categoryId: "mercearia",
+      qty: 1,
+      status: "bought" as const,
+      price: 22,
+      totalPrice: 22,
+    };
+    const observacoes = extrairObservacoesDePreco([
+      registro({
+        items: [item],
+        notasFiscais: [{
+          chaveDeAcesso: CHAVE,
+          quantidadeDeItens: 1,
+          total: 22,
+          nomeDaLoja: "Mercado A",
+          dataDeEmissao: "2026-06-10",
+          cnpj: "11111111111111",
+        }],
+      }),
+    ]);
+
+    expect(observacoes).toHaveLength(1);
+    expect(observacoes[0]).toMatchObject({
+      nomeProduto: "ARROZ TIPO 1 5KG",
+      categoriaId: "mercearia",
+      valorUnitario: 22,
+      data: "2026-06-10",
+      cnpj: "11111111111111",
+      storeName: "Mercado A",
+      volume: { valor: 5, unidade: "kg" },
+    });
+    expect(observacoes[0].produtoChave).toContain("5kg");
+  });
+
+  it("ignora itens sem nota, sem preço ou negativos", () => {
+    const semNota = {
+      id: "item-avulso",
+      name: "Arroz",
+      categoryId: "mercearia",
+      qty: 1,
+      status: "bought" as const,
+      price: 10,
+    };
+    const semPreco = {
+      ...semNota,
+      id: gerarIdDeItemDaNfce(CHAVE, 1),
+      price: undefined,
+    };
+    const precoInvalido = {
+      ...semNota,
+      id: gerarIdDeItemDaNfce(CHAVE, 2),
+      price: -3,
+    };
+
+    const observacoes = extrairObservacoesDePreco([
+      registro({
+        items: [semNota, semPreco, precoInvalido],
+        notasFiscais: [{ chaveDeAcesso: CHAVE, quantidadeDeItens: 3, total: 0 }],
+      }),
+    ]);
+
+    expect(observacoes).toEqual([]);
+  });
+
+  it("usa o primeiro dia do mês quando a nota não tem data de emissão", () => {
+    const observacoes = extrairObservacoesDePreco([
+      registro({
+        items: [{
+          id: gerarIdDeItemDaNfce(CHAVE, 0),
+          name: "Feijao",
+          categoryId: "mercearia",
+          qty: 1,
+          status: "bought",
+          price: 8,
+        }],
+        notasFiscais: [{ chaveDeAcesso: CHAVE, quantidadeDeItens: 1, total: 8 }],
+      }),
+    ]);
+
+    expect(observacoes[0].data).toBe("2026-06-01");
+  });
+});
