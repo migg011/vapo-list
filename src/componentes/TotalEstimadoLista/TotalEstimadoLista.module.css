@@ -25,3 +25,7 @@
   font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
+
+.rotuloLinha {
+  margin: 0.25rem 0 0;
+}

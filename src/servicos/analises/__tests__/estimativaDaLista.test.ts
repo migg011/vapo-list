@@ -7,6 +7,8 @@ import {
   degradacaoPorContagem,
   montarEstimativaDaLista,
   resolverProdutoChave,
+  resumirRotuloDaEstimativa,
+  type EstimativaDaLista,
 } from "../estimativaDaLista";
 
 function item(id: string, name: string, overrides: Partial<Item> = {}): Item {
@@ -69,8 +71,7 @@ describe("resolverProdutoChave", () => {
   });
 });
 
-describe("montarEstimativaDaLista", () => {
-  it("soma qty × mediana só dos itens com base", () => {
+describe("montarEstimativaDaLista", () => {  it("soma qty × mediana só dos itens com base", () => {
     const arroz = item("1", "Arroz", { qty: 2 });
     const feijao = item("2", "Feijão", { qty: 1 });
     const cafe = item("3", "Café");
@@ -226,3 +227,57 @@ describe("montarEstimativaDaLista", () => {
     expect(arroz.price).not.toBe(10);
   });
 });
+
+describe("resumirRotuloDaEstimativa", () => {
+  function estimativaCom(
+    itens: EstimativaDaLista["itens"],
+  ): EstimativaDaLista {
+    return {
+      totalEstimado: 0,
+      itensComEstimativa: itens.length,
+      itensSemEstimativa: 0,
+      degradacao: "mediana",
+      itens,
+    };
+  }
+
+  it("devolve null sem itens estimados", () => {
+    expect(resumirRotuloDaEstimativa(estimativaCom([]))).toBeNull();
+  });
+
+  it("soma as contagens e adota a data mais recente", () => {
+    const resumo = resumirRotuloDaEstimativa(
+      estimativaCom([
+        {
+          itemId: "1",
+          produtoChave: "a",
+          nomeProduto: "Arroz",
+          categoriaId: "mercearia",
+          qtyPlanejada: 1,
+          contagem: 2,
+          escopoUsado: "todasLojas",
+          dataMaisRecente: "2026-06-10",
+          degradacao: "mediana",
+        },
+        {
+          itemId: "2",
+          produtoChave: "b",
+          nomeProduto: "Feijão",
+          categoriaId: "mercearia",
+          qtyPlanejada: 1,
+          contagem: 3,
+          escopoUsado: "mesmaLoja",
+          dataMaisRecente: "2026-07-01",
+          degradacao: "mediana",
+        },
+      ]),
+    );
+
+    expect(resumo).toEqual({
+      contagem: 5,
+      escopoUsado: "mesmaLoja",
+      dataMaisRecente: "2026-07-01",
+    });
+  });
+});
+

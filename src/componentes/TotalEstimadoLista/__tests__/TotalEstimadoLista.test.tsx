@@ -1,7 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TotalEstimadoLista } from "../TotalEstimadoLista";
-import type { EstimativaDaLista } from "@/servicos/analises/estimativaDaLista";
+import type {
+  EstimativaDaLista,
+  EstimativaDoItem,
+} from "@/servicos/analises/estimativaDaLista";
+
+function itemEstimado(overrides: Partial<EstimativaDoItem> = {}): EstimativaDoItem {
+  return {
+    itemId: "1",
+    produtoChave: "produto",
+    nomeProduto: "Arroz",
+    categoriaId: "mercearia",
+    qtyPlanejada: 1,
+    precoMediano: 20,
+    faixa: { min: 20, max: 20 },
+    contagem: 2,
+    escopoUsado: "todasLojas",
+    dataMaisRecente: "2026-06-10",
+    degradacao: "mediana",
+    ...overrides,
+  };
+}
 
 function estimativa(overrides: Partial<EstimativaDaLista> = {}): EstimativaDaLista {
   return {
@@ -9,7 +29,7 @@ function estimativa(overrides: Partial<EstimativaDaLista> = {}): EstimativaDaLis
     itensComEstimativa: 2,
     itensSemEstimativa: 1,
     degradacao: "mediana",
-    itens: [],
+    itens: [itemEstimado({ itemId: "1" }), itemEstimado({ itemId: "2" })],
     ...overrides,
   };
 }
@@ -26,11 +46,25 @@ describe("TotalEstimadoLista", () => {
   it("usa singular quando há um item com base", () => {
     render(
       <TotalEstimadoLista
-        estimativa={estimativa({ itensComEstimativa: 1, itensSemEstimativa: 0 })}
+        estimativa={estimativa({
+          itensComEstimativa: 1,
+          itensSemEstimativa: 0,
+          itens: [itemEstimado({ itemId: "1" })],
+        })}
       />,
     );
 
     expect(screen.getByText(/1 item com base/)).toBeTruthy();
+  });
+
+  it("inclui o rótulo de honestidade com a contagem total", () => {
+    render(<TotalEstimadoLista estimativa={estimativa()} />);
+
+    expect(
+      screen.getByText(
+        "Mediana de 4 compras em lojas visitadas (última em 10/06/2026)",
+      ),
+    ).toBeTruthy();
   });
 
   it("não renderiza nada sem item com base", () => {
@@ -41,6 +75,7 @@ describe("TotalEstimadoLista", () => {
           itensComEstimativa: 0,
           itensSemEstimativa: 3,
           degradacao: "nenhuma",
+          itens: [],
         })}
       />,
     );

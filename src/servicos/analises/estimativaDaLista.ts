@@ -32,6 +32,12 @@ export interface EstimativaDaLista {
   itens: EstimativaDoItem[];
 }
 
+export interface RotuloDaEstimativa {
+  contagem: number;
+  escopoUsado: EscopoDePreco;
+  dataMaisRecente: string;
+}
+
 export interface OpcoesDaMontagemDaEstimativa {
   itens: readonly Item[];
   apelidos: MapaDeApelidos;
@@ -130,4 +136,32 @@ export function montarEstimativaDaLista({
     degradacao: degradacaoGlobal(estimados.length, contagemTotal),
     itens: estimados,
   };
+}
+
+/**
+ * Resume o rótulo de honestidade do total (US-20).
+ *
+ * O total soma itens de escopos e datas diferentes; o rótulo mostra a contagem
+ * total de observações e adota a data (e o escopo) da observação mais recente,
+ * que é a mais representativa para quem vai sair de casa.
+ */
+export function resumirRotuloDaEstimativa(
+  estimativa: EstimativaDaLista,
+): RotuloDaEstimativa | null {
+  if (estimativa.itens.length === 0) return null;
+
+  let contagem = 0;
+  let escopoUsado: EscopoDePreco = "todasLojas";
+  let dataMaisRecente = "";
+
+  for (const item of estimativa.itens) {
+    contagem += item.contagem ?? 0;
+    if (item.dataMaisRecente && item.dataMaisRecente > dataMaisRecente) {
+      dataMaisRecente = item.dataMaisRecente;
+      escopoUsado = item.escopoUsado ?? "todasLojas";
+    }
+  }
+
+  if (!dataMaisRecente) return null;
+  return { contagem, escopoUsado, dataMaisRecente };
 }
