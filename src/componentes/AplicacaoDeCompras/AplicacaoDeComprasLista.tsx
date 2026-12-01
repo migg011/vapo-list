@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Skeleton } from '@/componentes/ui/skeleton';
 import Cabecalho from '@/componentes/Cabecalho/Cabecalho';
 import FormularioDeAdicao from '@/componentes/FormularioDeAdicao/FormularioDeAdicao';
@@ -6,7 +7,7 @@ import EstadoVazio from '@/componentes/EstadoVazio/EstadoVazio';
 import { PainelInicial } from '@/componentes/PainelInicial/PainelInicial';
 import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 import type { ResultadoDaListaDeCompras, ManipuladoresDoItem, SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
-import type { EstimativaDaLista } from '@/servicos/analises/estimativaDaLista';
+import type { EstimativaDaLista, EstimativaDoItem } from '@/servicos/analises/estimativaDaLista';
 import type { ResultadoDaAdicao, Item, Categoria } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
@@ -57,6 +58,12 @@ export function AplicacaoDeComprasLista({
   reconcileVersion,
   estimativa,
 }: PropsDaAplicacaoDeComprasLista) {
+  const estimativasPorItem = useMemo(() => {
+    const mapa = new Map<string, EstimativaDoItem>();
+    for (const item of estimativa?.itens ?? []) mapa.set(item.itemId, item);
+    return mapa;
+  }, [estimativa]);
+
   return (
     <div>
       <Cabecalho
@@ -111,6 +118,7 @@ export function AplicacaoDeComprasLista({
                   categories={list.categorias}
                   handlers={itemHandlers}
                   idDestacado={list.idDestacado}
+                  estimativas={estimativasPorItem}
                 />
               ))
             )}

@@ -7,6 +7,7 @@ import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
 import { PRECO_MAXIMO } from '@/utilitarios/validacao/nomeDoItem';
 import { compararCategorias, type PropsDaLinhaDeItem } from '@/servicos/analises/comparacaoDeCategorias';
+import { EstimativaItem } from '@/componentes/ui/EstimativaItem';
 
 
 interface PropsDaLinhaDeItemComRef extends PropsDaLinhaDeItem {
@@ -24,6 +25,7 @@ function ComponenteLinhaDeItem({
   onChangeCategory,
   onUpdatePrice,
   onUpdateName,
+  estimativaItem,
   forwardedRef,
 }: PropsDaLinhaDeItemComRef) {
   const isBought = item.status === STATUS_DO_ITEM.COMPRADO;
@@ -215,6 +217,8 @@ function ComponenteLinhaDeItem({
               aria-label={`Preço unitário de ${item.name}`}
             />
           </label>
+
+          <EstimativaItem estimativa={estimativaItem ?? null} />
 
           <div className={styles.actions}>
             <button

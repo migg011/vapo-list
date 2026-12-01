@@ -6,12 +6,14 @@ import {
   descreverLoteDaCategoria,
 } from '@/servicos/analises/loteDaCategoria';
 import type { Item, Categoria } from '@/tipos';
+import type { EstimativaDoItem } from '@/servicos/analises/estimativaDaLista';
 
 interface PropsDaSecaoDeCategorias {
   category: Categoria;
   items: Item[];
   categories: Categoria[];
   idDestacado: string | null;
+  estimativas?: ReadonlyMap<string, EstimativaDoItem>;
   handlers: {
     onToggleBought: (id: string) => void;
     onToggleSkip: (id: string) => void;
@@ -31,6 +33,7 @@ const CategorySectionComponent = ({
   categories,
   handlers,
   idDestacado,
+  estimativas,
 }: PropsDaSecaoDeCategorias) => {
 
   const stableCategories = useMemo(
@@ -73,6 +76,7 @@ const CategorySectionComponent = ({
             item={it}
             categories={stableCategories}
             highlighted={it.id === idDestacado}
+            estimativaItem={estimativas?.get(it.id)}
             {...handlers}
           />
         ))}
@@ -101,6 +105,7 @@ const categoriesEqual = (
       next.idDestacado !== null && next.items.some((item) => item.id === next.idDestacado);
     if (continhaAntes || contemDepois) return false;
   }
+  if (prev.estimativas !== next.estimativas) return false;
   return prev.handlers === next.handlers;
 };
 
