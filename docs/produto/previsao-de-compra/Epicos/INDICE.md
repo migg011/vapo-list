@@ -13,7 +13,8 @@
 | 3 | US-03 | `E0/Sprint_3_US-03_LocalStorageCache.md` |
 | 4 | US-04 | `E0/Sprint_4_US-04_NotaNaoEscreveListaViva.md` |
 
-> **Status:** Todas ⬜ Pendente. E0 deve ser concluído **antes** de E1 e E3.
+> **Status:** Sprints 1 (US-01) e 2 (US-02) ✅ entregues. Faltam 3 (US-03) e 4 (US-04).
+> E0 deve ser concluído **antes** de E1 e E3.
 
 ---
 
@@ -86,7 +87,7 @@
 ## Ordem sugerida de execução
 
 ```
-E0 (4 sprints) ──▶ E1 (5 sprints) ──▶ E5 (3 sprints)
+E0 (2 sprints) ──▶ E1 (5 sprints) ──▶ E5 (3 sprints)
       │
       └──▶ E3 (5 sprints) ──▶ E4 (5 sprints)
 ```
@@ -96,4 +97,4 @@ E0 (4 sprints) ──▶ E1 (5 sprints) ──▶ E5 (3 sprints)
 - **E3** desbloqueia **E4**.
 - **E2** já concluído (independente de E0).
 
-Total: **22 sprints** restantes (4 + 5 + 5 + 5 + 3).
+Total: **20 sprints** restantes (2 + 5 + 5 + 5 + 3).
