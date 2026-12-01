@@ -50,4 +50,21 @@ describe("EstimativaItem", () => {
     expect(container.querySelector("input")).toBeNull();
     expect(container.querySelector("[onchange]")).toBeNull();
   });
+
+  it("mostra o badge de mediana com a contagem de compras", () => {
+    render(<EstimativaItem estimativa={estimativa({ contagem: 5 })} />);
+
+    expect(screen.getByText("mediana de 5 compras")).toBeTruthy();
+  });
+
+  it("mostra 'como da última vez' quando há uma só observação", () => {
+    render(
+      <EstimativaItem
+        estimativa={estimativa({ contagem: 1, degradacao: "ultimaVez" })}
+      />,
+    );
+
+    expect(screen.getByText("como da última vez")).toBeTruthy();
+    expect(screen.queryByText(/mediana de .* compras/)).toBeNull();
+  });
 });

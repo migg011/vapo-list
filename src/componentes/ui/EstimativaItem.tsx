@@ -27,6 +27,14 @@ export function EstimativaItem({ estimativa }: PropsDaEstimativaItem) {
         escopoUsado={estimativa.escopoUsado ?? "todasLojas"}
         dataMaisRecente={estimativa.dataMaisRecente ?? ""}
       />
+      {estimativa.degradacao === "ultimaVez" && (
+        <span className={estilos.badge}>como da última vez</span>
+      )}
+      {estimativa.degradacao === "mediana" && (
+        <span className={estilos.badge}>
+          mediana de {estimativa.contagem ?? 0} compras
+        </span>
+      )}
     </span>
   );
 }

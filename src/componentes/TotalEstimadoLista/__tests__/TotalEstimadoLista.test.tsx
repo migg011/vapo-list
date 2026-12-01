@@ -67,6 +67,28 @@ describe("TotalEstimadoLista", () => {
     ).toBeTruthy();
   });
 
+  it("mostra o badge de mediana por padrão", () => {
+    render(<TotalEstimadoLista estimativa={estimativa()} />);
+
+    expect(screen.getByText("mediana de 2 itens")).toBeTruthy();
+  });
+
+  it("mostra o badge 'como da última vez' quando só há uma observação", () => {
+    render(
+      <TotalEstimadoLista
+        estimativa={estimativa({
+          degradacao: "ultimaVez",
+          itensComEstimativa: 1,
+          itensSemEstimativa: 0,
+          itens: [itemEstimado({ contagem: 1 })],
+        })}
+      />,
+    );
+
+    expect(screen.getByText("como da última vez")).toBeTruthy();
+    expect(screen.queryByText(/mediana de .* itens/)).toBeNull();
+  });
+
   it("não renderiza nada sem item com base", () => {
     const { container } = render(
       <TotalEstimadoLista

@@ -1,5 +1,6 @@
 import estilos from "@/componentes/TotalEstimadoLista/TotalEstimadoLista.module.css";
 import { RotuloHonestidade } from "@/componentes/ui/RotuloHonestidade";
+import { Badge } from "@/componentes/ui/badge";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import {
   resumirRotuloDaEstimativa,
@@ -46,6 +47,19 @@ export function TotalEstimadoLista({ estimativa }: PropsDoTotalEstimadoLista) {
         <p className={estilos.rotuloLinha}>
           <RotuloHonestidade {...rotulo} />
         </p>
+      )}
+      {estimativa.degradacao === "ultimaVez" && (
+        <div className={estilos.badgeLinha}>
+          <Badge variant="outline">como da última vez</Badge>
+        </div>
+      )}
+      {estimativa.degradacao === "mediana" && (
+        <div className={estilos.badgeLinha}>
+          <Badge>
+            mediana de {estimativa.itensComEstimativa}{" "}
+            {estimativa.itensComEstimativa === 1 ? "item" : "itens"}
+          </Badge>
+        </div>
       )}
     </div>
   );
