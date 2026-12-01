@@ -19,6 +19,9 @@
 | 1 | Conferência aprendida | US-10, US-11, US-12, US-13 | ✅ em produção |
 | 2 | Apelido sob controle da casa | US-27, US-28, US-29 | ✅ em produção |
 | — | Ajuste da lista | destaque do **Escanear** ao terminar a lista | ✅ em produção (28/11/2026) |
+| E0-1 | CNPJ e UF pela chave de acesso | US-01 | ✅ em produção (PR #8/#9) |
+| E0-2 | Metadados da nota no Firestore | US-02 | ✅ em produção (PR #12/#13) |
+| — | Expansões revisadas de abreviação | dicionário da NFC-e | ✅ em produção (PR #14/#15) |
 
 Detalhes em `05-CONTRATO-SPRINT.md`, `06-CONTRATO-SPRINT-2.md` e `Epicos/E2/`.
 
@@ -26,18 +29,18 @@ Detalhes em `05-CONTRATO-SPRINT.md`, `06-CONTRATO-SPRINT-2.md` e `Epicos/E2/`.
 
 | Épico | Tema | Sprints | Depende de |
 |---|---|---|---|
-| **E0** | Fundação invisível (CNPJ/UF, metadados no Firestore, cache, nota não escreve na lista) | 4 | — |
+| **E0** | Fundação invisível (cache do anti-duplicata, nota não escreve na lista) | 2 | — |
 | **E1** | Compra imutável e metadados da nota | 5 | E0 |
 | **E3** | Base de preços (mediana, unidade, escopo em cascata, janela, cache) | 5 | E0 |
 | **E4** | Estimativa na lista (total, rótulo de honestidade, por item, degradação, invariante) | 5 | E3 |
 | **E5** | Ciclo da lista (repetir, limpar, fechamento existente) | 3 | E1 |
 
-**Total restante: 22 sprints.** Contrato por história em `Epicos/INDICE.md`.
+**Total restante: 20 sprints.** Contrato por história em `Epicos/INDICE.md`.
 
 ## 2. Ordem e por quê
 
 ```
-E0 (4) ──┬──▶ E1 (5) ──▶ E5 (3)
+E0 (2) ──┬──▶ E1 (5) ──▶ E5 (3)
          └──▶ E3 (5) ──▶ E4 (5)
 ```
 
