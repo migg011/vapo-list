@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { render, fireEvent } from "@testing-library/react";
 import LinhaDeItem from "@/componentes/LinhaDeItem/LinhaDeItem";
 import { compararCategorias, type PropsDaLinhaDeItem } from "@/servicos/analises/comparacaoDeCategorias";
 import type { Item, Categoria } from "@/tipos";
+import type { EstimativaDoItem } from "@/servicos/analises/estimativaDaLista";
 
 const CATEGORY: Categoria = { id: "mercado", name: "Mercado", color: "#f00" };
 
@@ -172,5 +173,49 @@ describe("LinhaDeItem passo fracionário (P2 do §11)", () => {
     );
     view.getByRole("button", { name: "Aumentar quantidade" }).click();
     expect(onUpdateQty).toHaveBeenCalledWith("a", 0.25);
+  });
+});
+
+const ESTIMATIVA: EstimativaDoItem = {
+  itemId: "a",
+  produtoChave: "produto",
+  nomeProduto: "Item a",
+  categoriaId: "mercado",
+  qtyPlanejada: 1,
+  precoMediano: 12.5,
+  faixa: { min: 12.5, max: 12.5 },
+  contagem: 2,
+  escopoUsado: "todasLojas",
+  dataMaisRecente: "2026-06-10",
+  degradacao: "mediana",
+};
+
+describe("LinhaDeItem estimativa por item (US-21)", () => {
+  it("mostra a dica ao expandir quando há estimativa", () => {
+    const view = render(<LinhaDeItem {...props(makeItem("a"), { estimativaItem: ESTIMATIVA })} />);
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+
+    expect(view.container.textContent).toContain("R$\u00A012,50/un");    expect(view.container.textContent).toContain(
+      "Mediana de 2 compras em lojas visitadas",
+    );
+  });
+
+  it("sem estimativa não mostra a dica (igual ao comportamento anterior)", () => {
+    const view = render(<LinhaDeItem {...props(makeItem("a"))} />);
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+
+    expect(view.container.textContent).not.toContain("/un");
+  });
+
+  it("a estimativa não altera o valor do input de preço", () => {
+    const item = makeItem("a", { price: 7 });
+    const view = render(<LinhaDeItem {...props(item, { estimativaItem: ESTIMATIVA })} />);
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+    const input = view.getByLabelText("Preço unitário de Item a") as HTMLInputElement;
+
+    expect(input.value).toBe("7");
   });
 });

@@ -7,6 +7,8 @@ import { CheckCircle, ChevronLeft } from 'lucide-react';
 import TelaDeHistorico from '@/componentes/TelaDeHistorico/TelaDeHistorico';
 import { PainelDeNotasFiscais } from '@/componentes/PainelDeNotasFiscais/PainelDeNotasFiscais';
 import { useComprasPreservadas } from '@/ganchos/modelos/useComprasPreservadas';
+import { useEstimativaLista } from '@/ganchos/calculados/useEstimativaLista';
+import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 
 /**
  * PaginaDeFinalizarMes - Tela dedicada ao fechamento mensal.
@@ -32,6 +34,12 @@ export default function PaginaDeFinalizarMes() {
   // Hook usado diretamente (não dentro de useEffect)
   const list = useListaDeCompras({ onError: aoErro, onSuccess: aoSucesso });
   const comprasPreservadas = useComprasPreservadas(list);
+  const estimativaDaLista = useEstimativaLista({
+    itens: list.itens,
+    historico: list.historico,
+    apelidos: comprasPreservadas.apelidos,
+    idDaSala: list.idDaSala,
+  });
 
   // Se ainda estiver inicializando, mostrar loading
   if (list.estaInicializando) {
@@ -129,6 +137,8 @@ export default function PaginaDeFinalizarMes() {
         {/* Resumo Financeiro Atual */}
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Resumo do Mês Atual</h2>
+
+          <TotalEstimadoLista estimativa={estimativaDaLista} />
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl border bg-card p-6 shadow-sm">

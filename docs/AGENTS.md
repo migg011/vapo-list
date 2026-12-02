@@ -193,6 +193,15 @@ lote `useEstatisticasDePrecoDaSala`. O cache mora no `armazenamento` local e inv
 pela versão do histórico na chave; o hook entrega o mapa por produto (o histórico já
 vem carregado da sala).
 
+**E4 — estimativa na lista (01/12/2026):** `src/servicos/analises/estimativaDaLista.ts`
+monta a estimativa dos itens pendentes a partir do mapa de estatísticas do E3, e
+`useEstimativaLista` orquestra o histórico da sala. A UI ganhou `TotalEstimadoLista`
+(total + contadores + rótulo + badge de confiança), `RotuloHonestidade` (texto exato
+de quantas observações, escopo e data) e `EstimativaItem` (dica opt-in na `LinhaDeItem`,
+só leitura). Nada é gravado: a estimativa é estado derivado; `removerCamposDeEstimativa`
+limpa qualquer sobra antes de uma escrita. Escopo padrão `todasLojas` — a lista não
+sabe a loja da próxima compra.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
