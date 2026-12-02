@@ -186,6 +186,13 @@ foi descartado com o usuário; a remoção fica registrada como fase própria no
 (`nfce/__tests__/integracaoListaViva.test.ts`): importar uma nota grava apenas no
 histórico e deixa `salas/{sala}/items` intacta.
 
+**E3 — base de preços (01/12/2026):** `src/servicos/analises/estatisticaDePreco.ts`
+(mediana, faixa, contagem, janela e cascata de escopo), `normalizarPorUnidade.ts`,
+`observacoesDePreco.ts` (histórico → observações) e `cacheDePrecos.ts`, com o hook de
+lote `useEstatisticasDePrecoDaSala`. O cache mora no `armazenamento` local e invalida
+pela versão do histórico na chave; o hook entrega o mapa por produto (o histórico já
+vem carregado da sala).
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
