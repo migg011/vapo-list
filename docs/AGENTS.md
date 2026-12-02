@@ -178,6 +178,14 @@ que entra é o resultado revisado dele. O fallback é estrutural: sem exatamente
 revisada aplicável, o nome original é mantido. Detalhes e números em
 `piloto-lora-local/README.md` (untracked).
 
+**E0-3 decidida como já atendida (01/12/2026):** `nfce/registro.ts` não tem
+consumidor de produção — o anti-duplicata real lê `historico/{AAAA-MM}/notasFiscais[]`
+no Firestore, e o E0-2 já grava os metadados da nota ali. Reescrever o módulo morto
+foi descartado com o usuário; a remoção fica registrada como fase própria no
+`AGENTS.md` §11. O **E0-4** foi entregue como teste de integração
+(`nfce/__tests__/integracaoListaViva.test.ts`): importar uma nota grava apenas no
+histórico e deixa `salas/{sala}/items` intacta.
+
 **E3 — base de preços (01/12/2026):** `src/servicos/analises/estatisticaDePreco.ts`
 (mediana, faixa, contagem, janela e cascata de escopo), `normalizarPorUnidade.ts`,
 `observacoesDePreco.ts` (histórico → observações) e `cacheDePrecos.ts`, com o hook de
