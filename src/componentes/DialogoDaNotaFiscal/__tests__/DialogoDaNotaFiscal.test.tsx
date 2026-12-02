@@ -71,7 +71,7 @@ describe("DialogoDaNotaFiscal", () => {
     expect(screen.getByText("SP")).toBeInTheDocument();
     expect(screen.getByText("02/06/2020")).toBeInTheDocument();
     expect(screen.getByText("MERCADO CENTRAL EIRELI")).toBeInTheDocument();
-    expect(screen.getByText("R$ 30,50")).toBeInTheDocument();
+    expect(screen.getAllByText("R$ 30,50").length).toBeGreaterThan(0);
     expect(screen.getByText("Itens da nota · 2")).toBeInTheDocument();
     expect(screen.getByText("Leite integral 1 l")).toBeInTheDocument();
     expect(screen.getByText("Café torrado 500 g")).toBeInTheDocument();
@@ -114,7 +114,30 @@ describe("DialogoDaNotaFiscal", () => {
 
     expect(screen.getByText(/Não foi possível ler o CNPJ e a UF/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Consultar na SEFAZ/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Os itens desta nota não estão disponíveis/)).toBeInTheDocument();
+    expect(screen.getByText(/Os itens fiscais desta nota não foram guardados/)).toBeInTheDocument();
+  });
+
+  it("prefere os itens fiscais guardados na nota à derivação por prefixo", () => {
+    renderizar(
+      {
+        ...NOTA,
+        itens: [
+          {
+            id: "fiscal-1",
+            name: "ARROZ TIPO 1 5KG",
+            categoryId: "mercearia",
+            qty: 1,
+            status: "bought",
+            price: 20,
+            totalPrice: 20,
+          },
+        ],
+      },
+      ITENS,
+    );
+
+    expect(screen.getByText("ARROZ TIPO 1 5KG")).toBeInTheDocument();
+    expect(screen.queryByText("Leite integral 1 l")).not.toBeInTheDocument();
   });
 
   it("não renderiza nada sem nota selecionada", () => {

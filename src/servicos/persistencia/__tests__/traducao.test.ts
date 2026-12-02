@@ -24,10 +24,14 @@ import {
 it("traduz o planejamento de cada nota e recupera os itens no schema novo e no antigo", () => {
   const caminho = "salas/SALA/historico/2026-11";
   const itens = [{ id: "p1", name: "Arroz", categoryId: "mercearia", qty: 2, status: "pending", price: 5 }];
-  const dominio = { notasFiscais: [{ chaveDeAcesso: "chave", total: 10, listaUtilizada: itens }] };
+  const fiscais = [{ id: "f1", name: "ARROZ TIPO 1", categoryId: "mercearia", qty: 1, status: "bought", price: 20, totalPrice: 20 }];
+  const dominio = { notasFiscais: [{ chaveDeAcesso: "chave", total: 10, itens: fiscais, listaUtilizada: itens }] };
   const documento = payloadParaODocumento(caminho, dominio);
   expect(documento).toMatchObject({
-    notasFiscais: [{ listaUtilizada: [{ nome: "Arroz", quantidade: 2, status: "pendente", preco: 5 }] }],
+    notasFiscais: [{
+      itens: [{ nome: "ARROZ TIPO 1", quantidade: 1, status: "comprado", preco: 20, precoTotal: 20 }],
+      listaUtilizada: [{ nome: "Arroz", quantidade: 2, status: "pendente", preco: 5 }],
+    }],
   });
   expect(documentoParaODominio(caminho, documento)).toEqual(dominio);
   expect(documentoParaODominio(caminho, dominio)).toEqual(dominio);

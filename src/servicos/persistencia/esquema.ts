@@ -138,6 +138,7 @@ export const CAMPOS_DA_NOTA_FISCAL: MapeamentoDeCampos = {
   dataDeEmissao: "dataDeEmissao",
   cnpj: "cnpj",
   uf: "uf",
+  itens: "itens",
   listaUtilizada: "listaUtilizada",
   correspondencias: "correspondencias",
 };
@@ -250,5 +251,8 @@ export const SUBDOCUMENTOS: Record<string, Subdocumento[]> = {
     { chave: "categoryTotals", mapa: CAMPOS_DO_TOTAL_DE_CATEGORIA, porChave: true },
     { chave: "notasFiscais", mapa: CAMPOS_DA_NOTA_FISCAL },
   ],
-  notaFiscal: [{ chave: "listaUtilizada", mapa: CAMPOS_DO_ITEM_HISTORICO }],
+  notaFiscal: [
+    { chave: "itens", mapa: CAMPOS_DO_ITEM_HISTORICO },
+    { chave: "listaUtilizada", mapa: CAMPOS_DO_ITEM_HISTORICO },
+  ],
 };
