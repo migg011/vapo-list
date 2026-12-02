@@ -16,11 +16,11 @@
 
 | Sprint | História | Título | Status |
 |---|---|---|---|
-| 1 | US-14 | Serviço puro de estatística de preço por produto | ⬜ Pendente |
-| 2 | US-15 | Normalização por unidade (500g ↔ 1kg só quando volume existe nos dois) | ⬜ Pendente |
-| 3 | US-16 | Escopo em cascata: mesma loja (CNPJ) → todas as lojas → categoria | ⬜ Pendente |
-| 4 | US-17 | Janela de 90 dias; promoção isolada não move a mediana | ⬜ Pendente |
-| 5 | US-18 | Cache de leitura do histórico (segunda abertura não relê tudo) | ⬜ Pendente |
+| 1 | US-14 | Serviço puro de estatística de preço por produto | ✅ Entregue |
+| 2 | US-15 | Normalização por unidade (500g ↔ 1kg só quando volume existe nos dois) | ✅ Entregue |
+| 3 | US-16 | Escopo em cascata: mesma loja (CNPJ) → todas as lojas → categoria | ✅ Entregue |
+| 4 | US-17 | Janela de 90 dias; promoção isolada não move a mediana | ✅ Entregue |
+| 5 | US-18 | Cache de leitura do histórico (segunda abertura não relê tudo) | ✅ Entregue |
 
 ---
 

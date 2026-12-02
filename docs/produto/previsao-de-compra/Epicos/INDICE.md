@@ -13,8 +13,11 @@
 | 3 | US-03 | `E0/Sprint_3_US-03_LocalStorageCache.md` |
 | 4 | US-04 | `E0/Sprint_4_US-04_NotaNaoEscreveListaViva.md` |
 
-> **Status:** Sprints 1 (US-01) e 2 (US-02) ✅ entregues. Faltam 3 (US-03) e 4 (US-04).
-> E0 deve ser concluído **antes** de E1 e E3.
+> **Status:** Sprints 1–4 ✅ atendidas. US-01/US-02 entregues; US-03 registrada como
+> **já atendida** (o anti-duplicata real lê `historico/{AAAA-MM}/notasFiscais[]` no
+> Firestore — `nfce/registro.ts` não tem consumidor de produção) e US-04 entregue como
+> teste de integração (`nfce/__tests__/integracaoListaViva.test.ts`). Detalhes em
+> `AGENTS.md` §11.
 
 ---
 
@@ -54,7 +57,7 @@
 | 4 | US-17 | `E3/Sprint_4_US-17_JanelaRobustez.md` |
 | 5 | US-18 | `E3/Sprint_5_US-18_CacheLeitura.md` |
 
-> **Status:** Todas ⬜ Pendente. Depende de E0 (US-01, US-02, US-03).
+> **Status:** ✅ Entregue (PR #18). Base de preços em `servicos/analises/` + hook em lote.
 
 ---
 
@@ -68,7 +71,7 @@
 | 4 | US-22 | `E4/Sprint_4_US-22_Degradacao.md` |
 | 5 | US-23 | `E4/Sprint_5_US-23_NaoInterfereFinanca.md` |
 
-> **Status:** Todas ⬜ Pendente. Depende de E3 concluído.
+> **Status:** ✅ Entregue (PR #19). Estimativa é estado derivado, nunca persistida.
 
 ---
 
@@ -97,4 +100,4 @@ E0 (2 sprints) ──▶ E1 (5 sprints) ──▶ E5 (3 sprints)
 - **E3** desbloqueia **E4**.
 - **E2** já concluído (independente de E0).
 
-Total: **20 sprints** restantes (2 + 5 + 5 + 5 + 3).
+Total restante: **8 sprints** (E1 5 + E5 3). E0, E3 e E4 estão entregues.

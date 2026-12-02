@@ -17,11 +17,11 @@
 
 | Sprint | História | Título | Status |
 |---|---|---|---|
-| 1 | US-19 | **Total estimado** da lista (linha no topo/resumo) | ⬜ Pendente |
-| 2 | US-20 | Rótulo de honestidade obrigatório (componente único) | ⬜ Pendente |
-| 3 | US-21 | Estimativa **por item** (opcional, não invasiva) | ⬜ Pendente |
-| 4 | US-22 | Degradação por quantidade de notas (0→nada, 1→"como da última vez", 2+→mediana) | ⬜ Pendente |
-| 5 | US-23 | Estimativa não interfere na autoridade financeira | ⬜ Pendente |
+| 1 | US-19 | **Total estimado** da lista (linha no topo/resumo) | ✅ Entregue |
+| 2 | US-20 | Rótulo de honestidade obrigatório (componente único) | ✅ Entregue |
+| 3 | US-21 | Estimativa **por item** (opcional, não invasiva) | ✅ Entregue |
+| 4 | US-22 | Degradação por quantidade de notas (0→nada, 1→"como da última vez", 2+→mediana) | ✅ Entregue |
+| 5 | US-23 | Estimativa não interfere na autoridade financeira | ✅ Entregue |
 
 ---
 
