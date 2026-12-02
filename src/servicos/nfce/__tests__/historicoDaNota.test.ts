@@ -74,6 +74,21 @@ it("grava os metadados da nota: loja e dia do HTML, CNPJ e UF da chave", () => {
   });
 });
 
+it("guarda os itens fiscais da própria nota, separados da lista planejada", () => {
+  const chaveDeAcesso = `35${"9".repeat(42)}`;
+  const fiscal = { ...COMPRADO, id: gerarIdDeItemDaNfce(chaveDeAcesso, 0), name: "ARROZ TIPO 1 5KG" };
+  const planejado = { ...COMPRADO, name: "Arroz", status: "pending" as const };
+  const registro = montarHistoricoComNota({
+    chaveDoMes: "2026-01",
+    categorias: CATEGORIAS,
+    nota: { chaveDeAcesso, total: 10, itens: [fiscal], listaUtilizada: [planejado] },
+  });
+
+  expect(registro.notasFiscais?.[0].itens).toEqual([fiscal]);
+  expect(registro.notasFiscais?.[0].listaUtilizada).toEqual([planejado]);
+  expect(registro.items).toMatchObject([{ id: fiscal.id, name: "ARROZ TIPO 1 5KG" }]);
+});
+
 it("não inventa CNPJ nem UF quando a chave gravada está fora do layout", () => {
   const registro = montarHistoricoComNota({
     chaveDoMes: "2020-06",
