@@ -7,16 +7,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/componentes/ui/dialog";
-import { ROTULO_DO_STATUS } from "@/constantes/rotulosDoStatus";
 import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
-import { calcularSubtotalDoItem } from "@/servicos/analises/calculos";
 import { metadadosDaChaveDeAcesso } from "@/servicos/nfce/metadadosDaChave";
 import type { ItemDoHistorico, NotaFiscalDoHistorico } from "@/tipos";
+import { CompraImutavel } from "@/componentes/CompraImutavel/CompraImutavel";
 import { formatarChaveDeAcesso } from "@/utilitarios/formatacao/chaveDeAcesso";
 import { formatarCnpj } from "@/utilitarios/formatacao/cnpj";
 import { formatarData } from "@/utilitarios/formatacao/data";
 import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
-import { formatarQuantidade } from "@/utilitarios/formatacao/quantidade";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import estilos from "./DialogoDaNotaFiscal.module.css";
 
@@ -42,6 +40,10 @@ export function DialogoDaNotaFiscal({
   );
 
   if (!nota) return null;
+
+  // Notas novas guardam os itens fiscais; as antigas caem na derivação por
+  // prefixo do id (o `itensDaNota` que o modal já calcula).
+  const itensFiscais = nota.itens ?? itensDaNota;
 
   // O que veio do HTML da SEFAZ (loja e dia) tem prioridade; o que falta cai
   // na chave (CNPJ, UF e mês). Tudo é opcional: nota antiga não quebra a tela.
@@ -156,28 +158,8 @@ export function DialogoDaNotaFiscal({
           </section>
 
           <section aria-label="Itens da nota" className="space-y-2">
-            <h3 className="text-sm font-bold text-foreground">Itens da nota · {itensDaNota.length}</h3>
-            {itensDaNota.length > 0 ? (
-              <ul className="divide-y rounded-xl border border-border bg-card px-4 text-sm">
-                {itensDaNota.map((item) => (
-                  <li key={item.id} className="flex items-start justify-between gap-3 py-3">
-                    <div className="min-w-0 break-words">
-                      <div className="font-medium">{item.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        Qtd. {formatarQuantidade(item.qty)} · {ROTULO_DO_STATUS[item.status]}
-                      </div>
-                    </div>
-                    <span className="shrink-0 font-semibold tabular-nums">
-                      {formatarMoeda(calcularSubtotalDoItem(item))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Os itens desta nota não estão disponíveis no histórico deste mês.
-              </p>
-            )}
+            <h3 className="text-sm font-bold text-foreground">Itens da nota · {itensFiscais.length}</h3>
+            <CompraImutavel nota={nota} itens={itensFiscais} />
           </section>
         </div>
       </DialogContent>

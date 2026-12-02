@@ -1,9 +1,11 @@
 import type { Item, Categoria } from '@/tipos';
+import type { EstimativaDoItem } from './estimativaDaLista';
 
 export interface PropsDaLinhaDeItem {
   item: Item;
   highlighted?: boolean;
   categories: Categoria[];
+  estimativaItem?: EstimativaDoItem | null;
   onToggleBought: (id: string) => void;
   onToggleSkip: (id: string) => void;
   onUpdateQty: (id: string, delta: number) => void;
@@ -22,6 +24,7 @@ export const compararCategorias = (prev: PropsDaLinhaDeItem, next: PropsDaLinhaD
   if (prev.item.price !== next.item.price) return false;
   if (prev.item.totalPrice !== next.item.totalPrice) return false;
   if (prev.highlighted !== next.highlighted) return false;
+  if (prev.estimativaItem !== next.estimativaItem) return false;
 
   if (prev.categories.length !== next.categories.length) return false;
   for (let i = 0; i < prev.categories.length; i++) {

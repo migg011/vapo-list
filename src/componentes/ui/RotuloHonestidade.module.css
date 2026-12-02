@@ -1,0 +1,11 @@
+.rotulo {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: baseline;
+}

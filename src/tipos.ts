@@ -123,6 +123,8 @@ export interface NotaFiscalDoHistorico {
   cnpj?: string;
   /** Sigla da UF derivada do código IBGE que abre a chave. */
   uf?: string;
+  /** Itens fiscais desta nota (nome da nota, qty, preço). Notas antigas não têm. */
+  itens?: ItemDoHistorico[];
   listaUtilizada?: ItemDoHistorico[];
   correspondencias?: CorrespondenciasDaCompra;
 }

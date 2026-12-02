@@ -1,3 +1,9 @@
+/**
+ * ⚠️ SEM CONSUMIDOR DE PRODUÇÃO — a ingestão real usa
+ * `ganchos/modelos/useComprasPreservadas` → `persistencia/comprasPreservadas`,
+ * que grava a nota no histórico (`notasFiscais[]`) e nunca na lista viva.
+ * Este módulo permanece como capacidade testada; removê-lo é fase própria.
+ */
 import { doc, setDoc, getDoc, updateDoc, serverTimestamp, writeBatch } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import {

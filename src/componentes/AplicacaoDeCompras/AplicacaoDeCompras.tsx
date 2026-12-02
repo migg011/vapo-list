@@ -38,6 +38,7 @@ import { PainelDeNotasFiscais } from '@/componentes/PainelDeNotasFiscais/PainelD
 import { TelaDeParticipantes } from '@/componentes/TelaDeParticipantes/TelaDeParticipantes';
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
 import { useImportacaoEmLote } from '@/ganchos/itens/useImportacaoEmLote';
+import { useEstimativaLista } from '@/ganchos/calculados/useEstimativaLista';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
 import { aoAtualizarDicionario } from "@/servicos/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
@@ -101,6 +102,12 @@ export default function AplicacaoDeCompras() {
   // limpa a marca (ver efeito abaixo), para a próxima rodada poder destacar de novo.
   const [idDaSalaComNotaRegistrada, definirIdDaSalaComNotaRegistrada] = useState<string | null>(null);
   const comprasPreservadas = useComprasPreservadas(list);
+  const estimativaDaLista = useEstimativaLista({
+    itens: list.itens,
+    historico: list.historico,
+    apelidos: comprasPreservadas.apelidos,
+    idDaSala: list.idDaSala,
+  });
   usePresencaNaLista(list.idDaSala, list.idDoDono, state.views.isList && session.status === "active" &&
     !state.sidebar.open && !scannerOpen && !comprasPreservadas.leitura && !list.estaCarregando &&
     list.estaOnline && Boolean(list.nomeDeExibicao));
@@ -529,6 +536,7 @@ export default function AplicacaoDeCompras() {
           hasRecurring={false}
           recurringCount={0}
           onShowRecurring={() => {}}
+          estimativa={estimativaDaLista}
         />
       )}
 

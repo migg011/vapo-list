@@ -1,0 +1,174 @@
+import { STATUS_DO_ITEM } from "@/constantes/categorias";
+import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
+import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
+import type { Item } from "@/tipos";
+import type {
+  EscopoDePreco,
+  EstatisticaDePreco,
+  FaixaDePreco,
+} from "./estatisticaDePreco";
+
+export type DegradacaoDaEstimativa = "nenhuma" | "ultimaVez" | "mediana";
+
+/**
+ * Estimativa da lista — ESTADO DERIVADO, NUNCA PERSISTIDO.
+ *
+ * Tudo aqui nasce do histórico e morre na UI; nenhum campo atravessa o ponto
+ * único de escrita. A autoridade financeira continua exclusiva do usuário.
+ */
+
+export interface EstimativaDoItem {
+  itemId: string;
+  produtoChave: string;
+  nomeProduto: string;
+  categoriaId: string;
+  qtyPlanejada: number;
+  precoMediano?: number;
+  faixa?: FaixaDePreco;
+  contagem?: number;
+  escopoUsado?: EscopoDePreco;
+  dataMaisRecente?: string;
+  degradacao: DegradacaoDaEstimativa;
+}
+
+export interface EstimativaDaLista {
+  totalEstimado: number;
+  itensComEstimativa: number;
+  itensSemEstimativa: number;
+  degradacao: DegradacaoDaEstimativa;
+  itens: EstimativaDoItem[];
+}
+
+export interface RotuloDaEstimativa {
+  contagem: number;
+  escopoUsado: EscopoDePreco;
+  dataMaisRecente: string;
+}
+
+export interface OpcoesDaMontagemDaEstimativa {
+  itens: readonly Item[];
+  apelidos: MapaDeApelidos;
+  estatisticas: ReadonlyMap<string, EstatisticaDePreco>;
+}
+
+function arredondar(valor: number): number {
+  return Math.round(valor * 100) / 100;
+}
+
+export function degradacaoPorContagem(contagem: number): DegradacaoDaEstimativa {
+  if (contagem <= 0) return "nenhuma";
+  return contagem === 1 ? "ultimaVez" : "mediana";
+}
+
+/**
+ * Chave de produto usada para buscar preço.
+ *
+ * As observações do E3 vivem sob o fingerprint do nome FISCAL (o da nota).
+ * Quando a casa aprendeu o apelido (o `fingerprintPlanejado` casa com o nome
+ * planejado), a busca usa o rótulo fiscal — nome bruto do planejado não acha
+ * a nota. Sem apelido, o próprio nome do item é a chave.
+ */
+export function resolverProdutoChave(nome: string, apelidos: MapaDeApelidos): string {
+  const fingerprintDoItem = gerarFingerprintComoTexto(nome);
+  for (const apelido of Object.values(apelidos)) {
+    if (apelido.fingerprintPlanejado === fingerprintDoItem) {
+      return gerarFingerprintComoTexto(apelido.rotuloFiscal);
+    }
+  }
+  return fingerprintDoItem;
+}
+
+function degradacaoGlobal(
+  itensComEstimativa: number,
+  contagemTotal: number,
+): DegradacaoDaEstimativa {
+  if (itensComEstimativa === 0) return "nenhuma";
+  if (itensComEstimativa === 1 && contagemTotal === 1) return "ultimaVez";
+  return "mediana";
+}
+
+/**
+ * Soma a estimativa dos itens PENDENTES da lista viva.
+ *
+ * Item já comprado (ou pausado) já tem preço real — estimar de novo inflaria o
+ * total. Item sem base não entra (não assume preço zero); só é contado em
+ * `itensSemEstimativa`.
+ */
+export function montarEstimativaDaLista({
+  itens,
+  apelidos,
+  estatisticas,
+}: OpcoesDaMontagemDaEstimativa): EstimativaDaLista {
+  const estimados: EstimativaDoItem[] = [];
+  let itensSemEstimativa = 0;
+  let totalEstimado = 0;
+
+  for (const item of itens) {
+    if (item.status !== STATUS_DO_ITEM.PENDENTE) continue;
+
+    const produtoChave = resolverProdutoChave(item.name, apelidos);
+    const estatistica = estatisticas.get(produtoChave);
+    if (!estatistica || estatistica.contagem <= 0) {
+      itensSemEstimativa += 1;
+      continue;
+    }
+
+    const qtyPlanejada =
+      Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+    totalEstimado += qtyPlanejada * estatistica.mediana;
+    estimados.push({
+      itemId: item.id,
+      produtoChave,
+      nomeProduto: item.name,
+      categoriaId: item.categoryId,
+      qtyPlanejada,
+      precoMediano: estatistica.mediana,
+      faixa: estatistica.faixa,
+      contagem: estatistica.contagem,
+      escopoUsado: estatistica.escopoUsado,
+      dataMaisRecente: estatistica.dataMaisRecente,
+      degradacao: degradacaoPorContagem(estatistica.contagem),
+    });
+  }
+
+  const contagemTotal = estimados.reduce(
+    (total, item) => total + (item.contagem ?? 0),
+    0,
+  );
+
+  return {
+    totalEstimado: arredondar(totalEstimado),
+    itensComEstimativa: estimados.length,
+    itensSemEstimativa,
+    degradacao: degradacaoGlobal(estimados.length, contagemTotal),
+    itens: estimados,
+  };
+}
+
+/**
+ * Resume o rótulo de honestidade do total (US-20).
+ *
+ * O total soma itens de escopos e datas diferentes; o rótulo mostra a contagem
+ * total de observações e adota a data (e o escopo) da observação mais recente,
+ * que é a mais representativa para quem vai sair de casa.
+ */
+export function resumirRotuloDaEstimativa(
+  estimativa: EstimativaDaLista,
+): RotuloDaEstimativa | null {
+  if (estimativa.itens.length === 0) return null;
+
+  let contagem = 0;
+  let escopoUsado: EscopoDePreco = "todasLojas";
+  let dataMaisRecente = "";
+
+  for (const item of estimativa.itens) {
+    contagem += item.contagem ?? 0;
+    if (item.dataMaisRecente && item.dataMaisRecente > dataMaisRecente) {
+      dataMaisRecente = item.dataMaisRecente;
+      escopoUsado = item.escopoUsado ?? "todasLojas";
+    }
+  }
+
+  if (!dataMaisRecente) return null;
+  return { contagem, escopoUsado, dataMaisRecente };
+}

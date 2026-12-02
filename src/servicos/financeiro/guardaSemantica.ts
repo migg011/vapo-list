@@ -1,5 +1,8 @@
 import type { Item, PayloadDeEscrita } from "@/tipos";
+import { CAMPOS_DE_ESTIMATIVA } from "@/constantes/financeiro";
 import { registrarMetricaFinanceira } from "./metricas";
+
+const CAMPOS_DE_ESTIMATIVA_REMOVIDOS = new Set<string>(CAMPOS_DE_ESTIMATIVA);
 
 /**
  * Contexto capturado no momento do agendamento de um job de hidratação/enriquecimento.
@@ -222,4 +225,34 @@ export function removerCamposFinanceiros(
     }
   }
   return limpo;
+}
+
+/**
+ * Remove os campos derivados da estimativa de um payload de escrita.
+ *
+ * A estimativa nasce no hook e morre na tela; esta função é a rede de
+ * segurança para o caso de alguém montar um payload com ela por engano. Os
+ * campos financeiros (`qty`, `price`, `totalPrice`) NÃO são tocados aqui — a
+ * autoridade sobre eles continua sendo do usuário.
+ */
+export function removerCamposDeEstimativa(
+  payload: PayloadDeEscrita,
+): PayloadDeEscrita {
+  const limpo: PayloadDeEscrita = {};
+  for (const [chave, valor] of Object.entries(payload)) {
+    if (!CAMPOS_DE_ESTIMATIVA_REMOVIDOS.has(chave)) {
+      (limpo as Record<string, unknown>)[chave] = valor;
+    }
+  }
+  return limpo;
+}
+
+/** Nome do primeiro campo de estimativa encontrado no payload, se houver. */
+export function campoDeEstimativaNoPayload(
+  payload: PayloadDeEscrita,
+): string | null {
+  for (const chave of Object.keys(payload)) {
+    if (CAMPOS_DE_ESTIMATIVA_REMOVIDOS.has(chave)) return chave;
+  }
+  return null;
 }

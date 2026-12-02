@@ -55,6 +55,7 @@ export function montarHistoricoComNota({
       ...(nota.nomeDaLoja ? { nomeDaLoja: nota.nomeDaLoja } : {}),
       ...(nota.dataDeEmissao ? { dataDeEmissao: nota.dataDeEmissao } : {}),
       ...(metadadosDaChave ? { cnpj: metadadosDaChave.cnpj, uf: metadadosDaChave.uf } : {}),
+      ...(nota.itens.length ? { itens: nota.itens.map((item) => ({ ...item })) } : {}),
       ...(nota.listaUtilizada ? { listaUtilizada: nota.listaUtilizada.map((item) => ({ ...item })) } : {}),
       ...(nota.correspondencias ? { correspondencias: { ...nota.correspondencias } } : {}),
     }],

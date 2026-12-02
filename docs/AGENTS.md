@@ -178,6 +178,30 @@ que entra é o resultado revisado dele. O fallback é estrutural: sem exatamente
 revisada aplicável, o nome original é mantido. Detalhes e números em
 `piloto-lora-local/README.md` (untracked).
 
+**E0-3 decidida como já atendida (01/12/2026):** `nfce/registro.ts` não tem
+consumidor de produção — o anti-duplicata real lê `historico/{AAAA-MM}/notasFiscais[]`
+no Firestore, e o E0-2 já grava os metadados da nota ali. Reescrever o módulo morto
+foi descartado com o usuário; a remoção fica registrada como fase própria no
+`AGENTS.md` §11. O **E0-4** foi entregue como teste de integração
+(`nfce/__tests__/integracaoListaViva.test.ts`): importar uma nota grava apenas no
+histórico e deixa `salas/{sala}/items` intacta.
+
+**E3 — base de preços (01/12/2026):** `src/servicos/analises/estatisticaDePreco.ts`
+(mediana, faixa, contagem, janela e cascata de escopo), `normalizarPorUnidade.ts`,
+`observacoesDePreco.ts` (histórico → observações) e `cacheDePrecos.ts`, com o hook de
+lote `useEstatisticasDePrecoDaSala`. O cache mora no `armazenamento` local e invalida
+pela versão do histórico na chave; o hook entrega o mapa por produto (o histórico já
+vem carregado da sala).
+
+**E4 — estimativa na lista (01/12/2026):** `src/servicos/analises/estimativaDaLista.ts`
+monta a estimativa dos itens pendentes a partir do mapa de estatísticas do E3, e
+`useEstimativaLista` orquestra o histórico da sala. A UI ganhou `TotalEstimadoLista`
+(total + contadores + rótulo + badge de confiança), `RotuloHonestidade` (texto exato
+de quantas observações, escopo e data) e `EstimativaItem` (dica opt-in na `LinhaDeItem`,
+só leitura). Nada é gravado: a estimativa é estado derivado; `removerCamposDeEstimativa`
+limpa qualquer sobra antes de uma escrita. Escopo padrão `todasLojas` — a lista não
+sabe a loja da próxima compra.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
