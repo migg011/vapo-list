@@ -202,6 +202,20 @@ só leitura). Nada é gravado: a estimativa é estado derivado; `removerCamposDe
 limpa qualquer sobra antes de uma escrita. Escopo padrão `todasLojas` — a lista não
 sabe a loja da próxima compra.
 
+**E1-1 — compra imutável (02/12/2026):** cada nota passou a guardar os seus
+itens fiscais em `notasFiscais[].itens` (domínio + schema persistido + tradução),
+separados da lista planejada. `CompraImutavel` mostra nome fiscal, quantidade,
+preço unitário e total, sem nenhum controle de edição. Notas antigas, sem o
+campo, continuam caindo na derivação por prefixo do id.
+
+**E1-2 — aba de metadados (02/12/2026):** `AbaMetadadosNota` reúne loja, CNPJ
+(formatado, dígitos no `title`), local, data, total, itens, chave copiável e
+link do portal da SEFAZ. A aba "Metadados | Itens" mora no
+`DialogoDaNotaFiscal`, não no `ModalDeDetalheDoMes` (que lista várias notas do
+mês) — desvio consciente registrado no `AGENTS.md` §11. O link só aparece
+quando a UF gravada bate com a da chave; cidade ainda não é capturada pelo
+parser.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
