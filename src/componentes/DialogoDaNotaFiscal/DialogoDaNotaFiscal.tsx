@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Copy, ExternalLink, FileText } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { FileText } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -7,16 +7,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/componentes/ui/dialog";
-import { useAvisoSuperior } from "@/contextos/ContextoDeAvisoSuperior";
-import { metadadosDaChaveDeAcesso } from "@/servicos/nfce/metadadosDaChave";
-import type { ItemDoHistorico, NotaFiscalDoHistorico } from "@/tipos";
+import { AbaMetadadosNota } from "@/componentes/AbaMetadadosNota/AbaMetadadosNota";
 import { CompraImutavel } from "@/componentes/CompraImutavel/CompraImutavel";
-import { formatarChaveDeAcesso } from "@/utilitarios/formatacao/chaveDeAcesso";
-import { formatarCnpj } from "@/utilitarios/formatacao/cnpj";
-import { formatarData } from "@/utilitarios/formatacao/data";
-import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
-import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
+import type { ItemDoHistorico, NotaFiscalDoHistorico } from "@/tipos";
 import estilos from "./DialogoDaNotaFiscal.module.css";
+
+type AbaDaNota = "metadados" | "itens";
 
 interface PropsDoDialogoDaNotaFiscal {
   open: boolean;
@@ -24,6 +20,8 @@ interface PropsDoDialogoDaNotaFiscal {
   nomeDoMes: string;
   nota: NotaFiscalDoHistorico | null;
   itensDaNota: ItemDoHistorico[];
+  /** Cidade do emitente, quando o parser da SEFAZ a trouxer. */
+  cidade?: string;
 }
 
 export function DialogoDaNotaFiscal({
@@ -32,44 +30,23 @@ export function DialogoDaNotaFiscal({
   nomeDoMes,
   nota,
   itensDaNota,
+  cidade,
 }: PropsDoDialogoDaNotaFiscal) {
-  const { showToast } = useAvisoSuperior();
-  const metadados = useMemo(
-    () => (nota ? metadadosDaChaveDeAcesso(nota.chaveDeAcesso) : null),
-    [nota],
-  );
+  const [abaAtiva, setAbaAtiva] = useState<AbaDaNota>("metadados");
+  const chave = nota?.chaveDeAcesso ?? null;
 
-  if (!nota) return null;
+  useEffect(() => {
+    setAbaAtiva("metadados");
+  }, [chave]);
 
   // Notas novas guardam os itens fiscais; as antigas caem na derivação por
   // prefixo do id (o `itensDaNota` que o modal já calcula).
-  const itensFiscais = nota.itens ?? itensDaNota;
+  const itensFiscais = useMemo(
+    () => nota?.itens ?? itensDaNota,
+    [nota, itensDaNota],
+  );
 
-  // O que veio do HTML da SEFAZ (loja e dia) tem prioridade; o que falta cai
-  // na chave (CNPJ, UF e mês). Tudo é opcional: nota antiga não quebra a tela.
-  const cnpj = nota.cnpj ?? metadados?.cnpj;
-  const uf = nota.uf ?? metadados?.uf;
-  const emissao = nota.dataDeEmissao ? formatarData(nota.dataDeEmissao) : metadados?.mesDeEmissao;
-  const temDadosFiscais = Boolean(nota.nomeDaLoja || cnpj || uf || emissao);
-
-  async function copiarChave(): Promise<void> {
-    if (!nota) return;
-    if (!navigator.clipboard) {
-      showToast("Não foi possível copiar a chave neste navegador.", "erro");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(nota.chaveDeAcesso);
-      showToast("Chave copiada", "sucesso", 2000);
-    } catch (erro) {
-      registrarDegradacao({
-        modulo: "DialogoDaNotaFiscal",
-        mensagem: "Falha ao copiar a chave de acesso da nota.",
-        causa: erro,
-      });
-      showToast("Não foi possível copiar a chave.", "erro");
-    }
-  }
+  if (!nota) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -86,81 +63,49 @@ export function DialogoDaNotaFiscal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 pt-4">
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-            {nota.nomeDaLoja && (
-              <div className="col-span-2 sm:col-span-3">
-                <dt className="text-xs uppercase tracking-widest text-muted-foreground">Loja</dt>
-                <dd className="font-semibold break-words">{nota.nomeDaLoja}</dd>
-              </div>
-            )}
-            {cnpj && (
-              <div>
-                <dt className="text-xs uppercase tracking-widest text-muted-foreground">CNPJ</dt>
-                <dd className="font-semibold" title={cnpj}>
-                  {formatarCnpj(cnpj)}
-                </dd>
-              </div>
-            )}
-            {uf && (
-              <div>
-                <dt className="text-xs uppercase tracking-widest text-muted-foreground">UF</dt>
-                <dd className="font-semibold">{uf}</dd>
-              </div>
-            )}
-            {emissao && (
-              <div>
-                <dt className="text-xs uppercase tracking-widest text-muted-foreground">Emissão</dt>
-                <dd className="font-semibold">{emissao}</dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-xs uppercase tracking-widest text-muted-foreground">Total da nota</dt>
-              <dd className="font-semibold tabular-nums">{formatarMoeda(nota.total)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-widest text-muted-foreground">Itens</dt>
-              <dd className="font-semibold tabular-nums">{nota.quantidadeDeItens}</dd>
-            </div>
-          </dl>
+        <div className={estilos.abas} role="tablist" aria-label="Seções da nota fiscal">
+          <button
+            type="button"
+            role="tab"
+            id="aba-da-nota-metadados"
+            aria-selected={abaAtiva === "metadados"}
+            aria-controls="painel-da-nota-metadados"
+            onClick={() => setAbaAtiva("metadados")}
+            className={estilos.aba}
+          >
+            Metadados
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="aba-da-nota-itens"
+            aria-selected={abaAtiva === "itens"}
+            aria-controls="painel-da-nota-itens"
+            onClick={() => setAbaAtiva("itens")}
+            className={estilos.aba}
+          >
+            Itens da nota · {itensFiscais.length}
+          </button>
+        </div>
 
-          {!temDadosFiscais && (
-            <p className="rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-              Não foi possível ler o CNPJ e a UF desta chave de acesso antiga. O total e os itens abaixo
-              continuam válidos.
-            </p>
+        <div className="pt-4">
+          {abaAtiva === "metadados" ? (
+            <div
+              role="tabpanel"
+              id="painel-da-nota-metadados"
+              aria-labelledby="aba-da-nota-metadados"
+            >
+              <AbaMetadadosNota nota={nota} {...(cidade ? { cidade } : {})} />
+            </div>
+          ) : (
+            <div
+              role="tabpanel"
+              id="painel-da-nota-itens"
+              aria-labelledby="aba-da-nota-itens"
+            >
+              <CompraImutavel nota={nota} itens={itensFiscais} />
+            </div>
           )}
-
-          <section aria-label="Chave de acesso" className="space-y-2">
-            <h3 className="text-sm font-bold text-foreground">Chave de acesso</h3>
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-              <code className={estilos.chave}>{formatarChaveDeAcesso(nota.chaveDeAcesso)}</code>
-              <button
-                type="button"
-                onClick={() => void copiarChave()}
-                className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100 dark:text-emerald-400 dark:hover:bg-emerald-900/40"
-              >
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                Copiar
-              </button>
-            </div>
-            {metadados?.urlDeConsultaNaSefaz && (
-              <a
-                href={metadados.urlDeConsultaNaSefaz}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                Consultar na SEFAZ
-              </a>
-            )}
-          </section>
-
-          <section aria-label="Itens da nota" className="space-y-2">
-            <h3 className="text-sm font-bold text-foreground">Itens da nota · {itensFiscais.length}</h3>
-            <CompraImutavel nota={nota} itens={itensFiscais} />
-          </section>
         </div>
       </DialogContent>
     </Dialog>
