@@ -223,6 +223,12 @@ abas **Metadados | Compra | Conferência**. O olho do mês continua abrindo o
 resumo do mês inteiro. O `DialogoDaNotaFiscal` da E1-2 foi removido — o modal
 absorveu a visão da nota, sem duas implementações do mesmo retrato.
 
+**E1-4 — várias notas somadas no mês (02/12/2026):** ao registrar uma nota,
+`totalSpent` e `totalProjected` do mês somam o total da nota sobre o que o mês
+já tinha. O projetado deixou de vir da estimativa dos itens e usa a mesma base
+do gasto, então três notas de R$ 150, R$ 80 e R$ 220 fecham o mês em R$ 450 nos
+dois campos. Nenhuma nota funde itens com outra, e `firestore.rules` não mudou.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)

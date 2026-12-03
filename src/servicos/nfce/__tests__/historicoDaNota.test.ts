@@ -89,6 +89,28 @@ it("guarda os itens fiscais da própria nota, separados da lista planejada", () 
   expect(registro.items).toMatchObject([{ id: fiscal.id, name: "ARROZ TIPO 1 5KG" }]);
 });
 
+it("soma o total de três notas do mesmo mês em totalSpent e totalProjected", () => {
+  const dadosDoMes = { chaveDoMes: "2026-03", categorias: CATEGORIAS };
+  function nota(chaveDeAcesso: string, total: number) {
+    return {
+      chaveDeAcesso,
+      total,
+      itens: [{ ...COMPRADO, id: gerarIdDeItemDaNfce(chaveDeAcesso, 0), price: total, totalPrice: total }],
+    };
+  }
+
+  const primeira = montarHistoricoComNota({ ...dadosDoMes, nota: nota(`13${"1".repeat(42)}`, 150) });
+  const segunda = montarHistoricoComNota({ ...dadosDoMes, anterior: primeira, nota: nota(`13${"2".repeat(42)}`, 80) });
+  const terceira = montarHistoricoComNota({ ...dadosDoMes, anterior: segunda, nota: nota(`13${"3".repeat(42)}`, 220) });
+
+  expect(terceira.totalSpent).toBe(450);
+  expect(terceira.totalProjected).toBe(450);
+  expect(terceira.notasFiscais).toHaveLength(3);
+  expect(terceira.notasFiscais?.map((registrada) => registrada.total)).toEqual([150, 80, 220]);
+  expect(segunda.totalSpent).toBe(230);
+  expect(segunda.totalProjected).toBe(230);
+});
+
 it("não inventa CNPJ nem UF quando a chave gravada está fora do layout", () => {
   const registro = montarHistoricoComNota({
     chaveDoMes: "2020-06",
