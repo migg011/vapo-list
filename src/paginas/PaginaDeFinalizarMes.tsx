@@ -8,6 +8,7 @@ import TelaDeHistorico from '@/componentes/TelaDeHistorico/TelaDeHistorico';
 import { PainelDeNotasFiscais } from '@/componentes/PainelDeNotasFiscais/PainelDeNotasFiscais';
 import { useComprasPreservadas } from '@/ganchos/modelos/useComprasPreservadas';
 import { useEstimativaLista } from '@/ganchos/calculados/useEstimativaLista';
+import { useTrazerItensParaLista } from '@/ganchos/itens/useTrazerItensParaLista';
 import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 
 /**
@@ -39,6 +40,11 @@ export default function PaginaDeFinalizarMes() {
     historico: list.historico,
     apelidos: comprasPreservadas.apelidos,
     idDaSala: list.idDaSala,
+  });
+  const trazerItensParaLista = useTrazerItensParaLista({
+    idDaSala: list.idDaSala,
+    itensDaLista: list.itens,
+    apelidos: comprasPreservadas.apelidos,
   });
 
   // Se ainda estiver inicializando, mostrar loading
@@ -234,6 +240,7 @@ export default function PaginaDeFinalizarMes() {
           ocupado={comprasPreservadas.ocupado}
           aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
           aoEsquecerApelido={comprasPreservadas.esquecerApelido}
+          aoTrazerItens={trazerItensParaLista}
         />
 
         {/* Ações de Fechamento */}

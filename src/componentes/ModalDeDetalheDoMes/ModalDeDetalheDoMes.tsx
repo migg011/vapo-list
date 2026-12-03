@@ -1,10 +1,10 @@
 import { useMemo, memo, useState, useEffect } from 'react';
-import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download, ChevronDown, FileText, ArrowLeft } from 'lucide-react';
+import { TrendingUp, TrendingDown, BarChart3, Wallet, Package, X, Trash2, AlertTriangle, Download, ChevronDown, FileText, ArrowLeft, ShoppingCart } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
 import { formatarData } from '@/utilitarios/formatacao/data';
 import { ROTULO_DO_STATUS } from '@/constantes/rotulosDoStatus';
-import type { NotaFiscalDoHistorico, RegistroDoHistorico } from '@/tipos';
+import type { ItemDoHistorico, NotaFiscalDoHistorico, RegistroDoHistorico } from '@/tipos';
 import { detalharGastosPorCategoria, obterListaUtilizada } from '@/servicos/analises/resumoDoMes';
 import { useAvisoSuperior } from '@/contextos/ContextoDeAvisoSuperior';
 import { registrarDegradacao } from '@/utilitarios/registroDeDegradacao';
@@ -28,7 +28,9 @@ import {
 import { AbaMetadadosNota } from '@/componentes/AbaMetadadosNota/AbaMetadadosNota';
 import { ComparacaoDaCompra } from '@/componentes/ComparacaoDaCompra/ComparacaoDaCompra';
 import { CompraImutavel } from '@/componentes/CompraImutavel/CompraImutavel';
+import { DialogTrazerItens } from '@/componentes/DialogTrazerItens/DialogTrazerItens';
 import { gerarPrefixoDeItemDaNfce } from '@/servicos/nfce/identidadeDoItem';
+import type { ResultadoDeTrazerItens } from '@/servicos/compras/trazerItensParaLista';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 import estilos from './ModalDeDetalheDoMes.module.css';
@@ -45,6 +47,12 @@ interface PropsDoModalDeDetalheDoMes {
   aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
   /** Nota específica aberta direto do histórico (US-07). */
   nota?: NotaFiscalDoHistorico | null;
+  /** Traz itens da compra para a lista viva (US-09). */
+  aoTrazerItens?: (
+    nota: NotaFiscalDoHistorico,
+    itensDaCompra: readonly ItemDoHistorico[],
+    idsSelecionados: readonly string[],
+  ) => Promise<ResultadoDeTrazerItens>;
 }
 
 type AbaDaNota = 'metadados' | 'compra' | 'conferencia';
@@ -60,9 +68,11 @@ function MonthDetailModalComponent({
   aoAlterarCorrespondencia,
   aoEsquecerApelido,
   nota,
+  aoTrazerItens,
 }: PropsDoModalDeDetalheDoMes) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [chaveDaNotaAberta, setChaveDaNotaAberta] = useState<string | null>(null);
+  const [trazendoItens, setTrazendoItens] = useState(false);
   const [abaDaNota, setAbaDaNota] = useState<AbaDaNota>('metadados');
   const { showToast } = useAvisoSuperior();
 
@@ -93,14 +103,20 @@ function MonthDetailModalComponent({
     return record.items.filter((item) => item.id.startsWith(prefixo));
   }, [record, notaSelecionada]);
 
+  const itensDaCompra = notaSelecionada ? (notaSelecionada.itens ?? itensDaNota) : [];
+
   const chaveSelecionada = notaSelecionada?.chaveDeAcesso ?? null;
 
   useEffect(() => {
     setAbaDaNota('metadados');
+    setTrazendoItens(false);
   }, [chaveSelecionada]);
 
   const alterarAberturaDoResumo = (aberto: boolean): void => {
-    if (!aberto) setChaveDaNotaAberta(null);
+    if (!aberto) {
+      setChaveDaNotaAberta(null);
+      setTrazendoItens(false);
+    }
     onOpenChange(aberto);
   };
 
@@ -138,6 +154,11 @@ function MonthDetailModalComponent({
       aoEsquecerApelido={aoEsquecerApelido}
     />
   ) : null;
+
+  const confirmarTrazIten = notaSelecionada && aoTrazerItens
+    ? (idsSelecionados: readonly string[]) =>
+        aoTrazerItens(notaSelecionada, itensDaCompra, idsSelecionados)
+    : undefined;
 
   return (
     <>
@@ -206,7 +227,17 @@ function MonthDetailModalComponent({
                 )}
                 {abaDaNota === 'compra' && (
                   <div role="tabpanel" id="painel-da-nota-compra" aria-labelledby="aba-da-nota-compra">
-                    <CompraImutavel nota={notaSelecionada} itens={notaSelecionada.itens ?? itensDaNota} />
+                    <CompraImutavel nota={notaSelecionada} itens={itensDaCompra} />
+                    {confirmarTrazIten && itensDaCompra.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTrazendoItens(true)}
+                        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+                      >
+                        <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                        Trazer itens para a lista
+                      </button>
+                    )}
                   </div>
                 )}
                 {abaDaNota === 'conferencia' && (
@@ -437,6 +468,15 @@ function MonthDetailModalComponent({
           )}
         </DialogContent>
       </Dialog>
+
+      {notaSelecionada && confirmarTrazIten && (
+        <DialogTrazerItens
+          open={trazendoItens && open}
+          onOpenChange={setTrazendoItens}
+          itens={itensDaCompra}
+          aoConfirmar={confirmarTrazIten}
+        />
+      )}
 
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent className="max-w-md">
