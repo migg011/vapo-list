@@ -79,6 +79,28 @@ describe("ModalDeDetalheDoMes — nota fiscal do mês", () => {
     expect(screen.getByText("Leite integral 1 l")).toBeInTheDocument();
   });
 
+  it("oferece trazer os itens da compra para a lista na aba Compra", async () => {
+    const aoTrazerItens = vi.fn().mockResolvedValue({ trazidos: 1, falhas: 0 });
+
+    render(
+      <ModalDeDetalheDoMes
+        open
+        onOpenChange={() => undefined}
+        record={REGISTRO}
+        nota={REGISTRO.notasFiscais?.[0] ?? null}
+        aoTrazerItens={aoTrazerItens}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Compra" }));
+    fireEvent.click(screen.getByRole("button", { name: /Trazer itens para a lista/ }));
+
+    expect(
+      screen.getByRole("heading", { name: "Trazer itens para a lista" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Leite integral 1 l/ })).not.toBeChecked();
+  });
+
   it("volta ao resumo do mês quando a nota foi aberta de dentro do modal", () => {
     render(<ModalDeDetalheDoMes open onOpenChange={() => undefined} record={REGISTRO} />);
 

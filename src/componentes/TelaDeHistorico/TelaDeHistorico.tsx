@@ -2,8 +2,9 @@ import { useState, useMemo } from 'react';
 import { Trophy, Eye, FileText } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { formatarData } from '@/utilitarios/formatacao/data';
-import type { NotaFiscalDoHistorico, RegistroDoHistorico } from '@/tipos';
+import type { ItemDoHistorico, NotaFiscalDoHistorico, RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
+import type { ResultadoDeTrazerItens } from '@/servicos/compras/trazerItensParaLista';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 
@@ -14,10 +15,15 @@ interface PropsDaTelaDeHistorico {
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
   aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
+  aoTrazerItens?: (
+    nota: NotaFiscalDoHistorico,
+    itensDaCompra: readonly ItemDoHistorico[],
+    idsSelecionados: readonly string[],
+  ) => Promise<ResultadoDeTrazerItens>;
 }
 
 export default function TelaDeHistorico({
-  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia, aoEsquecerApelido,
+  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia, aoEsquecerApelido, aoTrazerItens,
 }: PropsDaTelaDeHistorico) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
   const [selectedNota, setSelectedNota] = useState<NotaFiscalDoHistorico | null>(null);
@@ -67,6 +73,7 @@ export default function TelaDeHistorico({
         ocupado={ocupado}
         aoAlterarCorrespondencia={aoAlterarCorrespondencia}
         aoEsquecerApelido={aoEsquecerApelido}
+        aoTrazerItens={aoTrazerItens}
       />
       
       {/* Container visualmente separado do restante da tela */}

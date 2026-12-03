@@ -1,0 +1,122 @@
+.acoesDaLista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+}
+
+.acaoDaLista {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: hsl(160 84% 30%);
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.acaoDaLista:hover:not(:disabled) {
+  background: hsl(152 81% 90%);
+}
+
+.acaoDaLista:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.contagem {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.item:hover {
+  background: hsl(var(--muted) / 0.55);
+}
+
+.caixa {
+  height: 1rem;
+  width: 1rem;
+  flex: none;
+  accent-color: hsl(160 84% 30%);
+}
+
+.descricao {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.nome {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.detalhe {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+.vazio {
+  margin: 1rem 0;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.botaoSecundario,
+.botaoPrincipal {
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.botaoSecundario {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.botaoSecundario:hover {
+  background: hsl(var(--muted) / 0.8);
+}
+
+.botaoPrincipal {
+  background: hsl(160 84% 30%);
+  color: white;
+}
+
+.botaoPrincipal:hover:not(:disabled) {
+  background: hsl(160 84% 26%);
+}
+
+.botaoPrincipal:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

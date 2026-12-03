@@ -229,6 +229,16 @@ já tinha. O projetado deixou de vir da estimativa dos itens e usa a mesma base
 do gasto, então três notas de R$ 150, R$ 80 e R$ 220 fecham o mês em R$ 450 nos
 dois campos. Nenhuma nota funde itens com outra, e `firestore.rules` não mudou.
 
+**E1-5 — trazer itens para a lista (02/12/2026):** a aba **Compra** ganhou o
+botão "Trazer itens para a lista", que abre o `DialogTrazerItens` com todos os
+itens fiscais desmarcados (Selecionar todos / Limpar seleção). Ao confirmar, cada
+item escolhido nasce na lista viva com `status: "pending"`, quantidade e preço da
+compra, nome planejado do apelido quando existe e categoria inferida (fallback
+"outros"). Se o produto já está na lista, a quantidade é somada pelo mesmo
+caminho causal das outras mutações e o preço do usuário é preservado. A compra
+original é somente lida; a escrita passa pelo ponto único com a chave
+`item:trazer:<chave>:<indice>`.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
