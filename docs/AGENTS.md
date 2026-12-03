@@ -216,6 +216,13 @@ mês) — desvio consciente registrado no `AGENTS.md` §11. O link só aparece
 quando a UF gravada bate com a da chave; cidade ainda não é capturada pelo
 parser.
 
+**E1-3 — navegação nota a nota (02/12/2026):** cada nota do mês virou um botão
+no card do histórico, com loja, data, total e contagem; clicar (ou ativar pelo
+teclado, já que é `<button>`) abre o `ModalDeDetalheDoMes` naquela nota, com as
+abas **Metadados | Compra | Conferência**. O olho do mês continua abrindo o
+resumo do mês inteiro. O `DialogoDaNotaFiscal` da E1-2 foi removido — o modal
+absorveu a visão da nota, sem duas implementações do mesmo retrato.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)

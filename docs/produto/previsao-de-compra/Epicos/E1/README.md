@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 1 | US-05 | **Compra** (visão somente-leitura) criada no histórico do mês | ✅ Entregue |
 | 2 | US-06 | Aba **Metadados da nota** | ✅ Entregue |
-| 3 | US-07 | Navegação mês → nota → compra | ⬜ Pendente |
+| 3 | US-07 | Navegação mês → nota → compra | ✅ Entregue |
 | 4 | US-08 | Várias notas no mesmo mês, somadas no mês | ⬜ Pendente |
 | 5 | US-09 | "Trazer itens para a lista" como ação **explícita** | ⬜ Pendente |
 
