@@ -64,15 +64,22 @@ beforeEach(() => {
 });
 
 describe("DialogoDaNotaFiscal", () => {
-  it("mostra CNPJ, UF, mês de emissão, total e itens da nota", () => {
+  it("abre na aba de metadados com CNPJ, UF, data e total", () => {
     renderizar(NOTA);
 
+    expect(screen.getByRole("tab", { name: "Metadados" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("27.089.397/0001-06")).toHaveAttribute("title", "27089397000106");
     expect(screen.getByText("SP")).toBeInTheDocument();
     expect(screen.getByText("02/06/2020")).toBeInTheDocument();
     expect(screen.getByText("MERCADO CENTRAL EIRELI")).toBeInTheDocument();
     expect(screen.getAllByText("R$ 30,50").length).toBeGreaterThan(0);
-    expect(screen.getByText("Itens da nota · 2")).toBeInTheDocument();
+  });
+
+  it("mostra os itens fiscais na aba de itens", () => {
+    renderizar(NOTA);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Itens da nota · 2" }));
+
     expect(screen.getByText("Leite integral 1 l")).toBeInTheDocument();
     expect(screen.getByText("Café torrado 500 g")).toBeInTheDocument();
     expect(screen.getByText("R$ 12,50")).toBeInTheDocument();
@@ -114,6 +121,9 @@ describe("DialogoDaNotaFiscal", () => {
 
     expect(screen.getByText(/Não foi possível ler o CNPJ e a UF/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Consultar na SEFAZ/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Itens da nota · 0" }));
+
     expect(screen.getByText(/Os itens fiscais desta nota não foram guardados/)).toBeInTheDocument();
   });
 
@@ -135,6 +145,8 @@ describe("DialogoDaNotaFiscal", () => {
       },
       ITENS,
     );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Itens da nota · 1" }));
 
     expect(screen.getByText("ARROZ TIPO 1 5KG")).toBeInTheDocument();
     expect(screen.queryByText("Leite integral 1 l")).not.toBeInTheDocument();
