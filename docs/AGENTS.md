@@ -255,6 +255,43 @@ vence; o valor estimado nunca é gravado.
 persistido. A fonte da sugestão continua a mediana de 90 dias do E3 (decisão de
 03/12/2026: não trocar por "última nota" isolada).
 
+**E1-1 — compra imutável (02/12/2026):** cada nota passou a guardar os seus
+itens fiscais em `notasFiscais[].itens` (domínio + schema persistido + tradução),
+separados da lista planejada. `CompraImutavel` mostra nome fiscal, quantidade,
+preço unitário e total, sem nenhum controle de edição. Notas antigas, sem o
+campo, continuam caindo na derivação por prefixo do id.
+
+**E1-2 — aba de metadados (02/12/2026):** `AbaMetadadosNota` reúne loja, CNPJ
+(formatado, dígitos no `title`), local, data, total, itens, chave copiável e
+link do portal da SEFAZ. A aba "Metadados | Itens" mora no
+`DialogoDaNotaFiscal`, não no `ModalDeDetalheDoMes` (que lista várias notas do
+mês) — desvio consciente registrado no `AGENTS.md` §11. O link só aparece
+quando a UF gravada bate com a da chave; cidade ainda não é capturada pelo
+parser.
+
+**E1-3 — navegação nota a nota (02/12/2026):** cada nota do mês virou um botão
+no card do histórico, com loja, data, total e contagem; clicar (ou ativar pelo
+teclado, já que é `<button>`) abre o `ModalDeDetalheDoMes` naquela nota, com as
+abas **Metadados | Compra | Conferência**. O olho do mês continua abrindo o
+resumo do mês inteiro. O `DialogoDaNotaFiscal` da E1-2 foi removido — o modal
+absorveu a visão da nota, sem duas implementações do mesmo retrato.
+
+**E1-4 — várias notas somadas no mês (02/12/2026):** ao registrar uma nota,
+`totalSpent` e `totalProjected` do mês somam o total da nota sobre o que o mês
+já tinha. O projetado deixou de vir da estimativa dos itens e usa a mesma base
+do gasto, então três notas de R$ 150, R$ 80 e R$ 220 fecham o mês em R$ 450 nos
+dois campos. Nenhuma nota funde itens com outra, e `firestore.rules` não mudou.
+
+**E1-5 — trazer itens para a lista (02/12/2026):** a aba **Compra** ganhou o
+botão "Trazer itens para a lista", que abre o `DialogTrazerItens` com todos os
+itens fiscais desmarcados (Selecionar todos / Limpar seleção). Ao confirmar, cada
+item escolhido nasce na lista viva com `status: "pending"`, quantidade e preço da
+compra, nome planejado do apelido quando existe e categoria inferida (fallback
+"outros"). Se o produto já está na lista, a quantidade é somada pelo mesmo
+caminho causal das outras mutações e o preço do usuário é preservado. A compra
+original é somente lida; a escrita passa pelo ponto único com a chave
+`item:trazer:<chave>:<indice>`.
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
