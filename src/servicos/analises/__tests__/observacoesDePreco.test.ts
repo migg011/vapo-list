@@ -117,4 +117,80 @@ describe("extrairObservacoesDePreco", () => {
 
     expect(observacoes[0].data).toBe("2026-06-01");
   });
+
+  it("lê todas as linhas fiscais de notasFiscais[].itens mesmo sem item congelado", () => {
+    const observacoes = extrairObservacoesDePreco([
+      registro({
+        items: [],
+        notasFiscais: [{
+          chaveDeAcesso: CHAVE,
+          quantidadeDeItens: 2,
+          total: 30,
+          dataDeEmissao: "2026-06-10",
+          cnpj: "11111111111111",
+          itens: [
+            { id: "fiscal-0", name: "ARROZ TIPO 1 5KG", categoryId: "mercearia", qty: 1, status: "bought", price: 20 },
+            { id: "fiscal-1", name: "FEIJAO CARIOCA 1KG", categoryId: "mercearia", qty: 1, status: "bought", price: 10 },
+          ],
+        }],
+      }),
+    ]);
+
+    expect(observacoes.map((observacao) => observacao.nomeProduto)).toEqual([
+      "ARROZ TIPO 1 5KG",
+      "FEIJAO CARIOCA 1KG",
+    ]);
+    expect(observacoes.every((observacao) => observacao.cnpj === "11111111111111")).toBe(true);
+  });
+
+  it("não conta a mesma linha duas vezes quando itens e registro.items coexistem", () => {
+    const itemDaLista = {
+      id: gerarIdDeItemDaNfce(CHAVE, 0),
+      name: "ARROZ TIPO 1 5KG",
+      categoryId: "mercearia",
+      qty: 1,
+      status: "bought" as const,
+      price: 20,
+    };
+    const observacoes = extrairObservacoesDePreco([
+      registro({
+        items: [itemDaLista],
+        notasFiscais: [{
+          chaveDeAcesso: CHAVE,
+          quantidadeDeItens: 1,
+          total: 20,
+          dataDeEmissao: "2026-06-10",
+          itens: [itemDaLista],
+        }],
+      }),
+    ]);
+
+    expect(observacoes).toHaveLength(1);
+  });
+
+  it("quando a nota tem itens, a lista fiscal é a fonte (ignora congelado fora dela)", () => {
+    const observacoes = extrairObservacoesDePreco([
+      registro({
+        items: [{
+          id: gerarIdDeItemDaNfce(CHAVE, 9),
+          name: "ITEM FORA DA NOTA",
+          categoryId: "mercearia",
+          qty: 1,
+          status: "bought",
+          price: 99,
+        }],
+        notasFiscais: [{
+          chaveDeAcesso: CHAVE,
+          quantidadeDeItens: 1,
+          total: 20,
+          itens: [
+            { id: "fiscal-0", name: "ARROZ TIPO 1 5KG", categoryId: "mercearia", qty: 1, status: "bought", price: 20 },
+          ],
+        }],
+      }),
+    ]);
+
+    expect(observacoes).toHaveLength(1);
+    expect(observacoes[0].nomeProduto).toBe("ARROZ TIPO 1 5KG");
+  });
 });

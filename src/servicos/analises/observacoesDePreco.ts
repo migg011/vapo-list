@@ -1,6 +1,6 @@
 import { gerarFingerprint, gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import { gerarPrefixoDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
-import type { RegistroDoHistorico } from "@/tipos";
+import type { ItemDoHistorico, NotaFiscalDoHistorico, RegistroDoHistorico } from "@/tipos";
 import type { ObservacaoDePreco, UnidadeDeMedida, VolumeDoProduto } from "./estatisticaDePreco";
 
 const VOLUME_NO_NOME = /^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|un)$/i;
@@ -21,13 +21,60 @@ function dataDaNota(registro: RegistroDoHistorico, dataDeEmissao?: string): stri
   return `${registro.id}-01`;
 }
 
+interface ContextoDaNota {
+  data: string;
+  cnpj: string;
+  storeName: string;
+}
+
+function montarObservacaoDoItem(
+  item: ItemDoHistorico,
+  contexto: ContextoDaNota,
+): ObservacaoDePreco | null {
+  if (typeof item.price !== "number" || !Number.isFinite(item.price) || item.price <= 0) {
+    return null;
+  }
+  const volume = volumeDoNomeDoProduto(item.name);
+  return {
+    produtoChave: gerarFingerprintComoTexto(item.name),
+    nomeProduto: item.name,
+    categoriaId: item.categoryId,
+    valorUnitario: item.price,
+    ...(volume ? { volume } : {}),
+    data: contexto.data,
+    cnpj: contexto.cnpj,
+    storeName: contexto.storeName,
+  };
+}
+
+/**
+ * Notas antigas (anteriores ao E1-1) não guardam `itens`; nelas a linha fiscal
+ * só é identificável pelo prefixo determinístico do id (`nfce-{chave}-L{índice}`).
+ */
+function itensDaNotaPorId(
+  registro: RegistroDoHistorico,
+  chaveDeAcesso: string,
+): ItemDoHistorico[] {
+  const prefixo = gerarPrefixoDeItemDaNfce(chaveDeAcesso);
+  return registro.items.filter((item) => item.id.startsWith(prefixo));
+}
+
+function itensDaNota(
+  registro: RegistroDoHistorico,
+  nota: NotaFiscalDoHistorico,
+): ItemDoHistorico[] {
+  // `notasFiscais[].itens` é a fonte completa (todas as linhas fiscais, mesmo
+  // as que nunca entraram na lista). Havendo `itens`, o caminho por prefixo não
+  // roda — seria a mesma linha contada duas vezes.
+  if (nota.itens && nota.itens.length > 0) return nota.itens;
+  return itensDaNotaPorId(registro, nota.chaveDeAcesso);
+}
+
 /**
  * Lê o histórico da sala e monta as observações de preço.
  *
- * Cada item congelado do mês é ligado à sua nota pelo prefixo determinístico do
- * id (`nfce-{chave}-L{índice}`), que é como a ingestão da NFC-e identifica a
- * linha. Item sem nota correspondente não entra: sem loja e data a observação
- * seria inventada.
+ * Cada nota contribui com as suas linhas fiscais completas. O item traz loja,
+ * data e CNPJ da nota; sem esses metadados a observação seria inventada.
  */
 export function extrairObservacoesDePreco(
   historico: readonly RegistroDoHistorico[],
@@ -35,22 +82,14 @@ export function extrairObservacoesDePreco(
   const observacoes: ObservacaoDePreco[] = [];
   for (const registro of historico) {
     for (const nota of registro.notasFiscais ?? []) {
-      const prefixo = gerarPrefixoDeItemDaNfce(nota.chaveDeAcesso);
-      const data = dataDaNota(registro, nota.dataDeEmissao);
-      for (const item of registro.items) {
-        if (!item.id.startsWith(prefixo)) continue;
-        if (typeof item.price !== "number" || !Number.isFinite(item.price) || item.price <= 0) continue;
-        const volume = volumeDoNomeDoProduto(item.name);
-        observacoes.push({
-          produtoChave: gerarFingerprintComoTexto(item.name),
-          nomeProduto: item.name,
-          categoriaId: item.categoryId,
-          valorUnitario: item.price,
-          ...(volume ? { volume } : {}),
-          data,
-          cnpj: nota.cnpj ?? "",
-          storeName: nota.nomeDaLoja ?? "",
-        });
+      const contexto: ContextoDaNota = {
+        data: dataDaNota(registro, nota.dataDeEmissao),
+        cnpj: nota.cnpj ?? "",
+        storeName: nota.nomeDaLoja ?? "",
+      };
+      for (const item of itensDaNota(registro, nota)) {
+        const observacao = montarObservacaoDoItem(item, contexto);
+        if (observacao) observacoes.push(observacao);
       }
     }
   }
