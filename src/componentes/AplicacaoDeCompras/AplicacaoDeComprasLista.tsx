@@ -5,7 +5,6 @@ import FormularioDeAdicao from '@/componentes/FormularioDeAdicao/FormularioDeAdi
 import CategorySection from '@/componentes/SecaoDeCategorias/SecaoDeCategorias';
 import EstadoVazio from '@/componentes/EstadoVazio/EstadoVazio';
 import { PainelInicial } from '@/componentes/PainelInicial/PainelInicial';
-import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 import type { ResultadoDaListaDeCompras, ManipuladoresDoItem, SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import type { EstimativaDaLista, EstimativaDoItem } from '@/servicos/analises/estimativaDaLista';
 import { calcularProjetadoComEstimativa } from '@/servicos/analises/estimativaDaLista';
@@ -90,8 +89,6 @@ export function AplicacaoDeComprasLista({
         reconcileVersion={reconcileVersion}
         projetadoComEstimativa={projetadoComEstimativa}
       />
-
-      {estimativa && <TotalEstimadoLista estimativa={estimativa} />}
 
       <div className="px-4 mt-3">
         <FormularioDeAdicao

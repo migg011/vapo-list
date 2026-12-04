@@ -78,9 +78,21 @@ function ComponenteLinhaDeItem({
   const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= PRECO_MAXIMO
     ? item.price : null;
   const safeQty = typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+  // Sem preço digitado, o produto já aparece com a sugestão vinda do histórico
+  // de notas fiscais. O valor real do usuário sempre vence.
+  const precoEstimadoUnidade =
+    typeof estimativaItem?.precoMediano === 'number' &&
+    Number.isFinite(estimativaItem.precoMediano) &&
+    estimativaItem.precoMediano > 0
+      ? estimativaItem.precoMediano
+      : null;
+  const itemPendente = item.status === STATUS_DO_ITEM.PENDENTE;
+  const usandoPrecoEstimado =
+    itemPendente && safePrice === null && precoEstimadoUnidade !== null;
+  const precoExibido = safePrice ?? precoEstimadoUnidade;
   const itemTotalPrice = typeof item.totalPrice === 'number' && Number.isFinite(item.totalPrice) && item.totalPrice >= 0
     ? item.totalPrice : null;
-  const totalPrice = itemTotalPrice ?? (safePrice !== null ? safePrice * safeQty : null);
+  const totalPrice = itemTotalPrice ?? (precoExibido !== null ? precoExibido * safeQty : null);
   const safeTotalPrice = totalPrice !== null && Number.isFinite(totalPrice) ? totalPrice : null;
 
   if (import.meta.env.DEV && itemTotalPrice !== null && safePrice !== null) {
@@ -150,7 +162,10 @@ function ComponenteLinhaDeItem({
             <span className={styles.metaLine}>
               {isSkip && <span className={styles.skipBadge}>Pausado</span>}
               {safeTotalPrice !== null && (
-                <span className={styles.priceTag}>{formatarMoeda(safeTotalPrice)}</span>
+                <span className={styles.priceTag}>
+                  {usandoPrecoEstimado ? '≈ ' : ''}
+                  {formatarMoeda(safeTotalPrice)}
+                </span>
               )}
             </span>
           )}
@@ -211,10 +226,18 @@ function ComponenteLinhaDeItem({
               max={PRECO_MAXIMO}
               step="0.01"
               placeholder="0,00"
-              className={styles.priceInput}
-              value={safePrice ?? ''}
+              className={`${styles.priceInput} ${usandoPrecoEstimado ? styles.priceEstimated : ''}`}
+              value={precoExibido ?? ''}
               onChange={handlePriceChange}
-              aria-label={`Preço unitário de ${item.name}`}
+              onFocus={(e) => {
+                if (usandoPrecoEstimado) e.currentTarget.select();
+              }}
+              title={usandoPrecoEstimado
+                ? 'Preço estimado pelo histórico de notas. Digite para confirmar.'
+                : undefined}
+              aria-label={usandoPrecoEstimado
+                ? `Preço unitário estimado de ${item.name}`
+                : `Preço unitário de ${item.name}`}
             />
           </label>
 
