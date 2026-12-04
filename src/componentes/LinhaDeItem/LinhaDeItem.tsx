@@ -130,6 +130,10 @@ function ComponenteLinhaDeItem({
     onUpdatePrice(item.id, num);
   };
 
+  const aceitarPrecoEstimado = () => {
+    if (precoEstimadoUnidade !== null) onUpdatePrice(item.id, precoEstimadoUnidade);
+  };
+
   return (
     <div
       ref={forwardedRef}
@@ -259,6 +263,18 @@ function ComponenteLinhaDeItem({
                 : `Preço unitário de ${item.name}`}
             />
           </label>
+
+          {usandoPrecoEstimado && (
+            <button
+              type="button"
+              className={styles.useEstimateBtn}
+              onClick={aceitarPrecoEstimado}
+              aria-label={`Usar o preço estimado de ${item.name}`}
+              title={rotuloDaEstimativa ?? undefined}
+            >
+              Usar estimativa
+            </button>
+          )}
 
           <EstimativaItem estimativa={estimativaItem ?? null} />
 

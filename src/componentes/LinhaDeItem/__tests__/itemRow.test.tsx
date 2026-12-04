@@ -196,7 +196,8 @@ describe("LinhaDeItem estimativa por item (US-21)", () => {
 
     fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
 
-    expect(view.container.textContent).toContain("R$\u00A012,50/un");    expect(view.container.textContent).toContain(
+    expect(view.container.textContent).toContain("R$\u00A012,50/un");
+    expect(view.container.textContent).toContain(
       "Mediana de 2 compras em lojas visitadas",
     );
   });
@@ -251,5 +252,44 @@ describe("LinhaDeItem estimativa por item (US-21)", () => {
     fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
     const input = view.getByLabelText("Preço unitário de Item a") as HTMLInputElement;
     expect(input.value).toBe("");
+    expect(view.queryByRole("button", { name: "Usar o preço estimado de Item a" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("item pendente sem preço oferece aceitar a estimativa explicitamente", () => {
+    const onUpdatePrice = vi.fn();
+    const view = render(
+      <LinhaDeItem {...props(makeItem("a"), { estimativaItem: ESTIMATIVA, onUpdatePrice })} />,
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+    const botao = view.getByRole("button", { name: "Usar o preço estimado de Item a" });
+    expect(botao.title).toContain("Mediana de 2 compras em lojas visitadas");
+
+    fireEvent.click(botao);
+
+    expect(onUpdatePrice).toHaveBeenCalledWith("a", 12.5);
+  });
+
+  it("item já com preço real não oferece aceitar a estimativa", () => {
+    const view = render(
+      <LinhaDeItem {...props(makeItem("a", { price: 7 }), { estimativaItem: ESTIMATIVA })} />,
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+
+    expect(view.queryByRole("button", { name: "Usar o preço estimado de Item a" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("item pausado não oferece aceitar a estimativa", () => {
+    const view = render(
+      <LinhaDeItem {...props(makeItem("a", { status: "skip" }), { estimativaItem: ESTIMATIVA })} />,
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+
+    expect(view.queryByRole("button", { name: "Usar o preço estimado de Item a" }))
+      .not.toBeInTheDocument();
   });
 });
