@@ -258,6 +258,16 @@ ação que transforma a mediana em preço real, gravada pelo ponto único.
 persistido. A fonte da sugestão continua a mediana de 90 dias do E3 (decisão de
 03/12/2026: não trocar por "última nota" isolada).
 
+**Estimativa cobrindo todos os produtos (04/12/2026):** a busca de preço deixou
+de exigir o fingerprint completo e virou uma cascata — apelido aprendido →
+fingerprint exato → chave tolerante por tipo de produto (`analises/chaveToleranteDePreco.ts`,
+reaproveitando `obterTipoDoProdutoParaComparacao`) e por produto sem
+marca/variante/volume. A correspondência exata continua mandando; a tolerante só
+entra quando a exata não tem base, e nunca normaliza unidade (uma unidade
+planejada contra preço por quilo inventaria valor). As observações passaram a
+ler `notasFiscais[].itens`, a fonte completa do E3, com o caminho por prefixo de
+id apenas para notas antigas sem `itens`. Nada novo é gravado.
+
 **E1-1 — compra imutável (02/12/2026):** cada nota passou a guardar os seus
 itens fiscais em `notasFiscais[].itens` (domínio + schema persistido + tradução),
 separados da lista planejada. `CompraImutavel` mostra nome fiscal, quantidade,

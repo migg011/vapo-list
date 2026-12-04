@@ -5,6 +5,7 @@ import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import type { EstatisticaDePreco } from "../estatisticaDePreco";
 import {
   calcularProjetadoComEstimativa,
+  candidatosDeProdutoChave,
   degradacaoPorContagem,
   montarEstimativaDaLista,
   resolverProdutoChave,
@@ -224,6 +225,74 @@ describe("montarEstimativaDaLista", () => {  it("soma qty × mediana só dos ite
     expect(arroz.price).toBe(7);
     expect(arroz.totalPrice).toBe(14);
     expect(arroz.price).not.toBe(10);
+  });
+
+  it("estima o item escrito com outro nome pela chave tolerante", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      ["tipo:arroz", estatistica(21)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz")],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.totalEstimado).toBe(21);
+    expect(estimativa.itens[0].produtoChave).toBe("tipo:arroz");
+  });
+
+  it("a chave exata vence a tolerante", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+      ["tipo:arroz", estatistica(99)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Arroz")],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.totalEstimado).toBe(10);
+    expect(estimativa.itens[0].produtoChave).toBe(gerarFingerprintComoTexto("Arroz"));
+  });
+
+  it("não usa a base tolerante de outra família de produto", () => {
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      ["tipo:leite condensado", estatistica(6)],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({
+      itens: [item("1", "Leite")],
+      apelidos: {},
+      estatisticas,
+    });
+
+    expect(estimativa.itensComEstimativa).toBe(0);
+    expect(estimativa.itensSemEstimativa).toBe(1);
+  });
+});
+
+describe("candidatosDeProdutoChave", () => {
+  it("tenta o apelido, depois o exato e por fim as chaves tolerantes", () => {
+    const fingerprintPlanejado = gerarFingerprintComoTexto("Arroz");
+    const apelidos: MapaDeApelidos = {
+      "arroz-tipo-1": {
+        chaveFiscal: "arroz-tipo-1",
+        rotuloFiscal: "ARROZ TIPO 1 5KG",
+        nomePlanejado: "Arroz",
+        fingerprintPlanejado,
+        confirmadoEm: 1,
+        origem: "manual",
+      },
+    };
+
+    const candidatos = candidatosDeProdutoChave("Arroz", apelidos);
+
+    expect(candidatos[0]).toBe(gerarFingerprintComoTexto("ARROZ TIPO 1 5KG"));
+    expect(candidatos).toContain(fingerprintPlanejado);
+    expect(candidatos).toContain("tipo:arroz");
   });
 });
 
