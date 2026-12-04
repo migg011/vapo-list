@@ -2,6 +2,7 @@ import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import type { Item } from "@/tipos";
+import { calcularSubtotalDoItem } from "./calculos";
 import type {
   EscopoDePreco,
   EstatisticaDePreco,
@@ -37,12 +38,6 @@ export interface EstimativaDaLista {
   itensSemEstimativa: number;
   degradacao: DegradacaoDaEstimativa;
   itens: EstimativaDoItem[];
-}
-
-export interface RotuloDaEstimativa {
-  contagem: number;
-  escopoUsado: EscopoDePreco;
-  dataMaisRecente: string;
 }
 
 export interface OpcoesDaMontagemDaEstimativa {
@@ -146,29 +141,76 @@ export function montarEstimativaDaLista({
 }
 
 /**
- * Resume o rótulo de honestidade do total (US-20).
- *
- * O total soma itens de escopos e datas diferentes; o rótulo mostra a contagem
- * total de observações e adota a data (e o escopo) da observação mais recente,
- * que é a mais representativa para quem vai sair de casa.
+ * Resumo do projetado exibido na tela: preços reais já digitados + estimativa
+ * dos itens pendentes que ainda não têm preço.
  */
-export function resumirRotuloDaEstimativa(
-  estimativa: EstimativaDaLista,
-): RotuloDaEstimativa | null {
-  if (estimativa.itens.length === 0) return null;
+export interface ProjetadoComEstimativa {
+  projetadoReal: number;
+  projetadoEstimado: number;
+  projetadoTotal: number;
+  itensEstimados: number;
+}
 
-  let contagem = 0;
-  let escopoUsado: EscopoDePreco = "todasLojas";
-  let dataMaisRecente = "";
+export interface OpcoesDoProjetadoComEstimativa {
+  itens: readonly Item[];
+  estimativa?: EstimativaDaLista;
+}
 
-  for (const item of estimativa.itens) {
-    contagem += item.contagem ?? 0;
-    if (item.dataMaisRecente && item.dataMaisRecente > dataMaisRecente) {
-      dataMaisRecente = item.dataMaisRecente;
-      escopoUsado = item.escopoUsado ?? "todasLojas";
+function itemTemPrecoReal(item: Item): boolean {
+  const total =
+    typeof item.totalPrice === "number" &&
+    Number.isFinite(item.totalPrice) &&
+    item.totalPrice > 0;
+  const preco =
+    typeof item.price === "number" &&
+    Number.isFinite(item.price) &&
+    item.price > 0;
+  return total || preco;
+}
+
+/**
+ * Monta o projetado que a tela mostra.
+ *
+ * O preço digitado pelo usuário tem prioridade; a estimativa só entra nos itens
+ * pendentes sem preço. É estado DERIVADO — o snapshot do mês continua lendo
+ * `estatisticas.projected` (somente preços reais), então nenhum valor estimado
+ * é persistido.
+ */
+export function calcularProjetadoComEstimativa({
+  itens,
+  estimativa,
+}: OpcoesDoProjetadoComEstimativa): ProjetadoComEstimativa {
+  const estimativasPorItem = new Map(
+    (estimativa?.itens ?? []).map((estimado) => [estimado.itemId, estimado]),
+  );
+  let real = 0;
+  let estimado = 0;
+  let itensEstimados = 0;
+
+  for (const item of itens) {
+    if (item.status === STATUS_DO_ITEM.IGNORADO) continue;
+
+    if (itemTemPrecoReal(item)) {
+      real += calcularSubtotalDoItem(item);
+      continue;
     }
+
+    if (item.status !== STATUS_DO_ITEM.PENDENTE) continue;
+
+    const referencia = estimativasPorItem.get(item.id);
+    const preco = referencia?.precoMediano;
+    if (preco === undefined || !Number.isFinite(preco) || preco <= 0) continue;
+
+    const quantidade =
+      Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+    estimado += quantidade * preco;
+    itensEstimados += 1;
   }
 
-  if (!dataMaisRecente) return null;
-  return { contagem, escopoUsado, dataMaisRecente };
+  return {
+    projetadoReal: arredondar(real),
+    projetadoEstimado: arredondar(estimado),
+    projetadoTotal: arredondar(real + estimado),
+    itensEstimados,
+  };
 }

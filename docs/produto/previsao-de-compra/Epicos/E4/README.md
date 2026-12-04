@@ -47,6 +47,24 @@ US-19 ──▶ US-20 (rótulo no total)
 
 ---
 
+## Extensão de 03/12/2026 — preço estimado no item
+
+O card separado `TotalEstimadoLista` foi **removido**. O preço estimado aparece
+agora no próprio produto: a linha do item pendente sem preço mostra o total com
+`≈` e, ao expandir, o campo unitário já vem preenchido com a mediana em tom de
+estimativa. O preço digitado pelo usuário sempre vence; o valor estimado nunca é
+gravado.
+
+O número **Projetado** do painel da lista e do "Resumo do Mês Atual" soma os
+preços reais já digitados **mais** a estimativa dos itens pendentes sem preço
+(`calcularProjetadoComEstimativa`). Quando há parcela estimada, o valor aparece
+com `≈` e uma legenda "inclui ≈ R$ X estimado". É estado derivado só de tela: o
+snapshot do mês continua lendo `estatisticas.projected` (apenas preços reais).
+Decisão de 03/12/2026: a fonte da sugestão continua a **mediana de 90 dias** do
+E3 (não troca por última nota isolada).
+
+---
+
 ## Modelo de dados (entrada do E3)
 
 ```ts

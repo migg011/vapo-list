@@ -3,6 +3,7 @@ import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { EstatisticasDaLista } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
+import type { ProjetadoComEstimativa } from '@/servicos/analises/estimativaDaLista';
 import { ModalDeImportacao } from '@/componentes/ModalDeImportacao/ModalDeImportacao';
 import { useState } from 'react';
 import estilos from './PainelInicial.module.css';
@@ -25,6 +26,8 @@ interface PropsDoPainelInicial {
   aguardandoLeituraDaNota?: boolean;
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
+  /** Projetado exibido: preços reais + estimativa dos itens sem preço. */
+  projetadoComEstimativa?: ProjetadoComEstimativa;
 }
 
 const MENSAGEM_DE_LEITURA_PENDENTE = 'Lista concluída — leia a nota fiscal para registrar a compra.';
@@ -37,8 +40,13 @@ export function PainelInicial({
   onHistoryClick,
   onOpenScanner,
   aguardandoLeituraDaNota = false,
+  projetadoComEstimativa,
 }: PropsDoPainelInicial) {
   const [importOpen, setImportOpen] = useState(false);
+
+  const projetadoExibido = projetadoComEstimativa?.projetadoTotal ?? stats.projected;
+  const estimadoNaLista = projetadoComEstimativa?.projetadoEstimado ?? 0;
+  const temEstimativa = estimadoNaLista > 0;
 
   const actions: AcaoRapida[] = [
     { id: 'import', label: 'Importar Lista', Icon: Upload, onClick: onAddItem ? () => setImportOpen(true) : undefined, disabled: !onAddItem },
@@ -68,8 +76,14 @@ export function PainelInicial({
               Projetado
             </p>
             <p className="text-sm font-bold text-muted-foreground tabular-nums leading-none mt-1">
-              {formatarMoeda(stats.projected)}
+              {temEstimativa ? "≈ " : ""}
+              {formatarMoeda(projetadoExibido)}
             </p>
+            {temEstimativa && (
+              <p className="text-[10px] text-muted-foreground/70 tabular-nums leading-none mt-1">
+                inclui ≈ {formatarMoeda(estimadoNaLista)} estimado
+              </p>
+            )}
           </div>
         </div>
 

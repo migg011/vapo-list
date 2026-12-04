@@ -4,11 +4,10 @@ import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import type { EstatisticaDePreco } from "../estatisticaDePreco";
 import {
+  calcularProjetadoComEstimativa,
   degradacaoPorContagem,
   montarEstimativaDaLista,
   resolverProdutoChave,
-  resumirRotuloDaEstimativa,
-  type EstimativaDaLista,
 } from "../estimativaDaLista";
 
 function item(id: string, name: string, overrides: Partial<Item> = {}): Item {
@@ -228,56 +227,98 @@ describe("montarEstimativaDaLista", () => {  it("soma qty × mediana só dos ite
   });
 });
 
-describe("resumirRotuloDaEstimativa", () => {
-  function estimativaCom(
-    itens: EstimativaDaLista["itens"],
-  ): EstimativaDaLista {
-    return {
-      totalEstimado: 0,
-      itensComEstimativa: itens.length,
-      itensSemEstimativa: 0,
-      degradacao: "mediana",
-      itens,
-    };
+describe("calcularProjetadoComEstimativa", () => {
+  function montar(itens: Item[], estatisticas: Map<string, EstatisticaDePreco>) {
+    const estimativa = montarEstimativaDaLista({ itens, apelidos: {}, estatisticas });
+    return calcularProjetadoComEstimativa({ itens, estimativa });
   }
 
-  it("devolve null sem itens estimados", () => {
-    expect(resumirRotuloDaEstimativa(estimativaCom([]))).toBeNull();
+  it("soma o preço real e a estimativa dos itens pendentes sem preço", () => {
+    const arroz = item("1", "Arroz", { qty: 2, price: 7, totalPrice: 14 });
+    const feijao = item("2", "Feijão", { qty: 1 });
+    const cafe = item("3", "Café");
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+      [gerarFingerprintComoTexto("Feijão"), estatistica(20)],
+    ]);
+
+    const projetado = montar([arroz, feijao, cafe], estatisticas);
+
+    expect(projetado).toEqual({
+      projetadoReal: 14,
+      projetadoEstimado: 20,
+      projetadoTotal: 34,
+      itensEstimados: 1,
+    });
   });
 
-  it("soma as contagens e adota a data mais recente", () => {
-    const resumo = resumirRotuloDaEstimativa(
-      estimativaCom([
-        {
-          itemId: "1",
-          produtoChave: "a",
-          nomeProduto: "Arroz",
-          categoriaId: "mercearia",
-          qtyPlanejada: 1,
-          contagem: 2,
-          escopoUsado: "todasLojas",
-          dataMaisRecente: "2026-06-10",
-          degradacao: "mediana",
-        },
-        {
-          itemId: "2",
-          produtoChave: "b",
-          nomeProduto: "Feijão",
-          categoriaId: "mercearia",
-          qtyPlanejada: 1,
-          contagem: 3,
-          escopoUsado: "mesmaLoja",
-          dataMaisRecente: "2026-07-01",
-          degradacao: "mediana",
-        },
-      ]),
-    );
+  it("o preço digitado vence a estimativa do mesmo item", () => {
+    const arroz = item("1", "Arroz", { qty: 2, price: 7, totalPrice: 14 });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(99)],
+    ]);
 
-    expect(resumo).toEqual({
-      contagem: 5,
-      escopoUsado: "mesmaLoja",
-      dataMaisRecente: "2026-07-01",
+    const projetado = montar([arroz], estatisticas);
+
+    expect(projetado.projetadoReal).toBe(14);
+    expect(projetado.projetadoEstimado).toBe(0);
+    expect(projetado.projetadoTotal).toBe(14);
+  });
+
+  it("não estima item pausado nem item já comprado sem preço", () => {
+    const pausado = item("1", "Arroz", { status: "skip" });
+    const comprado = item("2", "Feijão", { status: "bought" });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+      [gerarFingerprintComoTexto("Feijão"), estatistica(20)],
+    ]);
+
+    const projetado = montar([pausado, comprado], estatisticas);
+
+    expect(projetado).toEqual({
+      projetadoReal: 0,
+      projetadoEstimado: 0,
+      projetadoTotal: 0,
+      itensEstimados: 0,
     });
+  });
+
+  it("trata preço zero como item ainda sem preço", () => {
+    const arroz = item("1", "Arroz", { qty: 3, price: 0, totalPrice: 0 });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(2.5)],
+    ]);
+
+    const projetado = montar([arroz], estatisticas);
+
+    expect(projetado.projetadoReal).toBe(0);
+    expect(projetado.projetadoEstimado).toBe(7.5);
+    expect(projetado.projetadoTotal).toBe(7.5);
+  });
+
+  it("sem base de preço, o projetado é só o valor real", () => {
+    const arroz = item("1", "Arroz", { qty: 2, price: 5, totalPrice: 10 });
+
+    const projetado = calcularProjetadoComEstimativa({ itens: [arroz] });
+
+    expect(projetado).toEqual({
+      projetadoReal: 10,
+      projetadoEstimado: 0,
+      projetadoTotal: 10,
+      itensEstimados: 0,
+    });
+  });
+
+  it("não altera os preços do item", () => {
+    const arroz = item("1", "Arroz", { qty: 2, price: 7, totalPrice: 14 });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(10)],
+    ]);
+
+    montar([arroz], estatisticas);
+
+    expect(arroz.price).toBe(7);
+    expect(arroz.totalPrice).toBe(14);
   });
 });
 
