@@ -218,4 +218,24 @@ describe("LinhaDeItem estimativa por item (US-21)", () => {
 
     expect(input.value).toBe("7");
   });
+
+  it("item pendente sem preço já aparece com o preço estimado", () => {
+    const item = makeItem("a", { qty: 2 });
+    const view = render(<LinhaDeItem {...props(item, { estimativaItem: ESTIMATIVA })} />);
+
+    expect(view.container.textContent).toContain("≈");
+    expect(view.container.textContent).toContain("R$\u00A025,00");
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+    expect(view.getByLabelText("Preço unitário estimado de Item a")).toBeInTheDocument();
+    expect(HANDLERS.onUpdatePrice).not.toHaveBeenCalled();
+  });
+
+  it("item pausado não recebe preço estimado", () => {
+    const item = makeItem("a", { status: "skip" });
+    const view = render(<LinhaDeItem {...props(item, { estimativaItem: ESTIMATIVA })} />);
+
+    expect(view.container.textContent).not.toContain("≈");
+    expect(view.container.textContent).not.toContain("R$\u00A025,00");
+  });
 });

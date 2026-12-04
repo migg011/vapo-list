@@ -129,6 +129,11 @@
 }
 .priceInput:focus { outline: none; }
 
+.priceEstimated {
+  color: hsl(var(--muted-foreground));
+  font-weight: 600;
+}
+
 .bought { background: hsl(var(--primary) / 0.04); }
 .skip { background: hsl(35 30% 55% / 0.06); }
 

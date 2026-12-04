@@ -9,7 +9,6 @@ import { PainelDeNotasFiscais } from '@/componentes/PainelDeNotasFiscais/PainelD
 import { useComprasPreservadas } from '@/ganchos/modelos/useComprasPreservadas';
 import { useEstimativaLista } from '@/ganchos/calculados/useEstimativaLista';
 import { useTrazerItensParaLista } from '@/ganchos/itens/useTrazerItensParaLista';
-import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 import { calcularProjetadoComEstimativa } from '@/servicos/analises/estimativaDaLista';
 
 /**
@@ -149,8 +148,6 @@ export default function PaginaDeFinalizarMes() {
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Resumo do Mês Atual</h2>
 
-          <TotalEstimadoLista estimativa={estimativaDaLista} />
-          
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Total Gasto</div>

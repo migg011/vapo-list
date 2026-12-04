@@ -195,12 +195,13 @@ vem carregado da sala).
 
 **E4 — estimativa na lista (01/12/2026):** `src/servicos/analises/estimativaDaLista.ts`
 monta a estimativa dos itens pendentes a partir do mapa de estatísticas do E3, e
-`useEstimativaLista` orquestra o histórico da sala. A UI ganhou `TotalEstimadoLista`
-(total + contadores + rótulo + badge de confiança), `RotuloHonestidade` (texto exato
+`useEstimativaLista` orquestra o histórico da sala. `RotuloHonestidade` (texto exato
 de quantas observações, escopo e data) e `EstimativaItem` (dica opt-in na `LinhaDeItem`,
-só leitura). Nada é gravado: a estimativa é estado derivado; `removerCamposDeEstimativa`
-limpa qualquer sobra antes de uma escrita. Escopo padrão `todasLojas` — a lista não
-sabe a loja da próxima compra.
+só leitura) continuam na UI. Nada é gravado: a estimativa é estado derivado;
+`removerCamposDeEstimativa` limpa qualquer sobra antes de uma escrita. Escopo padrão
+`todasLojas` — a lista não sabe a loja da próxima compra. **Extensão de 03/12/2026:**
+o card `TotalEstimadoLista` foi **removido**; o preço estimado passou a aparecer no
+próprio item (ver abaixo).
 
 **E1-1 — compra imutável (02/12/2026):** cada nota passou a guardar os seus
 itens fiscais em `notasFiscais[].itens` (domínio + schema persistido + tradução),
@@ -244,6 +245,11 @@ painel da lista e em "Resumo do Mês Atual" passou a somar os preços reais já
 digitados **mais** a estimativa dos itens pendentes que ainda não têm preço
 (`calcularProjetadoComEstimativa`, em `analises/estimativaDaLista.ts`). Quando há
 parcela estimada, o valor aparece com `≈` e uma linha "inclui ≈ R$ X estimado".
+**Preço estimado no item (03/12/2026):** cada produto pendente sem preço já
+aparece na própria linha com o preço vindo do histórico (total com `≈` e, ao
+expandir, o campo unitário preenchido em tom estimado/`≈`). O card separado
+`TotalEstimadoLista` foi **removido**. O preço digitado pelo usuário sempre
+vence; o valor estimado nunca é gravado.
 É estado **derivado só de tela**: o snapshot do mês continua lendo
 `estatisticas.projected` (somente preços reais), então nenhum valor estimado é
 persistido. A fonte da sugestão continua a mediana de 90 dias do E3 (decisão de
