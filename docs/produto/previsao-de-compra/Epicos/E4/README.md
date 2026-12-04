@@ -47,6 +47,19 @@ US-19 ──▶ US-20 (rótulo no total)
 
 ---
 
+## Extensão de 03/12/2026 — projetado com estimativa
+
+O card `≈ R$ X` do US-19 continua existindo, mas o número **Projetado** do painel
+da lista e do "Resumo do Mês Atual" passou a somar também a estimativa dos itens
+pendentes que ainda não têm preço (`calcularProjetadoComEstimativa`). Quando há
+parcela estimada, o valor aparece com `≈` e uma legenda "inclui ≈ R$ X estimado".
+É estado derivado só de tela: o snapshot do mês continua lendo
+`estatisticas.projected` (apenas preços reais). Decisão de 03/12/2026: a fonte da
+sugestão continua a **mediana de 90 dias** do E3 (não troca por última nota
+isolada).
+
+---
+
 ## Modelo de dados (entrada do E3)
 
 ```ts

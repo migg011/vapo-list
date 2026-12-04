@@ -2,6 +2,7 @@ import { STATUS_DO_ITEM } from "@/constantes/categorias";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import type { Item } from "@/tipos";
+import { calcularSubtotalDoItem } from "./calculos";
 import type {
   EscopoDePreco,
   EstatisticaDePreco,
@@ -142,6 +143,81 @@ export function montarEstimativaDaLista({
     itensSemEstimativa,
     degradacao: degradacaoGlobal(estimados.length, contagemTotal),
     itens: estimados,
+  };
+}
+
+/**
+ * Resumo do projetado exibido na tela: preços reais já digitados + estimativa
+ * dos itens pendentes que ainda não têm preço.
+ */
+export interface ProjetadoComEstimativa {
+  projetadoReal: number;
+  projetadoEstimado: number;
+  projetadoTotal: number;
+  itensEstimados: number;
+}
+
+export interface OpcoesDoProjetadoComEstimativa {
+  itens: readonly Item[];
+  estimativa?: EstimativaDaLista;
+}
+
+function itemTemPrecoReal(item: Item): boolean {
+  const total =
+    typeof item.totalPrice === "number" &&
+    Number.isFinite(item.totalPrice) &&
+    item.totalPrice > 0;
+  const preco =
+    typeof item.price === "number" &&
+    Number.isFinite(item.price) &&
+    item.price > 0;
+  return total || preco;
+}
+
+/**
+ * Monta o projetado que a tela mostra.
+ *
+ * O preço digitado pelo usuário tem prioridade; a estimativa só entra nos itens
+ * pendentes sem preço. É estado DERIVADO — o snapshot do mês continua lendo
+ * `estatisticas.projected` (somente preços reais), então nenhum valor estimado
+ * é persistido.
+ */
+export function calcularProjetadoComEstimativa({
+  itens,
+  estimativa,
+}: OpcoesDoProjetadoComEstimativa): ProjetadoComEstimativa {
+  const estimativasPorItem = new Map(
+    (estimativa?.itens ?? []).map((estimado) => [estimado.itemId, estimado]),
+  );
+  let real = 0;
+  let estimado = 0;
+  let itensEstimados = 0;
+
+  for (const item of itens) {
+    if (item.status === STATUS_DO_ITEM.IGNORADO) continue;
+
+    if (itemTemPrecoReal(item)) {
+      real += calcularSubtotalDoItem(item);
+      continue;
+    }
+
+    if (item.status !== STATUS_DO_ITEM.PENDENTE) continue;
+
+    const referencia = estimativasPorItem.get(item.id);
+    const preco = referencia?.precoMediano;
+    if (preco === undefined || !Number.isFinite(preco) || preco <= 0) continue;
+
+    const quantidade =
+      Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+    estimado += quantidade * preco;
+    itensEstimados += 1;
+  }
+
+  return {
+    projetadoReal: arredondar(real),
+    projetadoEstimado: arredondar(estimado),
+    projetadoTotal: arredondar(real + estimado),
+    itensEstimados,
   };
 }
 
