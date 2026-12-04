@@ -53,7 +53,15 @@ O card separado `TotalEstimadoLista` foi **removido**. O preço estimado aparece
 agora no próprio produto: a linha do item pendente sem preço mostra o total com
 `≈` e, ao expandir, o campo unitário já vem preenchido com a mediana em tom de
 estimativa. O preço digitado pelo usuário sempre vence; o valor estimado nunca é
-gravado.
+gravado. Um item que já tem `totalPrice` real (vindo de compra) **não** recebe
+`≈` nem preenche o campo unitário — só a estimativa de um item sem preço e sem
+total aparece.
+
+Para confirmar a estimativa sem digitar, o campo expandido oferece o botão
+**Usar estimativa** (visível só no item pendente sem preço, com o rótulo de
+honestidade no `title`); ele grava a mediana como preço real do item pelo ponto
+único de escrita. É a única ação que transforma estimativa em valor — o resto é
+exibição.
 
 O número **Projetado** do painel da lista e do "Resumo do Mês Atual" soma os
 preços reais já digitados **mais** a estimativa dos itens pendentes sem preço

@@ -249,7 +249,10 @@ parcela estimada, o valor aparece com `≈` e uma linha "inclui ≈ R$ X estimad
 aparece na própria linha com o preço vindo do histórico (total com `≈` e, ao
 expandir, o campo unitário preenchido em tom estimado/`≈`). O card separado
 `TotalEstimadoLista` foi **removido**. O preço digitado pelo usuário sempre
-vence; o valor estimado nunca é gravado.
+vence; o valor estimado nunca é gravado. **Ajuste de 04/12/2026:** item com
+`totalPrice` real (vindo de compra) não recebe `≈` nem estimativa no campo
+unitário, e o campo expandido oferece o botão **"Usar estimativa"** — a única
+ação que transforma a mediana em preço real, gravada pelo ponto único.
 É estado **derivado só de tela**: o snapshot do mês continua lendo
 `estatisticas.projected` (somente preços reais), então nenhum valor estimado é
 persistido. A fonte da sugestão continua a mediana de 90 dias do E3 (decisão de

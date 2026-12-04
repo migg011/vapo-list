@@ -134,6 +134,26 @@
   font-weight: 600;
 }
 
+.useEstimateBtn {
+  border: none;
+  border-radius: 999px;
+  background: hsl(var(--primary) / 0.12);
+  color: hsl(var(--primary));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  padding: 5px 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.useEstimateBtn:hover {
+  background: hsl(var(--primary) / 0.2);
+}
+.useEstimateBtn:active {
+  transform: scale(0.94);
+}
+
 .bought { background: hsl(var(--primary) / 0.04); }
 .skip { background: hsl(35 30% 55% / 0.06); }
 

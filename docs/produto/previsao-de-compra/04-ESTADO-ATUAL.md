@@ -1,7 +1,12 @@
-# Estado atual — previsão de compra (atualizado em 28/11/2026)
+# Estado atual — previsão de compra (atualizado em 04/12/2026)
 
 > Leitura do código e do histórico, não do plano. Base: `git log 25b51ab..HEAD` (18 commits).
 > Serve para o backlog não pedir de novo o que já foi feito — e para achar o que ficou pela metade.
+>
+> **Atualização de 04/12/2026:** E0 (US-01/02/06), E1 (compra imutável e navegação),
+> E3 (base de preços) e E4 (estimativa na lista) foram integrados depois da leitura
+> original de 28/11. A tabela da §2 abaixo reflete o código de hoje; a §4 registra a
+> sequência revisada e o próximo épico (E5).
 
 ## 1. Commits recentes e o que entregaram
 
@@ -22,12 +27,12 @@
 | **US-10 de verdade** (apelido que generaliza) | ✅ **entregue na sprint 1** (`d57adc2`): ao confirmar, o par `nome fiscal → nome planejado` vira `salas/{sala}/apelidos/{chave}`, e a conferência consulta o apelido antes da heurística |
 | US-10b (US-27) desaprender (remover apelido) | ✅ entregue nos PRs #2/#3: membros podem esquecer o apelido sem desfazer a confirmação da nota |
 | US-10c (US-29) propagação em tempo real do apelido | ✅ implementada na continuação da sprint 2: `onSnapshot` atualiza o mapa e cancela na troca de sala/desmontagem |
-| US-01 CNPJ/UF pela chave de acesso | ❌ não existe (`grep cnpj` só acha fixture de teste) |
-| US-02 metadados da nota no Firestore | ❌ `storeName`/`purchaseDate` seguem só em `nfce/registro.ts` (localStorage) |
-| US-05 Compra imutável na UI | ⚠️ parcial: existe comparação dentro do mês, mas não a "compra somente-leitura" como entidade navegável |
-| US-06 aba de metadados | ❌ não existe |
-| US-14..US-18 base de preços | ❌ não existe |
-| US-19..US-23 estimativa | ❌ não existe |
+| US-01 CNPJ/UF pela chave de acesso | ✅ entregue no E0-1 (`nfce/chaveDeAcesso.ts`), inclusive CNPJ alfanumérico |
+| US-02 metadados da nota no Firestore | ✅ entregue no E0-2: loja, data, CNPJ/UF, total e contagem em `historico/{AAAA-MM}/notasFiscais[]` |
+| US-05 Compra imutável na UI | ✅ entregue no E1-1/E1-3: `CompraImutavel` dentro do `ModalDeDetalheDoMes`, navegável nota a nota |
+| US-06 aba de metadados | ✅ entregue no E1-2: abas **Metadados / Compra / Conferência** no `ModalDeDetalheDoMes` |
+| US-14..US-18 base de preços | ✅ entregue no E3 (`analises/estatisticaDePreco.ts`, mediana 90d, cascata de escopo, cache) |
+| US-19..US-23 estimativa | ✅ entregue no E4; o card `TotalEstimadoLista` foi removido na extensão de 03/12 e o preço estimado passou para a própria linha do item |
 
 ## 3. Achado de manutenção (não consertar de passagem — §8.15/§11)
 
@@ -44,15 +49,13 @@ remoção em fase própria (mesmo padrão da fase 13 da reforma).
 
 1. **E2 está fechado** (sprint 1): a casa aprende o par fiscal ⇄ planejado e para de
    perguntar o mesmo produto de novo.
-2. **E0 continua 100% intocado** — e é pré-requisito de E3/E4 (não de E2).
-3. **US-05/US-06 são o próximo valor visível** e não dependem de E0 para a parte de UI,
-   só para os metadados ricos (CNPJ, loja).
-4. Ordem sugerida, revisada (**28/11/2026**): **~~US-10~~ → ~~US-27/28/29~~
-   (sprint 2) → E0 → (E1 ∥ E3) → E4 → E5.** A ordem anterior colocava US-05/US-06
-   antes de E0; a revisão de 28/11 percebeu que a compra imutável e a base de
-   preços dependem dos mesmos metadados de E0, então a fundação vem primeiro.
-   Sequência detalhada e contratos em `Epicos/INDICE.md`.
-5. **Desaprender vem antes de qualquer previsão.** A sprint 2 entregou a remoção por
+2. **E0, E1, E3 e E4 estão fechados** (01–03/12/2026): metadados da nota, compra
+   imutável, base de preços e estimativa na lista. O próximo valor do plano é o **E5**
+   (repetir a lista, limpar para o próximo mês e fechar o mês existente).
+3. A sequência sugerida de 28/11 (**~~US-10~~ → ~~US-27/28/29~~ → E0 → (E1 ∥ E3) →
+   E4 → E5**) foi cumprida até E4; histórias e contratos do E5 em
+   `Epicos/E5/README.md`.
+4. **Desaprender vem antes de qualquer previsão.** A sprint 2 entregou a remoção por
    membros da sala e a continuação inclui tempo real. Contrato e decisões em
    `06-CONTRATO-SPRINT-2.md`.
 

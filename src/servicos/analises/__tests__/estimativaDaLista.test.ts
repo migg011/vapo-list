@@ -296,6 +296,22 @@ describe("calcularProjetadoComEstimativa", () => {
     expect(projetado.projetadoTotal).toBe(7.5);
   });
 
+  it("total vindo de compra conta como preço real e não recebe estimativa", () => {
+    const arroz = item("1", "Arroz", { qty: 1, totalPrice: 9 });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(99)],
+    ]);
+
+    const projetado = montar([arroz], estatisticas);
+
+    expect(projetado).toEqual({
+      projetadoReal: 9,
+      projetadoEstimado: 0,
+      projetadoTotal: 9,
+      itensEstimados: 0,
+    });
+  });
+
   it("sem base de preço, o projetado é só o valor real", () => {
     const arroz = item("1", "Arroz", { qty: 2, price: 5, totalPrice: 10 });
 
