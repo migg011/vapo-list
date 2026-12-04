@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { gerarIdDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
+import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import type { RegistroDoHistorico } from "@/tipos";
 import {
   chaveDoCacheDePreco,
@@ -66,10 +67,22 @@ describe("useEstatisticasDePrecoDaSala", () => {
       }),
     );
 
-    const valores = [...result.current.estatisticas.values()];
-    expect(valores).toHaveLength(1);
+    const chaveExata = gerarFingerprintComoTexto("ARROZ TIPO 1 5KG");
     // 20/5kg = 4 e 22/5kg = 4,4 → mediana 4,2
-    expect(valores[0]).toMatchObject({ mediana: 4.2, contagem: 2, unidadeNormalizada: "kg" });
+    expect(result.current.estatisticas.get(chaveExata)).toMatchObject({
+      mediana: 4.2,
+      contagem: 2,
+      unidadeNormalizada: "kg",
+    });
+    // A chave tolerante existe como fallback e NUNCA normaliza por unidade:
+    // o planejado "Arroz" (1 unidade) usaria um preço por quilo inventado.
+    const tolerante = result.current.estatisticas.get("tipo:arroz");
+    expect(tolerante).toMatchObject({ mediana: 21, contagem: 2 });
+    expect(tolerante).not.toHaveProperty("unidadeNormalizada");
+    expect(result.current.estatisticas.get("produto:arroz tipo")).toMatchObject({
+      mediana: 21,
+      contagem: 2,
+    });
   });
 
   it("devolve mapa vazio sem sala", () => {

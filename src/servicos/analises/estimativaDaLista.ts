@@ -3,6 +3,7 @@ import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
 import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 import type { Item } from "@/tipos";
 import { calcularSubtotalDoItem } from "./calculos";
+import { chavesTolerantesDoProduto } from "./chaveToleranteDePreco";
 import type {
   EscopoDePreco,
   EstatisticaDePreco,
@@ -73,6 +74,21 @@ export function resolverProdutoChave(nome: string, apelidos: MapaDeApelidos): st
   return fingerprintDoItem;
 }
 
+/**
+ * Ordem de busca da base de preço para um item planejado.
+ *
+ * O degrau exato (apelido aprendido ou fingerprint do próprio nome) é sempre o
+ * primeiro; só se ele não tiver base a estimativa desce para as chaves
+ * tolerantes (`tipo:`/`produto:`). Assim a correspondência precisa continua
+ * mandando, e o fallback garante que o item escrito com outro nome ainda tenha
+ * uma referência — nunca o contrário.
+ */
+export function candidatosDeProdutoChave(nome: string, apelidos: MapaDeApelidos): string[] {
+  const candidatos = [resolverProdutoChave(nome, apelidos), gerarFingerprintComoTexto(nome)];
+  for (const chave of chavesTolerantesDoProduto(nome)) candidatos.push(chave);
+  return [...new Set(candidatos)];
+}
+
 function degradacaoGlobal(
   itensComEstimativa: number,
   contagemTotal: number,
@@ -101,9 +117,17 @@ export function montarEstimativaDaLista({
   for (const item of itens) {
     if (item.status !== STATUS_DO_ITEM.PENDENTE) continue;
 
-    const produtoChave = resolverProdutoChave(item.name, apelidos);
-    const estatistica = estatisticas.get(produtoChave);
-    if (!estatistica || estatistica.contagem <= 0) {
+    let produtoChave: string | undefined;
+    let estatistica: EstatisticaDePreco | undefined;
+    for (const candidata of candidatosDeProdutoChave(item.name, apelidos)) {
+      const encontrada = estatisticas.get(candidata);
+      if (encontrada && encontrada.contagem > 0) {
+        produtoChave = candidata;
+        estatistica = encontrada;
+        break;
+      }
+    }
+    if (!estatistica || !produtoChave) {
       itensSemEstimativa += 1;
       continue;
     }

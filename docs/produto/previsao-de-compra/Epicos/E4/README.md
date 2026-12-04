@@ -78,7 +78,7 @@ E3 (não troca por última nota isolada).
 ```ts
 interface EstimativaItem {
   itemId: string;              // id do item na lista viva
-  produtoChave: string;        // fingerprint/chaveDoApelido
+  produtoChave: string;        // chave do apelido, fingerprint exato ou chave tolerante
   nomeProduto: string;
   categoriaId: string;
   qtyPlanejada: number;
@@ -127,6 +127,15 @@ extra de `stripFinancialFields`).
   `useEstatisticaDePreco` (E3/US-18) para cada item da lista.
 - **Apelidos:** se item da lista tem apelido aprendido (sprint 1/2), usa o
   `produtoChave` do apelido para buscar preço (mais preciso que nome bruto).
+- **Cobertura de todos os produtos (04/12/2026):** a busca de preço é uma cascata
+  — apelido aprendido → fingerprint exato → chave tolerante (`tipo:` do produto e
+  `produto:` sem marca/variante/volume, em `analises/chaveToleranteDePreco.ts`).
+  A chave exata sempre vence; a tolerante é só o degrau de fallback, para o item
+  planejado escrito com outro nome ("Arroz" × "ARROZ TIPO 1 5KG"). O grupo
+  tolerante **não** normaliza por unidade: comparar uma unidade planejada com um
+  preço por quilo inventaria valor. As observações passaram a ler
+  `notasFiscais[].itens` (a fonte completa do E3), com o caminho antigo por
+  prefixo de id só para notas sem `itens` — sem contar a mesma linha duas vezes.
 - **Rótulo único:** componente `RotuloHonestidade` em `componentes/ui/` —
   recebe `{ contagem, escopoUsado, dataMaisRecente }` e renderiza texto padronizado.
 - **Não invasivo:** estimativa por item (US-21) aparece como `placeholder` ou

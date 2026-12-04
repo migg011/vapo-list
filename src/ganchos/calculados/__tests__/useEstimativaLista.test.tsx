@@ -134,6 +134,22 @@ describe("useEstimativaLista", () => {
     expect(result.current.totalEstimado).toBe(21);
   });
 
+  it("estima o planejado escrito com outro nome mesmo sem apelido", () => {
+    const { result } = renderHook(() =>
+      useEstimativaLista({
+        itens: [item("1", "Arroz")],
+        historico: [registro()],
+        idDaSala: "SALA-1",
+        hoje: "2026-06-30",
+      }),
+    );
+
+    // O fiscal é "ARROZ TIPO 1 5KG"; a chave tolerante `tipo:arroz` acha a
+    // mediana de 20 e 22 sem a casa ter aprendido apelido.
+    expect(result.current.itensComEstimativa).toBe(1);
+    expect(result.current.totalEstimado).toBe(21);
+  });
+
   it("recomputa quando a lista muda", () => {
     const { result, rerender } = renderHook(
       ({ itens }: { itens: Item[] }) =>

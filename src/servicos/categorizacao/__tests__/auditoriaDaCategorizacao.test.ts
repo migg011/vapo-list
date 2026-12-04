@@ -29,6 +29,8 @@ describe('Auditoria do mecanismo de categorização', () => {
     { nome: 'alface americana', esperado: 'hortifruti' },
     { nome: 'tomate cereja', esperado: 'hortifruti' },
     { nome: 'banana prata', esperado: 'hortifruti' },
+    { nome: 'cenoura', esperado: 'hortifruti' },
+    { nome: 'CENOURA KG', esperado: 'hortifruti' },
     { nome: 'arroz integral', esperado: 'mercearia' },
     { nome: 'feijão preto', esperado: 'mercearia' },
     { nome: 'macarrão espaguete', esperado: 'mercearia' },
