@@ -11,7 +11,46 @@ const ACOES_VAZIAS = {
   onHistoryClick: () => undefined,
 };
 
-describe("painel inicial — destaque de leitura da nota", () => {
+describe("painel inicial - projetado com estimativa", () => {
+  it("mostra o projetado somando a estimativa dos itens sem preço", () => {
+    render(
+      <PainelInicial
+        stats={ESTATISTICAS}
+        {...ACOES_VAZIAS}
+        projetadoComEstimativa={{
+          projetadoReal: 10,
+          projetadoEstimado: 24,
+          projetadoTotal: 34,
+          itensEstimados: 2,
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/≈\s*R\$\s*34,00/)).toBeInTheDocument();
+    expect(screen.getByText(/inclui ≈\s*R\$\s*24,00 estimado/)).toBeInTheDocument();
+  });
+
+  it("sem estimativa mantém o projetado real, sem sinal de aproximação", () => {
+    render(
+      <PainelInicial
+        stats={{ ...ESTATISTICAS, spent: 0 }}
+        {...ACOES_VAZIAS}
+        projetadoComEstimativa={{
+          projetadoReal: 10,
+          projetadoEstimado: 0,
+          projetadoTotal: 10,
+          itensEstimados: 0,
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/^R\$\s*10,00$/)).toBeInTheDocument();
+    expect(screen.queryByText(/inclui/)).toBeNull();
+    expect(screen.queryByText(/≈/)).toBeNull();
+  });
+});
+
+describe("painel inicial - destaque de leitura da nota", () => {
   it("destaca o botão Escanear quando a lista terminou e a nota ainda não foi lida", () => {
     render(<PainelInicial stats={ESTATISTICAS} {...ACOES_VAZIAS} aguardandoLeituraDaNota />);
 

@@ -239,6 +239,16 @@ caminho causal das outras mutações e o preço do usuário é preservado. A com
 original é somente lida; a escrita passa pelo ponto único com a chave
 `item:trazer:<chave>:<indice>`.
 
+**Projetado com estimativa (03/12/2026):** o número **Projetado** exibido no
+painel da lista e em "Resumo do Mês Atual" passou a somar os preços reais já
+digitados **mais** a estimativa dos itens pendentes que ainda não têm preço
+(`calcularProjetadoComEstimativa`, em `analises/estimativaDaLista.ts`). Quando há
+parcela estimada, o valor aparece com `≈` e uma linha "inclui ≈ R$ X estimado".
+É estado **derivado só de tela**: o snapshot do mês continua lendo
+`estatisticas.projected` (somente preços reais), então nenhum valor estimado é
+persistido. A fonte da sugestão continua a mediana de 90 dias do E3 (decisão de
+03/12/2026: não trocar por "última nota" isolada).
+
 Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)

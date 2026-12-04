@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import { useListaDeCompras } from '@/ganchos/nucleo/useListaDeCompras';
@@ -10,6 +10,7 @@ import { useComprasPreservadas } from '@/ganchos/modelos/useComprasPreservadas';
 import { useEstimativaLista } from '@/ganchos/calculados/useEstimativaLista';
 import { useTrazerItensParaLista } from '@/ganchos/itens/useTrazerItensParaLista';
 import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
+import { calcularProjetadoComEstimativa } from '@/servicos/analises/estimativaDaLista';
 
 /**
  * PaginaDeFinalizarMes - Tela dedicada ao fechamento mensal.
@@ -46,6 +47,10 @@ export default function PaginaDeFinalizarMes() {
     itensDaLista: list.itens,
     apelidos: comprasPreservadas.apelidos,
   });
+  const projetadoComEstimativa = useMemo(
+    () => calcularProjetadoComEstimativa({ itens: list.itens, estimativa: estimativaDaLista }),
+    [list.itens, estimativaDaLista],
+  );
 
   // Se ainda estiver inicializando, mostrar loading
   if (list.estaInicializando) {
@@ -154,7 +159,17 @@ export default function PaginaDeFinalizarMes() {
             
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <div className="text-sm text-muted-foreground">Total Projetado</div>
-              <div className="text-3xl font-bold mt-2 text-emerald-600">{formatarMoeda(list.estatisticas.projected)}</div>
+              <div className="text-3xl font-bold mt-2 text-emerald-600">
+                {projetadoComEstimativa.projetadoEstimado > 0 ? "≈ " : ""}
+                {formatarMoeda(projetadoComEstimativa.projetadoTotal)}
+              </div>
+              {projetadoComEstimativa.projetadoEstimado > 0 && (
+                <div className="text-xs text-muted-foreground mt-2">
+                  inclui ≈ {formatarMoeda(projetadoComEstimativa.projetadoEstimado)} estimado
+                  {" "}em {projetadoComEstimativa.itensEstimados}{" "}
+                  {projetadoComEstimativa.itensEstimados === 1 ? "item" : "itens"} sem preço
+                </div>
+              )}
             </div>
 
             <div className="rounded-xl border bg-card p-6 shadow-sm">

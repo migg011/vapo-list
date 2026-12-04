@@ -8,6 +8,7 @@ import { PainelInicial } from '@/componentes/PainelInicial/PainelInicial';
 import { TotalEstimadoLista } from '@/componentes/TotalEstimadoLista/TotalEstimadoLista';
 import type { ResultadoDaListaDeCompras, ManipuladoresDoItem, SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import type { EstimativaDaLista, EstimativaDoItem } from '@/servicos/analises/estimativaDaLista';
+import { calcularProjetadoComEstimativa } from '@/servicos/analises/estimativaDaLista';
 import type { ResultadoDaAdicao, Item, Categoria } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
@@ -64,6 +65,11 @@ export function AplicacaoDeComprasLista({
     return mapa;
   }, [estimativa]);
 
+  const projetadoComEstimativa = useMemo(
+    () => calcularProjetadoComEstimativa({ itens: list.itens, estimativa }),
+    [list.itens, estimativa],
+  );
+
   return (
     <div>
       <Cabecalho
@@ -82,6 +88,7 @@ export function AplicacaoDeComprasLista({
         aguardandoLeituraDaNota={aguardandoLeituraDaNota}
         nfcTotalValue={nfcTotalValue}
         reconcileVersion={reconcileVersion}
+        projetadoComEstimativa={projetadoComEstimativa}
       />
 
       {estimativa && <TotalEstimadoLista estimativa={estimativa} />}
