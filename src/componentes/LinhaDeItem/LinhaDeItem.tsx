@@ -8,6 +8,7 @@ import { formatarQuantidade } from '@/utilitarios/formatacao/quantidade';
 import { PRECO_MAXIMO } from '@/utilitarios/validacao/nomeDoItem';
 import { compararCategorias, type PropsDaLinhaDeItem } from '@/servicos/analises/comparacaoDeCategorias';
 import { EstimativaItem } from '@/componentes/ui/EstimativaItem';
+import { montarTextoDoRotuloHonestidade } from '@/constantes/rotulosHonestidade';
 
 
 interface PropsDaLinhaDeItemComRef extends PropsDaLinhaDeItem {
@@ -78,8 +79,11 @@ function ComponenteLinhaDeItem({
   const safePrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= PRECO_MAXIMO
     ? item.price : null;
   const safeQty = typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 1;
+  const itemTotalPrice = typeof item.totalPrice === 'number' && Number.isFinite(item.totalPrice) && item.totalPrice >= 0
+    ? item.totalPrice : null;
   // Sem preço digitado, o produto já aparece com a sugestão vinda do histórico
-  // de notas fiscais. O valor real do usuário sempre vence.
+  // de notas fiscais. O valor real do usuário sempre vence; um total real vindo
+  // de compra também não é sobrescrito por estimativa.
   const precoEstimadoUnidade =
     typeof estimativaItem?.precoMediano === 'number' &&
     Number.isFinite(estimativaItem.precoMediano) &&
@@ -88,12 +92,24 @@ function ComponenteLinhaDeItem({
       : null;
   const itemPendente = item.status === STATUS_DO_ITEM.PENDENTE;
   const usandoPrecoEstimado =
-    itemPendente && safePrice === null && precoEstimadoUnidade !== null;
-  const precoExibido = safePrice ?? precoEstimadoUnidade;
-  const itemTotalPrice = typeof item.totalPrice === 'number' && Number.isFinite(item.totalPrice) && item.totalPrice >= 0
-    ? item.totalPrice : null;
+    itemPendente &&
+    safePrice === null &&
+    itemTotalPrice === null &&
+    precoEstimadoUnidade !== null;
+  const precoExibido =
+    safePrice ?? (itemTotalPrice === null ? precoEstimadoUnidade : null);
   const totalPrice = itemTotalPrice ?? (precoExibido !== null ? precoExibido * safeQty : null);
   const safeTotalPrice = totalPrice !== null && Number.isFinite(totalPrice) ? totalPrice : null;
+  const rotuloDaEstimativa =
+    usandoPrecoEstimado &&
+    estimativaItem?.contagem &&
+    estimativaItem.dataMaisRecente
+      ? montarTextoDoRotuloHonestidade({
+          contagem: estimativaItem.contagem,
+          escopoUsado: estimativaItem.escopoUsado ?? 'todasLojas',
+          dataMaisRecente: estimativaItem.dataMaisRecente,
+        })
+      : null;
 
   if (import.meta.env.DEV && itemTotalPrice !== null && safePrice !== null) {
     const recomputed = safePrice * safeQty;
@@ -112,6 +128,10 @@ function ComponenteLinhaDeItem({
     if (!Number.isFinite(num) || num < 0) return;
     if (num > PRECO_MAXIMO) return;
     onUpdatePrice(item.id, num);
+  };
+
+  const aceitarPrecoEstimado = () => {
+    if (precoEstimadoUnidade !== null) onUpdatePrice(item.id, precoEstimadoUnidade);
   };
 
   return (
@@ -162,7 +182,10 @@ function ComponenteLinhaDeItem({
             <span className={styles.metaLine}>
               {isSkip && <span className={styles.skipBadge}>Pausado</span>}
               {safeTotalPrice !== null && (
-                <span className={styles.priceTag}>
+                <span
+                  className={styles.priceTag}
+                  title={rotuloDaEstimativa ?? undefined}
+                >
                   {usandoPrecoEstimado ? '≈ ' : ''}
                   {formatarMoeda(safeTotalPrice)}
                 </span>
@@ -233,13 +256,25 @@ function ComponenteLinhaDeItem({
                 if (usandoPrecoEstimado) e.currentTarget.select();
               }}
               title={usandoPrecoEstimado
-                ? 'Preço estimado pelo histórico de notas. Digite para confirmar.'
+                ? `${rotuloDaEstimativa ?? 'Preço estimado pelo histórico de notas'}. Digite para confirmar.`
                 : undefined}
               aria-label={usandoPrecoEstimado
                 ? `Preço unitário estimado de ${item.name}`
                 : `Preço unitário de ${item.name}`}
             />
           </label>
+
+          {usandoPrecoEstimado && (
+            <button
+              type="button"
+              className={styles.useEstimateBtn}
+              onClick={aceitarPrecoEstimado}
+              aria-label={`Usar o preço estimado de ${item.name}`}
+              title={rotuloDaEstimativa ?? undefined}
+            >
+              Usar estimativa
+            </button>
+          )}
 
           <EstimativaItem estimativa={estimativaItem ?? null} />
 
