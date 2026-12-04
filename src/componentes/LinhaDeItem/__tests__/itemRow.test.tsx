@@ -227,7 +227,9 @@ describe("LinhaDeItem estimativa por item (US-21)", () => {
     expect(view.container.textContent).toContain("R$\u00A025,00");
 
     fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
-    expect(view.getByLabelText("Preço unitário estimado de Item a")).toBeInTheDocument();
+    const input = view.getByLabelText("Preço unitário estimado de Item a") as HTMLInputElement;
+    expect(input.value).toBe("12.5");
+    expect(input.title).toContain("Mediana de 2 compras em lojas visitadas");
     expect(HANDLERS.onUpdatePrice).not.toHaveBeenCalled();
   });
 
@@ -237,5 +239,17 @@ describe("LinhaDeItem estimativa por item (US-21)", () => {
 
     expect(view.container.textContent).not.toContain("≈");
     expect(view.container.textContent).not.toContain("R$\u00A025,00");
+  });
+
+  it("total vindo de compra não é marcado como estimado", () => {
+    const item = makeItem("a", { totalPrice: 9 });
+    const view = render(<LinhaDeItem {...props(item, { estimativaItem: ESTIMATIVA })} />);
+
+    expect(view.container.textContent).toContain("R$\u00A09,00");
+    expect(view.container.textContent).not.toContain("≈");
+
+    fireEvent.click(view.getByRole("button", { name: "Expandir detalhes" }));
+    const input = view.getByLabelText("Preço unitário de Item a") as HTMLInputElement;
+    expect(input.value).toBe("");
   });
 });
