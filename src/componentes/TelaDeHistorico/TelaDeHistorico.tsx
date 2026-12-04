@@ -1,8 +1,10 @@
 import { useState, useMemo } from 'react';
-import { Trophy, Eye } from 'lucide-react';
+import { Trophy, Eye, FileText } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
-import type { RegistroDoHistorico } from '@/tipos';
+import { formatarData } from '@/utilitarios/formatacao/data';
+import type { ItemDoHistorico, NotaFiscalDoHistorico, RegistroDoHistorico } from '@/tipos';
 import { ModalDeDetalheDoMes } from '../ModalDeDetalheDoMes/ModalDeDetalheDoMes';
+import type { ResultadoDeTrazerItens } from '@/servicos/compras/trazerItensParaLista';
 import type { PedidoDeCorrespondencia } from '@/servicos/analises/correspondenciasDaCompra';
 import type { MapaDeApelidos } from '@/servicos/salas/apelidosDeProduto';
 
@@ -13,12 +15,18 @@ interface PropsDaTelaDeHistorico {
   ocupado?: boolean;
   aoAlterarCorrespondencia?: (pedido: PedidoDeCorrespondencia) => Promise<void>;
   aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
+  aoTrazerItens?: (
+    nota: NotaFiscalDoHistorico,
+    itensDaCompra: readonly ItemDoHistorico[],
+    idsSelecionados: readonly string[],
+  ) => Promise<ResultadoDeTrazerItens>;
 }
 
 export default function TelaDeHistorico({
-  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia, aoEsquecerApelido,
+  history, onRemoveRecord, apelidos, ocupado = false, aoAlterarCorrespondencia, aoEsquecerApelido, aoTrazerItens,
 }: PropsDaTelaDeHistorico) {
   const [selectedRecord, setSelectedRecord] = useState<RegistroDoHistorico | null>(null);
+  const [selectedNota, setSelectedNota] = useState<NotaFiscalDoHistorico | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const sortedHistory = useMemo(() => {
@@ -27,7 +35,19 @@ export default function TelaDeHistorico({
 
   const handleViewDetails = (record: RegistroDoHistorico) => {
     setSelectedRecord(record);
+    setSelectedNota(null);
     setIsModalOpen(true);
+  };
+
+  const handleViewNota = (record: RegistroDoHistorico, nota: NotaFiscalDoHistorico) => {
+    setSelectedRecord(record);
+    setSelectedNota(nota);
+    setIsModalOpen(true);
+  };
+
+  const alterarAberturaDoModal = (aberto: boolean): void => {
+    setIsModalOpen(aberto);
+    if (!aberto) setSelectedNota(null);
   };
 
   const previousRecord = useMemo(() => {
@@ -44,14 +64,16 @@ export default function TelaDeHistorico({
     <section className="px-4 pb-24 pt-2 space-y-6">
       <ModalDeDetalheDoMes
         open={isModalOpen}
-        onOpenChange={setIsModalOpen}
+        onOpenChange={alterarAberturaDoModal}
         record={registroSelecionadoAtual}
+        nota={selectedNota}
         previousRecord={previousRecord ?? undefined}
         apelidos={apelidos}
         onDeleteRecord={onRemoveRecord}
         ocupado={ocupado}
         aoAlterarCorrespondencia={aoAlterarCorrespondencia}
         aoEsquecerApelido={aoEsquecerApelido}
+        aoTrazerItens={aoTrazerItens}
       />
       
       {/* Container visualmente separado do restante da tela */}
@@ -105,6 +127,36 @@ export default function TelaDeHistorico({
                         </button>
                       </div>
                     </header>
+
+                    {Boolean(rec.notasFiscais?.length) && (
+                      <ul className="mt-3 space-y-2" aria-label={`Notas fiscais de ${rec.monthName}`}>
+                        {rec.notasFiscais?.map((nota) => (
+                          <li key={nota.chaveDeAcesso}>
+                            <button
+                              type="button"
+                              onClick={() => handleViewNota(rec, nota)}
+                              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
+                            >
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+                                  <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                                  <span className="truncate">
+                                    {nota.nomeDaLoja ?? `NFC-e final ${nota.chaveDeAcesso.slice(-6)}`}
+                                  </span>
+                                </span>
+                                <span className="shrink-0 text-sm font-semibold tabular-nums">
+                                  {formatarMoeda(nota.total)}
+                                </span>
+                              </span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
+                                {nota.dataDeEmissao ? `${formatarData(nota.dataDeEmissao)} · ` : ''}
+                                {nota.quantidadeDeItens} {nota.quantidadeDeItens === 1 ? 'item' : 'itens'}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       {rec.topCategoryName ? (

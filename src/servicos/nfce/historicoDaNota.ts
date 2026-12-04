@@ -44,8 +44,10 @@ export function montarHistoricoComNota({
     ...(listaUtilizada?.length ? { listaUtilizada } : {}),
     items: [...(anterior?.items ?? []), ...compra.items],
     itemsCount: (anterior?.itemsCount ?? 0) + compra.itemsCount,
+    // Cada nota soma o seu próprio total; o projetado usa a mesma base para o
+    // mês fechado não misturar estimativa de lista com gasto real.
     totalSpent: somarMoeda(anterior?.totalSpent ?? 0, total),
-    totalProjected: somarMoeda(anterior?.totalProjected ?? 0, compra.totalProjected),
+    totalProjected: somarMoeda(anterior?.totalProjected ?? 0, total),
     categoryTotals,
     ...(principal ? { topCategoryId: principal[0], topCategoryName: principal[1].name } : {}),
     notasFiscais: [...(anterior?.notasFiscais ?? []), {

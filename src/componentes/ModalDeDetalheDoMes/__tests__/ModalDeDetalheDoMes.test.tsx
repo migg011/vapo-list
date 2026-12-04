@@ -47,4 +47,66 @@ describe("ModalDeDetalheDoMes — nota fiscal do mês", () => {
       `https://www.nfce.fazenda.sp.gov.br/consulta?q=${CHAVE_PAULISTA}`,
     );
   });
+
+  it("abre direto na nota recebida por prop, com as três abas", () => {
+    render(
+      <ModalDeDetalheDoMes
+        open
+        onOpenChange={() => undefined}
+        record={REGISTRO}
+        nota={REGISTRO.notasFiscais?.[0] ?? null}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Metadados" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Compra" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Conferência" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Voltar ao resumo do mês/ })).not.toBeInTheDocument();
+  });
+
+  it("mostra os itens fiscais na aba Compra", () => {
+    render(
+      <ModalDeDetalheDoMes
+        open
+        onOpenChange={() => undefined}
+        record={REGISTRO}
+        nota={REGISTRO.notasFiscais?.[0] ?? null}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Compra" }));
+
+    expect(screen.getByText("Leite integral 1 l")).toBeInTheDocument();
+  });
+
+  it("oferece trazer os itens da compra para a lista na aba Compra", async () => {
+    const aoTrazerItens = vi.fn().mockResolvedValue({ trazidos: 1, falhas: 0 });
+
+    render(
+      <ModalDeDetalheDoMes
+        open
+        onOpenChange={() => undefined}
+        record={REGISTRO}
+        nota={REGISTRO.notasFiscais?.[0] ?? null}
+        aoTrazerItens={aoTrazerItens}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Compra" }));
+    fireEvent.click(screen.getByRole("button", { name: /Trazer itens para a lista/ }));
+
+    expect(
+      screen.getByRole("heading", { name: "Trazer itens para a lista" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Leite integral 1 l/ })).not.toBeChecked();
+  });
+
+  it("volta ao resumo do mês quando a nota foi aberta de dentro do modal", () => {
+    render(<ModalDeDetalheDoMes open onOpenChange={() => undefined} record={REGISTRO} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver nota fiscal" }));
+    fireEvent.click(screen.getByRole("button", { name: /Voltar ao resumo do mês/ }));
+
+    expect(screen.getByRole("heading", { name: "Resumo do mês de junho de 2020" })).toBeInTheDocument();
+  });
 });
