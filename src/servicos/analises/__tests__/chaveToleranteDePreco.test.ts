@@ -35,4 +35,18 @@ describe("chavesTolerantesDoProduto", () => {
     const chaves = chavesTolerantesDoProduto("Cenoura");
     expect(new Set(chaves).size).toBe(chaves.length);
   });
+
+  it.each([
+    ["Tomate", "TOM SALADA KG"],
+    ["Azeite", "AZ OLIVA EXTRA VIRGEM"],
+    ["Bicarbonato", "BIC SODIO 100G"],
+    ["Creme de leite", "CR LEITE ELEGE LEVIS"],
+    ["Empanado", "EMP FRANGO 1KG"],
+    ["Tambaqui", "FILÉ DE TAMBARQUI KG"],
+  ])("aproxima o planejado %s do cupom abreviado %s", (planejado, fiscal) => {
+    const chavesPlanejadas = chavesTolerantesDoProduto(planejado);
+    const chavesFiscais = chavesTolerantesDoProduto(fiscal);
+
+    expect(chavesPlanejadas.some((chave) => chavesFiscais.includes(chave))).toBe(true);
+  });
 });

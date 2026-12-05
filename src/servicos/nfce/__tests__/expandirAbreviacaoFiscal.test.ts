@@ -25,6 +25,46 @@ describe("expandirAbreviacaoFiscal", () => {
     });
   });
 
+  describe("abreviações de produto validadas em cupons", () => {
+    it.each([
+      ["Cr Leite Elege Levis", "Creme De Leite Elege Levis"],
+      ["Leit Cond Moca Semid", "Leite Condensado Moca Semid"],
+      ["Lte Cond Pirac", "Leite Condensado Pirac"],
+      ["Leit Damare 1 l", "Leite Damare 1 l"],
+      ["Tom Salada kg", "Tomate Salada kg"],
+      ["Az Oliva Extra Virgem", "Azeite Oliva Extra Virgem"],
+      ["Bic Sodio 100 g", "Bicarbonato Sodio 100 g"],
+      ["Emp Frango 1 kg", "Empanado Frango 1 kg"],
+      ["Filé De Tambarqui Kg", "Filé De Tambaqui Kg"],
+      ["Choc Neugebauer 80 g", "Chocolate Neugebauer 80 g"],
+      ["Achoc Po Toddy 700 g", "Achocolatado Em Pó Toddy 700 g"],
+      ["Papel Hig Noble 12 un", "Papel Higiênico Noble 12 un"],
+      ["Beb Lac Ferm Betania 900 ml", "Bebida Láctea Fermentada Betania 900 ml"],
+      ["Batata Cong Rapipap 2 kg", "Batata Congelada Rapipap 2 kg"],
+      ["Oleo Soja Granol Pet 900 ml", "Óleo De Soja Granol Pet 900 ml"],
+      ["Salg Milho Elma Chips 140 g", "Salgadinho De Milho Elma Chips 140 g"],
+      ["Agua Min Mineir", "Água Mineral Mineir"],
+      ["Pres Perdigao K", "Presunto Perdigao K"],
+      ["Amac Downy Conc 1,6 l", "Amaciante Downy Conc 1,6 l"],
+      ["Deterg Limpol Coco 500 ml", "Detergente Limpol Coco 500 ml"],
+    ])("transcreve %s para %s", (entrada, esperado) => {
+      expect(expandirAbreviacaoFiscal(entrada)).toBe(esperado);
+    });
+
+    it("prefere a regra mais específica quando uma contém a outra", () => {
+      expect(expandirAbreviacaoFiscal("Leit Cond Moca Semid"))
+        .toBe("Leite Condensado Moca Semid");
+    });
+
+    it("não muda o produto completo que já contém a palavra", () => {
+      expect(expandirAbreviacaoFiscal("Tomate Salada")).toBe("Tomate Salada");
+      expect(expandirAbreviacaoFiscal("Azeite Extra Virgem")).toBe("Azeite Extra Virgem");
+      expect(expandirAbreviacaoFiscal("Bicarbonato De Sodio")).toBe("Bicarbonato De Sodio");
+      expect(expandirAbreviacaoFiscal("Empanado De Frango")).toBe("Empanado De Frango");
+      expect(expandirAbreviacaoFiscal("Tambaqui Kg")).toBe("Tambaqui Kg");
+    });
+  });
+
   describe("abreviações no fim do nome", () => {
     it("expande Tradic no fim", () => {
       expect(expandirAbreviacaoFiscal("Molho Tomate Ole 300 g Sache Tradic"))

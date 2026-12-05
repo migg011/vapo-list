@@ -32,6 +32,34 @@ describe("planejado × comprado", () => {
   });
 
   it.each([
+    ["Tomate", "TOM SALADA KG"],
+    ["Azeite", "AZ OLIVA EXTRA VIRGEM"],
+    ["Bicarbonato", "BIC SODIO 100G"],
+    ["Creme de leite", "CR LEITE ELEGE LEVIS"],
+    ["Empanado", "EMP FRANGO 1KG"],
+    ["Tambaqui", "FILÉ DE TAMBARQUI KG"],
+  ])("reconhece o cupom abreviado de %s em %s", (planejado, comprado) => {
+    const resultado = compararPlanejadoComComprado({ planejados: [item(planejado)], comprados: [item(comprado)] });
+    expect(resultado.linhas[0].situacao).toBe("conferir");
+  });
+
+  it.each([
+    ["Frango", "PEITO DE FRANGO SEARA KG"],
+    ["Tambaqui", "FILÉ DE TAMBARQUI KG"],
+  ])("reconhece o produto depois do corte em %s × %s", (planejado, comprado) => {
+    const resultado = compararPlanejadoComComprado({ planejados: [item(planejado)], comprados: [item(comprado)] });
+    expect(resultado.linhas[0].situacao).toBe("conferir");
+  });
+
+  it("não usa o produto do recheio quando o tipo do início já decide", () => {
+    const resultado = compararPlanejadoComComprado({
+      planejados: [item("Morango")],
+      comprados: [item("BISCOITO RECHEADO MORANGO 90G")],
+    });
+    expect(resultado.linhas[0].situacao).toBe("semCorrespondencia");
+  });
+
+  it.each([
     ["Macarrao", "MAC FUJI 1 KG"],
     ["Sabao", "SAB PALM NAT KARITE 85G"],
     ["Frango", "LING FGO AURORA EMB KG"],

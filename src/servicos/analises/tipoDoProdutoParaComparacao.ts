@@ -11,13 +11,26 @@ const TIPOS_DE_PRODUTO = new Set([
   "suco", "refresco", "refrigerante", "agua", "cerveja", "vinho", "energetico",
   "iogurte", "queijo", "manteiga", "margarina", "requeijao", "presunto",
   "mortadela", "salame", "linguica", "salsicha", "carne", "frango", "peixe",
+  "tambaqui", "tilapia", "salmao", "merluza", "pescada", "pirarucu", "pintado",
+  "bacalhau", "camarao",
   "ovo", "ovos", "banana", "batata", "cenoura", "tomate", "cebola", "alho",
   "alface", "maca", "laranja", "limao", "uva", "morango", "pao", "bolo",
   "hamburguer", "pizza", "sorvete", "detergente", "desinfetante", "amaciante",
   "sabao", "esponja", "sabonete", "shampoo", "condicionador", "desodorante",
   "descolorante", "escova", "papel", "absorvente", "fralda", "pilha", "bateria",
   "inseticida", "talco", "saco", "tomada", "couve", "pimentao", "filme", "steak",
+  "bicarbonato", "empanado",
 ]);
+
+// Grafias que o cupom usa para o mesmo produto. O alias vale só para o tipo
+// usado na comparação; o nome persistido nunca é reescrito.
+const ALIASES_DE_TIPO: Readonly<Record<string, string>> = {
+  tambarqui: "tambaqui",
+  tamb: "tambaqui",
+  az: "azeite",
+};
+
+const TAMANHO_MINIMO_DO_PREFIXO_DE_TIPO = 3;
 
 const INICIOS_FISCAIS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^esc dent\b/, "escova dental"],
@@ -61,13 +74,49 @@ const TIPOS_COMPOSTOS: ReadonlyArray<readonly [RegExp, string]> = [
 
 const TIPOS_QUE_EXIGEM_COMPLEMENTO = new Set(["escova", "papel"]);
 
+function normalizarTipo(token: string): string {
+  return ALIASES_DE_TIPO[token] ?? token;
+}
+
+/**
+ * Resolve o tipo pelo token. Depois do nome exato e do alias, tenta o prefixo
+ * único: o cupom encurta o produto ("TOM", "BIC", "EMP"), e o prefixo só vale
+ * quando aponta para um único tipo conhecido — ambíguo continua sem tipo.
+ */
+function resolverTipoDoToken(token: string): string | undefined {
+  const normalizado = normalizarTipo(token);
+  if (TIPOS_DE_PRODUTO.has(normalizado)) return normalizado;
+  if (normalizado.length < TAMANHO_MINIMO_DO_PREFIXO_DE_TIPO) return undefined;
+  const candidatos = [...TIPOS_DE_PRODUTO].filter((tipo) => tipo.startsWith(normalizado));
+  return candidatos.length === 1 ? candidatos[0] : undefined;
+}
+
+/**
+ * Último degrau: procura um tipo conhecido em qualquer posição do nome.
+ *
+ * O tipo no início continua sendo a regra principal. Este degrau existe para
+ * os cortes em que o produto vem depois do corte ("Filé de Tambaqui", "Peito
+ * de Frango"): o primeiro token não é um tipo, mas o produto é. Só entra
+ * quando o início não decidiu, então nomes com tipo próprio (ex.: "Biscoito
+ * de Morango") nunca caem aqui.
+ */
+function encontrarTipoNoMeio(descricao: string): string | undefined {
+  for (const token of descricao.split(" ").slice(1)) {
+    const tipo = resolverTipoDoToken(token);
+    if (tipo) return tipo;
+  }
+  return undefined;
+}
+
 export function obterTipoDoProdutoParaComparacao(nome: string): string | undefined {
   const normalizado = normalizarParaDeduplicar(formatarNomeFiscalParaLista(nome));
   const abreviacao = INICIOS_FISCAIS.find(([padrao]) => padrao.test(normalizado));
   const descricao = abreviacao ? normalizado.replace(abreviacao[0], abreviacao[1]) : normalizado;
   const composto = TIPOS_COMPOSTOS.find(([padrao]) => padrao.test(descricao));
   if (composto) return composto[1];
-  const inicio = descricao.split(" ")[0];
-  if (TIPOS_QUE_EXIGEM_COMPLEMENTO.has(inicio)) return undefined;
-  return TIPOS_DE_PRODUTO.has(inicio) ? inicio : undefined;
+  const primeiroToken = normalizarTipo(descricao.split(" ")[0]);
+  if (TIPOS_QUE_EXIGEM_COMPLEMENTO.has(primeiroToken)) return undefined;
+  const inicio = resolverTipoDoToken(primeiroToken);
+  if (inicio) return inicio;
+  return encontrarTipoNoMeio(descricao);
 }
