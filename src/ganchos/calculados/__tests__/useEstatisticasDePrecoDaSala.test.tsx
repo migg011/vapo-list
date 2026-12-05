@@ -95,6 +95,21 @@ describe("useEstatisticasDePrecoDaSala", () => {
       "CR LEITE ELEGE LEVIS",
       "EMP FRANGO 1KG",
       "FILÉ DE TAMBARQUI KG",
+      "CR DENT COLGATE",
+      "SAB AVEIA DAVENE MEL PURO 90G",
+      "FEIJ PTO KICALDO 1KG",
+      "CERV LN HEINEKEN 330ML",
+      "IOG ITAMBE MILK 170G NAT",
+      "MANTG ITAMBE TAB 200G C/SAL",
+      "TORR BAUDUCCO 160G",
+      "MAION HELLMANNS 500G",
+      "SARD COQUEIRO 125G OLEO",
+      "HID NIVEA 200ML",
+      "BEB LACTEA ISIS 900G AMEIXA",
+      "INSET AER RAID 420ML",
+      "ACHOC LIQ PIRAKIDS 200ML",
+      "CARNE BOV KG COXAO MOLE",
+      "LAVA ROUPAS LIQ UAU ACTIVE 5L",
     ];
     const historico: RegistroDoHistorico[] = [{
       ...registro(),
@@ -118,7 +133,10 @@ describe("useEstatisticasDePrecoDaSala", () => {
     const { result } = renderHook(() =>
       useEstatisticasDePrecoDaSala({ idDaSala: "SALA-1", historico, hoje: "2026-06-30" }),
     );
-    const planejados = ["Tomate", "Azeite", "Bicarbonato", "Creme de leite", "Empanado", "Tambaqui"]
+    const planejados = ["Tomate", "Azeite", "Bicarbonato", "Creme de leite", "Empanado", "Tambaqui",
+      "Creme dental", "Sabonete", "Feijão", "Cerveja", "Iogurte", "Manteiga", "Torrada",
+      "Maionese", "Sardinha", "Hidratante", "Bebida láctea", "Inseticida",
+      "Achocolatado líquido", "Carne bovina", "Lava roupas"]
       .map((name, indice) => ({
         id: `planejado-${indice}`,
         name,

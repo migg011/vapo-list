@@ -19,7 +19,8 @@ const TIPOS_DE_PRODUTO = new Set([
   "sabao", "esponja", "sabonete", "shampoo", "condicionador", "desodorante",
   "descolorante", "escova", "papel", "absorvente", "fralda", "pilha", "bateria",
   "inseticida", "talco", "saco", "tomada", "couve", "pimentao", "filme", "steak",
-  "bicarbonato", "empanado",
+  "bicarbonato", "empanado", "torrada", "maionese", "hidratante", "aveia",
+  "cobertura", "salgadinho",
 ]);
 
 // Grafias que o cupom usa para o mesmo produto. O alias vale só para o tipo
@@ -66,7 +67,9 @@ const TIPOS_COMPOSTOS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^papel manteiga\b/, "papel manteiga"],
   [/^agua (?:sanitaria|sanit)\b/, "agua sanitaria"],
   [/^agua (?:oxigenada|oxig)\b/, "agua oxigenada"],
-  [/^lava roupa\b/, "lava roupa"],
+  [/^lava roupas?\b/, "lava roupa"],
+  [/^lava loucas?\b/, "lava loucas"],
+  [/^bebida lactea\b/, "bebida lactea"],
   [/^aparelho (?:de )?barbear\b/, "aparelho de barbear"],
   [/^apar barb\b/, "aparelho de barbear"],
   [/^saco (?:de )?lixo\b/, "saco de lixo"],
