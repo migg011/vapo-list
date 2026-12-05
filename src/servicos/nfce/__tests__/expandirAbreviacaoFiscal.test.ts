@@ -25,6 +25,74 @@ describe("expandirAbreviacaoFiscal", () => {
     });
   });
 
+  describe("abreviações de produto validadas em cupons", () => {
+    it.each([
+      ["Cr Leite Elege Levis", "Creme De Leite Elege Levis"],
+      ["Leit Cond Moca Semid", "Leite Condensado Moca Semid"],
+      ["Lte Cond Pirac", "Leite Condensado Pirac"],
+      ["Leit Damare 1 l", "Leite Damare 1 l"],
+      ["Tom Salada kg", "Tomate Salada kg"],
+      ["Az Oliva Extra Virgem", "Azeite Oliva Extra Virgem"],
+      ["Bic Sodio 100 g", "Bicarbonato Sodio 100 g"],
+      ["Emp Frango 1 kg", "Empanado Frango 1 kg"],
+      ["Filé De Tambarqui Kg", "Filé De Tambaqui Kg"],
+      ["Choc Neugebauer 80 g", "Chocolate Neugebauer 80 g"],
+      ["Achoc Po Toddy 700 g", "Achocolatado Em Pó Toddy 700 g"],
+      ["Papel Hig Noble 12 un", "Papel Higiênico Noble 12 un"],
+      ["Beb Lac Ferm Betania 900 ml", "Bebida Láctea Fermentada Betania 900 ml"],
+      ["Batata Cong Rapipap 2 kg", "Batata Congelada Rapipap 2 kg"],
+      ["Oleo Soja Granol Pet 900 ml", "Óleo De Soja Granol Pet 900 ml"],
+      ["Salg Milho Elma Chips 140 g", "Salgadinho De Milho Elma Chips 140 g"],
+      ["Agua Min Mineir", "Água Mineral Mineir"],
+      ["Pres Perdigao K", "Presunto Perdigao K"],
+      ["Amac Downy Conc 1,6 l", "Amaciante Downy Conc 1,6 l"],
+      ["Deterg Limpol Coco 500 ml", "Detergente Limpol Coco 500 ml"],
+      ["Cr Dent Colgate", "Creme Dental Colgate"],
+      ["Feij Pto Kicaldo 1 kg", "Feijão Preto Kicaldo 1 kg"],
+      ["Feij Carioca Kicaldo 1 kg", "Feijão Carioca Kicaldo 1 kg"],
+      ["Fgo Caip Nho Bento kg", "Frango Caipira Nho Bento kg"],
+      ["Cerv Ln Heineken 330 ml", "Cerveja Ln Heineken 330 ml"],
+      ["Iog Itambe Milk 170 g Nat", "Iogurte Itambe Milk 170 g Nat"],
+      ["Mantg Itambe Tab 200 g C Sal", "Manteiga Itambe Tab 200 g C Sal"],
+      ["Marg Qualy 500 g", "Margarina Qualy 500 g"],
+      ["Torr Bauducco 160 g", "Torrada Bauducco 160 g"],
+      ["Maion Hellmanns 500 g", "Maionese Hellmanns 500 g"],
+      ["Sard Coqueiro 125 g Oleo", "Sardinha Coqueiro 125 g Oleo"],
+      ["Hid Nivea 200 ml", "Hidratante Nivea 200 ml"],
+      ["Sh Clear 400 ml", "Shampoo Clear 400 ml"],
+      ["Beb Lactea Isis 900 g Ameixa", "Bebida Láctea Isis 900 g Ameixa"],
+      ["Inset Aer Raid 420 ml 365 g Multi Insetos", "Inseticida Aerossol Raid 420 ml 365 g Multi Insetos"],
+      ["Lte Desn Pirac 1 l", "Leite Desnatado Pirac 1 l"],
+      ["Agua Sanit Brannix Branca 1 l", "Água Sanitária Brannix Branca 1 l"],
+      ["Arroz Parb Pop T2 1 kg", "Arroz Parboilizado Pop T2 1 kg"],
+      ["Pao Forma Naturista Vale Sol 400 g", "Pão De Forma Naturista Vale Sol 400 g"],
+      ["Coxao M Bov Resf Masterboi Ped kg", "Coxão Mole Bovina Resfriado Masterboi Ped kg"],
+      ["Sbt Protex 90 g", "Sabonete Protex 90 g"],
+      ["Sab Po Omo 1 kg", "Sabão Em Pó Omo 1 kg"],
+      ["Sab Liq Neutrox", "Sabão Líquido Neutrox"],
+      ["Lava Roupas Liq Uau Active 5 l", "Lava Roupas Líquido Uau Active 5 l"],
+      ["Lava Loucas Liq Ype 500 ml", "Lava Louças Líquido Ype 500 ml"],
+      ["Achoc Liq Pirakids 200 ml", "Achocolatado Líquido Pirakids 200 ml"],
+      ["Choc Suico Neugebauer 90 g", "Chocolate Suíço Neugebauer 90 g"],
+      ["Far Kodilar 300 g Temp Picante", "Farofa Kodilar 300 g Temp Picante"],
+    ])("transcreve %s para %s", (entrada, esperado) => {
+      expect(expandirAbreviacaoFiscal(entrada)).toBe(esperado);
+    });
+
+    it("prefere a regra mais específica quando uma contém a outra", () => {
+      expect(expandirAbreviacaoFiscal("Leit Cond Moca Semid"))
+        .toBe("Leite Condensado Moca Semid");
+    });
+
+    it("não muda o produto completo que já contém a palavra", () => {
+      expect(expandirAbreviacaoFiscal("Tomate Salada")).toBe("Tomate Salada");
+      expect(expandirAbreviacaoFiscal("Azeite Extra Virgem")).toBe("Azeite Extra Virgem");
+      expect(expandirAbreviacaoFiscal("Bicarbonato De Sodio")).toBe("Bicarbonato De Sodio");
+      expect(expandirAbreviacaoFiscal("Empanado De Frango")).toBe("Empanado De Frango");
+      expect(expandirAbreviacaoFiscal("Tambaqui Kg")).toBe("Tambaqui Kg");
+    });
+  });
+
   describe("abreviações no fim do nome", () => {
     it("expande Tradic no fim", () => {
       expect(expandirAbreviacaoFiscal("Molho Tomate Ole 300 g Sache Tradic"))
@@ -98,16 +166,68 @@ describe("expandirAbreviacaoFiscal", () => {
       expect(expandirAbreviacaoFiscal("Beb Refrig Beb Refrig")).toBe("Beb Refrig Beb Refrig");
     });
 
-    it("não expande quando duas regras diferentes casam", () => {
-      expect(expandirAbreviacaoFiscal("Refrig Molho Tradic")).toBe("Refrig Molho Tradic");
+    it("expande regras diferentes em trechos que não se tocam", () => {
+      expect(expandirAbreviacaoFiscal("Refrig Molho Tradic"))
+        .toBe("Refrigerante Molho Tradicional");
     });
 
     it("devolve o nome intacto quando nada casa", () => {
-      expect(expandirAbreviacaoFiscal("Pao Qjo Bh Trad 1 kg")).toBe("Pao Qjo Bh Trad 1 kg");
+      expect(expandirAbreviacaoFiscal("Qjo Bh Trad 1 kg")).toBe("Qjo Bh Trad 1 kg");
     });
 
     it("devolve vazio para nome vazio", () => {
       expect(expandirAbreviacaoFiscal("")).toBe("");
+    });
+  });
+
+  describe("gênero do congelado", () => {
+    it.each([
+      ["Meio Asa Seara 1 kg Cong", "Meio Asa Seara 1 kg Congelado"],
+      ["Frango Cong", "Frango Congelado"],
+      ["File Peixe Cong", "Filé Peixe Congelado"],
+      ["Batata Cong Rapipap 2 kg", "Batata Congelada Rapipap 2 kg"],
+      ["Coxa S Coxa Trad Imec Kg Cong", "Coxa S Coxa Trad Imec Kg Congelada"],
+      ["Pizza Cong", "Pizza Congelada"],
+    ])("transcreve %s para %s", (entrada, esperado) => {
+      expect(expandirAbreviacaoFiscal(entrada)).toBe(esperado);
+    });
+  });
+
+  describe("várias abreviações na mesma descrição", () => {
+    it("expande produto e qualificador em trechos diferentes", () => {
+      expect(expandirAbreviacaoFiscal("Coracao Fgo Resf Granel Mauricea kg"))
+        .toBe("Coração De Frango Resfriado Granel Mauricea kg");
+    });
+
+    it("expande composto e qualificador sem sobreposição", () => {
+      expect(expandirAbreviacaoFiscal("Achoc Liq Pirakids 200 ml"))
+        .toBe("Achocolatado Líquido Pirakids 200 ml");
+    });
+
+    it("mantém a trava quando os trechos se cruzam pela metade", () => {
+      expect(expandirAbreviacaoFiscal("Refrig Fruki Refrig 2 l")).toBe("Refrig Fruki Refrig 2 l");
+    });
+  });
+
+  describe("rejeições", () => {
+    it("não mexe em nome que já está por extenso", () => {
+      expect(expandirAbreviacaoFiscal("Sabonete Protex 90 g")).toBe("Sabonete Protex 90 g");
+      expect(expandirAbreviacaoFiscal("Sabão Em Pó Omo 1 kg")).toBe("Sabão Em Pó Omo 1 kg");
+      expect(expandirAbreviacaoFiscal("Congelado Frango")).toBe("Congelado Frango");
+    });
+
+    it("não expande abreviação de produto dentro de palavra maior", () => {
+      expect(expandirAbreviacaoFiscal("Sabao Omo 1 kg")).toBe("Sabao Omo 1 kg");
+      expect(expandirAbreviacaoFiscal("Cervejinha 330 ml")).toBe("Cervejinha 330 ml");
+      expect(expandirAbreviacaoFiscal("Farinha De Trigo 1 kg")).toBe("Farinha De Trigo 1 kg");
+      expect(expandirAbreviacaoFiscal("Farofa Pronta 300 g")).toBe("Farofa Pronta 300 g");
+    });
+
+    it("não inventa marca, variante ou medida", () => {
+      expect(expandirAbreviacaoFiscal("Massa Ditalia Pastel 900 g Dg"))
+        .toBe("Massa Ditalia Pastel 900 g Dg");
+      expect(expandirAbreviacaoFiscal("Choc Neugebauer 90 g")).toBe("Chocolate Neugebauer 90 g");
+      expect(expandirAbreviacaoFiscal("Suco Tirol Integ")).toBe("Suco Tirol Integ");
     });
   });
 });

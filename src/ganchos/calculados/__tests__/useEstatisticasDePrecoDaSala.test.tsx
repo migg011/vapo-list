@@ -8,6 +8,7 @@ import {
   salvarNoCache,
   versaoDoHistorico,
 } from "@/servicos/analises/cacheDePrecos";
+import { montarEstimativaDaLista } from "@/servicos/analises/estimativaDaLista";
 import { useEstatisticasDePrecoDaSala } from "../useEstatisticasDePrecoDaSala";
 
 const CHAVE = `35${"1".repeat(42)}`;
@@ -83,6 +84,76 @@ describe("useEstatisticasDePrecoDaSala", () => {
       mediana: 21,
       contagem: 2,
     });
+  });
+
+  it("estima todos os itens mesmo quando o cupom abrevia o produto", () => {
+    const chave = `35${"2".repeat(42)}`;
+    const fiscais = [
+      "TOM SALADA KG",
+      "AZ OLIVA EXTRA VIRGEM",
+      "BIC SODIO 100G",
+      "CR LEITE ELEGE LEVIS",
+      "EMP FRANGO 1KG",
+      "FILÉ DE TAMBARQUI KG",
+      "CR DENT COLGATE",
+      "SAB AVEIA DAVENE MEL PURO 90G",
+      "FEIJ PTO KICALDO 1KG",
+      "CERV LN HEINEKEN 330ML",
+      "IOG ITAMBE MILK 170G NAT",
+      "MANTG ITAMBE TAB 200G C/SAL",
+      "TORR BAUDUCCO 160G",
+      "MAION HELLMANNS 500G",
+      "SARD COQUEIRO 125G OLEO",
+      "HID NIVEA 200ML",
+      "BEB LACTEA ISIS 900G AMEIXA",
+      "INSET AER RAID 420ML",
+      "ACHOC LIQ PIRAKIDS 200ML",
+      "CARNE BOV KG COXAO MOLE",
+      "LAVA ROUPAS LIQ UAU ACTIVE 5L",
+    ];
+    const historico: RegistroDoHistorico[] = [{
+      ...registro(),
+      notasFiscais: [{
+        chaveDeAcesso: chave,
+        quantidadeDeItens: fiscais.length,
+        total: 60,
+        dataDeEmissao: "2026-06-10",
+        cnpj: "11111111111111",
+        itens: fiscais.map((name, indice) => ({
+          id: gerarIdDeItemDaNfce(chave, indice),
+          name,
+          categoryId: "outros",
+          qty: 1,
+          status: "bought" as const,
+          price: 10,
+        })),
+      }],
+    }];
+
+    const { result } = renderHook(() =>
+      useEstatisticasDePrecoDaSala({ idDaSala: "SALA-1", historico, hoje: "2026-06-30" }),
+    );
+    const planejados = ["Tomate", "Azeite", "Bicarbonato", "Creme de leite", "Empanado", "Tambaqui",
+      "Creme dental", "Sabonete", "Feijão", "Cerveja", "Iogurte", "Manteiga", "Torrada",
+      "Maionese", "Sardinha", "Hidratante", "Bebida láctea", "Inseticida",
+      "Achocolatado líquido", "Carne bovina", "Lava roupas"]
+      .map((name, indice) => ({
+        id: `planejado-${indice}`,
+        name,
+        categoryId: "outros",
+        qty: 1,
+        status: "pending" as const,
+        createdAt: 0,
+      }));
+
+    const estimativa = montarEstimativaDaLista({
+      itens: planejados,
+      apelidos: {},
+      estatisticas: result.current.estatisticas,
+    });
+
+    expect(estimativa.itensSemEstimativa).toBe(0);
+    expect(estimativa.itens).toHaveLength(planejados.length);
   });
 
   it("devolve mapa vazio sem sala", () => {

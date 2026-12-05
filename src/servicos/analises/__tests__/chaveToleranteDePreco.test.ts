@@ -35,4 +35,35 @@ describe("chavesTolerantesDoProduto", () => {
     const chaves = chavesTolerantesDoProduto("Cenoura");
     expect(new Set(chaves).size).toBe(chaves.length);
   });
+
+  it.each([
+    ["Tomate", "TOM SALADA KG"],
+    ["Azeite", "AZ OLIVA EXTRA VIRGEM"],
+    ["Bicarbonato", "BIC SODIO 100G"],
+    ["Creme de leite", "CR LEITE ELEGE LEVIS"],
+    ["Empanado", "EMP FRANGO 1KG"],
+    ["Tambaqui", "FILÉ DE TAMBARQUI KG"],
+    ["Sabonete", "SAB AVEIA DAVENE MEL PURO 90G"],
+    ["Creme dental", "CR DENT COLGATE"],
+    ["Feijão", "FEIJ PTO KICALDO 1KG"],
+    ["Frango", "FGO CAIP NHO BENTO KG"],
+    ["Cerveja", "CERV LN HEINEKEN 330ML"],
+    ["Iogurte", "IOG ITAMBE MILK 170G NAT"],
+    ["Manteiga", "MANTG ITAMBE TAB 200G C/SAL"],
+    ["Torrada", "TORR BAUDUCCO 160G"],
+    ["Maionese", "MAION HELLMANNS 500G"],
+    ["Sardinha", "SARD COQUEIRO 125G OLEO"],
+    ["Hidratante", "HID NIVEA 200ML"],
+    ["Shampoo", "SH CLEAR 400ML"],
+    ["Bebida láctea", "BEB LACTEA ISIS 900G AMEIXA"],
+    ["Inseticida", "INSET AER RAID 420ML"],
+    ["Achocolatado líquido", "ACHOC LIQ PIRAKIDS 200ML"],
+    ["Carne bovina", "CARNE BOV KG COXAO MOLE"],
+    ["Lava roupas", "LAVA ROUPAS LIQ UAU ACTIVE 5L"],
+  ])("aproxima o planejado %s do cupom abreviado %s", (planejado, fiscal) => {
+    const chavesPlanejadas = chavesTolerantesDoProduto(planejado);
+    const chavesFiscais = chavesTolerantesDoProduto(fiscal);
+
+    expect(chavesPlanejadas.some((chave) => chavesFiscais.includes(chave))).toBe(true);
+  });
 });
