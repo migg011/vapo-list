@@ -19,6 +19,9 @@
     "migrar:simular": "node scripts/migracao/migrar.mjs",
     "migrar:backup": "node scripts/migracao/migrar.mjs --backup",
     "migrar": "node scripts/migracao/migrar.mjs --apply",
+    "reprocessar:nomes": "vite-node scripts/migracao/reprocessarNomes.ts",
+    "reprocessar:nomes:backup": "vite-node scripts/migracao/reprocessarNomes.ts --backup",
+    "reprocessar:nomes:aplicar": "vite-node scripts/migracao/reprocessarNomes.ts --apply",
     "validar:regras": "firebase emulators:exec --only firestore --project demo-vapolist \"vitest run src/servicos/persistencia/__tests__/regrasDaJanela.test.ts\"",
     "test:fluxos": "playwright test"
   },
@@ -72,6 +75,7 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
     "vite": "^5.4.19",
+    "vite-node": "^3.2.4",
     "vite-plugin-pwa": "^1.2.0",
     "vitest": "^3.2.4"
   }

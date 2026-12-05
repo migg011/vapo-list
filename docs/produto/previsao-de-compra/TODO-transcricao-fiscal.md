@@ -69,7 +69,48 @@ Corpus = todas as linhas válidas com `aceitar=1` de `base.tsv`,
       expandida, nome já por extenso preservado.
 - [x] Estimativa ponta a ponta: os novos pares recebem `tipo:` com teste em
       `useEstatisticasDePrecoDaSala` e `chaveToleranteDePreco`.
-- [x] Nome persistido não é reescrito (a transcrição é só de leitura).
+- [x] Nome persistido não é reescrito **na importação** (a transcrição é só de
+      leitura). O passado é corrigido pela migração abaixo, autorizada em
+      05/12/2026.
+
+## Reprocessamento dos nomes já gravados (05/12/2026)
+
+Salas antigas guardaram o nome fiscal abreviado, e o histórico do mês é lido
+pela estimativa com o nome **persistido** (sem transcrever de novo). Por isso
+os nomes antigos continuavam puxando a estatística de preço para uma chave
+diferente da lista planejada.
+
+O script `scripts/migracao/reprocessarNomes.ts` (via `vite-node`) reescreve:
+
+- itens da **lista viva** que vieram de nota (`rawName`, id `nfce-*` ou
+  `originId`/`idDeOrigem` de impulso) — item digitado à mão não é tocado;
+- o **snapshot de itens** de cada mês (`historico/{AAAA-MM}/itens`), inclusive
+  as linhas fiscais com id `nfce-*`;
+- `historico/{AAAA-MM}/notasFiscais[].itens`, quando existir.
+
+A regra de segurança é `transcreverNomeGravado`
+(`src/servicos/nfce/transcreverNomeGravado.ts`, 12 testes): só reescreve
+quando o nome atual é uma **versão parcial** do nome transcrito (cada palavra
+é uma contração e ao menos uma foi expandida). Nome já transcrito, nome
+escolhido pelo usuário e troca de variante ficam intactos. O script nunca toca
+campo financeiro, nome planejado (`listaUtilizada`) nem apelido.
+
+Modo padrão é simulação; `--apply` grava e o backup com o valor anterior de
+cada campo sai em `backup/reprocessamento-de-nomes/` (gitignored).
+
+```bash
+npm run reprocessar:nomes              # simula
+npm run reprocessar:nomes:backup       # só o backup
+npm run reprocessar:nomes:aplicar      # aplica
+npm run reprocessar:nomes -- --sala ID # restringe a uma sala
+```
+
+Simulação de 05/12/2026 no projeto `smartshoppinglist-efc2f`: **6 arrays** de
+histórico em 3 salas, **121 nomes** mudando (`Amac` → `Amaciante`,
+`Papel Hig` → `Papel Higiênico`, `Esponja … L4p3` → `Leve 4 Pague 3`). Nenhum
+item da lista viva precisou mudar (os 3 com `rawName` já estavam transcritos).
+A execução real exige credencial do Admin SDK e autorização explícita no ato
+(§8.18 do `AGENTS.md`).
 
 ## Lacunas/dívidas registradas
 
