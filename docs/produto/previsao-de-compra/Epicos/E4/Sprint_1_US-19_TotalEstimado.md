@@ -3,6 +3,12 @@
 > Ler junto com `../../00-VISAO.md`, `../../01-DESCOBERTA.md`, `../../02-BACKLOG.md`,
 > `../README.md` e `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+> **⚠ Desvio registrado (03/12/2026):** o componente `TotalEstimadoLista` previsto aqui
+> **não existe**. O preço estimado aparece no próprio item pendente (total com `≈` e campo
+> unitário em tom estimado) e o **Projetado** do painel/resumo soma real + estimativa
+> (`calcularProjetadoComEstimativa`, só exibição). O snapshot do mês continua real-only.
+> Detalhes em `AGENTS.md` §11.
+
 ---
 
 ## 1. Contexto

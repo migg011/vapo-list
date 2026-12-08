@@ -119,6 +119,12 @@ Fechamento: **squash merge** do PR na `dev`; depois `dev` → `main` é o **rele
 
 ## 6. Sprint atual
 
+**Estado em 08/12/2026:** E0, E1, E2, E3 e E4 entregues e publicados; as sprints 06/07
+fecharam a transcrição fiscal. **Resta o E5** (3 sprints) — próxima é **E5-1 (US-24,
+repetir a lista)**.
+
+### Linha do tempo
+
 **Sprint 1 — conferência aprendida: integrada pelo PR #1**, commit `af0c7b6`.
 
 **Sprint 2 — apelido sob controle da casa** (US-27/US-28 entregues no PR #3; US-29 concluída na continuação):
@@ -268,44 +274,28 @@ planejada contra preço por quilo inventaria valor). As observações passaram a
 ler `notasFiscais[].itens`, a fonte completa do E3, com o caminho por prefixo de
 id apenas para notas antigas sem `itens`. Nada novo é gravado.
 
-**E1-1 — compra imutável (02/12/2026):** cada nota passou a guardar os seus
-itens fiscais em `notasFiscais[].itens` (domínio + schema persistido + tradução),
-separados da lista planejada. `CompraImutavel` mostra nome fiscal, quantidade,
-preço unitário e total, sem nenhum controle de edição. Notas antigas, sem o
-campo, continuam caindo na derivação por prefixo do id.
+**Sprint 06 — expansões revisadas de abreviação (04/12/2026):** o dicionário
+`nfce/expandirAbreviacaoFiscal.ts` ganhou expansões revisadas em cupons reais
+(`Beb Refrig`, `Tradic`, `Cong`, `Instant`…) com âncora de posição, para não
+expandir dentro de palavra completa. O piloto LoRA foi encerrado: nos 22 pares
+reservados a trava determinística acerta 21/22 sem aceite indevido, enquanto o
+Qwen original aceita tudo e o LoRA troca marca/variante/medida. **O modelo não
+entra no runtime**; entra o resultado revisado dele. Detalhes em
+`piloto-lora-local/README.md` (untracked).
 
-**E1-2 — aba de metadados (02/12/2026):** `AbaMetadadosNota` reúne loja, CNPJ
-(formatado, dígitos no `title`), local, data, total, itens, chave copiável e
-link do portal da SEFAZ. A aba "Metadados | Itens" mora no
-`DialogoDaNotaFiscal`, não no `ModalDeDetalheDoMes` (que lista várias notas do
-mês) — desvio consciente registrado no `AGENTS.md` §11. O link só aparece
-quando a UF gravada bate com a da chave; cidade ainda não é capturada pelo
-parser.
+**Sprint 07 — transcrição fiscal de todo o piloto (04–08/12/2026):** a expansão
+passou a cobrir o corpus inteiro do piloto (não só as 9 lacunas iniciais), com
+regras compostas, gênero do `CONG` por produto e qualificadores. Nasceu
+`nfce/transcreverNomeGravado.ts` e o script
+`scripts/migracao/reprocessarNomes.ts`, que reescreve apenas nomes já gravados
+(121 nomes em 3 salas na simulação), nunca campos financeiros. O `--apply`
+segue pendente de backup manual + autorização no ato
+(`TODO-pendencias-sistema.md`).
 
-**E1-3 — navegação nota a nota (02/12/2026):** cada nota do mês virou um botão
-no card do histórico, com loja, data, total e contagem; clicar (ou ativar pelo
-teclado, já que é `<button>`) abre o `ModalDeDetalheDoMes` naquela nota, com as
-abas **Metadados | Compra | Conferência**. O olho do mês continua abrindo o
-resumo do mês inteiro. O `DialogoDaNotaFiscal` da E1-2 foi removido — o modal
-absorveu a visão da nota, sem duas implementações do mesmo retrato.
-
-**E1-4 — várias notas somadas no mês (02/12/2026):** ao registrar uma nota,
-`totalSpent` e `totalProjected` do mês somam o total da nota sobre o que o mês
-já tinha. O projetado deixou de vir da estimativa dos itens e usa a mesma base
-do gasto, então três notas de R$ 150, R$ 80 e R$ 220 fecham o mês em R$ 450 nos
-dois campos. Nenhuma nota funde itens com outra, e `firestore.rules` não mudou.
-
-**E1-5 — trazer itens para a lista (02/12/2026):** a aba **Compra** ganhou o
-botão "Trazer itens para a lista", que abre o `DialogTrazerItens` com todos os
-itens fiscais desmarcados (Selecionar todos / Limpar seleção). Ao confirmar, cada
-item escolhido nasce na lista viva com `status: "pending"`, quantidade e preço da
-compra, nome planejado do apelido quando existe e categoria inferida (fallback
-"outros"). Se o produto já está na lista, a quantidade é somada pelo mesmo
-caminho causal das outras mutações e o preço do usuário é preservado. A compra
-original é somente lida; a escrita passa pelo ponto único com a chave
-`item:trazer:<chave>:<indice>`.
-
-Nenhuma sprint começa sem contrato em `05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
+**Próxima sprint: E5-1 (US-24 — "Repetir esta lista").** Contrato em
+`docs/produto/previsao-de-compra/Epicos/E5/Sprint_1_US-24_RepetirLista.md`. O E5 depende
+do E1, que já está entregue. Nenhuma sprint começa sem contrato em
+`05-`/`06-`/`Epicos/E{N}/Sprint_X_US-YY.md`.
 
 ## 7. O que nunca fazer (resumo do contrato da raiz)
 
