@@ -29,6 +29,8 @@ const EXPANSOES_REVISADAS: ReadonlyArray<readonly [RegExp, Expansao]> = [
   [/^(Cr Leite)\b/u, "Creme De Leite"],
   [/^(Achoc Po)\b/u, "Achocolatado Em Pó"],
   [/^(Achoc Liq)\b/u, "Achocolatado Líquido"],
+  [/^(Beb Energ)\b/u, "Bebida Energética"],
+  [/^(Composto Lact)\b/u, "Composto Lácteo"],
 
   // Mercearia
   [/^(Feij Pto)\b/u, "Feijão Preto"],
@@ -55,6 +57,9 @@ const EXPANSOES_REVISADAS: ReadonlyArray<readonly [RegExp, Expansao]> = [
   [/^(Coxao M)\b/u, "Coxão Mole"],
   [/^(Coracao)\b/u, "Coração"],
   [/^(File)\b/u, "Filé"],
+  [/^(Ling Fgo)\b/u, "Linguiça de Frango"],
+  [/^(Steak Fgo)\b/u, "Steak de Frango"],
+  [/^(Presunto Peru)\b/u, "Presunto de Peru"],
   [/^(Emp)(?= (?:de )?(?:Frango|Carne|Peixe|Queijo))/u, "Empanado"],
   [/^(Tamb)\b/u, "Tambaqui"],
   [/(?<![\p{L}\p{N}])(Tambarqui)(?![\p{L}\p{N}])/u, "Tambaqui"],
@@ -79,7 +84,13 @@ const EXPANSOES_REVISADAS: ReadonlyArray<readonly [RegExp, Expansao]> = [
   [/^(Sbt)\b/u, "Sabonete"],
   [/(?<![\p{L}\p{N}])(Glic)(?![\p{L}\p{N}])/u, "Glicerinado"],
   [/^(Papel Hig)\b/u, "Papel Higiênico"],
-  [/^(Cr Dent)\b/u, "Creme Dental"],
+  [/^(Cr Dent)\b/u, "Pasta de Dente"],
+  [/^(Apar Barb)\b/u, "Barbeador"],
+  [/^(Haste Flex)\b/u, "Hastes Flexíveis"],
+  [/^(Hastes Flexiveis)\b/u, "Hastes Flexíveis"],
+  [/^(Prot Dia)\b/u, "Absorvente"],
+  [/^(Pastilha Ades Pato)\b/u, "Pastilha Sanitária Pato"],
+  [/^(Desod)\b/u, "Desodorante"],
   [/^(Inset Aer)\b/u, "Inseticida Aerossol"],
   [/^(Inset)\b/u, "Inseticida"],
 
