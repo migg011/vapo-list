@@ -14,6 +14,10 @@ import { useEstatisticasDaLista } from "../calculados/useEstatisticasDaLista";
 import { useEstaOnline } from "../ui/useEstaOnline";
 import { useAvisosDeConexao } from "../ui/useAvisosDeConexao";
 import { CATEGORIAS_PADRAO } from "@/constantes/categorias";
+import {
+  aplicarRedirecionamentosDeCategoria,
+  consolidarCategorias,
+} from "@/servicos/categorizacao/consolidacaoDeCategorias";
 import { iniciarAgendadorDeReproducao, pararAgendadorDeReproducao } from "@/servicos/foraLinha/reproducao";
 import { removerProprioVinculo } from "@/servicos/persistencia/participantesDaSala";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
@@ -123,10 +127,15 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
   const preferenciasDeCategorizacao =
     firebaseSync.preferenciasDeCategorizacao ?? localPreferences ?? null;
 
-  const categories: Categoria[] =
-    firebaseSync.categorias.length > 0
-      ? [...new Map([...CATEGORIAS_PADRAO, ...firebaseSync.categorias].map((categoria) => [categoria.id, categoria])).values()]
-      : CATEGORIAS_PADRAO;
+  const { categorias: categories, redirecionamentos } = useMemo(
+    () => consolidarCategorias(CATEGORIAS_PADRAO, firebaseSync.categorias),
+    [firebaseSync.categorias],
+  );
+
+  const itensConsolidados = useMemo(
+    () => aplicarRedirecionamentosDeCategoria(firebaseSync.itens, redirecionamentos),
+    [firebaseSync.itens, redirecionamentos],
+  );
 
   const ready = Boolean(roomMgmt.idDaSala) && firebaseSync.estaPronto;
 
@@ -135,7 +144,7 @@ export function useListaDeCompras(options?: OpcoesDaListaDeCompras) {
     return () => { pararAgendadorDeReproducao(); };
   }, []);
 
-  const stableItems = useStableItems(firebaseSync.itens);
+  const stableItems = useStableItems(itensConsolidados);
   const stableCategories = useStableCategories(categories);
   const stableHistory = useStableHistory(firebaseSync.historico);
 
