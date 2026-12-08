@@ -3,6 +3,14 @@
 > Ler junto com `../../00-VISAO.md`, `../../01-DESCOBERTA.md`, `../../02-BACKLOG.md`,
 > `../README.md`, `Sprint_4_US-08_SomaMes.md` e `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+> **⚠ Desvio registrado (02/12/2026):** a entrega **não** usa
+> `useOperacoesDoItem.adicionarItem` — esse caminho arredonda a quantidade para inteiro
+> (`validarQuantidade`) e não aceita preço, o que falsificaria 0,970 kg e o valor da
+> compra. A entrega real é `servicos/compras/trazerItensParaLista.ts` +
+> `useTrazerItensParaLista`, espelhando a importação em lote: mescla por nome canônico,
+> preserva o preço do usuário no item existente e grava pelo ponto único com a chave
+> `item:trazer:<chave>:<indice>`. Detalhes em `AGENTS.md` §11.
+
 ---
 
 ## 1. Contexto
