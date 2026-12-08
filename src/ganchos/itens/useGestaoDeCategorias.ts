@@ -3,6 +3,7 @@ import { doc, setDoc, serverTimestamp } from "@/servicos/persistencia/firestore"
 import { db } from "@/biblioteca/firebase";
 import { COLECAO_SALAS, caminhoDaSala, caminhoDoItem, segmentosDoItem } from "@/servicos/persistencia/caminhos";
 import { chaveDeCategoria } from "@/servicos/categorizacao/chaveDeCategoria";
+import { normalizarNomeDeCategoria } from "@/servicos/categorizacao/consolidacaoDeCategorias";
 import { CATEGORIAS_PADRAO, CATEGORIA_DE_RESERVA } from "@/constantes/categorias";
 import { usePreferenciasDoUsuario } from "./usePreferenciasDoUsuario";
 import { marcarSalaAtiva } from "@/servicos/salas/atividadeDaSala";
@@ -124,6 +125,14 @@ export function useGestaoDeCategorias({
     const trimmed = (name ?? "").trim();
     if (!trimmed || !ready) return null;
     const id = trimmed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
+    // Nome repetido (sem caixa/acento) reutiliza a categoria existente: criar
+    // "Frios" quando o padrão `laticinios` já se chama "Frios" duplicaria a
+    // seção na lista e o item no seletor.
+    const nomeNormalizado = normalizarNomeDeCategoria(trimmed);
+    const existente = categoriesRef.current.find(
+      (c) => normalizarNomeDeCategoria(c.name) === nomeNormalizado,
+    );
+    if (existente) return existente.id;
     if (categoriesRef.current.some((c) => c.id === id)) return id;
     const next = [...categoriesRef.current, { id, name: trimmed, color: "#8A867C" }];
     escreverNoFirestore({

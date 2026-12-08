@@ -172,6 +172,19 @@ describe("Fluxo 3 — useGestaoDeCategorias", () => {
     expect(writeThroughSpy).not.toHaveBeenCalled();
   });
 
+  it("adicionarCategoria com nome igual a uma categoria existente (id diferente) reutiliza a existente", () => {
+    const comFrios: Categoria[] = [
+      ...CATEGORIES,
+      { id: "laticinios", name: "Frios", color: "#42A5F5" },
+    ];
+    const { result } = setup([], comFrios);
+
+    const id = result.current.adicionarCategoria("Frios");
+
+    expect(id).toBe("laticinios");
+    expect(writeThroughSpy).not.toHaveBeenCalled();
+  });
+
   it("adicionarCategoria nova categoria: id slug-normalizado + writeThrough setDoc", () => {
     const { result } = setup([], CATEGORIES);
 
