@@ -31,7 +31,10 @@
 | 4 | US-08 | `E1/Sprint_4_US-08_SomaMes.md` |
 | 5 | US-09 | `E1/Sprint_5_US-09_TrazerItens.md` |
 
-> **Status:** Todas ⬜ Pendente. Depende de E0 (US-02, US-03).
+> **Status:** ✅ **Entregue em 02/12/2026** (PRs #21–#27). Compra imutável com abas
+> Metadados | Compra | Conferência no `ModalDeDetalheDoMes`, navegação nota a nota,
+> soma das notas no mês e "Trazer itens" como ação explícita. Desvios conscientes
+> registrados em `AGENTS.md` §11.
 
 ---
 
@@ -83,21 +86,21 @@
 | 2 | US-25 | `E5/Sprint_2_US-25_LimparProximoMes.md` |
 | 3 | US-26 | `E5/Sprint_3_US-26_FechamentoExistente.md` |
 
-> **Status:** Todas ⬜ Pendente. Depende de E1 concluído.
+> **Status:** ⬜ **Próximo épico** — E1 já entregue, pode começar por E5-1 (US-24).
+> O contrato do E5-1 já traz o alerta sobre `adicionarItem` (arredonda quantidade).
 
 ---
 
 ## Ordem sugerida de execução
 
 ```
-E0 (2 sprints) ──▶ E1 (5 sprints) ──▶ E5 (3 sprints)
-      │
-      └──▶ E3 (5 sprints) ──▶ E4 (5 sprints)
+E0 ✅ ──┬──▶ E1 ✅ ──▶ E5 (3 sprints restantes)
+        └──▶ E3 ✅ ──▶ E4 ✅
 ```
 
-- **E0** desbloqueia **E1** e **E3** em paralelo.
-- **E1** desbloqueia **E5**.
-- **E3** desbloqueia **E4**.
-- **E2** já concluído (independente de E0).
+- **E0, E1, E2, E3 e E4 estão entregues.**
+- **Resta o E5** (ciclo da lista): repetir a lista, limpar para o próximo mês e
+  provar que o fechamento existente não regrediu.
+- O E5 depende do E1, que já está fechado — pode começar imediatamente.
 
-Total restante: **8 sprints** (E1 5 + E5 3). E0, E3 e E4 estão entregues.
+Total restante: **3 sprints** (E5-1, E5-2, E5-3).

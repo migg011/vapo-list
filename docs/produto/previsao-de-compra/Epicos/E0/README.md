@@ -13,9 +13,13 @@
 
 | Sprint | História | Título | Status |
 |---|---|---|---|
-| 1 | US-01 | Derivar **CNPJ** e **UF** da chave de acesso de 44 posições (CNPJ alfanumérico) | ✅ Concluída em 28/11/2026 || 2 | US-02 | Levar metadados da nota (**CNPJ, loja, data, total, itens**) para o registro do mês | ⬜ Pendente |
-| 3 | US-03 | `localStorage` vira **cache** do anti-duplicata, não fonte de metadados | ⬜ Pendente |
-| 4 | US-04 | Garantir que **nada** da nota escreve na lista viva | ⬜ Pendente |
+| 1 | US-01 | Derivar **CNPJ** e **UF** da chave de acesso de 44 posições (CNPJ alfanumérico) | ✅ Concluída em 28/11/2026 |
+| 2 | US-02 | Levar metadados da nota (**CNPJ, loja, data, total, itens**) para o registro do mês | ✅ Entregue em 30/11/2026 |
+| 3 | US-03 | `localStorage` vira **cache** do anti-duplicata, não fonte de metadados | ✅ Já atendida — ver `AGENTS.md` §11 |
+| 4 | US-04 | Garantir que **nada** da nota escreve na lista viva | ✅ Teste de integração (01/12/2026) |
+
+> **Status:** ✅ **Épico concluído em 01/12/2026.** A única dívida é a validação
+> aditiva de `notasFiscais[]` nas rules (registrada no `AGENTS.md` §11).
 
 ---
 

@@ -23,6 +23,13 @@
 | 4 | US-22 | Degradação por quantidade de notas (0→nada, 1→"como da última vez", 2+→mediana) | ✅ Entregue |
 | 5 | US-23 | Estimativa não interfere na autoridade financeira | ✅ Entregue |
 
+> **Status:** ✅ **Épico entregue em 01/12/2026** (PR #19), com as extensões de 03–04/12
+> (#29–#36). **Desvios:** US-19 não tem o card `TotalEstimadoLista` — o preço estimado
+> aparece no próprio item e no Projetado (`calcularProjetadoComEstimativa`, só exibição);
+> no item com `totalPrice` real a estimativa nem aparece; US-23 cita `stripFinancialFields`,
+> que **não existe** — a guarda real é `financeiro/guardaSemantica.ts` +
+> `removerCamposDeEstimativa`. Detalhes em `AGENTS.md` §11.
+
 ---
 
 ## Dependências entre histórias

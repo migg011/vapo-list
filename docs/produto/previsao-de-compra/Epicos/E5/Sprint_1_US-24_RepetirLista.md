@@ -3,6 +3,12 @@
 > Ler junto com `../../00-VISAO.md`, `../../01-DESCOBERTA.md`, `../../02-BACKLOG.md`,
 > `../README.md` e `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+> **⚠ Atenção antes de implementar (08/12/2026):** o contrato cita
+> `useOperacoesDoItem.adicionarItem` para criar/mesclar os itens. Esse caminho arredonda a
+> quantidade para inteiro e não aceita preço (ver desvio do E1-5 em `AGENTS.md` §11).
+> Para repetir a lista os itens nascem sem preço, então o arredondamento de quantidade
+> ainda precisa ser decidido no contrato — hoje a lista viva aceita fração (0,25).
+
 ---
 
 ## 1. Contexto

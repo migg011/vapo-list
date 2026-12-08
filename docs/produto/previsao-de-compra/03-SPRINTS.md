@@ -25,35 +25,40 @@
 | E0-3 | Cache do anti-duplicata (localStorage) | US-03 | ✅ atendida — ver `AGENTS.md` §11 |
 | E0-4 | Nota não escreve na lista viva | US-04 | ✅ teste de integração (PR #17) |
 | E3 | Base de preços (mediana, unidade, escopo, janela, cache) | US-14…US-18 | ✅ integrada (PR #18) |
-| E4 | Estimativa na lista (total, rótulo, por item, degradação, invariante) | US-19…US-23 | ✅ integrada (PR #19) |
+| E4 | Estimativa na lista (total, rótulo, por item, degradação, invariante) | US-19…US-23 | ✅ integrada (PR #19 + extensões #29–#36) |
+| E1-1 | Compra imutável (itens fiscais na nota) | US-05 | ✅ em produção (PR #21) |
+| E1-2 | Aba de metadados da nota | US-06 | ✅ em produção (PR #23) |
+| E1-3 | Navegação nota a nota no mês | US-07 | ✅ em produção (PR #24) |
+| E1-4 | Várias notas somadas no mês | US-08 | ✅ em produção (PR #25) |
+| E1-5 | Trazer itens da compra para a lista | US-09 | ✅ em produção (PR #26) |
+| 06 | Expansões revisadas de abreviação fiscal (piloto LoRA encerrado) | dicionário da NFC-e | ✅ em produção (PR #14/#15) |
+| 07 | Transcrição fiscal de todo o piloto + reprocessamento dos nomes gravados | `expandirAbreviacaoFiscal` + script | ✅ código em produção (PR #37–#40); `--apply` pendente de autorização |
 
-Detalhes em `05-CONTRATO-SPRINT.md`, `06-CONTRATO-SPRINT-2.md` e `Epicos/E2/`.
+Detalhes em `05-CONTRATO-SPRINT.md`, `06-CONTRATO-SPRINT-2.md`, `Epicos/E2/`,
+`Epicos/E3/`, `Epicos/E4/`, `Epicos/E1/` e `TODO-transcricao-fiscal.md`.
 
 ## 1. O que falta — por épico
 
 | Épico | Tema | Sprints | Depende de |
 |---|---|---|---|
-| **E1** | Compra imutável e metadados da nota | 5 | E0 |
-| **E5** | Ciclo da lista (repetir, limpar, fechamento existente) | 3 | E1 |
+| **E5** | Ciclo da lista (repetir, limpar, fechamento existente) | 3 | E1 ✅ |
 
-**Total restante: 8 sprints** (E1 5 + E5 3). E0, E3 e E4 entregues. Contrato por história em `Epicos/INDICE.md`.
+**Total restante: 3 sprints.** E0, E1, E2, E3 e E4 estão entregues. Contrato por
+história em `Epicos/INDICE.md`.
 
 ## 2. Ordem e por quê
 
 ```
-E0 (2) ──┬──▶ E1 (5) ──▶ E5 (3)
-         └──▶ E3 (5) ──▶ E4 (5)
+E0 ✅ ──┬──▶ E1 ✅ ──▶ E5 (3)
+        └──▶ E3 ✅ ──▶ E4 ✅
 ```
 
-- **E0 primeiro** porque E1 e E3 leem os mesmos metadados (CNPJ, loja, data,
-  itens) e sem eles tanto a compra imutável quanto a mediana ficam frágeis.
-- **E1 e E3 podem andar em paralelo** depois de E0: um é leitura da compra,
-  o outro é leitura do histórico.
-- **E3 antes de E4**: estimar sem base de preço seria inventar número.
-- **E5 depois de E1**: repetir/limpar a lista pressupõe a compra fechada e
-  navegável.
-- **E2 já está fechado** e é independente de E0 — foi antecipado por decisão de
-  produto porque era a dor visível (duplicata na conferência).
+- **E5 é o único épico aberto.** Repetir/limpar a lista pressupõe a compra
+  fechada e navegável, que o E1 entregou.
+- **E0 → (E1 ∥ E3) → E4** foi cumprido: metadados primeiro, depois leitura da
+  compra e base de preços em paralelo, e a estimativa por cima da base.
+- **E2 foi antecipado** por decisão de produto porque era a dor visível
+  (duplicata na conferência).
 
 Ordem deliberada: **consertar antes de prever.** Estimar sobre um histórico
 contaminado por duplicata produz número errado com cara de verdade.
@@ -64,7 +69,8 @@ contaminado por duplicata produz número errado com cara de verdade.
 2. PR para `dev` cedo (a branch de sprint não roda CI; só o PR).
 3. Schema persistido: **dois PRs** — primeiro as rules aceitando os dois
    formatos, depois o app gravando o novo (janela §14 do `AGENTS.md`).
-4. A estimativa é **derived state**: nunca é gravada, e `stripFinancialFields`
-   é a rede de segurança.
+4. A estimativa é **derived state**: nunca é gravada. A guarda real é
+   `removerCamposDeEstimativa`/`guardaSemantica` com `CAMPOS_DE_ESTIMATIVA`
+   (`constantes/financeiro.ts`) — `stripFinancialFields` não existe.
 5. Pendência descoberta no caminho vira entrada no `AGENTS.md` §11, não
    conserto de passagem.

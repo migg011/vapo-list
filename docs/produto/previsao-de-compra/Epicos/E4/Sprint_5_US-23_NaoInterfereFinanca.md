@@ -3,6 +3,12 @@
 > Ler junto com `../../00-VISAO.md`, `../../01-DESCOBERTA.md`, `../../02-BACKLOG.md`,
 > `../README.md`, `Sprint_4_US-22_Degradacao.md` e `docs/processo/FLUXO-DE-BRANCHES.md`.
 
+> **⚠ Desvio registrado (01/12/2026):** `stripFinancialFields` **não existe**. A guarda
+> real é `financeiro/guardaSemantica.ts` (`CAMPOS_SEMANTICOS_PERMITIDOS`) e a limpeza de
+> sobra de estimativa é `removerCamposDeEstimativa`/`campoDeEstimativaNoPayload`, com
+> `CAMPOS_DE_ESTIMATIVA` em `constantes/financeiro.ts`. Nenhum campo financeiro
+> (`quantidade`/`preco`/`precoTotal`) é tocado pela estimativa. Detalhes em `AGENTS.md` §11.
+
 ---
 
 ## 1. Contexto

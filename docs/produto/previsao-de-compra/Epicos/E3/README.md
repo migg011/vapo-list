@@ -22,6 +22,14 @@
 | 4 | US-17 | Janela de 90 dias; promoção isolada não move a mediana | ✅ Entregue |
 | 5 | US-18 | Cache de leitura do histórico (segunda abertura não relê tudo) | ✅ Entregue |
 
+> **Status:** ✅ **Épico entregue em 01/12/2026** (PR #18). Desvios conscientes:
+> (a) o hook é **em lote** (`useEstatisticasDePrecoDaSala`, mapa por produto) em vez de
+> `useEstatisticaDePreco(produtoChave)` por item, porque o histórico já vem carregado da
+> sala; (b) o cache (US-18) usa o `armazenamento` local (localStorage), não um object
+> store novo no IndexedDB — a invalidação vem da versão do histórico na chave; (c) o
+> **escopo padrão da lista é `todasLojas`**, porque a lista não sabe a loja da próxima
+> compra. Detalhes em `AGENTS.md` §11.
+
 ---
 
 ## Dependências entre histórias

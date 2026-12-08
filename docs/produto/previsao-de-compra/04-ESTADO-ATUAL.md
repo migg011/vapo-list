@@ -1,12 +1,12 @@
-# Estado atual — previsão de compra (atualizado em 04/12/2026)
+# Estado atual — previsão de compra (atualizado em 08/12/2026)
 
-> Leitura do código e do histórico, não do plano. Base: `git log 25b51ab..HEAD` (18 commits).
+> Leitura do código e do histórico, não do plano. Base: `git log 25b51ab..HEAD`.
 > Serve para o backlog não pedir de novo o que já foi feito — e para achar o que ficou pela metade.
 >
-> **Atualização de 04/12/2026:** E0 (US-01/02/06), E1 (compra imutável e navegação),
-> E3 (base de preços) e E4 (estimativa na lista) foram integrados depois da leitura
-> original de 28/11. A tabela da §2 abaixo reflete o código de hoje; a §4 registra a
-> sequência revisada e o próximo épico (E5).
+> **Atualização de 08/12/2026:** além de E0, E1, E3 e E4, as sprints 06/07 fecharam a
+> transcrição fiscal (expansões de abreviação + reprocessamento dos nomes já gravados).
+> O único épico aberto é o **E5** (ciclo da lista). A tabela da §2 reflete o código de
+> hoje; a §4 registra a sequência e as pendências operacionais.
 
 ## 1. Commits recentes e o que entregaram
 
@@ -32,7 +32,12 @@
 | US-05 Compra imutável na UI | ✅ entregue no E1-1/E1-3: `CompraImutavel` dentro do `ModalDeDetalheDoMes`, navegável nota a nota |
 | US-06 aba de metadados | ✅ entregue no E1-2: abas **Metadados / Compra / Conferência** no `ModalDeDetalheDoMes` |
 | US-14..US-18 base de preços | ✅ entregue no E3 (`analises/estatisticaDePreco.ts`, mediana 90d, cascata de escopo, cache) |
-| US-19..US-23 estimativa | ✅ entregue no E4; o card `TotalEstimadoLista` foi removido na extensão de 03/12 e o preço estimado passou para a própria linha do item |
+| US-19..US-23 estimativa | ✅ entregue no E4; o card `TotalEstimadoLista` foi removido na extensão de 03/12 e o preço estimado passou para a própria linha do item e para o Projetado (`calcularProjetadoComEstimativa`, só exibição) |
+| US-07 navegação nota a nota | ✅ entregue no E1-3: cada nota do mês abre o `ModalDeDetalheDoMes` com as abas Metadados / Compra / Conferência |
+| US-08 várias notas somadas no mês | ✅ entregue no E1-4: `totalSpent` e `totalProjected` somam o total de cada nota sobre o que o mês já tinha |
+| US-09 trazer itens para a lista | ✅ entregue no E1-5 (`servicos/compras/trazerItensParaLista.ts` + `useTrazerItensParaLista`), preservando quantidade fracionária e preço da compra |
+| Sprint 06 — expansões revisadas | ✅ entregue: dicionário de abreviação fiscal com âncora de posição; piloto LoRA encerrado sem entrar no runtime |
+| Sprint 07 — transcrição fiscal | ✅ código entregue (dicionário ampliado + `transcreverNomeGravado` + `scripts/migracao/reprocessarNomes.ts`); o `--apply` em produção segue pendente de autorização e backup |
 
 ## 3. Achado de manutenção (não consertar de passagem — §8.15/§11)
 
@@ -49,13 +54,19 @@ remoção em fase própria (mesmo padrão da fase 13 da reforma).
 
 1. **E2 está fechado** (sprint 1): a casa aprende o par fiscal ⇄ planejado e para de
    perguntar o mesmo produto de novo.
-2. **E0, E1, E3 e E4 estão fechados** (01–03/12/2026): metadados da nota, compra
+2. **E0, E1, E3 e E4 estão fechados** (28/11–04/12/2026): metadados da nota, compra
    imutável, base de preços e estimativa na lista. O próximo valor do plano é o **E5**
    (repetir a lista, limpar para o próximo mês e fechar o mês existente).
 3. A sequência sugerida de 28/11 (**~~US-10~~ → ~~US-27/28/29~~ → E0 → (E1 ∥ E3) →
    E4 → E5**) foi cumprida até E4; histórias e contratos do E5 em
    `Epicos/E5/README.md`.
-4. **Desaprender vem antes de qualquer previsão.** A sprint 2 entregou a remoção por
+4. **Sprints 06/07 (04–08/12/2026):** a transcrição fiscal passou a expandir
+   abreviações em todo o corpus do piloto e o script
+   `scripts/migracao/reprocessarNomes.ts` sabe reescrever nomes já gravados (somente
+   nomes; nenhum campo financeiro). **Pendência operacional:** o `--apply` do
+   reprocessamento (121 nomes em 3 salas) e a migração de schema continuam
+   dependendo de backup manual + autorização no ato (`TODO-pendencias-sistema.md`).
+5. **Desaprender vem antes de qualquer previsão.** A sprint 2 entregou a remoção por
    membros da sala e a continuação inclui tempo real. Contrato e decisões em
    `06-CONTRATO-SPRINT-2.md`.
 
