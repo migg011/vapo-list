@@ -2,9 +2,9 @@
 export const CATEGORIA_DE_RESERVA = 'outros';
 
 export const CATEGORIAS_PADRAO = [
+  { id: 'mercearia',   name: 'Básicos',     color: '#D4A574' },
   { id: 'hortifruti',  name: 'Hortifrúti',  color: '#7CB342' },
   { id: 'laticinios',  name: 'Frios',       color: '#42A5F5' },
-  { id: 'mercearia',   name: 'Básicos',     color: '#D4A574' },
   { id: 'carnes',      name: 'Carnes, Frangos e Peixes', color: '#C55A63' },
   { id: 'congelados',  name: 'Congelados',  color: '#6383D4' },
   { id: 'lanches-doces', name: 'Lanches e Doces', color: '#D66A9C' },
