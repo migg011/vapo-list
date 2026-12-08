@@ -22,6 +22,9 @@
     "reprocessar:nomes": "vite-node scripts/migracao/reprocessarNomes.ts",
     "reprocessar:nomes:backup": "vite-node scripts/migracao/reprocessarNomes.ts --backup",
     "reprocessar:nomes:aplicar": "vite-node scripts/migracao/reprocessarNomes.ts --apply",
+    "recategorizar:itens": "vite-node scripts/migracao/recategorizarItens.ts",
+    "recategorizar:itens:backup": "vite-node scripts/migracao/recategorizarItens.ts --backup",
+    "recategorizar:itens:aplicar": "vite-node scripts/migracao/recategorizarItens.ts --apply",
     "validar:regras": "firebase emulators:exec --only firestore --project demo-vapolist \"vitest run src/servicos/persistencia/__tests__/regrasDaJanela.test.ts\"",
     "test:fluxos": "playwright test"
   },

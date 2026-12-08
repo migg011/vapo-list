@@ -58,7 +58,7 @@ const TIPOS_COMPOSTOS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^leite condensado\b/, "leite condensado"],
   [/^doce (?:de )?leite\b/, "doce de leite"],
   [/^creme (?:de )?leite\b/, "creme de leite"],
-  [/^(?:creme|pasta) dental\b/, "creme dental"],
+  [/^(?:creme|pasta) (?:de )?dent(?:al|e)s?\b/, "creme dental"],
   [/^escova (?:de dentes?|dental)\b/, "escova dental"],
   [/^escova (?:de )?cabelo\b/, "escova de cabelo"],
   [/^papel (?:higienico|hig)\b/, "papel higienico"],
