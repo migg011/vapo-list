@@ -5,7 +5,6 @@ import {
   setDoc,
   deleteDoc,
   serverTimestamp,
-  increment,
   collection,
 } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
@@ -32,7 +31,7 @@ import {
   descreverLoteDaCategoria,
   proximoStatusDoLote,
 } from "@/servicos/analises/loteDaCategoria";
-import type { Item, ResultadoDaAdicao, PayloadDeEscrita } from "@/tipos";
+import type { Item, ResultadoDaAdicao } from "@/tipos";
 import type { PreferenciasDoUsuario } from "@/servicos/categorizacao/tipos";
 import { normalizarOrdenadoParaDeduplicar } from "@/biblioteca/utilitariosDeTexto";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -234,17 +233,8 @@ export function useOperacoesDoItem({
           caminho: caminhoDoItem(idDaSala, existing.id),
           operacao: 'updateDoc',
           dados: mergedPayload,
-          escritaDireta: () => {
-            const payload: PayloadDeEscrita = {
-              ...mergedPayload,
-              qty: increment(mergeQty) as unknown as number,
-            };
-            delete payload.authorityVersion;
-            delete payload.originId;
-            payload.authorityVersion = causal.authorityVersion;
-            payload.originId = causal.originId;
-            return updateDoc(itemDoc(idDaSala!, existing.id), payload as Record<string, import('firebase/firestore').FieldValue>);
-          },
+          escritaDireta: () =>
+            updateDoc(itemDoc(idDaSala!, existing.id), mergedPayload as Record<string, unknown>),
           ...{ prioridade: 'critical', chaveDeDeduplicacao: `merge:${existing.id}`, deveEnfileirarNoErro: (err) => !String(err).includes('not found') },
         }).then((result) => {
           if (result.kind === 'error') {
@@ -370,7 +360,7 @@ export function useOperacoesDoItem({
       operacao: 'updateDoc',
       dados: { ...reconciled.payloadDeEscrita, editVersion: patch.editVersion },
       escritaDireta: () => updateDoc(itemDoc(idDaSala!, id), {
-        qty: increment(delta),
+        qty: novaQuantidade,
         totalPrice: reconciled.payloadDeEscrita.totalPrice as number | null,
         authorityVersion: causal.authorityVersion,
         originId: causal.originId,
