@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { Item } from '@/tipos';
+import { updateDoc } from '@/servicos/persistencia/firestore';
 
 const captura = vi.hoisted(() => {
   const operacoesDeLote: Array<{ tipo: string; referencia: unknown; dados?: unknown }> = [];
@@ -414,5 +415,43 @@ describe('useOperacoesDoItem — item órfão (Bug #1: interações inertes)', (
         operacao: 'updateDoc',
       }),
     );
+  });
+});
+
+describe('useOperacoesDoItem — quantidade absoluta no caminho direto', () => {
+  it('grava a quantidade ABSOLUTA ao diminuir, sem incremento relativo', async () => {
+    // O documento antigo pode só ter `qty`; um incremento em `quantidade`
+    // criava o campo com valor negativo (0 + delta) e as rules recusavam,
+    // desfazendo o patch. A escrita direta tem de mandar o valor final.
+    const alvo: Item = { ...item('alvo', 'pending', 'mercado'), qty: 5, price: 2, totalPrice: 10 };
+    const { result, onSuccess } = montarNoCenario({ itens: [alvo] });
+
+    await act(async () => {
+      result.current.atualizarQuantidade('alvo', -2);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(vi.mocked(updateDoc)).toHaveBeenCalledTimes(1);
+    const [, dados] = vi.mocked(updateDoc).mock.calls[0];
+    expect(dados).toMatchObject({ qty: 3, totalPrice: 6 });
+    expect(dados).not.toHaveProperty('incremento');
+    expect(onSuccess).toHaveBeenCalledWith('Quantidade atualizada');
+  });
+
+  it('mescla a quantidade ABSOLUTA ao somar item existente', async () => {
+    const existente: Item = { ...item('existente', 'pending', 'mercearia'), name: 'Arroz', qty: 5, price: 2, totalPrice: 10 };
+    const { result } = montarNoCenario({ itens: [existente] });
+
+    await act(async () => {
+      await result.current.adicionarItem('Arroz', 'mercearia');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(vi.mocked(updateDoc)).toHaveBeenCalledTimes(1);
+    const [, dados] = vi.mocked(updateDoc).mock.calls[0];
+    expect(dados).toMatchObject({ qty: 6, totalPrice: 12 });
+    expect(dados).not.toHaveProperty('incremento');
   });
 });
