@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { categorizar } from '@/servicos/categorizacao/categorizador';
+import { categorizar, categorizarParaId } from '@/servicos/categorizacao/categorizador';
 import { PADROES } from '@/servicos/categorizacao/dicionarioDePadroes';
 import { PONTUACOES_POR_TOKEN, PALAVRAS_DE_PARADA } from '@/servicos/categorizacao/dicionarioDeTokens';
 import { normalizarNome, tokenizar } from '@/servicos/categorizacao/normalizador';
@@ -42,12 +42,12 @@ describe('Auditoria do mecanismo de categorização', () => {
     { nome: 'leite condensado', esperado: 'laticinios' },
     { nome: 'creme de leite', esperado: 'laticinios' },
     { nome: 'requeijão', esperado: 'laticinios' },
-    { nome: 'presunto', esperado: 'mercearia' },
-    { nome: 'mortadela', esperado: 'mercearia' },
+    { nome: 'presunto', esperado: 'laticinios' },
+    { nome: 'mortadela', esperado: 'laticinios' },
     { nome: 'linguiça', esperado: 'carnes' },
-    { nome: 'salsicha', esperado: 'mercearia' },
+    { nome: 'salsicha', esperado: 'laticinios' },
     { nome: 'atum em lata', esperado: 'mercearia' },
-    { nome: 'sardinha', esperado: 'mercearia' },
+    { nome: 'sardinha', esperado: 'carnes' },
     { nome: 'biscoito cream cracker', esperado: 'lanches-doces' },
     { nome: 'biscoito recheado', esperado: 'lanches-doces' },
     { nome: 'chocolate ao leite', esperado: 'lanches-doces' },
@@ -220,6 +220,36 @@ describe('Auditoria do mecanismo de categorização', () => {
         console.log(`  "${nome}" => ${resultado.categoryId}`);
         expect(resultado.categoryId).toBe('outros');
       }
+    });
+  });
+
+  describe('6. Casos reais da NFC-e (sprint 08)', () => {
+    const casos: Array<{ nome: string; esperado: string }> = [
+      { nome: 'Carne Com Osso', esperado: 'carnes' },
+      { nome: 'Ling Fgo Aurora Emb Kg', esperado: 'carnes' },
+      { nome: 'Linguiça de Frango', esperado: 'carnes' },
+      { nome: 'Bisteca Bovina C Kg', esperado: 'carnes' },
+      { nome: 'Frango Empanado', esperado: 'carnes' },
+      { nome: 'Sardinha Crusoe', esperado: 'carnes' },
+      { nome: 'Presunto Peru Perd Fat Kg', esperado: 'laticinios' },
+      { nome: 'Mortadela', esperado: 'laticinios' },
+      { nome: 'Salsicha', esperado: 'laticinios' },
+      { nome: 'Bicarbonato Sodio Carm 30', esperado: 'mercearia' },
+      { nome: 'Caldo Sazon Carne 32.5 g', esperado: 'mercearia' },
+      { nome: 'Temp Sazon Floppy Marron 60 g', esperado: 'mercearia' },
+      { nome: 'Composto Lact Dobon Vitaminado 400 g', esperado: 'laticinios' },
+      { nome: 'Naftalina Rubi 40 g', esperado: 'limpeza' },
+      { nome: 'Pastilha Ades Pato Floral Of Especial', esperado: 'limpeza' },
+      { nome: 'Bombril', esperado: 'limpeza' },
+      { nome: 'Beb Energ Monster The Doctor 473 ml', esperado: 'bebidas' },
+      { nome: 'Apar Barb Probak Leve 7 Pague 5', esperado: 'higiene' },
+      { nome: 'Prot Dia Carefree Prot Ab 15 un', esperado: 'higiene' },
+      { nome: 'Haste Flex J J 75 un', esperado: 'higiene' },
+      { nome: 'Talco Barla 140 g Fr', esperado: 'higiene' },
+    ];
+
+    it.each(casos)('$nome -> $esperado', ({ nome, esperado }) => {
+      expect(categorizarParaId(nome)).toBe(esperado);
     });
   });
 });

@@ -47,7 +47,7 @@ describe("expandirAbreviacaoFiscal", () => {
       ["Pres Perdigao K", "Presunto Perdigao K"],
       ["Amac Downy Conc 1,6 l", "Amaciante Downy Conc 1,6 l"],
       ["Deterg Limpol Coco 500 ml", "Detergente Limpol Coco 500 ml"],
-      ["Cr Dent Colgate", "Creme Dental Colgate"],
+      ["Cr Dent Colgate", "Pasta de Dente Colgate"],
       ["Feij Pto Kicaldo 1 kg", "Feijão Preto Kicaldo 1 kg"],
       ["Feij Carioca Kicaldo 1 kg", "Feijão Carioca Kicaldo 1 kg"],
       ["Fgo Caip Nho Bento kg", "Frango Caipira Nho Bento kg"],
@@ -75,6 +75,16 @@ describe("expandirAbreviacaoFiscal", () => {
       ["Achoc Liq Pirakids 200 ml", "Achocolatado Líquido Pirakids 200 ml"],
       ["Choc Suico Neugebauer 90 g", "Chocolate Suíço Neugebauer 90 g"],
       ["Far Kodilar 300 g Temp Picante", "Farofa Kodilar 300 g Temp Picante"],
+      ["Apar Barb Probak Leve 7 Pague 5", "Barbeador Probak Leve 7 Pague 5"],
+      ["Prot Dia Carefree Prot Ab 15 un", "Absorvente Carefree Prot Ab 15 un"],
+      ["Haste Flex J J 75 un", "Hastes Flexíveis J J 75 un"],
+      ["Beb Energ Monster The Doctor 473 ml", "Bebida Energética Monster The Doctor 473 ml"],
+      ["Composto Lact Dobon Vitaminado 400 g", "Composto Lácteo Dobon Vitaminado 400 g"],
+      ["Ling Fgo Aurora Emb Kg", "Linguiça de Frango Aurora Emb Kg"],
+      ["Steak Fgo Perd Emp 100 g", "Steak de Frango Perd Emp 100 g"],
+      ["Presunto Peru Perd Fat Kg", "Presunto de Peru Perd Fat Kg"],
+      ["Pastilha Ades Pato Floral Of Especial", "Pastilha Sanitária Pato Floral Of Especial"],
+      ["Desod Aer Nivea B W Power 200 ml", "Desodorante Aer Nivea B W Power 200 ml"],
     ])("transcreve %s para %s", (entrada, esperado) => {
       expect(expandirAbreviacaoFiscal(entrada)).toBe(esperado);
     });
