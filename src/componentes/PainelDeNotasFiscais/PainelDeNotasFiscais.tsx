@@ -6,6 +6,7 @@ import { formatarMoeda } from "@/utilitarios/formatacao/moeda";
 import estilos from "./PainelDeNotasFiscais.module.css";
 import { ComparacaoDaCompra } from "@/componentes/ComparacaoDaCompra/ComparacaoDaCompra";
 import type { PedidoDeCorrespondencia } from "@/servicos/analises/correspondenciasDaCompra";
+import { chaveDoMesDeEmissaoPelaChaveDeAcesso } from "@/servicos/nfce/chaveDeAcesso";
 import type { MapaDeApelidos } from "@/servicos/salas/apelidosDeProduto";
 
 interface PropsDoPainelDeNotasFiscais {
@@ -76,6 +77,11 @@ export function PainelDeNotasFiscais({
       <DialogoDeMes
         finalidade="notaFiscal"
         history={historico}
+        mesSugerido={notaSelecionada
+          ? (notaSelecionada.dataDeEmissao && /^\d{4}-\d{2}/.test(notaSelecionada.dataDeEmissao)
+            ? notaSelecionada.dataDeEmissao.slice(0, 7)
+            : chaveDoMesDeEmissaoPelaChaveDeAcesso(notaSelecionada.chaveDeAcesso))
+          : null}
         open={Boolean(notaSelecionada)}
         onSelect={(mes) => {
           selecionarChave(null);

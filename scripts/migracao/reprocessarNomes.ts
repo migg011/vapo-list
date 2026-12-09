@@ -193,21 +193,30 @@ async function planejarNotasDoHistorico(
     const notas = dados.notasFiscais;
     if (!Array.isArray(notas)) continue;
 
-    notas.forEach((nota, indiceDaNota) => {
-      if (!nota || typeof nota !== "object") return;
+    // O campo inteiro é regravado de uma vez: o Firestore NÃO aceita field
+    // path com índice de array (`notasFiscais.0.itens` vira um MAPA
+    // {"0": {itens}} e apaga os metadados das notas — incidente de 09/12/2026).
+    let notasMudaram = false;
+    const novasNotas = notas.map((nota) => {
+      if (!nota || typeof nota !== "object") return nota;
       const itens = (nota as Record<string, unknown>).itens;
-      if (!Array.isArray(itens)) return;
+      if (!Array.isArray(itens)) return nota;
 
       const { itens: transcritos, mudou } = transcreverItens(itens);
-      if (!mudou) return;
+      if (!mudou) return nota;
 
+      notasMudaram = true;
+      return { ...(nota as Record<string, unknown>), itens: transcritos };
+    });
+
+    if (notasMudaram) {
       alteracoes.push({
         caminho: documento.ref.path,
-        campo: `notasFiscais.${indiceDaNota}.itens`,
-        antes: itens,
-        depois: transcritos,
+        campo: "notasFiscais",
+        antes: notas,
+        depois: novasNotas,
       });
-    });
+    }
   }
 }
 
