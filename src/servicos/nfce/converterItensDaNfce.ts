@@ -1,4 +1,4 @@
-import { categorizarParaId } from "../categorizacao/categorizador";
+import { categorizar } from "../categorizacao/categorizador";
 import { validarItemFinanceiro } from "@/utilitarios/validacao/nomeDoItem";
 import { inferirValoresFinanceiros } from "@/servicos/financeiro/invariantes";
 import type { ProdutoDaNfce } from "./tipos";
@@ -158,7 +158,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
     // sem validação, para que contribuam corretamente com o total da nota.
     if (casouPrecoNegativo(item as ProdutoDaNfce & { rawName: string })) {
       const precoEfetivo = item.price ?? item.totalPrice!;
-      const idDaCategoria = categorizarParaId(item.name);
+      const idDaCategoria = categorizar(item.nomeDeExibicao).categoryId;
       resultado.push({
         name: item.nomeDeExibicao,
         rawName: nomeBruto,
@@ -187,10 +187,13 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
       preferirInferenciaDeTotal: true,
     });
 
-    const idDaCategoria = categorizarParaId(item.name);
+    // A categoria sai do nome JÁ TRANSCRITO (expansões aplicadas): "Gelat Po"
+    // categorizada no nome cru perdia a regra de gelatina e caía no sabor.
+    const nomeDeExibicao = item.nomeDeExibicao;
+    const resultadoDaRegra = categorizar(nomeDeExibicao);
+    const idDaCategoria = resultadoDaRegra.categoryId;
 
     let nomeCanonico = item.name;
-    const nomeDeExibicao = item.nomeDeExibicao;
     let idDaCategoriaResolvido = idDaCategoria;
     let rotuloDaCategoriaResolvido = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
     let semantico: ItemAnalisado["semantic"] | undefined = undefined;
@@ -200,7 +203,11 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
 
       if (normalizado && normalizado.nomeCanonico) {
         nomeCanonico = normalizado.nomeCanonico;
-        if (normalizado.categoryId) {
+        // O mapeamento de produto é cache da PRIMEIRA importação: se ele foi
+        // gravado com a regra antiga, não pode sobrepor a regra atual quando
+        // ela decide com confiança. Só quando a regra não sabe é que o
+        // mapeamento continua mandando.
+        if (normalizado.categoryId && resultadoDaRegra.confianca === "baixa") {
           idDaCategoriaResolvido = normalizado.categoryId;
           rotuloDaCategoriaResolvido = normalizado.categoryLabel ?? rotuloDaCategoriaResolvido;
         }
@@ -214,8 +221,7 @@ export async function converterItensDaNfce(items: ProdutoDaNfce[]): Promise<Item
         }
         registrarMetricaSemantica("pipeline:acerto", { fingerprint: busca.fingerprint });
       } else {
-        const rotuloDaCategoria = ROTULO_POR_ID_DE_CATEGORIA.get(idDaCategoria) ?? CATEGORIA_DE_RESERVA;
-        const entrada = registrarAPartirDoBruto(nomeCanonico, idDaCategoria, rotuloDaCategoria, "heuristic", false);
+        const entrada = registrarAPartirDoBruto(nomeCanonico, idDaCategoriaResolvido, rotuloDaCategoriaResolvido, "heuristic", false);
         if (ean) {
           if (!entrada.eans) entrada.eans = [];
           if (!entrada.eans.includes(ean)) {
