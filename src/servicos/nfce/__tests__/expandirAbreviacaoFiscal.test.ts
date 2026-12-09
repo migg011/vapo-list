@@ -85,6 +85,13 @@ describe("expandirAbreviacaoFiscal", () => {
       ["Presunto Peru Perd Fat Kg", "Presunto de Peru Perd Fat Kg"],
       ["Pastilha Ades Pato Floral Of Especial", "Pastilha Sanitária Pato Floral Of Especial"],
       ["Desod Aer Nivea B W Power 200 ml", "Desodorante Aer Nivea B W Power 200 ml"],
+      ["Mist Lact Cond Mococa 395 g", "Mistura Láctea Condensada Mococa 395 g"],
+      ["Mist Creme Lte Mococa 200 g", "Creme De Leite Mococa 200 g"],
+      ["Gelat Po Oetker Morango 20 g", "Gelatina Em Pó Oetker Morango 20 g"],
+      ["Enx Bucal Colgate Clean Mint 500 ml", "Enxaguante Bucal Colgate Clean Mint 500 ml"],
+      ["Chicken Fgo Perd Trad 1 kg", "Frango Perd Trad 1 kg"],
+      ["Qj Mussarela Toya Fat Kg", "Queijo Mussarela Toya Fat Kg"],
+      ["Cha Oetker Erva Doce 16 g", "Chá Oetker Erva Doce 16 g"],
     ])("transcreve %s para %s", (entrada, esperado) => {
       expect(expandirAbreviacaoFiscal(entrada)).toBe(esperado);
     });
@@ -100,6 +107,7 @@ describe("expandirAbreviacaoFiscal", () => {
       expect(expandirAbreviacaoFiscal("Bicarbonato De Sodio")).toBe("Bicarbonato De Sodio");
       expect(expandirAbreviacaoFiscal("Empanado De Frango")).toBe("Empanado De Frango");
       expect(expandirAbreviacaoFiscal("Tambaqui Kg")).toBe("Tambaqui Kg");
+      expect(expandirAbreviacaoFiscal("Champagne Demi Sec 750 ml")).toBe("Champagne Demi Sec 750 ml");
     });
   });
 

@@ -30,6 +30,8 @@ export interface EstimativaDoItem {
   contagem?: number;
   escopoUsado?: EscopoDePreco;
   dataMaisRecente?: string;
+  /** Loja da compra mais recente que sustenta a mediana (rótulo de honestidade). */
+  nomeDaLoja?: string;
   degradacao: DegradacaoDaEstimativa;
 }
 
@@ -146,6 +148,7 @@ export function montarEstimativaDaLista({
       contagem: estatistica.contagem,
       escopoUsado: estatistica.escopoUsado,
       dataMaisRecente: estatistica.dataMaisRecente,
+      nomeDaLoja: estatistica.nomeDaLojaMaisRecente,
       degradacao: degradacaoPorContagem(estatistica.contagem),
     });
   }
@@ -178,6 +181,34 @@ export interface ProjetadoComEstimativa {
 export interface OpcoesDoProjetadoComEstimativa {
   itens: readonly Item[];
   estimativa?: EstimativaDaLista;
+}
+
+/** Preço que o usuário aceita aplicar de uma vez (botão "aplicar estimativas"). */
+export interface AplicacaoDeEstimativa {
+  itemId: string;
+  precoUnitario: number;
+}
+
+/**
+ * Itens pendentes SEM preço real que têm estimativa — os únicos que o botão
+ * "aplicar estimativas" toca. Item com preço digitado nunca é sobrescrito:
+ * aplicar é sempre um gesto do usuário, e o valor aplicado passa a ser preço
+ * real dele (editável), que o histórico reaprende na próxima nota/snapshot.
+ */
+export function selecionarAplicacoesDeEstimativa({
+  itens,
+  estimativa,
+}: OpcoesDoProjetadoComEstimativa): AplicacaoDeEstimativa[] {
+  if (!estimativa) return [];
+  const porItem = new Map(estimativa.itens.map((estimado) => [estimado.itemId, estimado]));
+  const aplicacoes: AplicacaoDeEstimativa[] = [];
+  for (const item of itens) {
+    if (item.status !== STATUS_DO_ITEM.PENDENTE || itemTemPrecoReal(item)) continue;
+    const preco = porItem.get(item.id)?.precoMediano;
+    if (preco === undefined || !Number.isFinite(preco) || preco <= 0) continue;
+    aplicacoes.push({ itemId: item.id, precoUnitario: preco });
+  }
+  return aplicacoes;
 }
 
 function itemTemPrecoReal(item: Item): boolean {

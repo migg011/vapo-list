@@ -108,6 +108,7 @@ function ComponenteLinhaDeItem({
           contagem: estimativaItem.contagem,
           escopoUsado: estimativaItem.escopoUsado ?? 'todasLojas',
           dataMaisRecente: estimativaItem.dataMaisRecente,
+          nomeDaLoja: estimativaItem.nomeDaLoja,
         })
       : null;
 

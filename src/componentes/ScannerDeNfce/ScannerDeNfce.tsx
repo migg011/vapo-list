@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState, useRef } from "react";
-import { X, Camera, CameraOff, AlertCircle, Flashlight, FlashlightOff } from "lucide-react";
+import { X, Camera, CameraOff, AlertCircle, Flashlight, FlashlightOff, ImagePlus, History, Copy, Trash2, RotateCcw } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,12 @@ import {
 import { Button } from "@/componentes/ui/button";
 import { useScannerDeNfce, type EstadoDoScanner } from "@/ganchos/ui/useScannerDeNfce";
 import { validarQrCodeDaNfce } from "@/servicos/nfce/validarNfce";
+import { lerQrDeArquivo } from "@/servicos/nfce/lerQrDeImagem";
+import {
+  lerHistoricoDeQr, registrarQrNoHistorico, removerQrDoHistorico,
+  type OrigemDoRegistroDeQr, type RegistroDeQr,
+} from "@/servicos/nfce/historicoDeQr";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 
 interface PropsDoScannerDeNfce {
@@ -48,14 +54,30 @@ export function ScannerDeNfce({
   const [manualUrl, setManualUrl] = useState("");
   const [showManual, setShowManual] = useState(false);
   const [erroManual, setErroManual] = useState<string | null>(null);
+  const [historico, setHistorico] = useState<RegistroDeQr[]>([]);
+  const [mostrarHistorico, setMostrarHistorico] = useState(false);
+  const [erroGaleria, setErroGaleria] = useState<string | null>(null);
+  const [avisoCopiado, setAvisoCopiado] = useState(false);
+  const entradaDeArquivoRef = useRef<HTMLInputElement>(null);
+  // Origem do próximo despacho manual/galeria/histórico: a câmera despacha
+  // pelo hook, as outras vias marcam a origem aqui antes de despachar.
+  const origemDoDespachoRef = useRef<OrigemDoRegistroDeQr>("camera");
+
+  const despacharLeitura = useCallback((dados: DadosDaNfce, origem: OrigemDoRegistroDeQr) => {
+    origemDoDespachoRef.current = origem;
+    window.dispatchEvent(new CustomEvent<DadosDaNfce>("nfce-scanned", { detail: dados }));
+  }, []);
 
   useEffect(() => {
     if (open) {
+      setHistorico(lerHistoricoDeQr());
       start();
     } else {
       // O erro de digitação não sobrevive ao fechamento: na reabertura a
       // mensagem antiga não faz mais sentido.
       setErroManual(null);
+      setErroGaleria(null);
+      setAvisoCopiado(false);
       stop();
     }
   }, [open, start, stop]);
@@ -63,6 +85,8 @@ export function ScannerDeNfce({
   useEffect(() => {
     const handler = (e: Event) => {
       const customEvent = e as CustomEvent<DadosDaNfce>;
+      registrarQrNoHistorico(customEvent.detail, origemDoDespachoRef.current);
+      origemDoDespachoRef.current = "camera";
       onScan(customEvent.detail);
       onOpenChange(false);
     };
@@ -102,12 +126,44 @@ export function ScannerDeNfce({
       return;
     }
     setErroManual(null);
-    window.dispatchEvent(
-      new CustomEvent<DadosDaNfce>("nfce-scanned", {
-        detail: validacao.data,
-      }),
-    );
-  }, [manualUrl]);
+    despacharLeitura(validacao.data, "manual");
+  }, [manualUrl, despacharLeitura]);
+
+  const handleGaleria = useCallback(async (arquivo: File | undefined) => {
+    if (!arquivo) return;
+    setErroGaleria(null);
+    try {
+      const conteudo = await lerQrDeArquivo(arquivo);
+      const validacao = validarQrCodeDaNfce(conteudo);
+      if (!validacao.valid) {
+        setErroGaleria(validacao.error);
+        return;
+      }
+      despacharLeitura(validacao.data, "galeria");
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ScannerDeNfce",
+        mensagem: "Falha ao ler o QR Code da imagem escolhida.",
+        causa: erro,
+        chave: "ler-qr-da-galeria",
+      });
+      setErroGaleria(erro instanceof Error ? erro.message : "Não foi possível ler esta imagem.");
+    }
+  }, [despacharLeitura]);
+
+  const handleCopiarChave = useCallback(async (accessKey: string) => {
+    try {
+      await navigator.clipboard.writeText(accessKey);
+      setAvisoCopiado(true);
+    } catch (erro) {
+      registrarDegradacao({
+        modulo: "ScannerDeNfce",
+        mensagem: "Não foi possível copiar a chave da nota.",
+        causa: erro,
+        chave: "copiar-chave-nfce",
+      });
+    }
+  }, []);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -221,6 +277,97 @@ export function ScannerDeNfce({
                   <p className="mt-2 text-xs text-red-400 text-center">{erroManual}</p>
                 )}
               </>
+            )}
+
+            <div className="mt-2 flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1 text-sm"
+                onClick={() => entradaDeArquivoRef.current?.click()}
+              >
+                <ImagePlus className="h-4 w-4 mr-2" />
+                Ler QR da galeria
+              </Button>
+              <input
+                ref={entradaDeArquivoRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                aria-label="Escolher imagem com o QR Code da nota fiscal"
+                onChange={(e) => {
+                  void handleGaleria(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <Button
+                variant="outline"
+                className="flex-1 text-sm"
+                onClick={() => {
+                  setHistorico(lerHistoricoDeQr());
+                  setMostrarHistorico((atual) => !atual);
+                }}
+              >
+                <History className="h-4 w-4 mr-2" />
+                {mostrarHistorico ? "Ocultar histórico" : `Histórico de QRs${historico.length ? ` (${historico.length})` : ""}`}
+              </Button>
+            </div>
+            {erroGaleria && (
+              <p className="mt-2 text-xs text-red-400 text-center">{erroGaleria}</p>
+            )}
+
+            {mostrarHistorico && (
+              <div className="mt-2 space-y-1.5">
+                {historico.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-2">
+                    Nenhum QR lido neste aparelho ainda.
+                  </p>
+                ) : historico.map((registro) => (
+                  <div
+                    key={registro.dados.accessKey}
+                    className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium truncate">
+                        Nota final {registro.dados.accessKey.slice(-6)}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {new Date(registro.lidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                        {" · "}
+                        {registro.origem === "camera" ? "câmera" : registro.origem === "galeria" ? "galeria" : registro.origem === "manual" ? "manual" : "histórico"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="p-1.5 rounded hover:bg-muted"
+                      aria-label={`Copiar a chave da nota final ${registro.dados.accessKey.slice(-6)}`}
+                      title="Copiar chave"
+                      onClick={() => void handleCopiarChave(registro.dados.accessKey)}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="p-1.5 rounded hover:bg-muted"
+                      aria-label={`Remover a nota final ${registro.dados.accessKey.slice(-6)} do histórico`}
+                      title="Remover do histórico"
+                      onClick={() => setHistorico(removerQrDoHistorico(registro.dados.accessKey))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => despacharLeitura(registro.dados, "historico")}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                      Usar
+                    </Button>
+                  </div>
+                ))}
+                {avisoCopiado && (
+                  <p role="status" className="text-xs text-muted-foreground text-center">Chave copiada.</p>
+                )}
+              </div>
             )}
           </div>
         </div>
