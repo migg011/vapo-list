@@ -9,6 +9,7 @@ import {
   degradacaoPorContagem,
   montarEstimativaDaLista,
   resolverProdutoChave,
+  selecionarAplicacoesDeEstimativa,
 } from "../estimativaDaLista";
 
 function item(id: string, name: string, overrides: Partial<Item> = {}): Item {
@@ -404,6 +405,39 @@ describe("calcularProjetadoComEstimativa", () => {
 
     expect(arroz.price).toBe(7);
     expect(arroz.totalPrice).toBe(14);
+  });
+});
+
+describe("selecionarAplicacoesDeEstimativa", () => {
+  it("só aplica nos pendentes sem preço real e nunca sobrescreve o digitado", () => {
+    const semPreco = item("1", "Arroz");
+    const comPreco = item("2", "Feijão", { price: 8, totalPrice: 8 });
+    const comprado = item("3", "Café", { status: "bought" });
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), estatistica(22.9)],
+      [gerarFingerprintComoTexto("Feijão"), estatistica(9.5)],
+      [gerarFingerprintComoTexto("Café"), estatistica(15)],
+    ]);
+    const estimativa = montarEstimativaDaLista({ itens: [semPreco, comPreco, comprado], apelidos: {}, estatisticas });
+
+    expect(selecionarAplicacoesDeEstimativa({ itens: [semPreco, comPreco, comprado], estimativa }))
+      .toEqual([{ itemId: "1", precoUnitario: 22.9 }]);
+  });
+
+  it("propaga a loja da compra mais recente para o rótulo", () => {
+    const arroz = item("1", "Arroz");
+    const comLoja: EstatisticaDePreco = { ...estatistica(22.9), nomeDaLojaMaisRecente: "Atacadão Centro" };
+    const estatisticas = new Map<string, EstatisticaDePreco>([
+      [gerarFingerprintComoTexto("Arroz"), comLoja],
+    ]);
+
+    const estimativa = montarEstimativaDaLista({ itens: [arroz], apelidos: {}, estatisticas });
+
+    expect(estimativa.itens[0]?.nomeDaLoja).toBe("Atacadão Centro");
+  });
+
+  it("sem estimativa, nada é aplicável", () => {
+    expect(selecionarAplicacoesDeEstimativa({ itens: [item("1", "Arroz")] })).toEqual([]);
   });
 });
 

@@ -7,7 +7,7 @@ import EstadoVazio from '@/componentes/EstadoVazio/EstadoVazio';
 import { PainelInicial } from '@/componentes/PainelInicial/PainelInicial';
 import type { ResultadoDaListaDeCompras, ManipuladoresDoItem, SituacaoDeItemNoLote } from '@/componentes/AplicacaoDeCompras/tipos';
 import type { EstimativaDaLista, EstimativaDoItem } from '@/servicos/analises/estimativaDaLista';
-import { calcularProjetadoComEstimativa } from '@/servicos/analises/estimativaDaLista';
+import { calcularProjetadoComEstimativa, selecionarAplicacoesDeEstimativa } from '@/servicos/analises/estimativaDaLista';
 import type { ResultadoDaAdicao, Item, Categoria } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
 import type { SegmentoDeItem } from '@/biblioteca/detectarSegmentosDeItem';
@@ -36,6 +36,7 @@ interface PropsDaAplicacaoDeComprasLista {
   nfcTotalValue?: number | null;
   reconcileVersion?: number;
   estimativa?: EstimativaDaLista;
+  onAplicarEstimativas?: () => void;
 }
 
 export function AplicacaoDeComprasLista({
@@ -57,6 +58,7 @@ export function AplicacaoDeComprasLista({
   nfcTotalValue,
   reconcileVersion,
   estimativa,
+  onAplicarEstimativas,
 }: PropsDaAplicacaoDeComprasLista) {
   const estimativasPorItem = useMemo(() => {
     const mapa = new Map<string, EstimativaDoItem>();
@@ -66,6 +68,11 @@ export function AplicacaoDeComprasLista({
 
   const projetadoComEstimativa = useMemo(
     () => calcularProjetadoComEstimativa({ itens: list.itens, estimativa }),
+    [list.itens, estimativa],
+  );
+
+  const quantidadeAplicavel = useMemo(
+    () => selecionarAplicacoesDeEstimativa({ itens: list.itens, estimativa }).length,
     [list.itens, estimativa],
   );
 
@@ -88,6 +95,8 @@ export function AplicacaoDeComprasLista({
         nfcTotalValue={nfcTotalValue}
         reconcileVersion={reconcileVersion}
         projetadoComEstimativa={projetadoComEstimativa}
+        onAplicarEstimativas={onAplicarEstimativas}
+        quantidadeAplicavel={quantidadeAplicavel}
       />
 
       <div className="px-4 mt-3">

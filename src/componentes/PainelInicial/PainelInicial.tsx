@@ -1,4 +1,4 @@
-import { Upload, BarChart3, CalendarCheck, History, ScanLine } from 'lucide-react';
+import { Upload, BarChart3, CalendarCheck, History, ScanLine, BadgeDollarSign } from 'lucide-react';
 import { formatarMoeda } from '@/utilitarios/formatacao/moeda';
 import type { EstatisticasDaLista } from '@/tipos';
 import type { ItemAnalisado } from '@/biblioteca/analisarListaDeCompras';
@@ -28,6 +28,9 @@ interface PropsDoPainelInicial {
   reconcileVersion?: number;
   /** Projetado exibido: preços reais + estimativa dos itens sem preço. */
   projetadoComEstimativa?: ProjetadoComEstimativa;
+  /** Aplica de uma vez a estimativa nos itens pendentes sem preço (gesto do usuário). */
+  onAplicarEstimativas?: () => void;
+  quantidadeAplicavel?: number;
 }
 
 const MENSAGEM_DE_LEITURA_PENDENTE = 'Lista concluída — leia a nota fiscal para registrar a compra.';
@@ -41,8 +44,11 @@ export function PainelInicial({
   onOpenScanner,
   aguardandoLeituraDaNota = false,
   projetadoComEstimativa,
+  onAplicarEstimativas,
+  quantidadeAplicavel = 0,
 }: PropsDoPainelInicial) {
   const [importOpen, setImportOpen] = useState(false);
+  const [confirmandoAplicacao, setConfirmandoAplicacao] = useState(false);
 
   const projetadoExibido = projetadoComEstimativa?.projetadoTotal ?? stats.projected;
   const estimadoNaLista = projetadoComEstimativa?.projetadoEstimado ?? 0;
@@ -114,6 +120,23 @@ export function PainelInicial({
             </span>
           )}
         </div>
+
+        {onAplicarEstimativas && quantidadeAplicavel > 0 && (
+          <button
+            type="button"
+            className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary active:scale-[0.98] transition-transform"
+            onClick={() => {
+              if (!confirmandoAplicacao) { setConfirmandoAplicacao(true); return; }
+              setConfirmandoAplicacao(false);
+              onAplicarEstimativas();
+            }}
+          >
+            <BadgeDollarSign className="h-4 w-4" />
+            {confirmandoAplicacao
+              ? `Confirmar em ${quantidadeAplicavel} ${quantidadeAplicavel === 1 ? 'item' : 'itens'}? Viram preço editável do item`
+              : `Aplicar preços estimados em ${quantidadeAplicavel} ${quantidadeAplicavel === 1 ? 'item sem preço' : 'itens sem preço'}`}
+          </button>
+        )}
       </div>
 
       {/* Grid de ações rápidas */}

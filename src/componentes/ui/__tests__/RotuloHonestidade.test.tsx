@@ -59,6 +59,23 @@ describe("RotuloHonestidade", () => {
     ).toBeTruthy();
   });
 
+  it("anexa a loja da compra mais recente quando ela é conhecida", () => {
+    render(
+      <RotuloHonestidade
+        contagem={5}
+        escopoUsado="todasLojas"
+        dataMaisRecente="2026-11-01"
+        nomeDaLoja="Atacadão Centro"
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "Mediana de 5 compras em lojas visitadas (última em 01/11/2026) · Atacadão Centro",
+      ),
+    ).toBeTruthy();
+  });
+
   it("expõe o texto completo no aria-label e no title", () => {
     const { container } = render(
       <RotuloHonestidade

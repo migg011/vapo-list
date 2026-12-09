@@ -39,6 +39,7 @@ import { TelaDeParticipantes } from '@/componentes/TelaDeParticipantes/TelaDePar
 import type { DadosDaNfce } from '@/servicos/nfce/tipos';
 import { useImportacaoEmLote } from '@/ganchos/itens/useImportacaoEmLote';
 import { useEstimativaLista } from '@/ganchos/calculados/useEstimativaLista';
+import { selecionarAplicacoesDeEstimativa } from '@/servicos/analises/estimativaDaLista';
 import styles from '@/componentes/AplicacaoDeCompras/AplicacaoDeCompras.module.css';
 import { aoAtualizarDicionario } from "@/servicos/semantico/dicionario";
 import { gerarFingerprintComoTexto } from "@/servicos/semantico/fingerprint";
@@ -139,6 +140,21 @@ export default function AplicacaoDeCompras() {
     setScannerOpen(false);
     comprasPreservadas.receberLeitura(dados);
   };
+
+  // Aplicar estimativas: gesto explícito do usuário. O valor aplicado vira
+  // preço REAL do item (editável na hora); se ele ajustar, o novo valor é o
+  // que entra no histórico. Se não ajustar/all, a próxima nota fiscal da
+  // compra alimenta a base do mesmo jeito — a estimativa continua derivada,
+  // nunca persistida como "estimativa" no documento.
+  const handleAplicarEstimativas = useCallback(() => {
+    const aplicacoes = selecionarAplicacoesDeEstimativa({ itens: list.itens, estimativa: estimativaDaLista });
+    if (!aplicacoes.length) return;
+    for (const aplicacao of aplicacoes) list.atualizarPreco(aplicacao.itemId, aplicacao.precoUnitario);
+    showToast(
+      `${aplicacoes.length} ${aplicacoes.length === 1 ? 'preço estimado aplicado' : 'preços estimados aplicados'}. Ajuste se o valor estiver errado.`,
+      'sucesso',
+    );
+  }, [list, estimativaDaLista, showToast]);
 
   const handlers = useShoppingAppHandlers(list);
 
@@ -537,6 +553,7 @@ export default function AplicacaoDeCompras() {
           recurringCount={0}
           onShowRecurring={() => {}}
           estimativa={estimativaDaLista}
+          onAplicarEstimativas={handleAplicarEstimativas}
         />
       )}
 
