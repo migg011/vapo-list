@@ -31,6 +31,9 @@ const EXPANSOES_REVISADAS: ReadonlyArray<readonly [RegExp, Expansao]> = [
   [/^(Achoc Liq)\b/u, "Achocolatado Líquido"],
   [/^(Beb Energ)\b/u, "Bebida Energética"],
   [/^(Composto Lact)\b/u, "Composto Lácteo"],
+  [/^(Mist Lact Cond)\b/u, "Mistura Láctea Condensada"],
+  [/^(Mist Creme Lte)\b/u, "Creme De Leite"],
+  [/^(Gelat Po)\b/u, "Gelatina Em Pó"],
 
   // Mercearia
   [/^(Feij Pto)\b/u, "Feijão Preto"],
@@ -58,6 +61,8 @@ const EXPANSOES_REVISADAS: ReadonlyArray<readonly [RegExp, Expansao]> = [
   [/^(Coracao)\b/u, "Coração"],
   [/^(File)\b/u, "Filé"],
   [/^(Ling Fgo)\b/u, "Linguiça de Frango"],
+  [/^(Chicken Fgo)\b/u, "Frango"],
+  [/^(Qj)\b/u, "Queijo"],
   [/^(Steak Fgo)\b/u, "Steak de Frango"],
   [/^(Presunto Peru)\b/u, "Presunto de Peru"],
   [/^(Emp)(?= (?:de )?(?:Frango|Carne|Peixe|Queijo))/u, "Empanado"],
@@ -91,6 +96,8 @@ const EXPANSOES_REVISADAS: ReadonlyArray<readonly [RegExp, Expansao]> = [
   [/^(Prot Dia)\b/u, "Absorvente"],
   [/^(Pastilha Ades Pato)\b/u, "Pastilha Sanitária Pato"],
   [/^(Desod)\b/u, "Desodorante"],
+  [/^(Enx Bucal)\b/u, "Enxaguante Bucal"],
+  [/^(Cha)\b/u, "Chá"],
   [/^(Inset Aer)\b/u, "Inseticida Aerossol"],
   [/^(Inset)\b/u, "Inseticida"],
 

@@ -8,6 +8,9 @@ import {
   lerComprasPreservadas, prepararNotaPendente, removerNotaPendente, type NotaPendente,
 } from "@/servicos/nfce/comprasPreservadas";
 import { gerarPrefixoDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
+import {
+  guardarLeituraPendente, lerLeituraPendente, limparLeituraPendente,
+} from "@/servicos/nfce/historicoDeQr";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import { restaurarCopiaDaLista, salvarNotaNoHistorico, salvarCorrespondenciaNoHistorico } from "@/servicos/persistencia/comprasPreservadas";
 import {
@@ -123,12 +126,43 @@ export function useComprasPreservadas({
   }
 
   function receberLeitura(dados: DadosDaNfce): void {
-    if (chave && !trava.current) definirLeitura({ chave, dados });
+    if (chave && !trava.current) {
+      // Salva ANTES da consulta: se a SEFAZ falhar ou a página fechar, a
+      // leitura volta sozinha na próxima abertura (retomada de QR).
+      guardarLeituraPendente(chave, dados);
+      definirLeitura({ chave, dados });
+    }
   }
 
   function cancelarLeitura(): void {
-    if (!trava.current) definirLeitura(null);
+    if (!trava.current) {
+      if (chave) limparLeituraPendente(chave);
+      definirLeitura(null);
+    }
   }
+
+  // Retomada: QR lido numa sessão anterior (ou cuja consulta falhou) reabre o
+  // diálogo de processamento — a menos que a nota já tenha virado pendente ou
+  // já esteja no histórico, caso em que não há o que retomar. A ref grava a
+  // chave já avaliada para a chegada tardia do histórico não repetir o ciclo.
+  const retomadaAvaliadaRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!chave || retomadaAvaliadaRef.current === chave) return;
+    const pendente = lerLeituraPendente(chave);
+    if (!pendente) {
+      retomadaAvaliadaRef.current = chave;
+      return;
+    }
+    const jaPendente = lerComprasPreservadas(chave).notas
+      .some((nota) => nota.chaveDeAcesso === pendente.accessKey);
+    const jaNoHistorico = historico.some((mes) => mes.notasFiscais?.some((nota) => nota.chaveDeAcesso === pendente.accessKey));
+    retomadaAvaliadaRef.current = chave;
+    if (jaPendente || jaNoHistorico) {
+      limparLeituraPendente(chave);
+      return;
+    }
+    if (!trava.current) definirLeitura({ chave, dados: pendente });
+  }, [chave, historico]);
 
   async function processarLeitura(guardarCopia: boolean): Promise<boolean> {
     if (!chave || leitura?.chave !== chave) return false;
@@ -148,7 +182,10 @@ export function useComprasPreservadas({
         : aguardando ? "A nota já aguarda a escolha do mês."
           : guardarCopia && copia.itens.length ? "Nota encaminhada e cópia da lista salva." : "Nota encaminhada para Finalizar mês.");
     }, "Não foi possível processar a nota fiscal.");
-    if (processada) definirLeitura((atual) => atual === leitura ? null : atual);
+    if (processada) {
+      limparLeituraPendente(chave);
+      definirLeitura((atual) => atual === leitura ? null : atual);
+    }
     return processada && chaveAtual.current === chave;
   }
 

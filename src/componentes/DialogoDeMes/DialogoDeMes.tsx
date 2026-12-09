@@ -11,6 +11,8 @@ interface PropsDoDialogoDeMes {
   onSelect: (monthKey: string) => void;
   onCancel: () => void;
   open: boolean;
+  /** Mês `AAAA-MM` sugerido pela emissão/chave da nota (notaFiscal). */
+  mesSugerido?: string | null;
 }
 
 export default function DialogoDeMes({
@@ -19,6 +21,7 @@ export default function DialogoDeMes({
   onSelect,
   onCancel,
   open,
+  mesSugerido = null,
 }: PropsDoDialogoDeMes) {
   const ehNotaFiscal = finalidade === 'notaFiscal';
   const titulo = ehNotaFiscal ? 'Salvar nota fiscal' : 'Fechamento de Mês';
@@ -58,6 +61,21 @@ export default function DialogoDeMes({
               {ehNotaFiscal ? 'Em qual mês você quer salvar esta nota fiscal?' : 'Este fechamento é referente a qual período?'}
             </p>
             <div className={styles.options}>
+              {ehNotaFiscal && mesSugerido && mesSugerido !== obterChaveDoMesAtual() && (
+                <button
+                  type="button"
+                  className={styles.optionBtn}
+                  onClick={() => onSelect(mesSugerido)}
+                >
+                  <Calendar className="h-5 w-5" style={{ color: 'hsl(200 80% 45%)' }} />
+                  <div>
+                    <div className={styles.optionLabel}>Mês da nota: {formatarMes(mesSugerido)}</div>
+                    <div className={styles.optionDesc}>
+                      Sugerido pela data de emissão da nota — toque para salvar nele
+                    </div>
+                  </div>
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.optionBtn}

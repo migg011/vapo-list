@@ -39,6 +39,8 @@ export interface EstatisticaDePreco {
   faixa: FaixaDePreco;
   contagem: number;
   dataMaisRecente: string;
+  /** Nome da loja da observação mais recente, quando a nota o registrou. */
+  nomeDaLojaMaisRecente?: string;
   escopoUsado: EscopoDePreco;
   unidadeNormalizada?: UnidadeBaseDePreco;
 }
@@ -109,12 +111,16 @@ function montarEstatistica(
   const valores = observacoes.map((observacao) => observacao.valorUnitario);
   const datas = observacoes.map((observacao) => observacao.data).sort();
   const unidadeNormalizada = observacoes[0]?.unidadeNormalizada;
+  const maisRecente = observacoes.reduce((atual, observacao) =>
+    !atual || observacao.data >= atual.data ? observacao : atual, observacoes[0]);
+  const nomeDaLojaMaisRecente = maisRecente?.storeName?.trim() ? maisRecente.storeName.trim() : undefined;
 
   return {
     mediana: calcularMediana(valores),
     faixa: { min: arredondar(Math.min(...valores)), max: arredondar(Math.max(...valores)) },
     contagem: observacoes.length,
     dataMaisRecente: datas[datas.length - 1],
+    ...(nomeDaLojaMaisRecente ? { nomeDaLojaMaisRecente } : {}),
     escopoUsado,
     ...(unidadeNormalizada ? { unidadeNormalizada } : {}),
   };

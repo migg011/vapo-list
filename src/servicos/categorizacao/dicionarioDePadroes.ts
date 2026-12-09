@@ -9,13 +9,18 @@ const PADROES: EntradaDePadrao[] = [
   { padrao: /^(?:pres|presunto)\s+(?:de\s+)?(?:peito\s+de\s+)?peru\b/i, pontuacoes: { laticinios: 200 } },
   // O prefixo fiscal identifica o produto mesmo quando a variante pontua em outra categoria.
   { padrao: /^(?:agua\s+sanit(?:aria)?|lava\s+roupas?|deterg(?:ente)?|desinf(?:etante)?|amac(?:iante)?|inset(?:icida)?)\b/i, pontuacoes: { limpeza: 200 } },
-  { padrao: /^(?:agua\s+oxig(?:enada)?|cr\s+dent|creme\s+dental|pasta\s+de\s+dente|sab(?:onete)?\s+palm(?:olive)?|apar\s+barb|barbeador|abs(?:\s+(?:s\s+)?livre)?|prot\s+dia|hastes?\s+flex(?:iveis)?|talco|desod(?:orante)?)\b/i, pontuacoes: { higiene: 200 } },
+  { padrao: /^(?:agua\s+oxig(?:enada)?|cr\s+dent|creme\s+dental|pasta\s+de\s+dente|sab(?:onete)?\s+palm(?:olive)?|apar\s+barb|barbeador|abs(?:\s+(?:s\s+)?livre)?|prot\s+dia|hastes?\s+flex(?:iveis)?|talco|desod(?:orante)?|enxaguante\s+bucal|enx\s+bucal)\b/i, pontuacoes: { higiene: 200 } },
   { padrao: /^refrescos?\b/i, pontuacoes: { bebidas: 200 } },
   { padrao: /^(?:seleta\s+leg(?:umes)?|mac\s+(?:paraf|ovos)|temp\s+comp|colorau|cravo\s+(?:da\s+)?india|milho\s+(?:p|para)\s+pipoca|folha\s+(?:de\s+)?louro)\b/i, pontuacoes: { mercearia: 200 } },
   { padrao: /^(?:pizza|lasanha|nuggets?|empanados?|steak\s+(?:fgo|frango))\b/i, pontuacoes: { congelados: 180 } },
   { padrao: /^(?:polpa\s+(?:de\s+)?(?:frutas?|acerola|acai|cupuacu|maracuja|manga|goiaba|graviola|tapereba)|batata\s+pre\s*frita|sorvete)\b/i, pontuacoes: { congelados: 180 } },
   { padrao: /\bcongelad[oa]s?\b/i, pontuacoes: { congelados: 110 } },
-  { padrao: /^(?:carnes?|frangos?|peixes?|linguicas?|ling\s+fgo|tambaqui|tilapia|osso\s+buco|picanha|alcatra|acem|patinho|coxao|sobrecoxa|pernil|lombo|costela|file\s+(?:de\s+)?(?:peixe|frango)|contra\s+file)\b/i, pontuacoes: { carnes: 180 } },
+  { padrao: /^(?:carnes?|frangos?|peixes?|linguicas?|ling\s+fgo|chicken(?:\s+fgo)?|tambaqui|tilapia|osso\s+buco|picanha|alcatra|acem|patinho|coxao|sobrecoxa|pernil|lombo|costela|file\s+(?:de\s+)?(?:peixe|frango)|contra\s+file)\b/i, pontuacoes: { carnes: 180 } },
+  // Gelatina (po) é sobremesa de prateleira: o sabor não pode puxar para hortifruti.
+  { padrao: /^gelat(?:ina)?\b/i, pontuacoes: { mercearia: 180 } },
+  { padrao: /^qj\s/i, pontuacoes: { laticinios: 180 } },
+  // "Mist Lact Cond"/"Mist Creme Lte" crus (antes da transcrição) também valem.
+  { padrao: /^mist\s+(?:lact|creme)\b/i, pontuacoes: { laticinios: 180 } },
   // ── LEITE (desambiguação multi-palavra) ─────────
   { padrao: /leite\s*(em\s*)?po/i, pontuacoes: { laticinios: 95, mercearia: 5 } },
   { padrao: /leite\s+condensado/i, pontuacoes: { laticinios: 80, mercearia: 25 } },
