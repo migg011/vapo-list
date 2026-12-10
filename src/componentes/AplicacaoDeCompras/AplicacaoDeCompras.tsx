@@ -587,6 +587,7 @@ export default function AplicacaoDeCompras() {
             aoReutilizarCopia={comprasPreservadas.reutilizarCopia}
             aoAlterarCorrespondencia={comprasPreservadas.alterarCorrespondencia}
             aoEsquecerApelido={comprasPreservadas.esquecerApelido}
+            aoLerOutraNota={handleOpenScanner}
           />
         </AplicacaoDeComprasFinalizacao>
       )}
@@ -684,6 +685,7 @@ export default function AplicacaoDeCompras() {
             open={scannerOpen}
             onOpenChange={setScannerOpen}
             onScan={handleQRScan}
+            idDaSala={list.idDaSala}
           />
         </Suspense>
       </LazyModalBoundary>

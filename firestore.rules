@@ -317,6 +317,31 @@ service cloud.firestore {
         // esquecer um par errado (autorizado pelo usuário na sprint 2).
         allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
       }
+
+      // --- HISTÓRICO DE QRs (Sprint 12, sincronizado entre dispositivos) ---
+      // O id do documento É a chave de acesso: ler a mesma nota de novo cai
+      // no mesmo documento, sem duplicar. Só metadado de leitura — nenhum
+      // item da nota mora aqui.
+      match /historicoDeQr/{chaveDeAcesso} {
+        function registroDeQrValido(dados) {
+          return dados.keys().hasOnly([
+              'chaveDeAcesso', 'url', 'estado', 'nomeEstado', 'lidoEm', 'origem',
+            ]) &&
+            dados.chaveDeAcesso == chaveDeAcesso &&
+            isString(dados.chaveDeAcesso) && dados.chaveDeAcesso.size() == 44 &&
+            isString(dados.url) && dados.url.size() >= 1 && dados.url.size() <= 512 &&
+            hasNoHtmlTags(dados.url) &&
+            isString(dados.estado) && dados.estado.size() == 2 &&
+            isValidName(dados.nomeEstado) &&
+            isNumber(dados.lidoEm) &&
+            dados.origem in ['camera', 'galeria', 'manual', 'historico'];
+        }
+
+        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
+        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
+          registroDeQrValido(request.resource.data);
+        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
+      }
     }
 
     function identidadeValida(dados) {

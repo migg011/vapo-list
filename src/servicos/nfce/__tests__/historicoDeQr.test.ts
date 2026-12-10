@@ -4,8 +4,10 @@ import {
   lerHistoricoDeQr,
   lerLeituraPendente,
   limparLeituraPendente,
+  mesclarHistoricoDeQr,
   registrarQrNoHistorico,
   removerQrDoHistorico,
+  type RegistroDeQr,
 } from "../historicoDeQr";
 import { decodificarQrDePixels, lerQrDeArquivo } from "../lerQrDeImagem";
 import type { DadosDaNfce } from "../tipos";
@@ -61,6 +63,28 @@ describe("histórico de QRs", () => {
     const historico = lerHistoricoDeQr();
     expect(historico).toHaveLength(10);
     expect(historico[0]?.dados.accessKey).toBe("chave-14");
+  });
+});
+
+describe("mesclarHistoricoDeQr (local + sala)", () => {
+  function registro(accessKey: string, lidoEm: number, origem: RegistroDeQr["origem"] = "camera"): RegistroDeQr {
+    return { dados: dados(accessKey), lidoEm, origem };
+  }
+
+  it("a leitura mais recente de cada chave vence e a ordem é decrescente", () => {
+    const local = [registro("111", 100), registro("222", 300)];
+    const remoto = [registro("111", 200, "galeria"), registro("333", 250)];
+
+    const mesclado = mesclarHistoricoDeQr(local, remoto);
+
+    expect(mesclado.map((item) => item.dados.accessKey)).toEqual(["222", "333", "111"]);
+    expect(mesclado[2]?.origem).toBe("galeria");
+  });
+
+  it("respeita o limite de 10 registros", () => {
+    const muitos = Array.from({ length: 15 }, (_, indice) => registro(`c${indice}`, indice));
+
+    expect(mesclarHistoricoDeQr(muitos, [])).toHaveLength(10);
   });
 });
 
