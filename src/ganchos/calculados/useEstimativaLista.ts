@@ -6,6 +6,7 @@ import {
   montarEstimativaDaLista,
   type EstimativaDaLista,
 } from "@/servicos/analises/estimativaDaLista";
+import { cnpjDaLojaMaisRecente } from "@/servicos/analises/observacoesDePreco";
 import type { Item } from "@/tipos";
 
 export interface OpcoesDaEstimativaDaLista {
@@ -34,10 +35,15 @@ export function useEstimativaLista({
   idDaSala = null,
   hoje,
 }: OpcoesDaEstimativaDaLista): EstimativaDaLista {
+  // Sprint 12 (decisão do usuário): prioriza a última loja visitada. A
+  // cascata do motor de estatísticas (mesmaLoja → todasLojas → categoria)
+  // devolve a mediana geral quando a loja não tem base suficiente do produto.
+  const cnpjAlvo = useMemo(() => cnpjDaLojaMaisRecente(historico), [historico]);
   const { estatisticas } = useEstatisticasDePrecoDaSala({
     idDaSala,
     historico,
-    escopo: "todasLojas",
+    escopo: cnpjAlvo ? "mesmaLoja" : "todasLojas",
+    cnpjAlvo,
     hoje,
   });
 

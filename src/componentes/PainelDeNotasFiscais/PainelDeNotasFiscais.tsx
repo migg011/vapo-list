@@ -18,10 +18,12 @@ interface PropsDoPainelDeNotasFiscais {
   aoReutilizarCopia: () => Promise<void>;
   aoAlterarCorrespondencia: (pedido: PedidoDeCorrespondencia) => Promise<void>;
   aoEsquecerApelido?: (chaveFiscal: string) => Promise<void>;
+  /** Reabre o scanner para ler a próxima nota sem sair desta tela (Sprint 12). */
+  aoLerOutraNota?: () => void;
 }
 
 export function PainelDeNotasFiscais({
-  compras, historico, apelidos, ocupado, aoRegistrarNota, aoReutilizarCopia, aoAlterarCorrespondencia, aoEsquecerApelido,
+  compras, historico, apelidos, ocupado, aoRegistrarNota, aoReutilizarCopia, aoAlterarCorrespondencia, aoEsquecerApelido, aoLerOutraNota,
 }: PropsDoPainelDeNotasFiscais) {
   const [chaveSelecionada, selecionarChave] = useState<string | null>(null);
   const notaSelecionada = compras.notas.find((nota) => nota.chaveDeAcesso === chaveSelecionada);
@@ -34,6 +36,11 @@ export function PainelDeNotasFiscais({
         <div className={estilos.bloco}>
           <h2>Notas fiscais pendentes</h2>
           <p>Escolha o mês de cada nota para registrá-la no histórico.</p>
+          {aoLerOutraNota && (
+            <button type="button" disabled={ocupado} onClick={aoLerOutraNota}>
+              Ler outra nota
+            </button>
+          )}
           <ul className={estilos.notas}>
             {compras.notas.map((nota) => (
               <li key={nota.chaveDeAcesso}>

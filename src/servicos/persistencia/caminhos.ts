@@ -18,6 +18,7 @@ export const SUBCOLECAO_PARTICIPANTES = "participantes";
 export const SUBCOLECAO_BLOQUEIOS = "bloqueios";
 export const SUBCOLECAO_PRESENCAS = "presencas";
 export const SUBCOLECAO_APELIDOS = "apelidos";
+export const SUBCOLECAO_HISTORICO_DE_QR = "historicoDeQr";
 export const COLECAO_MAPEAMENTOS_DE_PRODUTO = "product_mappings";
 export const COLECAO_DICIONARIO_SEMANTICO = "semanticDictionary";
 
@@ -135,6 +136,15 @@ export const segmentosDoApelido = (
 ): [string, string, string, string] =>
   [...segmentosDaColecaoDeApelidos(idDaSala), montarSegmento(chaveDoApelido, "segmentosDoApelido")];
 
+export const segmentosDaColecaoDeHistoricoDeQr = (idDaSala: string): [string, string, string] =>
+  segmentosDaSubcolecao(idDaSala, SUBCOLECAO_HISTORICO_DE_QR);
+
+export const segmentosDoRegistroDeQr = (
+  idDaSala: string,
+  chaveDeAcesso: string,
+): [string, string, string, string] =>
+  [...segmentosDaColecaoDeHistoricoDeQr(idDaSala), montarSegmento(chaveDeAcesso, "segmentosDoRegistroDeQr")];
+
 /* ---------- índice privado de salas (perfil do usuário) ---------- */
 
 export const segmentosDasSalasDoPerfil = (
@@ -199,6 +209,18 @@ export const caminhoDoApelido = (
     salaId,
     SUBCOLECAO_APELIDOS,
     chaveDoApelido,
+  );
+
+export const caminhoDoRegistroDeQr = (
+  idDaSala: string | null | undefined,
+  chaveDeAcesso: string | null | undefined,
+): string =>
+  montarCaminho(
+    "caminhoDoRegistroDeQr",
+    COLECAO_SALAS,
+    idDaSala,
+    SUBCOLECAO_HISTORICO_DE_QR,
+    chaveDeAcesso,
   );
 
 export const caminhoDoMapeamentoDeProduto = (

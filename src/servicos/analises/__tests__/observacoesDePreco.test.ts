@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gerarIdDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import type { RegistroDoHistorico } from "@/tipos";
-import { extrairObservacoesDePreco, volumeDoNomeDoProduto } from "../observacoesDePreco";
+import { cnpjDaLojaMaisRecente, extrairObservacoesDePreco, volumeDoNomeDoProduto } from "../observacoesDePreco";
 
 const CHAVE = `35${"1".repeat(42)}`;
 
@@ -192,5 +192,41 @@ describe("extrairObservacoesDePreco", () => {
 
     expect(observacoes).toHaveLength(1);
     expect(observacoes[0].nomeProduto).toBe("ARROZ TIPO 1 5KG");
+  });
+});
+
+describe("cnpjDaLojaMaisRecente", () => {
+  it("devolve o CNPJ da nota mais recente pela data de emissão", () => {
+    const historico = [
+      registro({
+        id: "2026-05",
+        notasFiscais: [{ chaveDeAcesso: CHAVE, quantidadeDeItens: 1, total: 10, dataDeEmissao: "2026-05-10", cnpj: "11111111111111" }],
+      }),
+      registro({
+        id: "2026-06",
+        notasFiscais: [{ chaveDeAcesso: CHAVE, quantidadeDeItens: 1, total: 10, dataDeEmissao: "2026-06-15", cnpj: "22222222222222" }],
+      }),
+    ];
+
+    expect(cnpjDaLojaMaisRecente(historico)).toBe("22222222222222");
+  });
+
+  it("ignora nota sem CNPJ mesmo sendo a mais recente", () => {
+    const historico = [
+      registro({
+        id: "2026-06",
+        notasFiscais: [
+          { chaveDeAcesso: CHAVE, quantidadeDeItens: 1, total: 10, dataDeEmissao: "2026-06-01", cnpj: "11111111111111" },
+          { chaveDeAcesso: CHAVE, quantidadeDeItens: 1, total: 10, dataDeEmissao: "2026-06-20" },
+        ],
+      }),
+    ];
+
+    expect(cnpjDaLojaMaisRecente(historico)).toBe("11111111111111");
+  });
+
+  it("sem nota com CNPJ, devolve undefined (escopo cai para todas as lojas)", () => {
+    expect(cnpjDaLojaMaisRecente([registro()])).toBeUndefined();
+    expect(cnpjDaLojaMaisRecente([])).toBeUndefined();
   });
 });

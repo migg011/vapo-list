@@ -76,6 +76,38 @@ describe("RotuloHonestidade", () => {
     ).toBeTruthy();
   });
 
+  it("mostra a faixa mín–máx quando a amplitude é relevante", () => {
+    render(
+      <RotuloHonestidade
+        contagem={6}
+        escopoUsado="todasLojas"
+        dataMaisRecente="2026-11-01"
+        faixaMinima={9.99}
+        faixaMaxima={14.99}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "Mediana de 6 compras em lojas visitadas (última em 01/11/2026) · faixa R$ 9,99–R$ 14,99",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("não mostra a faixa quando os preços quase não variam", () => {
+    render(
+      <RotuloHonestidade
+        contagem={6}
+        escopoUsado="todasLojas"
+        dataMaisRecente="2026-11-01"
+        faixaMinima={9.99}
+        faixaMaxima={10.99}
+      />,
+    );
+
+    expect(screen.queryByText(/faixa/)).toBeNull();
+  });
+
   it("expõe o texto completo no aria-label e no title", () => {
     const { container } = render(
       <RotuloHonestidade

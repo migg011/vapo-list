@@ -9,7 +9,7 @@ import {
 } from "@/servicos/nfce/comprasPreservadas";
 import { gerarPrefixoDeItemDaNfce } from "@/servicos/nfce/identidadeDoItem";
 import {
-  guardarLeituraPendente, lerLeituraPendente, limparLeituraPendente,
+  guardarLeituraPendente, lerLeituraPendente, limparLeituraPendente, sincronizarQrNaSala,
 } from "@/servicos/nfce/historicoDeQr";
 import type { DadosDaNfce } from "@/servicos/nfce/tipos";
 import { restaurarCopiaDaLista, salvarNotaNoHistorico, salvarCorrespondenciaNoHistorico } from "@/servicos/persistencia/comprasPreservadas";
@@ -131,6 +131,9 @@ export function useComprasPreservadas({
       // leitura volta sozinha na próxima abertura (retomada de QR).
       guardarLeituraPendente(chave, dados);
       definirLeitura({ chave, dados });
+      // Espelho na sala (Sprint 12): outro dispositivo da casa vê o QR no
+      // histórico. Nunca bloqueia nem lança — falha vira só degradação.
+      if (idDaSala) void sincronizarQrNaSala({ idDaSala, dados, origem: "camera" });
     }
   }
 
