@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import axios from "axios";
 import * as cheerio from "cheerio";
 import { isPrivateIp, SEFAZ_HOST_RE, jsonError } from "./_utils.js";
+import { TRECHO_DA_CHAVE_DE_ACESSO } from "../src/servicos/nfce/formatoDaChave.js";
 
 // Orçamento de tempo: precisa CABER no teto da Function (maxDuration
 // abaixo). Antes eram 30s × 3 tentativas ≈ 93s — a Vercel matava a função
@@ -37,14 +38,17 @@ function extractAccessKeyFromUrl(urlStr: string): string | null {
     const parsed = new URL(urlStr);
     const pParam = parsed.searchParams.get("p") ?? parsed.searchParams.get("chNFe");
     if (pParam) {
-      const match = pParam.match(/^(\d{44})/);
+      // O trecho é o formato único da chave (CNPJ alfanumérico desde
+      // julho/2026): só `\d{44}` devolveria null e desligaria em silêncio a
+      // guarda de coerência UF×domínio logo abaixo.
+      const match = pParam.match(new RegExp(`^(${TRECHO_DA_CHAVE_DE_ACESSO.source})`));
       if (match) return match[1];
     }
   } catch {
     // URL parse failed
   }
-  const match = urlStr.match(/(\d{44})/);
-  return match ? match[1] : null;
+  const match = urlStr.match(TRECHO_DA_CHAVE_DE_ACESSO);
+  return match ? match[0] : null;
 }
 
 function buildBrowserHeaders(referer: string): Record<string, string> {
