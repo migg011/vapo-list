@@ -1,12 +1,7 @@
 import { UF_POR_CODIGO_IBGE } from "@/constantes/uf";
 import { ErroDeValidacao } from "@/servicos/erros/erros";
 import { TAMANHO_DA_CHAVE_DE_ACESSO } from "./constantes";
-
-/**
- * Layout da chave de acesso (44 posições): UF (2 dígitos) + AAMM (4 dígitos) +
- * CNPJ (12 alfanuméricos + 2 verificadores numéricos) + 24 dígitos.
- */
-const FORMATO_DA_CHAVE_DE_ACESSO = /^\d{6}[A-Z0-9]{12}\d{26}$/;
+import { FORMATO_DA_CHAVE_DE_ACESSO } from "./formatoDaChave";
 
 /** O CNPJ ocupa as posições 7–20 da chave (índices 6–19, base 0). */
 const INICIO_DO_CNPJ = 6;

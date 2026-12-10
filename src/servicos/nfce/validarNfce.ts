@@ -6,18 +6,12 @@ import {
   REGEX_DE_HOST_DA_SEFAZ,
   TAMANHO_DA_CHAVE_DE_ACESSO,
 } from "./constantes";
-
-/**
- * Layout da chave de acesso: UF (2) + AAMM (4) + CNPJ (12 alfanuméricos + 2
- * verificadores numéricos) + 24 dígitos. Desde julho/2026 o CNPJ pode ter
- * letras maiúsculas, então o padrão não pode ser só `\d{44}`.
- */
-const ACCESS_KEY_RE = /^\d{6}[A-Z0-9]{12}\d{26}$/;
+import { FORMATO_DA_CHAVE_DE_ACESSO } from "./formatoDaChave";
 
 function extractAccessKey(pValue: string): string | null {
   const parts = pValue.split("|");
   const candidate = parts[0].trim();
-  return ACCESS_KEY_RE.test(candidate) ? candidate : null;
+  return FORMATO_DA_CHAVE_DE_ACESSO.test(candidate) ? candidate : null;
 }
 
 function lookupStateName(uf: string): string {
