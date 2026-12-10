@@ -12,7 +12,8 @@ import { useScannerDeNfce, type EstadoDoScanner } from "@/ganchos/ui/useScannerD
 import { validarQrCodeDaNfce } from "@/servicos/nfce/validarNfce";
 import { lerQrDeArquivo } from "@/servicos/nfce/lerQrDeImagem";
 import {
-  lerHistoricoDeQr, registrarQrNoHistorico, removerQrDoHistorico,
+  apagarQrDaSala, carregarHistoricoDeQrDaSala, lerHistoricoDeQr, mesclarHistoricoDeQr,
+  registrarQrNoHistorico, removerQrDoHistorico,
   type OrigemDoRegistroDeQr, type RegistroDeQr,
 } from "@/servicos/nfce/historicoDeQr";
 import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
@@ -22,6 +23,8 @@ interface PropsDoScannerDeNfce {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onScan: (data: DadosDaNfce) => void;
+  /** Sala para mesclar o histórico sincronizado (Sprint 12); sem ela, só o local. */
+  idDaSala?: string | null;
 }
 
 function StatusIndicator({ state }: { state: EstadoDoScanner }) {
@@ -47,6 +50,7 @@ export function ScannerDeNfce({
   open,
   onOpenChange,
   onScan,
+  idDaSala = null,
 }: PropsDoScannerDeNfce) {
   const molduraRef = useRef<HTMLDivElement>(null);
   const { state, videoRef, errorMessage, hasTorch, torchOn, toggleTorch, start, stop } = useScannerDeNfce(molduraRef);
@@ -71,6 +75,20 @@ export function ScannerDeNfce({
   useEffect(() => {
     if (open) {
       setHistorico(lerHistoricoDeQr());
+      if (idDaSala) {
+        // Mescla o espelho da sala com o local: a leitura mais recente de
+        // cada chave vence. Falha aqui só degrada — o histórico local segue.
+        void carregarHistoricoDeQrDaSala(idDaSala)
+          .then((remoto) => setHistorico((atual) => mesclarHistoricoDeQr(atual, remoto)))
+          .catch((erro: unknown) => {
+            registrarDegradacao({
+              modulo: "ScannerDeNfce",
+              mensagem: "Não foi possível carregar o histórico de QRs da sala; o local continua valendo.",
+              causa: erro,
+              chave: "carregar-qr-da-sala",
+            });
+          });
+      }
       start();
     } else {
       // O erro de digitação não sobrevive ao fechamento: na reabertura a
@@ -80,7 +98,7 @@ export function ScannerDeNfce({
       setAvisoCopiado(false);
       stop();
     }
-  }, [open, start, stop]);
+  }, [open, idDaSala, start, stop]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -350,7 +368,12 @@ export function ScannerDeNfce({
                       className="p-1.5 rounded hover:bg-muted"
                       aria-label={`Remover a nota final ${registro.dados.accessKey.slice(-6)} do histórico`}
                       title="Remover do histórico"
-                      onClick={() => setHistorico(removerQrDoHistorico(registro.dados.accessKey))}
+                      onClick={() => {
+                        setHistorico(removerQrDoHistorico(registro.dados.accessKey));
+                        if (idDaSala) {
+                          void apagarQrDaSala({ idDaSala, accessKey: registro.dados.accessKey });
+                        }
+                      }}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

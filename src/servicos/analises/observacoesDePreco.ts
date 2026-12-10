@@ -71,6 +71,29 @@ function itensDaNota(
 }
 
 /**
+ * CNPJ da loja da nota mais recente do histórico (decisão Sprint 12: a
+ * estimativa prioriza a última loja visitada, com a cascata de escopo
+ * cuidando do fallback quando ela não tem base do produto). Nota sem CNPJ
+ * não conta — é a loja dela que não dá para identificar.
+ */
+export function cnpjDaLojaMaisRecente(
+  historico: readonly RegistroDoHistorico[],
+): string | undefined {
+  let maisRecente: { data: string; cnpj: string } | undefined;
+  for (const registro of historico) {
+    for (const nota of registro.notasFiscais ?? []) {
+      const cnpj = nota.cnpj?.trim();
+      if (!cnpj) continue;
+      const data = dataDaNota(registro, nota.dataDeEmissao);
+      if (!maisRecente || data >= maisRecente.data) {
+        maisRecente = { data, cnpj };
+      }
+    }
+  }
+  return maisRecente?.cnpj;
+}
+
+/**
  * Lê o histórico da sala e monta as observações de preço.
  *
  * Cada nota contribui com as suas linhas fiscais completas. O item traz loja,
