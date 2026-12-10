@@ -28,6 +28,7 @@
     "recategorizar:dicionario": "vite-node scripts/migracao/recategorizarDicionario.ts",
     "recategorizar:dicionario:backup": "vite-node scripts/migracao/recategorizarDicionario.ts --backup",
     "recategorizar:dicionario:aplicar": "vite-node scripts/migracao/recategorizarDicionario.ts --apply",
+    "remover:categoria": "vite-node scripts/migracao/removerCategoriaDaSala.ts",
     "validar:regras": "firebase emulators:exec --only firestore --project demo-vapolist \"vitest run src/servicos/persistencia/__tests__/regrasDaJanela.test.ts\"",
     "test:fluxos": "playwright test"
   },

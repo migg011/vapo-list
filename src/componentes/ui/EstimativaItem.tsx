@@ -27,6 +27,8 @@ export function EstimativaItem({ estimativa }: PropsDaEstimativaItem) {
         escopoUsado={estimativa.escopoUsado ?? "todasLojas"}
         dataMaisRecente={estimativa.dataMaisRecente ?? ""}
         nomeDaLoja={estimativa.nomeDaLoja}
+        faixaMinima={estimativa.faixa?.min}
+        faixaMaxima={estimativa.faixa?.max}
       />
       {estimativa.degradacao === "ultimaVez" && (
         <span className={estilos.badge}>como da última vez</span>

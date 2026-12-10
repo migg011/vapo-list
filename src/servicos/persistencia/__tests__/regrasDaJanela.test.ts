@@ -497,6 +497,65 @@ describe("apelidos de produto por sala", () => {
   });
 });
 
+/* ─────────────────── Histórico de QRs sincronizado ─────────────────── */
+
+describe("historico de QRs por sala", () => {
+  const SALA_QR = "SALA-QR";
+  const CHAVE_VALIDA = "1".repeat(44);
+
+  beforeAll(async () => {
+    await prepararSalaParaGestao(SALA_QR);
+  });
+
+  function documentoDoQr(
+    chaveDeAcesso: string = CHAVE_VALIDA,
+    campos: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      chaveDeAcesso,
+      url: `https://www.nfce.fazenda.sp.gov.br/qrcode?p=${chaveDeAcesso}`,
+      estado: "AM",
+      nomeEstado: "Amazonas",
+      lidoEm: 1796776161655,
+      origem: "camera",
+      ...campos,
+    };
+  }
+
+  it("membro grava e lê o espelho; outro membro lê; estranho não", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const caminho = doc(membro, "salas", SALA_QR, "historicoDeQr", CHAVE_VALIDA);
+    await assertSucceeds(setDoc(caminho, documentoDoQr()));
+
+    const dono = ambiente.authenticatedContext("dono-gestao").firestore();
+    await assertSucceeds(getDoc(doc(dono, "salas", SALA_QR, "historicoDeQr", CHAVE_VALIDA)));
+
+    const estranho = ambiente.authenticatedContext("estranho-qr").firestore();
+    await assertFails(getDoc(doc(estranho, "salas", SALA_QR, "historicoDeQr", CHAVE_VALIDA)));
+    await assertFails(setDoc(
+      doc(estranho, "salas", SALA_QR, "historicoDeQr", "2".repeat(44)),
+      documentoDoQr("2".repeat(44)),
+    ));
+  });
+
+  it("recusa chave divergente do documento, origem inválida, campo extra e URL com HTML", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const caminho = (chave: string) => doc(membro, "salas", SALA_QR, "historicoDeQr", chave);
+
+    await assertFails(setDoc(caminho("3".repeat(44)), documentoDoQr(CHAVE_VALIDA)));
+    await assertFails(setDoc(caminho("4".repeat(44)), documentoDoQr("4".repeat(44), { origem: "desconhecida" })));
+    await assertFails(setDoc(caminho("5".repeat(44)), documentoDoQr("5".repeat(44), { extra: true })));
+    await assertFails(setDoc(caminho("6".repeat(44)), documentoDoQr("6".repeat(44), { url: "https://x/<script>" })));
+    await assertFails(setDoc(caminho("curta"), documentoDoQr("curta")));
+  });
+
+  it("membro remove o espelho da sala", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    const caminho = doc(membro, "salas", SALA_QR, "historicoDeQr", CHAVE_VALIDA);
+    await assertSucceeds(deleteDoc(caminho));
+  });
+});
+
 /* ────────────────────────── Perfil privado ────────────────────────── */
 
 function entradaDoIndice(
