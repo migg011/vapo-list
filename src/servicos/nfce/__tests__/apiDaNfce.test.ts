@@ -181,6 +181,33 @@ describe("handler da API da NFC-e (validacoes de entrada)", () => {
     const body = JSON.parse(res.body);
     expect(body.html).toContain("tabResult");
   });
+
+  // Sprint 13: desde julho/2026 o CNPJ da chave pode ter letras. A extração
+  // com `\d{44}` devolvia null e desligava em silêncio a guarda UF×domínio.
+  const CHAVE_ALFANUMERICA_SP = "35260712ABC34501DE35550010000012341876543210";
+
+  it("aceita chave com CNPJ alfanumérico na UF correspondente", async () => {
+    const requisicao = mockRequest("POST", "application/json", {
+      url: `https://www.sefaz.sp.gov.br/NFCE?p=${CHAVE_ALFANUMERICA_SP}`,
+    });
+    const res = mockResponse();
+    await handler(requisicao, res);
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.html).toContain("tabResult");
+  });
+
+  it("rejeita chave alfanumérica cuja UF diverge do domínio (uf-mismatch)", async () => {
+    const requisicao = mockRequest("POST", "application/json", {
+      url: `https://www.sefaz.am.gov.br/NFCE?p=${CHAVE_ALFANUMERICA_SP}`,
+    });
+    const res = mockResponse();
+    await handler(requisicao, res);
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.code).toBe("uf-mismatch");
+    expect(axiosMock.get).not.toHaveBeenCalled();
+  });
 });
 
 describe("handler da API da NFC-e (iframe da resposta)", () => {
