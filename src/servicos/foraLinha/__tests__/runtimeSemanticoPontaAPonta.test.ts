@@ -113,7 +113,7 @@ import { aplicarEnriquecimentoSemanticoSeguro, criarContextoSemantico } from "@/
 // ===== Auxiliares =====
 
 const LIST_ID = "e2e-list";
-const ITEM_PATH = `salas/${LIST_ID}/items/item-1`;
+const ITEM_PATH = `salas/${LIST_ID}/itens/item-1`;
 
 function makeItem(overrides: Partial<Item> = {}): Item {
   return {

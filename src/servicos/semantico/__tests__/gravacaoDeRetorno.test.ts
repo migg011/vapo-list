@@ -90,7 +90,7 @@ describe("gravacao de retorno do dicionario", () => {
       await enriquecerItemDoDicionario(fazerItem(), fazerEntrada(), "list-1");
 
       const { caminho, operacao } = escritaCom();
-      expect(caminho).toBe("salas/list-1/items/item-1");
+      expect(caminho).toBe("salas/list-1/itens/item-1");
       expect(operacao).toBe("updateDoc");
     });
 
