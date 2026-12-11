@@ -43,10 +43,10 @@ beforeEach(() => {
 
 describe('Exclusão da sala', () => {
   it('apaga itens, histórico e vínculos antes de remover a sala', async () => {
-    for (const collection of ['items', 'historico', 'participantes', 'bloqueios']) database.set(`salas/TEST-ROOM/${collection}`, 1);
+    for (const collection of ['itens', 'historico', 'participantes', 'bloqueios']) database.set(`salas/TEST-ROOM/${collection}`, 1);
     await expect(excluirSalaEmCascata('TEST-ROOM')).resolves.toEqual({ sucesso: true });
     expect(encerradas).toEqual(['salas/TEST-ROOM']);
-    expect(removed).toEqual(['salas/TEST-ROOM/items/0', 'salas/TEST-ROOM/historico/0', 'salas/TEST-ROOM/participantes/0', 'salas/TEST-ROOM/bloqueios/0', 'salas/TEST-ROOM']);
+    expect(removed).toEqual(['salas/TEST-ROOM/itens/0', 'salas/TEST-ROOM/historico/0', 'salas/TEST-ROOM/participantes/0', 'salas/TEST-ROOM/bloqueios/0', 'salas/TEST-ROOM']);
   });
 
   it('mantém o documento da sala quando falha ao remover participantes', async () => {

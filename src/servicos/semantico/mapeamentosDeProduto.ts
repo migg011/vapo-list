@@ -3,10 +3,7 @@ import { collection, doc, getDoc, setDoc } from "@/servicos/persistencia/firesto
 import { obterFirestore } from "@/biblioteca/firebase";
 import { removerAcentos } from "./utilitariosDeTexto";
 import { PALAVRAS_DE_PARADA, TOKENS_DE_RUIDO, MAPEAMENTO_DE_UNIDADES } from "./constantes";
-import {
-  COLECAO_MAPEAMENTOS_DE_PRODUTO,
-  COLECAO_MAPEAMENTOS_DE_PRODUTO_ANTIGA,
-} from "@/servicos/persistencia/caminhos";
+import { COLECAO_MAPEAMENTOS_DE_PRODUTO } from "@/servicos/persistencia/caminhos";
 import { ErroDePersistencia } from "@/servicos/erros/erros";
 
 function cleanTokens(rawName: string): string[] {
@@ -27,9 +24,9 @@ export function gerarChaveOrdenada(rawName: string): string {
   return cleanTokens(rawName).sort().join(" ").toUpperCase();
 }
 
-function mappingRef(chave: string, colecao: string = COLECAO_MAPEAMENTOS_DE_PRODUTO) {
+function mappingRef(chave: string) {
   const db = obterFirestore();
-  return doc(collection(db, colecao), chave);
+  return doc(collection(db, COLECAO_MAPEAMENTOS_DE_PRODUTO), chave);
 }
 
 export interface MapeamentoDeProduto {
@@ -44,15 +41,10 @@ export async function obterMapeamentoDeProduto(
   const chave = gerarChave(rawName);
   const ref = mappingRef(chave);
   try {
-    // Transição da Sprint 16: a escrita vai para a coleção nova, mas um
-    // mapeamento que só existe na antiga (PWA antigo) continua valendo —
-    // ordem: nova (chave, ordenada), antiga (chave, ordenada).
     const sortedKey = gerarChaveOrdenada(rawName);
     const candidatos = [
       mappingRef(chave),
       ...(sortedKey !== chave ? [mappingRef(sortedKey)] : []),
-      mappingRef(chave, COLECAO_MAPEAMENTOS_DE_PRODUTO_ANTIGA),
-      ...(sortedKey !== chave ? [mappingRef(sortedKey, COLECAO_MAPEAMENTOS_DE_PRODUTO_ANTIGA)] : []),
     ];
     for (const candidato of candidatos) {
       const snap = await getDoc(candidato);
