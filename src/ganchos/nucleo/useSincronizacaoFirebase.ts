@@ -1,7 +1,6 @@
 import { dadosDoDocumento, dadosDosDocumentos } from "@/servicos/persistencia/leitura";
 import { startTransition, useCallback, useEffect, useState, useRef } from "react";
 import { collection, doc, onSnapshot, getDoc } from "@/servicos/persistencia/firestore";
-import type { DocumentData, QuerySnapshot } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
 import { registrarEventoDeEscrita } from "@/servicos/foraLinha/metricas";
 import {
@@ -9,13 +8,10 @@ import {
   caminhoDaSala,
   caminhoDoItem,
   caminhoDaColecaoDeItens,
-  caminhoDaColecaoDeItensAntiga,
   caminhoDaColecaoDeHistorico,
   segmentosDaColecaoDeItens,
-  segmentosDaColecaoDeItensAntiga,
   segmentosDaColecaoDeHistorico,
 } from "@/servicos/persistencia/caminhos";
-import { mesclarItensPorVersao } from "@/servicos/persistencia/mesclaDeItens";
 
 import {
   areCategoriesEqual,
@@ -154,7 +150,6 @@ export function useSincronizacaoFirebase(
 
     const salaDoc = doc(db, COLECAO_SALAS, idDaSala);
     const itemsCol = collection(db, ...segmentosDaColecaoDeItens(idDaSala));
-    const itemsAntigaCol = collection(db, ...segmentosDaColecaoDeItensAntiga(idDaSala));
     const historicoCol = collection(db, ...segmentosDaColecaoDeHistorico(idDaSala));
 
     let salaConfirmedFromServer = false;
@@ -220,34 +215,25 @@ export function useSincronizacaoFirebase(
       if (isLoadingRef.current !== false) setIsLoading(false);
     }, handleListenerError);
 
-    // Transição da Sprint 16: a escrita vai para `itens`, mas a leitura
-    // escuta as DUAS coleções e mescla por versão — um PWA antigo em cache
-    // continua lendo/escrevendo em `items` sem perder a lista. Guarda por
-    // coleção: depois de um snapshot confirmado pelo servidor, descarta os
-    // snapshots obsoletos só do cache daquela coleção.
-    const ultimosItensPorColecao: Record<"nova" | "antiga", Item[]> = { nova: [], antiga: [] };
-    const confirmadoPorColecao: Record<"nova" | "antiga", boolean> = { nova: false, antiga: false };
+    // Guarda: depois de um snapshot confirmado pelo servidor, descarta os snapshots obsoletos so do cache
+    let hasConfirmedFromServer = false;
 
-    const aplicarSnapshotDeItens = (
-      qual: "nova" | "antiga",
-      caminhoColecao: string,
-      snap: QuerySnapshot<DocumentData>,
-    ): void => {
+    const unsubItems = onSnapshot(itemsCol, { includeMetadataChanges: true }, (snap) => {
       if (!isMounted || sessionEnded) return;
 
       // Ignora snapshots com escritas locais pendentes — evita a cintilacao na tela
       // causada pela corrida entre o estado local otimista e a confirmacao do servidor
       if (snap.metadata.hasPendingWrites) {
-        registrarEventoDeEscrita({ operationId: `snapshot-items-pending-${Date.now()}`, path: caminhoColecao, operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
+        registrarEventoDeEscrita({ operationId: `snapshot-items-pending-${Date.now()}`, path: caminhoDaColecaoDeItens(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'submitted' });
         return;
       }
 
       if (!snap.metadata.fromCache) {
-        confirmadoPorColecao[qual] = true;
+        hasConfirmedFromServer = true;
       }
 
-      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && confirmadoPorColecao[qual]) {
-        registrarEventoDeEscrita({ operationId: `snapshot-items-stale-discard-${Date.now()}`, path: caminhoColecao, operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
+      if (snap.metadata.fromCache && !snap.metadata.hasPendingWrites && hasConfirmedFromServer) {
+        registrarEventoDeEscrita({ operationId: `snapshot-items-stale-discard-${Date.now()}`, path: caminhoDaColecaoDeItens(idDaSala), operation: 'updateDoc', timestamp: Date.now(), status: 'skipped', error: 'stale_cache_after_confirmed' });
         return;
       }
 
@@ -271,18 +257,13 @@ export function useSincronizacaoFirebase(
 
         remote.push(itemDoDocumento(d.id, data));
       }
-      ultimosItensPorColecao[qual] = remote;
-      const merged = mesclarItensPorVersao(ultimosItensPorColecao.nova, ultimosItensPorColecao.antiga);
-      merged.sort((a, b) => a.createdAt - b.createdAt);
+      remote.sort((a, b) => a.createdAt - b.createdAt);
 
-      const stabilized = stabilizeIdentical(refDeItens.current, merged, areItemFieldsEqual);
+      const stabilized = stabilizeIdentical(refDeItens.current, remote, areItemFieldsEqual);
       if (stabilized.changed) {
         startTransition(() => setItens(stabilized.items));
       }
-    };
-
-    const unsubItems = onSnapshot(itemsCol, { includeMetadataChanges: true }, (snap) => aplicarSnapshotDeItens("nova", caminhoDaColecaoDeItens(idDaSala), snap), handleListenerError);
-    const unsubItemsAntiga = onSnapshot(itemsAntigaCol, { includeMetadataChanges: true }, (snap) => aplicarSnapshotDeItens("antiga", caminhoDaColecaoDeItensAntiga(idDaSala), snap), handleListenerError);
+    }, handleListenerError);
 
     let histConfirmedFromServer = false;
 
@@ -313,7 +294,7 @@ export function useSincronizacaoFirebase(
       isMounted = false;
       cancelled = true;
       clearTimeout(limiteDoCarregamento);
-      unsubSala(); unsubItems(); unsubItemsAntiga(); unsubHistorico();
+      unsubSala(); unsubItems(); unsubHistorico();
     };
   }, [idDaSala, tentativa, atualizarErroDeSincronizacao]);
 

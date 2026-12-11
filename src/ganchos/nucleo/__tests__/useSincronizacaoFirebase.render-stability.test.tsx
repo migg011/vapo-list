@@ -110,22 +110,22 @@ describe("useSincronizacaoFirebase render stability", () => {
   it('solicita confirmações por metadados para não manter a lista vazia após gravações pendentes', () => {
     renderHarness();
     expect(mockOnSnapshot).toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'salas/room-1/items' }),
+      expect.objectContaining({ path: 'salas/room-1/itens' }),
       { includeMetadataChanges: true },
       expect.any(Function),
       expect.any(Function),
     );
     emitSala();
-    emit('salas/room-1/items', wrapDocs([ITEM_A]), { fromCache: true, hasPendingWrites: true });
+    emit('salas/room-1/itens', wrapDocs([ITEM_A]), { fromCache: true, hasPendingWrites: true });
     expect(lastItems).toHaveLength(0);
-    emit('salas/room-1/items', wrapDocs([ITEM_A]), { fromCache: false, hasPendingWrites: false });
+    emit('salas/room-1/itens', wrapDocs([ITEM_A]), { fromCache: false, hasPendingWrites: false });
     expect(screen.getByTestId('item-a')).toHaveTextContent('Arroz:1');
   });
 
   it("bootstrap: sala + items renderizam a lista", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
 
     expect(screen.getByTestId("item-a").textContent).toBe("Arroz:1");
     expect(screen.getByTestId("item-b").textContent).toBe("Feijão:2");
@@ -136,11 +136,11 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("emissão idêntica (cache → servidor): zero commits e referências preservadas", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
     const refs = [...lastItems!];
 
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
 
     expect(commitCount).toBe(baseline);
     expect(lastItems![0]).toBe(refs[0]);
@@ -151,12 +151,12 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("burst de 20 emissões idênticas: zero commits", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
 
     act(() => {
       for (let i = 0; i < 20; i += 1) {
-        listeners.get("salas/room-1/items")!(snapshot(wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false }));
+        listeners.get("salas/room-1/itens")!(snapshot(wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false }));
       }
     });
 
@@ -166,11 +166,11 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("mudança real em um item: 1 commit e só aquele item troca de referência", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
     const refs = [...lastItems!];
 
-    emit("salas/room-1/items", wrapDocs([{ ...ITEM_A, qty: 2 }, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([{ ...ITEM_A, qty: 2 }, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
 
     expect(commitCount).toBe(baseline + 1);
     expect(screen.getByTestId("item-a").textContent).toBe("Arroz:2");
@@ -182,13 +182,13 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("rajada de 5 mudanças no mesmo tick: coalesce em 1 commit", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
 
     act(() => {
       for (let i = 0; i < 5; i += 1) {
         const docs = [ITEM_A, ITEM_B, ITEM_C].map((it) => ({ ...it, qty: it.qty + i + 1 }));
-        listeners.get("salas/room-1/items")!(snapshot(wrapDocs(docs), { fromCache: false, hasPendingWrites: false }));
+        listeners.get("salas/room-1/itens")!(snapshot(wrapDocs(docs), { fromCache: false, hasPendingWrites: false }));
       }
     });
 
@@ -199,7 +199,7 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("sala re-emitida com conteúdo idêntico: zero commits", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
 
     emitSala();
@@ -210,7 +210,7 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("sala com categorias alteradas: 1 commit; itens inalterados mantêm referência", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
     const refs = [...lastItems!];
 
@@ -225,7 +225,7 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("histórico idêntico: zero commits; histórico alterado: 1 commit", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const histA: DocLike = { id: "2026-01", data: { id: "2026-01", monthName: "janeiro de 2026", finalizedAt: 100, totalSpent: 10, totalProjected: 20, itemsCount: 1, items: [{ id: "i1", name: "Arroz", qty: 1, price: 10, status: "bought" }], categoryTotals: {} } };
     const histB: DocLike = { id: "2026-02", data: { id: "2026-02", monthName: "fevereiro de 2026", finalizedAt: 200, totalSpent: 30, totalProjected: 40, itemsCount: 1, items: [], categoryTotals: {} } };
 
@@ -242,11 +242,11 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("snapshot com hasPendingWrites: descartado sem re-render", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
     const refs = [...lastItems!];
 
-    emit("salas/room-1/items", wrapDocs([{ ...ITEM_A, qty: 99 }, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: true });
+    emit("salas/room-1/itens", wrapDocs([{ ...ITEM_A, qty: 99 }, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: true });
 
     expect(commitCount).toBe(baseline);
     expect(lastItems![0]).toBe(refs[0]);
@@ -256,7 +256,7 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("stress 50 snapshots reais em rajada: coalesce em 1 commit e estado final correto", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
 
     // Rajada de 50 emissões com valores divergentes (pior caso de reconexão):
@@ -270,7 +270,7 @@ describe("useSincronizacaoFirebase render stability", () => {
           totalPrice: Math.round(((it.totalPrice ?? 0) + i * 0.5) * 100) / 100,
           authorityVersion: it.authorityVersion + i + 1,
         }));
-        listeners.get("salas/room-1/items")!(snapshot(wrapDocs(docs), { fromCache: false, hasPendingWrites: false }));
+        listeners.get("salas/room-1/itens")!(snapshot(wrapDocs(docs), { fromCache: false, hasPendingWrites: false }));
       }
     });
 
@@ -283,21 +283,21 @@ describe("useSincronizacaoFirebase render stability", () => {
   it("sem inversão de estado: burst hasPendingWrites (dados velhos) seguido de confirmação", () => {
     renderHarness();
     emitSala();
-    emit("salas/room-1/items", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: true, hasPendingWrites: false });
     const baseline = commitCount;
 
     // Reconexão offline: o servidor re-emite dados ANTIGOS enquanto a fila local
     // ainda não confirmou. hasPendingWrites=true → descartado, NENHUM flicker.
     act(() => {
       for (let i = 0; i < 10; i += 1) {
-        listeners.get("salas/room-1/items")!(snapshot(wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: true }));
+        listeners.get("salas/room-1/itens")!(snapshot(wrapDocs([ITEM_A, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: true }));
       }
     });
     expect(commitCount).toBe(baseline);
     expect(screen.getByTestId("item-a").textContent).toBe("Arroz:1");
 
     // Confirmação do servidor (sem pending): estado definitivo aplicado UMA vez.
-    emit("salas/room-1/items", wrapDocs([{ ...ITEM_A, qty: 7 }, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
+    emit("salas/room-1/itens", wrapDocs([{ ...ITEM_A, qty: 7 }, ITEM_B, ITEM_C]), { fromCache: false, hasPendingWrites: false });
 
     expect(commitCount).toBe(baseline + 1);
     expect(screen.getByTestId("item-a").textContent).toBe("Arroz:7");

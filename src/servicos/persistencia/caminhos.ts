@@ -12,10 +12,9 @@ import {
  */
 
 export const COLECAO_SALAS = "salas";
-// Sprint 16: a escrita vai para os nomes novos; as constantes ANTIGA ficam
-// para a leitura de transição (dual-read) enquanto houver dado só lá.
+// Sprint 17: os nomes novos são os únicos — o dual-read da Sprint 16 saiu
+// depois da cópia confirmada (0 divergência entre as coleções).
 export const SUBCOLECAO_ITENS = "itens";
-export const SUBCOLECAO_ITENS_ANTIGA = "items";
 export const SUBCOLECAO_HISTORICO = "historico";
 export const SUBCOLECAO_PARTICIPANTES = "participantes";
 export const SUBCOLECAO_BLOQUEIOS = "bloqueios";
@@ -23,9 +22,7 @@ export const SUBCOLECAO_PRESENCAS = "presencas";
 export const SUBCOLECAO_APELIDOS = "apelidos";
 export const SUBCOLECAO_HISTORICO_DE_QR = "historicoDeQr";
 export const COLECAO_MAPEAMENTOS_DE_PRODUTO = "mapeamentosProduto";
-export const COLECAO_MAPEAMENTOS_DE_PRODUTO_ANTIGA = "product_mappings";
 export const COLECAO_DICIONARIO_SEMANTICO = "dicionarioSemantico";
-export const COLECAO_DICIONARIO_SEMANTICO_ANTIGA = "semanticDictionary";
 
 function montarSegmento(valor: string | null | undefined, origem: string): string {
   // String(valor) reproduz os template literals atuais (null -> "null"):
@@ -109,13 +106,6 @@ export const segmentosDaColecaoDeItens = (
   SUBCOLECAO_ITENS,
 ];
 
-export const segmentosDaColecaoDeItensAntiga = (
-  salaId: string | null | undefined,
-): [string, string, string] => [
-  COLECAO_SALAS,
-  montarSegmento(salaId, "segmentosDaColecaoDeItensAntiga"),
-  SUBCOLECAO_ITENS_ANTIGA,
-];
 
 export const segmentosDaColecaoDeHistorico = (
   salaId: string | null | undefined,
@@ -196,8 +186,6 @@ export const caminhoDoItem = (
 export const caminhoDaColecaoDeItens = (salaId: string | null | undefined): string =>
   montarCaminho("caminhoDaColecaoDeItens", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS);
 
-export const caminhoDaColecaoDeItensAntiga = (salaId: string | null | undefined): string =>
-  montarCaminho("caminhoDaColecaoDeItensAntiga", COLECAO_SALAS, salaId, SUBCOLECAO_ITENS_ANTIGA);
 
 export const caminhoDoHistorico = (
   salaId: string | null | undefined,

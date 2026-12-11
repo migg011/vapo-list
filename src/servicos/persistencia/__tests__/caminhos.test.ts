@@ -28,8 +28,7 @@ import { ErroDeValidacao } from "@/servicos/erros/erros";
 describe("caminhos do adaptador de persistencia", () => {
   it("mantem os nomes persistidos atuais (mudam so na fase 14)", () => {
     expect(COLECAO_SALAS).toBe("salas");
-    // Sprint 16: a escrita trocou para os nomes novos; os antigos ficam nas
-    // constantes *_ANTIGA para a leitura de transição.
+    // Sprint 16/17: os nomes novos são os únicos (a transição saiu).
     expect(SUBCOLECAO_ITENS).toBe("itens");
     expect(SUBCOLECAO_HISTORICO).toBe("historico");
     expect(SUBCOLECAO_PARTICIPANTES).toBe("participantes");
