@@ -79,7 +79,7 @@ function emitSala(sala: string) {
 
 function emitItens(sala: string, itens: Array<Record<string, unknown> & { id: string }>) {
   act(() => {
-    listeners.get(`salas/${sala}/items`)!({
+    listeners.get(`salas/${sala}/itens`)!({
       docs: itens.map((item) => ({ id: item.id, data: () => item })),
       metadata: { fromCache: false, hasPendingWrites: false },
     });
@@ -161,7 +161,7 @@ describe("useSincronizacaoFirebase — troca de sala", () => {
     expect(listeners.size).toBe(0);
   });
 
-  it.each(["", "/items", "/historico"])("encerra a sessão ao perder permissão em salas/room-1%s", (suffix) => {
+  it.each(["", "/itens", "/historico"])("encerra a sessão ao perder permissão em salas/room-1%s", (suffix) => {
     const onSessionEnd = vi.fn();
     render(<Harness sala="room-1" onSessionEnd={onSessionEnd} />);
     emitSala("room-1");
@@ -177,7 +177,7 @@ describe("useSincronizacaoFirebase — troca de sala", () => {
     render(<Harness sala="room-1" onSessionEnd={onSessionEnd} />);
     emitSala("room-1");
     act(() => {
-      errorListeners.get("salas/room-1/items")?.({ code: "unavailable", message: "Rede indisponível" });
+      errorListeners.get("salas/room-1/itens")?.({ code: "unavailable", message: "Rede indisponível" });
     });
     expect(onSessionEnd).not.toHaveBeenCalled();
   });
@@ -203,7 +203,7 @@ describe("useSincronizacaoFirebase — troca de sala", () => {
 
     // Os listeners da sala antiga foram cancelados.
     expect(listeners.has("salas/room-1")).toBe(false);
-    expect(listeners.has("salas/room-1/items")).toBe(false);
+    expect(listeners.has("salas/room-1/itens")).toBe(false);
     expect(listeners.has("salas/room-1/historico")).toBe(false);
   });
 
