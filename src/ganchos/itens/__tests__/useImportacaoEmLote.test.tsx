@@ -137,7 +137,7 @@ describe('useImportacaoEmLote', () => {
       prioridade: string;
       chaveDeDeduplicacao: string;
     };
-    expect(configuracao.caminho).toMatch(new RegExp(`^salas/${SALA}/items/[^/]+$`));
+    expect(configuracao.caminho).toMatch(new RegExp(`^salas/${SALA}/itens/[^/]+$`));
     expect(configuracao.operacao).toBe('setDoc');
     expect(configuracao.prioridade).toBe('critical');
     expect(configuracao.chaveDeDeduplicacao).toBe(`item:${configuracao.dados.id}`);
@@ -161,7 +161,7 @@ describe('useImportacaoEmLote', () => {
       caminho: string;
       dados: Record<string, unknown>;
     };
-    expect(configuracao.caminho).toBe(`salas/${SALA}/items/nfce-${CHAVE_DA_NOTA}-L3`);
+    expect(configuracao.caminho).toBe(`salas/${SALA}/itens/nfce-${CHAVE_DA_NOTA}-L3`);
     expect(configuracao.dados.id).toBe(`nfce-${CHAVE_DA_NOTA}-L3`);
   });
 
@@ -177,7 +177,7 @@ describe('useImportacaoEmLote', () => {
       dados: Record<string, unknown>;
       chaveDeDeduplicacao: string;
     };
-    expect(configuracao.caminho).toBe(`salas/${SALA}/items/item-existente`);
+    expect(configuracao.caminho).toBe(`salas/${SALA}/itens/item-existente`);
     expect(configuracao.operacao).toBe('updateDoc');
     expect(configuracao.chaveDeDeduplicacao).toBe('merge:item-existente');
     expect(configuracao.dados.qty).toEqual({ __type: '__increment__', value: 2 });
@@ -256,7 +256,7 @@ describe('useImportacaoEmLote', () => {
     await expect(importar(criarItemDoLote({ name: 'Arroz 5kg' }), 0)).resolves.toBe('importado');
 
     expect(escreverSpy).toHaveBeenCalledWith(expect.objectContaining({
-      caminho: `salas/NOVA-1234/items/nfce-${CHAVE_DA_NOTA}-L0`,
+      caminho: `salas/NOVA-1234/itens/nfce-${CHAVE_DA_NOTA}-L0`,
       operacao: 'setDoc',
     }));
     expect(updateDocSpy).not.toHaveBeenCalled();
