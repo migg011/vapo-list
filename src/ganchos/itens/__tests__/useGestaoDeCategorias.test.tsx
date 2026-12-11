@@ -141,10 +141,10 @@ describe("Fluxo 3 — useGestaoDeCategorias", () => {
     const orphanOps = dados.slice(1);
     expect(orphanOps).toHaveLength(2);
     const byPath = Object.fromEntries(orphanOps.map((op) => [op.path, op.data]));
-    expect(byPath[`salas/${SALA}/items/itA`].categoryId).toBe("outros");
-    expect(byPath[`salas/${SALA}/items/itA`].editVersion).toBe(3);
-    expect(byPath[`salas/${SALA}/items/itB`].categoryId).toBe("outros");
-    expect(byPath[`salas/${SALA}/items/itB`].editVersion).toBe(1);
+    expect(byPath[`salas/${SALA}/itens/itA`].categoryId).toBe("outros");
+    expect(byPath[`salas/${SALA}/itens/itA`].editVersion).toBe(3);
+    expect(byPath[`salas/${SALA}/itens/itB`].categoryId).toBe("outros");
+    expect(byPath[`salas/${SALA}/itens/itB`].editVersion).toBe(1);
     // Item de outra categoria: intocado.
     expect(orphanOps.some((op) => op.path.includes("itC"))).toBe(false);
 

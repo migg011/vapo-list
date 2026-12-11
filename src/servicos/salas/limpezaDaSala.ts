@@ -1,9 +1,11 @@
 import { collection, doc, getDocs, writeBatch, deleteDoc } from "@/servicos/persistencia/firestore";
 import { db } from "@/biblioteca/firebase";
-import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES, SUBCOLECAO_BLOQUEIOS, SUBCOLECAO_PRESENCAS } from "@/servicos/persistencia/caminhos";
+import { COLECAO_SALAS, segmentosDaSubcolecao, SUBCOLECAO_ITENS, SUBCOLECAO_ITENS_ANTIGA, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES, SUBCOLECAO_BLOQUEIOS, SUBCOLECAO_PRESENCAS } from "@/servicos/persistencia/caminhos";
 import { LIMITE_DE_OPERACOES_POR_LOTE } from "@/servicos/persistencia/limites";
 
-const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES, SUBCOLECAO_BLOQUEIOS, SUBCOLECAO_PRESENCAS] as const;
+// As duas coleções de itens entram: na transição da Sprint 16 pode haver
+// documento dos dois lados, e excluir a sala tem que varrer os dois.
+const SUBCOLECOES = [SUBCOLECAO_ITENS, SUBCOLECAO_ITENS_ANTIGA, SUBCOLECAO_HISTORICO, SUBCOLECAO_PARTICIPANTES, SUBCOLECAO_BLOQUEIOS, SUBCOLECAO_PRESENCAS] as const;
 
 async function excluirSubcolecaoEmLotes(
   idDaSala: string,

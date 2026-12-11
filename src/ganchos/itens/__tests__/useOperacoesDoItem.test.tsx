@@ -166,12 +166,12 @@ describe('useOperacoesDoItem — alternarCompradoDaCategoria', () => {
     expect(escreverSpy).toHaveBeenCalledTimes(1);
     const configuracao = configuracaoDoLote(0);
     expect(configuracao.operacao).toBe('writeBatch');
-    expect(configuracao.caminho).toBe(`salas/${SALA}/items`);
+    expect(configuracao.caminho).toBe(`salas/${SALA}/itens`);
     expect(configuracao.prioridade).toBe('medium');
     expect(configuracao.dados).toHaveLength(2);
     expect(configuracao.dados.map((op) => op.path).sort()).toEqual([
-      `salas/${SALA}/items/m1`,
-      `salas/${SALA}/items/m2`,
+      `salas/${SALA}/itens/m1`,
+      `salas/${SALA}/itens/m2`,
     ]);
     expect(configuracao.dados[0].data).toMatchObject({
       status: 'bought',
@@ -215,7 +215,7 @@ describe('useOperacoesDoItem — alternarCompradoDaCategoria', () => {
 
     const configuracao = configuracaoDoLote(0);
     expect(configuracao.dados).toHaveLength(1);
-    expect(configuracao.dados[0].path).toBe(`salas/${SALA}/items/m2`);
+    expect(configuracao.dados[0].path).toBe(`salas/${SALA}/itens/m2`);
     expect(onSuccess).toHaveBeenCalledWith('1 item marcado como comprados');
   });
 
@@ -270,9 +270,9 @@ describe('useOperacoesDoItem — alternarCompradoDaCategoria', () => {
       ...configuracaoDoLote(1).dados.map((op) => op.path),
     ];
     expect(caminhos.sort()).toEqual([
-      `salas/${SALA}/items/b1`,
-      `salas/${SALA}/items/b2`,
-      `salas/${SALA}/items/m1`,
+      `salas/${SALA}/itens/b1`,
+      `salas/${SALA}/itens/b2`,
+      `salas/${SALA}/itens/m1`,
     ]);
     expect(captura.obterCommits()).toBe(2);
   });
@@ -361,7 +361,7 @@ describe('useOperacoesDoItem — item órfão (Bug #1: interações inertes)', (
     ).toBe('bought');
     expect(escreverSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        caminho: `salas/${SALA}/items/ITEM_NOVO_DA_ADICAO`,
+        caminho: `salas/${SALA}/itens/ITEM_NOVO_DA_ADICAO`,
         operacao: 'updateDoc',
       }),
     );
@@ -384,7 +384,7 @@ describe('useOperacoesDoItem — item órfão (Bug #1: interações inertes)', (
     expect(result.current.optimisticItems).toHaveLength(0);
     expect(escreverSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        caminho: `salas/${SALA}/items/ITEM_NOVO_DA_ADICAO`,
+        caminho: `salas/${SALA}/itens/ITEM_NOVO_DA_ADICAO`,
         operacao: 'deleteDoc',
       }),
     );
@@ -411,7 +411,7 @@ describe('useOperacoesDoItem — item órfão (Bug #1: interações inertes)', (
     expect(precificado?.totalPrice).toBeCloseTo(12.9);
     expect(escreverSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        caminho: `salas/${SALA}/items/ITEM_NOVO_DA_ADICAO`,
+        caminho: `salas/${SALA}/itens/ITEM_NOVO_DA_ADICAO`,
         operacao: 'updateDoc',
       }),
     );
