@@ -86,10 +86,14 @@ function traduzirValores(dados, mapa) {
       mudou = true;
     }
   }
-  if ("source" in mapa && typeof traduzido.source === "string") {
-    const novo = VALOR_DA_ORIGEM[traduzido.source] ?? traduzido.source;
-    if (novo !== traduzido.source) {
-      traduzido.source = novo;
+  // O campo já chega renomeado (`source` -> `origem`): o valor antigo pode
+  // estar em qualquer um dos dois nomes — traduzir olhando só `source`
+  // nunca achava o valor depois do renomear (bug corrigido na Sprint 15).
+  const origemAtual = typeof traduzido.origem === "string" ? traduzido.origem : traduzido.source;
+  if ("source" in mapa && typeof origemAtual === "string") {
+    const novo = VALOR_DA_ORIGEM[origemAtual] ?? origemAtual;
+    if (novo !== origemAtual) {
+      traduzido.origem = novo;
       mudou = true;
     }
   }
@@ -134,8 +138,14 @@ async function main() {
   const db = await carregarAdmin();
 
   const plano = [];
-  const registrar = (caminho, dados) => plano.push({ caminho, dados });
-  const colecao = (...segmentos) => db.collection(...segmentos);
+  // `antes` é o documento original — é ele que faz o arquivo de backup
+  // servir para rollback (Sprint 15; antes só o estado novo era gravado).
+  const registrar = (caminho, dados, antes) => plano.push({ caminho, dados, antes });
+  // O Admin SDK recebe UM caminho string por chamada: passar os segmentos
+  // separados (`db.collection("salas", id, "items")`) ignora os extras e lê
+  // a coleção errada em silêncio — foi o que a simulação da Sprint 15 pegou
+  // (a sala entrava 6× no plano, migrada com o mapa de item).
+  const colecao = (...segmentos) => db.collection(segmentos.join("/"));
   const ler = async (...segmentos) => {
     const instantaneo = await colecao(...segmentos).get();
     return instantaneo.docs;
@@ -144,27 +154,32 @@ async function main() {
   // --- salas ---
   const salas = await ler(COLECAO_SALAS);
   for (const sala of salas) {
-    const migrado = migrarDocumento(sala.data() ?? {}, CAMPOS_DA_SALA);
-    if (migrado.mudou) registrar(sala.ref.path, migrado.dados);
+    const dadosDaSala = sala.data() ?? {};
+    const migrado = migrarDocumento(dadosDaSala, CAMPOS_DA_SALA);
+    if (migrado.mudou) registrar(sala.ref.path, migrado.dados, dadosDaSala);
 
     // --- itens ---
     const itens = await ler(COLECAO_SALAS, sala.id, COLECAO_DE_ITENS.antigo);
     for (const item of itens) {
-      const m = migrarDocumento(item.data() ?? {}, CAMPOS_DO_ITEM);
-      if (m.mudou) registrar(item.ref.path, m.dados);
+      const dadosDoItem = item.data() ?? {};
+      const m = migrarDocumento(dadosDoItem, CAMPOS_DO_ITEM);
+      if (m.mudou) registrar(item.ref.path, m.dados, dadosDoItem);
     }
 
     // --- participantes ---
     const participantes = await ler(COLECAO_SALAS, sala.id, "participantes");
     for (const p of participantes) {
-      const m = migrarDocumento(p.data() ?? {}, CAMPOS_DO_PARTICIPANTE);
-      if (m.mudou) registrar(p.ref.path, m.dados);
+      const dadosDoParticipante = p.data() ?? {};
+      const m = migrarDocumento(dadosDoParticipante, CAMPOS_DO_PARTICIPANTE);
+      if (m.mudou) registrar(p.ref.path, m.dados, dadosDoParticipante);
     }
 
     // --- histórico ---
     const historicos = await ler(COLECAO_SALAS, sala.id, "historico");
     for (const h of historicos) {
       const dados = h.data() ?? {};
+      // Cópia pré-mutação para o backup de rollback (o laço abaixo mexe em `dados`).
+      const antesDoHistorico = JSON.parse(JSON.stringify(dados));
 
       // As estruturas aninhadas PRIMEIRO: o campo vive no nome novo (o app
       // já grava nesse nome desde a fase 14) OU no antigo (o app de antes da
@@ -183,7 +198,21 @@ async function main() {
               }),
             );
           } else if (Array.isArray(valor)) {
-            dados[nome] = valor.map((entrada) => migrarDocumento(entrada, sub.mapa).dados);
+            dados[nome] = valor.map((entrada) => {
+              const migrada = migrarDocumento(entrada, sub.mapa).dados;
+              // A nota fiscal tem um segundo nível (itens/listaUtilizada):
+              // sem recursão, os itens dentro de notasFiscais[] ficavam no
+              // esquema antigo mesmo com o documento "migrado" (Sprint 15).
+              for (const subNota of SUBDOCUMENTOS.notaFiscal ?? []) {
+                const itensDaNota = migrada[subNota.chave];
+                if (Array.isArray(itensDaNota)) {
+                  migrada[subNota.chave] = itensDaNota.map(
+                    (itemDaNota) => migrarDocumento(itemDaNota, subNota.mapa).dados,
+                  );
+                }
+              }
+              return migrada;
+            });
           }
         }
       }
@@ -193,21 +222,23 @@ async function main() {
 
       const comValores = traduzirValores(renomeado.dados, CAMPOS_DO_HISTORICO);
       if (comValores.mudou) mudou = true;
-      if (mudou) registrar(h.ref.path, comValores.dados);
+      if (mudou) registrar(h.ref.path, comValores.dados, antesDoHistorico);
     }
   }
 
   // --- coleções da raiz ---
   const mapeamentos = await ler(COLECAO_DE_MAPEAMENTOS.antigo);
   for (const m of mapeamentos) {
-    const migrado = migrarDocumento(m.data() ?? {}, CAMPOS_DO_MAPEAMENTO);
-    if (migrado.mudou) registrar(m.ref.path, migrado.dados);
+    const dadosDoMapeamento = m.data() ?? {};
+    const migrado = migrarDocumento(dadosDoMapeamento, CAMPOS_DO_MAPEAMENTO);
+    if (migrado.mudou) registrar(m.ref.path, migrado.dados, dadosDoMapeamento);
   }
 
   const dicionario = await ler(COLECAO_DE_DICIONARIO.antigo);
   for (const d of dicionario) {
-    const migrado = migrarDocumento(d.data() ?? {}, CAMPOS_DO_DICIONARIO);
-    if (migrado.mudou) registrar(d.ref.path, migrado.dados);
+    const dadosDoDicionario = d.data() ?? {};
+    const migrado = migrarDocumento(dadosDoDicionario, CAMPOS_DO_DICIONARIO);
+    if (migrado.mudou) registrar(d.ref.path, migrado.dados, dadosDoDicionario);
   }
 
   console.log(`\n${plano.length} documento(s) a migrar.`);
@@ -218,7 +249,11 @@ async function main() {
   const arquivoDoBackup = join(PASTA_DO_BACKUP, `backup-${carimbo}.json`);
   await writeFile(
     arquivoDoBackup,
-    JSON.stringify(plano.map((p) => ({ caminho: p.caminho, dados: resumo(p.dados) })), null, 2),
+    JSON.stringify(
+      plano.map((p) => ({ caminho: p.caminho, antes: resumo(p.antes ?? {}), dados: resumo(p.dados) })),
+      null,
+      2,
+    ),
     "utf8",
   );
   console.log(`Backup escrito em: ${arquivoDoBackup}`);
@@ -239,7 +274,11 @@ async function main() {
 
   for (const p of plano) {
     const partes = p.caminho.split("/");
-    await db.doc(...partes).set(p.dados, { merge: true });
+    // Sem merge: `p.dados` é o documento INTEIRO já traduzido, e o merge
+    // deixaria os campos com o nome antigo convivendo com os novos para
+    // sempre (a janela nunca fecharia). Substituir é a migração de verdade.
+    // E o caminho vai inteiro numa string só (mesma razão do `colecao` acima).
+    await db.doc(partes.join("/")).set(p.dados);
   }
   console.log(`\n${plano.length} documento(s) migrado(s).`);
 }
