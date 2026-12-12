@@ -31,6 +31,8 @@
     "remover:categoria": "vite-node scripts/migracao/removerCategoriaDaSala.ts",
     "copiar:colecoes": "vite-node scripts/migracao/copiarColecoes.ts",
     "copiar:colecoes:aplicar": "vite-node scripts/migracao/copiarColecoes.ts --apply",
+    "apagar:colecoes-antigas": "vite-node scripts/migracao/apagarColecoesAntigas.ts",
+    "apagar:colecoes-antigas:aplicar": "vite-node scripts/migracao/apagarColecoesAntigas.ts --apply",
     "validar:regras": "firebase emulators:exec --only firestore --project demo-vapolist \"vitest run src/servicos/persistencia/__tests__/regrasDaJanela.test.ts\"",
     "test:fluxos": "playwright test"
   },
