@@ -2,15 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- JANELA DE MIGRAÇÃO (2 semanas) ---
-    // O app passou a gravar o schema em português (fase 14), mas o schema
-    // antigo ainda existe nos documentos e nas versões antigas do PWA em
-    // cache. As rules aceitam os DOIS esquemas até a janela fechar; depois
-    // os nomes antigos podem ser removidos daqui.
-    //
-    // Para cada campo renomeado: o valor válido é o do nome novo, com
-    // queda para o nome antigo. Para cada coleção renomeada: as duas são
-    // liberadas.
+    // --- JANELA DE MIGRAÇÃO (fase 14) — COLEÇÕES FECHADA na Sprint 18 ---
+    // As coleções antigas (items, product_mappings, semanticDictionary)
+    // foram copiadas, o app passou a ler/escrever só nas novas e os matches
+    // antigos saíram daqui. Os CAMPOS ainda aceitam os dois nomes
+    // (valorDe/afetou abaixo) — aperfeiçoamento incremental, não janela.
 
     // --- FUNÇÕES DE AUXÍLIO ---
     function isAuthenticated() { return request.auth != null; }
@@ -147,18 +143,8 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
 
-    match /product_mappings/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
-    }
-
     // dicionarioSemantico (antes semanticDictionary)
     match /dicionarioSemantico/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
-    }
-
-    match /semanticDictionary/{docId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated();
     }
@@ -244,15 +230,8 @@ service cloud.firestore {
         allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
       }
 
-      // --- ITENS (nome novo: itens; nome antigo: items) ---
+      // --- ITENS ---
       match /itens/{itemId} {
-        allow read: if isAuthenticated() && isExistingRoomMember(salaId);
-        allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
-          isValidItemData(request.resource.data, resource.data);
-        allow delete: if isAuthenticated() && isExistingRoomMember(salaId);
-      }
-
-      match /items/{itemId} {
         allow read: if isAuthenticated() && isExistingRoomMember(salaId);
         allow create, update: if isAuthenticated() && isExistingRoomMember(salaId) &&
           isValidItemData(request.resource.data, resource.data);

@@ -556,6 +556,43 @@ describe("historico de QRs por sala", () => {
   });
 });
 
+/* ─────────────── Janela de coleções fechada (Sprint 18) ─────────────── */
+
+describe("coleções antigas da janela de migração", () => {
+  const SALA_FECHADA = "SALA-JANELA-FECHADA";
+
+  beforeAll(async () => {
+    await prepararSalaParaGestao(SALA_FECHADA);
+  });
+
+  it("membro não escreve mais na coleção items antiga", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    await assertFails(setDoc(
+      doc(membro, "salas", SALA_FECHADA, "items", "item-legado"),
+      { nome: "Leite", quantidade: 1, status: "pendente" },
+    ));
+    await assertFails(deleteDoc(doc(membro, "salas", SALA_FECHADA, "items", "item-legado")));
+  });
+
+  it("autenticado não lê nem escreve nas coleções raiz antigas", async () => {
+    const banco = ambiente.authenticatedContext("membro-gestao").firestore();
+    await assertFails(setDoc(doc(banco, "product_mappings", "ARROZ"), { displayName: "Arroz" }));
+    await assertFails(setDoc(doc(banco, "semanticDictionary", "v1__x__arroz__x__x"), { canonicalName: "arroz" }));
+    await assertFails(getDoc(doc(banco, "product_mappings", "ARROZ")));
+    await assertFails(getDoc(doc(banco, "semanticDictionary", "v1__x__arroz__x__x")));
+  });
+
+  it("coleções novas seguem aceitas para membro", async () => {
+    const membro = ambiente.authenticatedContext("membro-gestao").firestore();
+    await assertSucceeds(setDoc(
+      doc(membro, "salas", SALA_FECHADA, "itens", "item-novo"),
+      { nome: "Leite", quantidade: 1, status: "pendente" },
+    ));
+    await assertSucceeds(setDoc(doc(membro, "mapeamentosProduto", "ARROZ"), { displayName: "Arroz" }));
+    await assertSucceeds(setDoc(doc(membro, "dicionarioSemantico", "v1__x__arroz__x__x"), { canonicalName: "arroz" }));
+  });
+});
+
 /* ────────────────────────── Perfil privado ────────────────────────── */
 
 function entradaDoIndice(
