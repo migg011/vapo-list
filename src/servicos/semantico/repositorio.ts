@@ -7,17 +7,17 @@ import { registrarMetricaSemantica } from "./metricas";
 import { COLECAO_DICIONARIO_SEMANTICO } from "@/servicos/persistencia/caminhos";
 import { ErroDePersistencia } from "@/servicos/erros/erros";
 
-const WRITE_COOLDOWN_MS = 300_000;
+const INTERVALO_MINIMO_ENTRE_GRAVACOES_MS = 300_000;
 
-const lastWriteTime = new Map<string, number>();
+const instanteDaUltimaEscrita = new Map<string, number>();
 
-function entryDoc(fingerprint: string) {
+function documentoDaEntrada(fingerprint: string) {
   return doc(obterFirestore(), COLECAO_DICIONARIO_SEMANTICO, fingerprint);
 }
 
-function canWrite(fingerprint: string, _newConfidence: { level: string; score: number }): boolean {
-  const lastTime = lastWriteTime.get(fingerprint) ?? 0;
-  if (Date.now() - lastTime < WRITE_COOLDOWN_MS) {
+function podeEscrever(fingerprint: string): boolean {
+  const ultimoInstante = instanteDaUltimaEscrita.get(fingerprint) ?? 0;
+  if (Date.now() - ultimoInstante < INTERVALO_MINIMO_ENTRE_GRAVACOES_MS) {
     registrarMetricaSemantica("firestore:bloqueio:limite", { fingerprint });
     return false;
   }
@@ -27,7 +27,7 @@ function canWrite(fingerprint: string, _newConfidence: { level: string; score: n
 export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoDicionarioSemantico | null> {
   if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return null;
   try {
-    const snap = await getDoc(entryDoc(fingerprint));
+    const snap = await getDoc(documentoDaEntrada(fingerprint));
     if (!snap.exists()) return null;
     return dadosDoDocumento<EntradaDoDicionarioSemantico>(snap);
   } catch (err) {
@@ -41,22 +41,22 @@ export async function buscarNoFirestore(fingerprint: string): Promise<EntradaDoD
 export async function atualizarOuInserirNoFirestore(entrada: EntradaDoDicionarioSemantico): Promise<boolean> {
   if (!funcionalidadeEstaAtiva("HABILITAR_DICIONARIO_NO_FIRESTORE")) return false;
   try {
-    const existing = await getDoc(entryDoc(entrada.canonicalFingerprint));
-    if (existing.exists()) {
-      const existingData = dadosDoDocumento<EntradaDoDicionarioSemantico>(existing);
-      if (existingData.reviewed) {
+    const existente = await getDoc(documentoDaEntrada(entrada.canonicalFingerprint));
+    if (existente.exists()) {
+      const dadosExistentes = dadosDoDocumento<EntradaDoDicionarioSemantico>(existente);
+      if (dadosExistentes.reviewed) {
         registrarMetricaSemantica("firestore:bloqueio:revisado", { fingerprint: entrada.canonicalFingerprint });
         return true;
       }
-      if (existingData.source === "manual" && entrada.source !== "manual") {
+      if (dadosExistentes.source === "manual" && entrada.source !== "manual") {
         registrarMetricaSemantica("firestore:bloqueio:manual", { fingerprint: entrada.canonicalFingerprint });
         return true;
       }
-      if (!canWrite(entrada.canonicalFingerprint, entrada.confidence)) return false;
+      if (!podeEscrever(entrada.canonicalFingerprint)) return false;
     }
 
-    lastWriteTime.set(entrada.canonicalFingerprint, Date.now());
-    await setDoc(entryDoc(entrada.canonicalFingerprint), entrada);
+    instanteDaUltimaEscrita.set(entrada.canonicalFingerprint, Date.now());
+    await setDoc(documentoDaEntrada(entrada.canonicalFingerprint), entrada);
     registrarMetricaSemantica("firestore:atualizar", { fingerprint: entrada.canonicalFingerprint });
     return true;
   } catch (err) {
