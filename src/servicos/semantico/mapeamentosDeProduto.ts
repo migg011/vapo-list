@@ -5,8 +5,9 @@ import { removerAcentos } from "./utilitariosDeTexto";
 import { PALAVRAS_DE_PARADA, TOKENS_DE_RUIDO, MAPEAMENTO_DE_UNIDADES } from "./constantes";
 import { COLECAO_MAPEAMENTOS_DE_PRODUTO } from "@/servicos/persistencia/caminhos";
 import { ErroDePersistencia } from "@/servicos/erros/erros";
+import { registrarDegradacao } from "@/utilitarios/registroDeDegradacao";
 
-function cleanTokens(rawName: string): string[] {
+function extrairTokens(rawName: string): string[] {
   if (!rawName) return [];
   return removerAcentos(rawName.toLowerCase())
     .replace(/[^a-z0-9 ]/g, " ")
@@ -17,14 +18,14 @@ function cleanTokens(rawName: string): string[] {
 }
 
 export function gerarChave(rawName: string): string {
-  return cleanTokens(rawName).join(" ").toUpperCase();
+  return extrairTokens(rawName).join(" ").toUpperCase();
 }
 
 export function gerarChaveOrdenada(rawName: string): string {
-  return cleanTokens(rawName).sort().join(" ").toUpperCase();
+  return extrairTokens(rawName).sort().join(" ").toUpperCase();
 }
 
-function mappingRef(chave: string) {
+function referenciaDoMapeamento(chave: string) {
   const db = obterFirestore();
   return doc(collection(db, COLECAO_MAPEAMENTOS_DE_PRODUTO), chave);
 }
@@ -39,12 +40,12 @@ export async function obterMapeamentoDeProduto(
   rawName: string
 ): Promise<MapeamentoDeProduto | null> {
   const chave = gerarChave(rawName);
-  const ref = mappingRef(chave);
+  const ref = referenciaDoMapeamento(chave);
   try {
     const sortedKey = gerarChaveOrdenada(rawName);
     const candidatos = [
-      mappingRef(chave),
-      ...(sortedKey !== chave ? [mappingRef(sortedKey)] : []),
+      referenciaDoMapeamento(chave),
+      ...(sortedKey !== chave ? [referenciaDoMapeamento(sortedKey)] : []),
     ];
     for (const candidato of candidatos) {
       const snap = await getDoc(candidato);
@@ -59,7 +60,12 @@ export async function obterMapeamentoDeProduto(
     }
     return null;
   } catch (error) {
-    console.error("[MapeamentosDeProduto] Erro ao buscar o mapeamento:", ref.path, error);
+    registrarDegradacao({
+      modulo: "MapeamentosDeProduto",
+      mensagem: `Falha ao consultar o mapeamento de produto em ${ref.path}.`,
+      causa: error,
+      chave: "consulta",
+    });
     // A falha nao pode virar "nao existe": o dominio precisa distinguir o
     // mapeamento ausente da consulta que nao deu certo.
     throw new ErroDePersistencia(`Falha ao consultar o mapeamento de produto (${rawName}).`, error);
@@ -83,22 +89,19 @@ export async function salvarMapeamentoDeProduto({
   if (!nomeBruto || !nomeDeExibicao) return;
   const chave = gerarChave(nomeBruto);
   if (chave === gerarChave(nomeDeExibicao)) return;
-  const ref = mappingRef(chave);
+  const ref = referenciaDoMapeamento(chave);
   try {
     const carga: Record<string, unknown> = { displayName: nomeDeExibicao, updatedAt: Date.now() };
     if (idDaCategoria) carga.categoryId = idDaCategoria;
     if (rotuloDaCategoria) carga.categoryLabel = rotuloDaCategoria;
     await setDoc(ref, carga);
   } catch (error) {
-    console.error("[MapeamentosDeProduto] Falha ao salvar o mapeamento:", ref.path, error);
-    if (error instanceof Error && error.message.includes("permission-denied")) {
-      console.warn(
-        "[MapeamentosDeProduto] Regras de segurança necessárias para a coleção raiz 'product_mappings':\n" +
-        "  match /product_mappings/{docId} {\n" +
-        "    allow read, write: if isAuthenticated();\n" +
-        "  }"
-      );
-    }
+    registrarDegradacao({
+      modulo: "MapeamentosDeProduto",
+      mensagem: `Falha ao salvar o mapeamento de produto em ${ref.path}.`,
+      causa: error,
+      chave: "gravacao",
+    });
     throw new ErroDePersistencia(`Falha ao salvar o mapeamento de produto (${nomeBruto}).`, error);
   }
 }

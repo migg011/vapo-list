@@ -6,9 +6,8 @@ import {
 
 /**
  * Único ponto que conhece os caminhos persistidos do Firestore (AGENTS §3.4).
- * Os VALORES permanecem em inglês até a migração de dados da fase 14 (janela
- * de 2 semanas nas rules aceitando os dois esquemas); identificadores novos
- * já nascem em PT-BR.
+ * Os valores seguem o schema novo; as coleções antigas da janela foram
+ * fechadas na Sprint 18 (apagadas do Firestore e removidas das rules).
  */
 
 export const COLECAO_SALAS = "salas";
